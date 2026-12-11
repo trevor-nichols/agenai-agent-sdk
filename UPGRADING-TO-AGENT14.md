@@ -112,9 +112,9 @@ scope, identity or origin, so summing them with V14 usage would double count.
 | Composition | Token usage in 0.4.14 |
 | --- | --- |
 | Generic ACP (`@agen-ai/provider-acp`) | Unsupported. Occupancy and cost updates are not consumption. |
-| Owned Claude 0.3.322 / Code 2.1.322 (`@agen-ai/provider-claude`) | Supported; see its [README](packages/provider-claude/README.md#token-usage). |
-| Owned OpenCode 2.2.7, Anthropic and OpenAI routes (`@agen-ai/provider-opencode`) | Supported; see its [README](packages/provider-opencode/README.md#token-usage). |
-| Controlled Grok 1.0.77 (`@agen-ai/provider-grok`) | Supported; see the [ACP mapping](packages/provider-acp/README.md#controlled-grok-prompt-token-usage). |
+| Owned Claude 0.3.322 / Code 2.1.322 (`@agen-ai/provider-claude`) | Supported; see its [README](https://github.com/trevor-nichols/agenai-agent-sdk/blob/v0.4.14/packages/provider-claude/README.md#token-usage). |
+| Owned OpenCode 2.2.7, Anthropic and OpenAI routes (`@agen-ai/provider-opencode`) | Supported; see its [README](https://github.com/trevor-nichols/agenai-agent-sdk/blob/v0.4.14/packages/provider-opencode/README.md#token-usage). |
+| Controlled Grok 1.0.77 (`@agen-ai/provider-grok`) | Supported; see the [ACP mapping](https://github.com/trevor-nichols/agenai-agent-sdk/blob/v0.4.14/packages/provider-acp/README.md#controlled-grok-prompt-token-usage). |
 | Raw sandbox CLI recipes for Claude Agent SDK 0.3.273, Codex 0.163.0 `exec`, Cursor 2026.10.22-27dcf5f, Grok 1.0.62 and OpenCode 2.1.2 | Deferred. They expose raw native output and emit no `usage.observed`. |
 
 Deferred recipe support is a delivery decision, not a claim that those native CLIs lack usage

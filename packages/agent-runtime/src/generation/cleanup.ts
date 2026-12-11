@@ -1,3 +1,4 @@
+import { requireAgentCleanupComplete } from "../cleanupOutcome.js";
 import { AgentProviderSessionCleanupError } from "../contractErrors.js";
 import type { AgentProviderSession } from "../sessions.js";
 import { AGENT_GENERATION_CLEANUP_TIMEOUT_MS, waitForGenerationWork } from "./deadline.js";
@@ -37,7 +38,10 @@ export function createGenerationCleanupOwner(input: Readonly<{
       } catch { /* Close remains the native quiescence owner after an unavailable interruption. */ }
     }
     if (close) return;
-    try { close = Promise.resolve(session.close({ reason: failed ? "error" : "idle", ...(cleanupSignal === undefined ? {} : { signal: cleanupSignal }) })); }
+    try {
+      close = Promise.resolve(session.close({ reason: failed ? "error" : "idle", ...(cleanupSignal === undefined ? {} : { signal: cleanupSignal }) }))
+        .then(requireAgentCleanupComplete);
+    }
     catch (error) { close = Promise.reject(error); }
     const current = close;
     retain(current);

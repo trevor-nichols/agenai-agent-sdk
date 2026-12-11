@@ -23,7 +23,7 @@ test('explicit ChatGPT snapshot reaches only private auth.json byte-exactly and 
       credential: { kind: 'auth_json', path, lineage: 'caller_quiescent', bootstrapExecutable, preparationTimeoutMs: 1000 } });
     const spec = physical.specification; assert(spec);
     assert.equal(spec.executable, bootstrapExecutable); assert.equal(spec.args[0], guestExecutable);
-    assert.equal(spec.args.length, 73); assert(spec.args.includes('forced_login_method="chatgpt"'));
+    assert.equal(spec.args.length, 20); assert(spec.args.includes('forced_login_method="chatgpt"'));
     assert(spec.args.includes('cli_auth_credentials_store="file"'));
     assert.deepEqual(Object.keys(spec.env).sort(), ['CODEX_HOME', 'HOME', 'LANG', 'LC_ALL', 'PATH', 'TMPDIR']);
     assert.equal(spec.env.CODEX_HOME, '/home/sandbox/.agenai-credentials');

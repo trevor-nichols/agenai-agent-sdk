@@ -292,7 +292,7 @@ The genuine executable ran with an isolated loopback model fixture, without real
 credentials or paid/backend inference. Each SDK close was followed by an independently empty
 checkpoint of the same workload cgroup while the controller was alive, before registry/host
 disposal and with no earlier external intervention. See the
-[provider qualification record](packages/provider-acp/README.md#qualified-remembered-edit-scope-sdk03)
+[provider qualification record](https://github.com/trevor-nichols/agenai-agent-sdk/blob/v0.4.1/packages/provider-acp/README.md#qualified-remembered-edit-scope-sdk03)
 for exact native/runtime, report and seven archive identities. Version `0.4.1` alone cannot establish
 equivalence to those artifacts. Controlled examples, actual native effects and independent cleanup
 are separate evidence.

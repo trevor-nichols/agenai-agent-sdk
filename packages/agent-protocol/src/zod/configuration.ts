@@ -16,6 +16,7 @@ import {
   type AgentConfigurationCatalog,
   type AgentConfigurationSelectionInput,
 } from '../configuration/types.js';
+import { addDependentOptionIssues } from './configurationDependents.js';
 import {
   AgentCanonicalIdValueSchema,
   createAgentCanonicalNonBlankStringSchema,
@@ -42,11 +43,34 @@ const CanonicalTextValueSchema = z
   .max(AGENT_CONFIGURATION_TEXT_VALUE_MAX_LENGTH)
   .regex(/^(?:$|\S|\S[\s\S]*\S)$/u);
 
+const optionDescriptorShape = {
+  optionId: AgentCanonicalIdValueSchema,
+  label: LabelSchema,
+  description: DescriptionSchema.optional(),
+} as const;
+
+export const AgentConfigurationDependentOptionsSchema = z
+  .object({
+    fieldKey: AgentCanonicalIdValueSchema,
+    options: z
+      .array(z.object(optionDescriptorShape).strict().readonly())
+      .min(1)
+      .max(AGENT_CONFIGURATION_OPTIONS_MAX_LENGTH)
+      .readonly(),
+    defaultOptionId: AgentCanonicalIdValueSchema.optional(),
+  })
+  .strict()
+  .readonly();
+
 const AgentConfigurationSelectOptionSchema = z
   .object({
-    optionId: AgentCanonicalIdValueSchema,
-    label: LabelSchema,
-    description: DescriptionSchema.optional(),
+    ...optionDescriptorShape,
+    dependentOptions: z
+      .array(AgentConfigurationDependentOptionsSchema)
+      .min(1)
+      .max(AGENT_CONFIGURATION_FIELDS_MAX_LENGTH)
+      .readonly()
+      .optional(),
   })
   .strict()
   .readonly();
@@ -206,6 +230,7 @@ export const AgentConfigurationCatalogSchema: z.ZodType<AgentConfigurationCatalo
         });
       }
     });
+    addDependentOptionIssues(catalog, context);
   });
 
 export const AgentConfigurationValueSchema = z.discriminatedUnion('fieldKind', [

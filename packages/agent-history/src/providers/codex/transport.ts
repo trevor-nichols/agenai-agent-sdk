@@ -3,6 +3,7 @@ import { readFile } from 'node:fs/promises';
 import { z } from 'zod/v4';
 import { AgentHistoryError } from '../../lifecycle/errors.js';
 import { terminateProcessGroup, waitForGroupExit } from '../process/group.js';
+import { HarnessVersionSchema } from '../version.js';
 import type { CodexHistoryConnection, CodexHistoryRequest, CodexHistoryRequestContext } from './contracts.js';
 
 const FRAME_BYTES = 2 * 1024 * 1024;
@@ -20,8 +21,7 @@ interface PendingResponse {
   readonly reject: (error: AgentHistoryError) => void;
 }
 
-export class CodexStdioClient implements CodexHistoryConnection {
-  readonly runtimeVersion = '0.163.0';
+export class CodexStdioClient {
   private readonly frame = Buffer.allocUnsafe(FRAME_BYTES);
   private frameLength = 0;
   private outputBytes = 0;
@@ -123,20 +123,19 @@ export class CodexStdioClient implements CodexHistoryConnection {
     }
   }
 
-  request(request: CodexHistoryRequest, context: CodexHistoryRequestContext): Promise<Uint8Array> {
-    return this.call(request.method, request.params, context);
-  }
-
-  async initialize(signal: AbortSignal): Promise<void> {
+  /** Initializes the app-server and returns a connection that reports the release named by its user agent. */
+  async initialize(signal: AbortSignal): Promise<CodexHistoryConnection> {
     const response = await this.call('initialize', { clientInfo: { name: 'agenai_history', version: '1' },
       capabilities: { experimentalApi: true, explicitGatewayOauth: true } }, { signal, maxResponseBytes: FRAME_BYTES });
     const parsed = z.object({ result: z.object({ userAgent: z.string().max(4096) }) }).safeParse(
       JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(response)));
-    if (!parsed.success || !parsed.data.result.userAgent.startsWith('agenai_history/0.163.0 ')) {
-      throw new AgentHistoryError('unsupported_scope', 'Codex history requires the qualified app-server 0.163.0 initialization.');
+    const runtimeVersion = HarnessVersionSchema.safeParse(parsed.success ? /^[^\s/]+\/(\S+)/u.exec(parsed.data.result.userAgent)?.[1] : undefined);
+    if (!runtimeVersion.success) {
+      throw new AgentHistoryError('unsupported_scope', 'Codex app-server initialization did not report its release.');
     }
     this.child.stdin.write(`${JSON.stringify({ method: 'initialized', params: {} })}\n`);
     await this.assertResourcePolicy();
+    return { runtimeVersion: runtimeVersion.data, request: (request, context) => this.call(request.method, request.params, context) };
   }
 
   private async assertResourcePolicy(): Promise<void> {

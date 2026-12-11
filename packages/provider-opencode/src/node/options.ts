@@ -1,110 +1,60 @@
 // ------------------------------------------------------------------------------------------------
-//                options.ts - Factory option capture: provider route, credential, endpoint and model
+//                options.ts - Code and defaults an application gives the OpenCode driver - provider kit
 // ------------------------------------------------------------------------------------------------
 
-import { normalize } from 'node:path';
-import type { NodeProviderToolOptions } from '@agen-ai/provider-tools';
-import { z } from 'zod/v4';
-import type { NodeOpenCodeModelProvider, NodeOpenCodeProviderOptions, NodeOpenCodeUsageLimits } from '../index.js';
+import type { AgentManagedContentCatalog } from '@agen-ai/agent-protocol';
+import type { ProviderDisplayPolicy, ProviderLimits, ProviderStderrOption } from '@agen-ai/provider-kit';
 
-const DEFAULT_API_BASE_URLS: Readonly<Record<NodeOpenCodeModelProvider, string>> = Object.freeze({
-  anthropic: 'https://api.anthropic.com',
-  openai: 'https://api.openai.com',
-});
+import type { OpenCodeInstanceConfiguration } from '../options.js';
+import type { OpenCodeDiagnosticSink } from './diagnostics.js';
+import type { OpenCodeSessionMarker } from './materializationRuntime.js';
+import type { OpenCodeProcessSpawner } from './nativeServer.js';
 
-export interface ParsedOpenCodeOptions {
-  readonly executablePath: string;
-  readonly provider: NodeOpenCodeModelProvider;
-  readonly apiKey: string;
-  /** The API origin without the version path; the native provider receives `${apiBaseUrl}/v1`. */
-  readonly apiBaseUrl: string;
-  readonly tools: NodeProviderToolOptions;
-  readonly usageLimits: NodeOpenCodeUsageLimits;
+export interface OpenCodeProviderLimits extends ProviderLimits {
+  /** Default 30,000 ms; `processStartTimeoutMs` is the same limit. */
+  readonly serverStartTimeoutMs?: number;
+  /** Default 30,000 ms per HTTP request to OpenCode. */
+  readonly requestTimeoutMs?: number;
+  /** Default 45,000 ms: OpenCode sends a heartbeat every 10 to 15 seconds. */
+  readonly eventSilenceMs?: number;
+  /** Spawn only: at most this many `opencode serve` processes at once (sessions, catalog probes, logins). */
+  readonly maxLiveProcesses?: number;
+  /** Default 300,000 ms when `start` gives no `deadlineAt`. */
+  readonly loginTimeoutMs?: number;
+  /** Default 1,000 ms between reads of OpenCode's OAuth attempt status. */
+  readonly loginPollIntervalMs?: number;
+  /** Each session's close deadline; default twice `serverStartTimeoutMs`, since close may start two servers to reach its session. */
+  readonly closeTimeoutMs?: number;
+  /** The instance's disposal deadline; default close's, plus for a spawned OpenCode each of its three stops' grace and kill wait. */
+  readonly disposeTimeoutMs?: number;
 }
 
-export class NodeOpenCodeProviderOptionsError extends Error {
-  constructor(message: string, options?: ErrorOptions) {
-    super(message, options);
-    this.name = 'NodeOpenCodeProviderOptionsError';
-  }
-}
-
-/** Plain own enumerable data only, copied so later caller mutation cannot change bound options. */
-function capture(input: unknown, depth = 0): unknown {
-  if (depth > 8) throw new NodeOpenCodeProviderOptionsError('OpenCode provider options are nested too deeply.');
-  if (input === null || typeof input !== 'object') return input;
-  if (Array.isArray(input)) {
-    if (Object.getPrototypeOf(input) !== Array.prototype || Reflect.ownKeys(input).length !== input.length + 1) {
-      throw new NodeOpenCodeProviderOptionsError('OpenCode provider options require dense plain arrays.');
-    }
-    return Object.freeze(input.map((value) => capture(value, depth + 1)));
-  }
-  const prototype = Object.getPrototypeOf(input);
-  if (prototype !== Object.prototype && prototype !== null) throw new NodeOpenCodeProviderOptionsError('OpenCode provider options require plain objects.');
-  const copy: Record<string, unknown> = {};
-  for (const key of Reflect.ownKeys(input)) {
-    const property = Object.getOwnPropertyDescriptor(input, key);
-    if (typeof key !== 'string' || !property?.enumerable || !('value' in property)) {
-      throw new NodeOpenCodeProviderOptionsError('OpenCode provider options reject symbols and accessors.');
-    }
-    copy[key] = capture(property.value, depth + 1);
-  }
-  return Object.freeze(copy);
-}
-
-const LOOPBACK = new Set(['localhost', '127.0.0.1', '[::1]']);
-
-function endpoint(value: string): boolean {
-  if (value.length > 2_048 || /[\s\p{Cc}]/u.test(value)) return false;
-  let url: URL;
-  try { url = new URL(value); } catch { return false; }
-  if (url.username || url.password || url.search || url.hash || value.includes('#') || value.includes('?')) return false;
-  if (url.protocol !== 'https:' && !(url.protocol === 'http:' && LOOPBACK.has(url.hostname))) return false;
-  return url.href.replace(/\/$/u, '') === value.replace(/\/$/u, '');
-}
-
-// OpenCode 2.2.7 never requests more than 256,000 output tokens; a larger bound would not be one.
-const MAX_OUTPUT_TOKENS = 256_000;
-const MAX_MODEL_STEPS = 1_000;
-
-const absolutePath = z.string().max(4_096).refine((value) => value.startsWith('/') && normalize(value) === value && !value.endsWith('/')
-  && !/\p{Cc}/u.test(value), 'Canonical absolute path required');
-
-const schema = z.strictObject({
-  executablePath: absolutePath,
-  provider: z.enum(['anthropic', 'openai']),
-  credential: z.strictObject({ kind: z.literal('api_key'), value: z.string().min(1).max(1_024).regex(/^[\x21-\x7e]+$/u) }),
-  tools: z.record(z.string(), z.unknown()),
-  apiBaseUrl: z.string().refine(endpoint, 'HTTPS or loopback HTTP origin without credentials, query or fragment required').optional(),
-  usageLimits: z.strictObject({
-    maxOutputTokensPerRequest: z.number().int().min(1).max(MAX_OUTPUT_TOKENS).optional(),
-    maxModelStepsPerTurn: z.number().int().min(1).max(MAX_MODEL_STEPS).optional(),
-  }).optional(),
-});
-
-/** Validates factory-owned fields now; tool containment options are validated during materialization. */
-export function parseOpenCodeOptions(input: NodeOpenCodeProviderOptions): ParsedOpenCodeOptions {
-  const parsed = schema.safeParse(capture(input));
-  if (!parsed.success) {
-    const fields = [...new Set(parsed.error.issues.flatMap((issue) => issue.code === 'unrecognized_keys'
-      ? issue.keys.map((key) => `unknown ${key.slice(0, 64)}`) : [String(issue.path[0] ?? 'options')]))].join(', ');
-    throw new NodeOpenCodeProviderOptionsError(`OpenCode provider options are invalid: ${fields}.`);
-  }
-  return Object.freeze({
-    executablePath: parsed.data.executablePath,
-    provider: parsed.data.provider,
-    apiKey: parsed.data.credential.value,
-    apiBaseUrl: (parsed.data.apiBaseUrl ?? DEFAULT_API_BASE_URLS[parsed.data.provider]).replace(/\/$/u, ''),
-    tools: parsed.data.tools as unknown as NodeProviderToolOptions,
-    usageLimits: Object.freeze({ ...parsed.data.usageLimits }),
-  });
-}
-
-const configuration = z.strictObject({ model: z.string().min(1).max(256).regex(/^[\x21-\x7e]+$/u) });
-
-/** The neutral driver configuration carries the model only; secrets and containment stay in options. */
-export function parseOpenCodeConfiguration(input: unknown): Readonly<{ model: string }> {
-  const parsed = configuration.safeParse(capture(input));
-  if (!parsed.success) throw new NodeOpenCodeProviderOptionsError('OpenCode driver configuration accepts exactly one model identifier.');
-  return Object.freeze({ model: parsed.data.model });
+/** Instance configuration fields here are defaults; each instance's `driverConfiguration` overrides them. */
+export interface OpenCodeProviderOptions extends OpenCodeInstanceConfiguration {
+  /** Applied once to OpenCode's text, after the instance's credentials are replaced and before bounds; without one, OpenCode's text is published as written. */
+  readonly displayPolicy?: ProviderDisplayPolicy;
+  /**
+   * Literal secrets the application hands OpenCode where the provider cannot tell a credential from an ordinary value,
+   * such as an MCP server's `environment` or a request header written as a literal: each instance, on every route,
+   * replaces them like its own credentials, and readiness counts them as traced.
+   */
+  readonly extraSecretValues?: readonly string[];
+  /**
+   * Called once per OpenCode failure (discovery, `--version` probes, every server's start, exit, event stream and stop)
+   * once per unknown event type, and once per event position holding a value the provider does not know, with exit facts
+   * and OpenCode's log directory, never its output, event data or values; the instance's credentials are replaced.
+   */
+  readonly onDiagnostic?: OpenCodeDiagnosticSink;
+  /** OpenCode's stderr: drained and counted (default), written to the application's stderr, or passed to a callback; credentials replaced. */
+  readonly stderr?: ProviderStderrOption;
+  readonly limits?: OpenCodeProviderLimits;
+  /** Prompt recipes the application offers in sessions; none by default. */
+  readonly managedContent?: AgentManagedContentCatalog;
+  /** An optional resume check: metadata written into new OpenCode sessions, and a check that refuses a resume. */
+  readonly sessionMarker?: OpenCodeSessionMarker;
+  /** Advanced: custom process creation for `opencode serve`. */
+  readonly spawn?: OpenCodeProcessSpawner;
+  /** HTTP to `opencode serve` and the OpenCode Go usage route. */
+  readonly fetch?: typeof fetch;
+  readonly now?: () => Date;
 }

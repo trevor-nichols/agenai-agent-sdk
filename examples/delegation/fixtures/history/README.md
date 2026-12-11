@@ -1,6 +1,6 @@
 # Retained original format-three writer
 
-`retained-v3.json` contains actual SQLite rows written by the preserved MS001 V10
+`retained-v3.json` contains actual SQLite rows written by the preserved original V10
 consumer. Its original public coordinator selected a precise once-only approval,
 received `delivered`, consumed the original output stream to terminal success and
 closed its registry and store. The producer used the original installed seven

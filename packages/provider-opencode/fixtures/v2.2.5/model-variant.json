@@ -1,0 +1,551 @@
+{
+ "recordedWith": "opencode 2.2.5",
+ "scenario": "model-variant",
+ "events": [
+  {
+   "gate": "model",
+   "event": {
+    "id": "evt_1eeb630b5001abJgHelDI7fxgF",
+    "created": 1795006279861,
+    "type": "session.model.selected",
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "model": {
+      "id": "gpt-6.2-sol",
+      "providerID": "openai",
+      "variant": "low"
+     },
+     "previous": {
+      "id": "no-such-model",
+      "providerID": "openai",
+      "variant": "default"
+     }
+    },
+    "durable": {
+     "aggregateID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "seq": 189,
+     "version": 1
+    }
+   }
+  },
+  {
+   "gate": "prompt",
+   "event": {
+    "id": "evt_1eeb630e50028OOsqBlOYn4soO",
+    "created": 1795006279909,
+    "type": "session.inbox.enqueued",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "inboxID": "msg_1eeb630e5001Ii5MnzYsShfLYN",
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "item": {
+      "type": "user",
+      "payload": {
+       "text": "Say hi again in two words."
+      },
+      "delivery": "steer"
+     }
+    },
+    "durable": {
+     "aggregateID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "seq": 190,
+     "version": 1
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb630e6001jQhptXH56qbQLI",
+    "created": 1795006279910,
+    "type": "session.execution.started",
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK"
+    },
+    "durable": {
+     "aggregateID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "seq": 191,
+     "version": 1
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb630e7001GTva99SRsjgEGd",
+    "created": 1795006279911,
+    "type": "session.inbox.delivered",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "inboxID": "msg_1eeb630e5001Ii5MnzYsShfLYN"
+    },
+    "durable": {
+     "aggregateID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "seq": 192,
+     "version": 1
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb633ba001NZPu0jN5Nq1mOi",
+    "created": 1795006280634,
+    "type": "session.step.started",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "agent": "build",
+     "model": {
+      "id": "gpt-6.2-sol",
+      "providerID": "openai",
+      "variant": "low"
+     },
+     "assistantMessageID": "msg_1eeb630e9001vU4zud9wED2Jyy",
+     "started": 1795006279914
+    },
+    "durable": {
+     "aggregateID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "seq": 193,
+     "version": 1
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb633bd001N96lhedE9IDm8t",
+    "created": 1795006280637,
+    "type": "session.text.started",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "assistantMessageID": "msg_1eeb630e9001vU4zud9wED2Jyy",
+     "ordinal": 0
+    },
+    "durable": {
+     "aggregateID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "seq": 194,
+     "version": 1
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb634210018NvKpVJvY2Zp15",
+    "created": 1795006280738,
+    "type": "session.text.delta",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "assistantMessageID": "msg_1eeb630e9001vU4zud9wED2Jyy",
+     "ordinal": 0,
+     "delta": "Hi again!"
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb63422001pnpA7zVIQj2jXx",
+    "created": 1795006280738,
+    "type": "session.text.ended",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "assistantMessageID": "msg_1eeb630e9001vU4zud9wED2Jyy",
+     "ordinal": 0,
+     "text": "Hi again!",
+     "native": {
+      "itemId": "msg_0b1a2372998fc7fa5c4fa7c6a6b7c855a29a7a673d5975f64",
+      "phase": "final_answer"
+     }
+    },
+    "durable": {
+     "aggregateID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "seq": 195,
+     "version": 1
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb634290012Rd4UT64GRB41p",
+    "created": 1795006280745,
+    "type": "session.step.streamed",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "assistantMessageID": "msg_1eeb630e9001vU4zud9wED2Jyy"
+    },
+    "durable": {
+     "aggregateID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "seq": 196,
+     "version": 1
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb6342a001kFSDIkq3iIpoZU",
+    "created": 1795006280746,
+    "type": "session.step.ended",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "assistantMessageID": "msg_1eeb630e9001vU4zud9wED2Jyy",
+     "finish": "stop",
+     "native": {
+      "responseId": "resp_404f61b323c73ccb583734f52af3a94af25f06f51a3c1a35",
+      "serviceTier": "default"
+     },
+     "tokens": {
+      "input": 2251,
+      "output": 7,
+      "reasoning": 0,
+      "cache": {
+       "read": 0,
+       "write": 3377
+      }
+     },
+     "cost": 0.0130145
+    },
+    "durable": {
+     "aggregateID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "seq": 197,
+     "version": 1
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb6342e001AvLBZ1pTqYdRDa",
+    "created": 1795006280750,
+    "type": "session.usage.updated",
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "cost": 0.1606885,
+     "tokens": {
+      "input": 47795,
+      "output": 1536,
+      "reasoning": 0,
+      "cache": {
+       "read": 68391,
+       "write": 17596
+      }
+     }
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb6342f00160Nct21IkbEXQd",
+    "created": 1795006280751,
+    "type": "session.execution.succeeded",
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK"
+    },
+    "durable": {
+     "aggregateID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "seq": 198,
+     "version": 1
+    }
+   }
+  },
+  {
+   "gate": "model",
+   "event": {
+    "id": "evt_1eeb6a4d2001sdJB3SAeX42sSL",
+    "created": 1795006309586,
+    "type": "session.model.selected",
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "model": {
+      "id": "gpt-6.2-sol",
+      "providerID": "openai",
+      "variant": "default"
+     },
+     "previous": {
+      "id": "gpt-6.2-sol",
+      "providerID": "openai",
+      "variant": "low"
+     }
+    },
+    "durable": {
+     "aggregateID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "seq": 199,
+     "version": 1
+    }
+   }
+  },
+  {
+   "gate": "prompt",
+   "event": {
+    "id": "evt_1eeb6a503001GunoAtbVVTKuxj",
+    "created": 1795006309635,
+    "type": "session.inbox.enqueued",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "inboxID": "msg_1eeb6a5020018J5TrA9iGYZW5g",
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "item": {
+      "type": "user",
+      "payload": {
+       "text": "Reply with OK."
+      },
+      "delivery": "steer"
+     }
+    },
+    "durable": {
+     "aggregateID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "seq": 200,
+     "version": 1
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb6a503002Jhnwj83K26bwT1",
+    "created": 1795006309635,
+    "type": "project.updated",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "id": "b2b557d38eb22b0f1383cb73f67e688c0c46c65b",
+     "canonical": "/srv/agenai/workspace",
+     "vcs": "git",
+     "time": {
+      "created": 1795005792689,
+      "updated": 1795005792689,
+      "active": 1795006309635
+     },
+     "sandboxes": []
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb6a503003C6YJeVi1J1oaNQ",
+    "created": 1795006309635,
+    "type": "session.execution.started",
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK"
+    },
+    "durable": {
+     "aggregateID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "seq": 201,
+     "version": 1
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb6a505001eNVu4ycghK7k7L",
+    "created": 1795006309637,
+    "type": "session.inbox.delivered",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "inboxID": "msg_1eeb6a5020018J5TrA9iGYZW5g"
+    },
+    "durable": {
+     "aggregateID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "seq": 202,
+     "version": 1
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb6a970001R4WAzvLY1PHLBg",
+    "created": 1795006310768,
+    "type": "session.step.started",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "agent": "build",
+     "model": {
+      "id": "gpt-6.2-sol",
+      "providerID": "openai",
+      "variant": "default"
+     },
+     "assistantMessageID": "msg_1eeb6a507001d2vS5uTZEb3yuI",
+     "started": 1795006309640
+    },
+    "durable": {
+     "aggregateID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "seq": 203,
+     "version": 1
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb6a973001sXd9u24Of5SvZP",
+    "created": 1795006310771,
+    "type": "session.text.started",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "assistantMessageID": "msg_1eeb6a507001d2vS5uTZEb3yuI",
+     "ordinal": 0
+    },
+    "durable": {
+     "aggregateID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "seq": 204,
+     "version": 1
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb6a994001IAiRF2nfzwVMfM",
+    "created": 1795006310804,
+    "type": "session.text.delta",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "assistantMessageID": "msg_1eeb6a507001d2vS5uTZEb3yuI",
+     "ordinal": 0,
+     "delta": "OK"
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb6a994002Sxepb0W7OUY9l5",
+    "created": 1795006310804,
+    "type": "session.text.ended",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "assistantMessageID": "msg_1eeb6a507001d2vS5uTZEb3yuI",
+     "ordinal": 0,
+     "text": "OK",
+     "native": {
+      "itemId": "msg_03c248c093f04ebeeb6f33220a29449062b1b2aa3b3678a71",
+      "phase": "final_answer"
+     }
+    },
+    "durable": {
+     "aggregateID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "seq": 205,
+     "version": 1
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb6a998001F6x2agoo0PA1iL",
+    "created": 1795006310808,
+    "type": "session.step.streamed",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "assistantMessageID": "msg_1eeb6a507001d2vS5uTZEb3yuI"
+    },
+    "durable": {
+     "aggregateID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "seq": 206,
+     "version": 1
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb6a99a001pNYPSgDofGqlHH",
+    "created": 1795006310810,
+    "type": "session.step.ended",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "assistantMessageID": "msg_1eeb6a507001d2vS5uTZEb3yuI",
+     "finish": "stop",
+     "native": {
+      "responseId": "resp_1f2b70c416936f882aec8ba66c46641a6550da51da208fa9",
+      "serviceTier": "default"
+     },
+     "tokens": {
+      "input": 2251,
+      "output": 5,
+      "reasoning": 0,
+      "cache": {
+       "read": 3377,
+       "write": 17
+      }
+     },
+     "cost": 0.004932199999999999
+    },
+    "durable": {
+     "aggregateID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "seq": 207,
+     "version": 1
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb6a99b001ihAoZPSbnO4YAQ",
+    "created": 1795006310811,
+    "type": "session.usage.updated",
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "cost": 0.1656207,
+     "tokens": {
+      "input": 50046,
+      "output": 1541,
+      "reasoning": 0,
+      "cache": {
+       "read": 71768,
+       "write": 17613
+      }
+     }
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb6a99b002xAL4qeMx4ITyPM",
+    "created": 1795006310811,
+    "type": "session.execution.succeeded",
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK"
+    },
+    "durable": {
+     "aggregateID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "seq": 208,
+     "version": 1
+    }
+   }
+  }
+ ]
+}

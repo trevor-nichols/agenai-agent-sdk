@@ -35,10 +35,16 @@ let receiptWritten = false;
 async function execute(channel: HistoryWorkerChannel): Promise<CursorWorkerResponse | undefined> {
   const request = parseCursorWorkerRequest(await channel.read());
   await assertResourcePolicy();
-  const entries = await inspectCursorSdk();
-  const native: unknown = await import(entries.entry);
-  const sqlite: unknown = request.store.kind === 'sqlite' ? await import(entries.sqliteEntry) : undefined;
-  const sdk = await connectCursorSdk(native, sqlite, request);
+  const installation = await inspectCursorSdk();
+  const native: unknown = await import(installation.entry);
+  let sqlite: unknown;
+  if (request.store.kind === 'sqlite') {
+    if (installation.sqliteEntry === undefined) {
+      throw new AgentHistoryError('unsupported_scope', `Cursor SDK ${installation.version} does not provide the SQLite local store.`);
+    }
+    sqlite = await import(installation.sqliteEntry);
+  }
+  const sdk = await connectCursorSdk(native, sqlite, request, installation.version);
   try {
     switch (request.operation.kind) {
       case 'archive': case 'restore': case 'delete': {

@@ -5,7 +5,7 @@ import { AgentHistoryError } from '../../lifecycle/errors.js';
 import { HistoryProcessOwner } from '../process/owner.js';
 import { terminateProcessGroup, waitForGroupExit } from '../process/group.js';
 import type { GrokHistoryAccess, GrokHistoryConnection, GrokManagementAccess, GrokManagementConnection } from './contracts.js';
-import { assertGrokExecutable, openGrokStore, type GrokSessionStore } from './identity.js';
+import { openGrokStore, type GrokSessionStore } from './identity.js';
 import type { ResolvedGrokProcessOptions } from './options.js';
 import { openGrokTransport } from './transport.js';
 import { openGrokSearchProjects, type GrokProjectMount } from './mounts.js';
@@ -30,7 +30,6 @@ export class GrokProcessOwner implements GrokHistoryAccess, GrokManagementAccess
   private execute<T>(operation: (connection: GrokHistoryConnection & GrokManagementConnection) => Promise<T>, signal: AbortSignal,
     mode: 'read' | 'content-search' | 'mutation'): Promise<T> {
     return this.owner.run(async (scope) => {
-      await assertGrokExecutable(this.options.executable, scope.signal);
       const store = await openGrokStore(this.store);
       let projects: readonly GrokProjectMount[] = [];
       const closeFiles = async () => { await Promise.all(projects.map((project) => project.handle.close())); await store.close(); };

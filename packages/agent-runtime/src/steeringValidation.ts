@@ -22,11 +22,11 @@ export function validateAgentTurnSteeringResult(
     return invalidSteeringResult(providerKey);
   }
 
-  if (candidate.status === "delivered") {
+  if (candidate.status === "accepted" || candidate.status === "delivered") {
     if (Reflect.ownKeys(candidate).length !== 1) {
       return invalidSteeringResult(providerKey);
     }
-    return Object.freeze({ status: "delivered" });
+    return Object.freeze({ status: candidate.status });
   }
 
   if (

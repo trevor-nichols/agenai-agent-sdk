@@ -22,7 +22,7 @@ const environment = { PATH: '/usr/bin:/bin', LANG: 'C.UTF-8', LC_ALL: 'C.UTF-8' 
 const identity = (bytes: Uint8Array) => ({ bytes: bytes.byteLength, sha256: createHash('sha256').update(bytes).digest('hex') });
 
 async function fixture(t: TestContext) {
-  const root = await mkdtemp(join(tmpdir(), 'native-launch-test-'));
+  const root = await realpath(await mkdtemp(join(tmpdir(), 'native-launch-test-')));
   t.after(() => rm(root, { recursive: true, force: true }));
   const bytes = Buffer.from('\x7fELFowned-native-fixture');
   const source = join(root, 'source');
@@ -94,13 +94,10 @@ test('process allocations isolate parent and child loading, and keep credentials
     assert.equal(parent.launch.env!.XAI_API_KEY, 'fixture-private-key');
     assert.equal(child.launch.env!.XAI_API_KEY, undefined);
     assert.equal(parent.launch.env!.NODE_OPTIONS, undefined);
-    assert.equal(parent.launch.env!.GROK_SUBAGENTS, undefined);
-    assert.equal(parent.launch.env!.GROK_DISABLE_AUTOUPDATER, '1');
-    assert.equal(parent.launch.env!.GROK_CURSOR_SKILLS_ENABLED, '0');
-    assert.equal(parent.launch.env!.GROK_CLAUDE_MCPS_ENABLED, '0');
+    assert.deepEqual(parent.environmentKeys.filter((key) => /^GROK_(?!HOME$)/u.test(key)), []);
     const records = await parent.configurationFilesSnapshot();
     assert.equal(JSON.stringify({ keys: parent.environmentKeys, records, evidence: lease.evidence }).includes('fixture-private-key'), false);
-    assert.equal(await readFile(join(parent.launch.env!.GROK_HOME!, 'config.toml'), 'utf8'), '[cli]\nauto_update = false\n');
+    assert.deepEqual(records.find((record) => record.location === 'GROK_HOME/config.toml'), { location: 'GROK_HOME/config.toml', kind: 'absent' });
     await parent.configurationFilesSnapshot();
   } finally { await parent.release(); await child.release(); await lease.release(); }
 });

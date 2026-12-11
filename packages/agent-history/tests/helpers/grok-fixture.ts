@@ -1,7 +1,7 @@
 import { spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { createReadStream, createWriteStream } from 'node:fs';
-import { chmod, mkdir, mkdtemp, readFile, readdir, rm, stat, writeFile } from 'node:fs/promises';
+import { chmod, mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
@@ -12,8 +12,7 @@ import { createBrotliDecompress } from 'node:zlib';
 import { createAcpClient, createAcpExtensionRegistry, type AcpClient, type AcpExtensionDefinition,
   type AcpJsonValue, type AcpRequestOptions } from '@agen-ai/acp-transport';
 
-export const GROK_NATIVE_VERSION = '1.0.62';
-export const GROK_NATIVE_SHA256 = '2a46d9e4d7ebd7a9cff7f95716714b19dad5f21dd2a497822400b1fb128969aa';
+const GROK_EXECUTABLE_BYTE_LIMIT = 512 * 1024 * 1024;
 export const GROK_FIXTURE_IDS = {
   alpha: '70000001-1111-4111-8111-111111111111', beta: '70000002-1111-4111-8111-111111111111',
   child: '70000003-1111-4111-8111-111111111111', empty: '70000004-1111-4111-8111-111111111111',
@@ -54,29 +53,17 @@ export async function materializeGrokFixtureExecutable(directory: string): Promi
   const require = createRequire(import.meta.url);
   const wrapper = require.resolve('@xai-official/grok/package.json');
   const platform = require.resolve('@xai-official/grok-linux-x64/package.json', { paths: [dirname(wrapper)] });
-  for (const path of [wrapper, platform]) {
-    const manifest: unknown = JSON.parse(await readFile(path, 'utf8'));
-    if (manifest === null || typeof manifest !== 'object' || !('version' in manifest) || manifest.version !== GROK_NATIVE_VERSION) {
-      throw new Error('Grok fixture requires the exact official 1.0.62 wrapper and Linux x64 platform payload.');
-    }
-  }
   const compressed = join(dirname(platform), 'bin', 'grok.br');
-  if ((await stat(compressed)).size !== 54_382_343
-    || await grokFixtureSha256(compressed) !== '06187c2fa2d9ef531328ed24fd0239ec95f163cecaebcad610ba9d37a9e9db5f') {
-    throw new Error('The official Grok fixture compressed payload differs from the qualified artifact.');
-  }
   const executable = join(directory, 'grok');
-  const digest = createHash('sha256');
   let bytes = 0;
   const bounded = new Transform({ transform(chunk: Buffer, _encoding, callback) {
     bytes += chunk.byteLength;
-    if (bytes > 191_715_904) { callback(new Error('Grok fixture executable exceeds its exact qualified size.')); return; }
-    digest.update(chunk); callback(null, chunk);
+    if (bytes > GROK_EXECUTABLE_BYTE_LIMIT) { callback(new Error('Grok fixture executable exceeds its decompression bound.')); return; }
+    callback(null, chunk);
   } });
   try {
     await pipeline(createReadStream(compressed), createBrotliDecompress(), bounded,
       createWriteStream(executable, { flags: 'wx', mode: 0o700 }));
-    if (bytes !== 191_715_904 || digest.digest('hex') !== GROK_NATIVE_SHA256) throw new Error('Grok fixture executable identity differs from qualification.');
     await chmod(executable, 0o700);
     return executable;
   } catch (error) { await rm(executable, { force: true }); throw error; }
@@ -191,7 +178,6 @@ export async function createGrokFixture(options: { readonly executable?: string;
   const projectPath = join(root, 'project'), otherProjectPath = join(root, 'other-project');
   try {
     const executable = options.executable ?? await materializeGrokFixtureExecutable(root);
-    if (await grokFixtureSha256(executable) !== GROK_NATIVE_SHA256) throw new Error('Grok fixture requires the exact qualified 1.0.62 Linux executable.');
     const fixture: GrokFixture = { root, nativeHome, temporaryRoot, projectPath, otherProjectPath,
       executable, label: options.label ?? 'STORE-A', ids: GROK_FIXTURE_IDS,
       cleanup: () => rm(root, { recursive: true, force: true }) };

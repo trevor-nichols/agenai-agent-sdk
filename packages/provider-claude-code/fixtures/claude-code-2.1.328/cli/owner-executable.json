@@ -1,0 +1,1851 @@
+{
+ "argv": [
+  "--output-format",
+  "stream-json",
+  "--verbose",
+  "--input-format",
+  "stream-json",
+  "--max-budget-usd=0.75",
+  "--model=haiku",
+  "--permission-prompt-tool=stdio",
+  "--tools=default",
+  "--permission-mode=default",
+  "--include-hook-events",
+  "--include-partial-messages"
+ ],
+ "envNames": [
+  "ANTHROPIC_API_KEY",
+  "CLAUDE_AGENT_SDK_VERSION",
+  "CLAUDE_CODE_ENTRYPOINT",
+  "CLAUDE_CODE_SDK_READS_SESSION_STATE",
+  "CLAUDE_CODE_SDK_READS_STARTUP_MARKS",
+  "HOME",
+  "LANG",
+  "NODE_DISABLE_COMPILE_CACHE",
+  "NODE_PATH",
+  "PATH",
+  "SHELL",
+  "TERM",
+  "TMPDIR",
+  "USER"
+ ],
+ "frames": [
+  {
+   "t": 2,
+   "direction": "stdin",
+   "frame": {
+    "request_id": "9q80anid14l",
+    "type": "control_request",
+    "request": {
+     "subtype": "initialize",
+     "forwardSubagentText": true
+    }
+   }
+  },
+  {
+   "t": 88,
+   "direction": "stdout",
+   "frame": {
+    "type": "keep_alive",
+    "startup_mark": "init_after_graceful_shutdown"
+   }
+  },
+  {
+   "t": 103,
+   "direction": "stdout",
+   "frame": {
+    "type": "keep_alive",
+    "startup_mark": "init_network_configured"
+   }
+  },
+  {
+   "t": 107,
+   "direction": "stdout",
+   "frame": {
+    "type": "keep_alive",
+    "startup_mark": "preAction_after_init"
+   }
+  },
+  {
+   "t": 108,
+   "direction": "stdout",
+   "frame": {
+    "type": "keep_alive",
+    "startup_mark": "preAction_after_migrations"
+   }
+  },
+  {
+   "t": 111,
+   "direction": "stdout",
+   "frame": {
+    "type": "keep_alive",
+    "startup_mark": "preAction_after_remote_settings"
+   }
+  },
+  {
+   "t": 131,
+   "direction": "stdout",
+   "frame": {
+    "type": "keep_alive",
+    "startup_mark": "action_handler_start"
+   }
+  },
+  {
+   "t": 133,
+   "direction": "stdout",
+   "frame": {
+    "type": "keep_alive",
+    "startup_mark": "action_before_mcp_policy_wait"
+   }
+  },
+  {
+   "t": 275,
+   "direction": "stdout",
+   "frame": {
+    "type": "keep_alive",
+    "startup_mark": "action_before_permission_context"
+   }
+  },
+  {
+   "t": 295,
+   "direction": "stdout",
+   "frame": {
+    "type": "keep_alive",
+    "startup_mark": "action_after_input_prompt"
+   }
+  },
+  {
+   "t": 295,
+   "direction": "stdout",
+   "frame": {
+    "type": "keep_alive",
+    "startup_mark": "action_before_setup"
+   }
+  },
+  {
+   "t": 312,
+   "direction": "stdout",
+   "frame": {
+    "type": "keep_alive",
+    "startup_mark": "action_after_setup"
+   }
+  },
+  {
+   "t": 320,
+   "direction": "stdout",
+   "frame": {
+    "type": "keep_alive",
+    "startup_mark": "action_commands_loaded"
+   }
+  },
+  {
+   "t": 332,
+   "direction": "stdout",
+   "frame": {
+    "type": "keep_alive",
+    "startup_mark": "action_mcp_configs_loaded"
+   }
+  },
+  {
+   "t": 339,
+   "direction": "stdout",
+   "frame": {
+    "type": "keep_alive",
+    "startup_mark": "action_before_listed_mods"
+   }
+  },
+  {
+   "t": 339,
+   "direction": "stdout",
+   "frame": {
+    "type": "keep_alive",
+    "startup_mark": "action_after_plugins_init"
+   }
+  },
+  {
+   "t": 340,
+   "direction": "stdout",
+   "frame": {
+    "type": "keep_alive",
+    "startup_mark": "before_validateForceLoginOrg"
+   }
+  },
+  {
+   "t": 346,
+   "direction": "stdout",
+   "frame": {
+    "type": "keep_alive",
+    "startup_mark": "before_connectMcp"
+   }
+  },
+  {
+   "t": 346,
+   "direction": "stdout",
+   "frame": {
+    "type": "keep_alive",
+    "startup_mark": "after_connectMcp_claudeai"
+   }
+  },
+  {
+   "t": 346,
+   "direction": "stdout",
+   "frame": {
+    "type": "keep_alive",
+    "startup_mark": "before_print_import"
+   }
+  },
+  {
+   "t": 351,
+   "direction": "stdout",
+   "frame": {
+    "type": "keep_alive",
+    "startup_mark": "after_print_import"
+   }
+  },
+  {
+   "t": 365,
+   "direction": "stdout",
+   "frame": {
+    "type": "keep_alive",
+    "startup_mark": "runHeadless_entry"
+   }
+  },
+  {
+   "t": 366,
+   "direction": "stdout",
+   "frame": {
+    "type": "keep_alive",
+    "startup_mark": "after_grove_check"
+   }
+  },
+  {
+   "t": 366,
+   "direction": "stdout",
+   "frame": {
+    "type": "system",
+    "subtype": "hook_started",
+    "hook_id": "00000000-0000-4000-8000-000000000001",
+    "hook_name": "SessionStart:startup",
+    "hook_event": "SessionStart",
+    "uuid": "00000000-0000-4000-8000-000000000002",
+    "session_id": "00000000-0000-4000-8000-000000000003"
+   }
+  },
+  {
+   "t": 367,
+   "direction": "stdout",
+   "frame": {
+    "type": "keep_alive",
+    "startup_mark": "before_loadInitialMessages"
+   }
+  },
+  {
+   "t": 376,
+   "direction": "stdout",
+   "frame": {
+    "type": "system",
+    "subtype": "hook_response",
+    "hook_id": "00000000-0000-4000-8000-000000000001",
+    "hook_name": "SessionStart:startup",
+    "hook_event": "SessionStart",
+    "output": "session-start-hook\n",
+    "stdout": "session-start-hook\n",
+    "stderr": "",
+    "exit_code": 0,
+    "outcome": "success",
+    "uuid": "00000000-0000-4000-8000-000000000004",
+    "session_id": "00000000-0000-4000-8000-000000000003"
+   }
+  },
+  {
+   "t": 380,
+   "direction": "stdout",
+   "frame": {
+    "type": "keep_alive",
+    "startup_mark": "after_loadInitialMessages"
+   }
+  },
+  {
+   "t": 380,
+   "direction": "stdout",
+   "frame": {
+    "type": "keep_alive",
+    "startup_mark": "after_modelStrings"
+   }
+  },
+  {
+   "t": 380,
+   "direction": "stdout",
+   "frame": {
+    "type": "keep_alive",
+    "startup_mark": "before_runHeadlessStreaming"
+   }
+  },
+  {
+   "t": 387,
+   "direction": "stdout",
+   "frame": {
+    "type": "keep_alive",
+    "startup_mark": "stdin_listen_started"
+   }
+  },
+  {
+   "t": 408,
+   "direction": "stdout",
+   "frame": {
+    "type": "control_response",
+    "response": {
+     "subtype": "success",
+     "request_id": "9q80anid14l",
+     "response": {
+      "commands": [
+       {
+        "name": "fixture-7e51e8f3",
+        "description": "Synthetic description of the fixture-7e51e8f3 command. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text..........",
+        "argumentHint": "",
+        "builtin": true
+       },
+       {
+        "name": "fixture-a77de8a6",
+        "description": "Synthetic description of the fixture-a77de8a6 command......",
+        "argumentHint": "<synthetic......",
+        "builtin": true
+       },
+       {
+        "name": "fixture-4f7db886",
+        "description": "Synthetic description of the fixture-4f7db886 command. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture...",
+        "argumentHint": "<synthetic argument> Synthetic..",
+        "builtin": true
+       },
+       {
+        "name": "fixture-ca837db8",
+        "description": "Synthetic description of the fixture-ca837db8 command. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic....",
+        "argumentHint": "",
+        "builtin": true
+       },
+       {
+        "name": "fixture-8af245ed",
+        "description": "Synthetic description of the fixture-8af245ed command. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic..",
+        "argumentHint": "",
+        "builtin": true
+       },
+       {
+        "name": "fixture-a12dd3a7",
+        "description": "Synthetic description of the fixture-a12dd3a7 command. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic....",
+        "argumentHint": "",
+        "builtin": true
+       },
+       {
+        "name": "fixture-0b8e9e99",
+        "description": "Synthetic description of the fixture-0b8e9e99 command.........",
+        "argumentHint": "<synthetic.........",
+        "builtin": true
+       },
+       {
+        "name": "fixture-717d32bb",
+        "description": "Synthetic description of the fixture-717d32bb command. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture..",
+        "argumentHint": "<synthetic argument> Synthetic fixture text. Synthetic fixture text. Synthetic fixture text.....",
+        "aliases": [
+         "fixture-c97ace4c"
+        ],
+        "builtin": true
+       },
+       {
+        "name": "fixture-e55dea01",
+        "description": "Synthetic description of the fixture-e55dea01 command. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text...",
+        "argumentHint": "<synthetic",
+        "builtin": true
+       },
+       {
+        "name": "fixture-4bb24efc",
+        "description": "Synthetic description of the fixture-4bb24efc command. Synthetic fixture text. Synthetic fixture text. Synthetic fixture.....",
+        "argumentHint": "<synthetic...",
+        "builtin": true
+       },
+       {
+        "name": "fixture-bbb0c082",
+        "description": "Synthetic description of the fixture-bbb0c082 command. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic...",
+        "argumentHint": "",
+        "builtin": true
+       },
+       {
+        "name": "fixture-72f4be89",
+        "description": "Synthetic description of the fixture-72f4be89 command. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text..........",
+        "argumentHint": "<synthetic argument>...",
+        "aliases": [
+         "fixture-8c387883"
+        ],
+        "builtin": true
+       },
+       {
+        "name": "fixture-254637f7",
+        "description": "Synthetic description of the fixture-254637f7 command. Synthetic fixture text. Synthetic fixture text. Synthetic fixture.",
+        "argumentHint": "<synthetic.........",
+        "aliases": [
+         "fixture-1774757a"
+        ],
+        "builtin": true
+       },
+       {
+        "name": "fixture-fa70c7f1",
+        "description": "Synthetic description of the fixture-fa70c7f1 command. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture.....",
+        "argumentHint": "",
+        "builtin": true
+       },
+       {
+        "name": "fixture-f1864d86",
+        "description": "Synthetic description of the fixture-f1864d86 command. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text.........",
+        "argumentHint": "",
+        "builtin": true
+       },
+       {
+        "name": "fixture-acba2551",
+        "description": "Synthetic description of the fixture-acba2551 command. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture.",
+        "argumentHint": "",
+        "builtin": true
+       },
+       {
+        "name": "fixture-de62b253",
+        "description": "Synthetic description of the fixture-de62b253 command. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text....",
+        "argumentHint": "",
+        "builtin": true
+       },
+       {
+        "name": "fixture-7e1197fa",
+        "description": "Synthetic description of the fixture-7e1197fa command. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text..........",
+        "argumentHint": "",
+        "builtin": true
+       },
+       {
+        "name": "fixture-3ec7e611",
+        "description": "Synthetic description of the fixture-3ec7e611.....",
+        "argumentHint": "<synthetic argument>...",
+        "builtin": true
+       },
+       {
+        "name": "fixture-8c70b25c",
+        "description": "Synthetic description of the fixture-8c70b25c command. Synthetic fixture",
+        "argumentHint": "",
+        "builtin": true
+       },
+       {
+        "name": "fixture-0a1b2d01",
+        "description": "Synthetic description of the fixture-0a1b2d01 command. Synthetic.",
+        "argumentHint": "<synthetic argument> Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture.....",
+        "builtin": true
+       },
+       {
+        "name": "fixture-5a99bd65",
+        "description": "Synthetic description of the..........",
+        "argumentHint": "<synthetic.....",
+        "builtin": true
+       },
+       {
+        "name": "fixture-913a4cb9",
+        "description": "Synthetic description of the fixture-913a4cb9 command. Synthetic fixture text. Synthetic.......",
+        "argumentHint": "<synth",
+        "aliases": [
+         "fixture-01be30bb",
+         "fixture-11507a0e"
+        ],
+        "builtin": true
+       },
+       {
+        "name": "fixture-74284d9d",
+        "description": "Synthetic description of the.............",
+        "argumentHint": "<synthetic argument> Synthetic fixture text. Synthetic.",
+        "builtin": true
+       },
+       {
+        "name": "compact",
+        "description": "Synthetic description of the compact command..........",
+        "argumentHint": "<synthetic argument> Synthetic fixture text.",
+        "builtin": true
+       },
+       {
+        "name": "fixture-b79606fb",
+        "description": "Synthetic...........",
+        "argumentHint": "<syntheti",
+        "aliases": [
+         "fixture-cde0fb0d"
+        ],
+        "builtin": true
+       },
+       {
+        "name": "fixture-097539e1",
+        "description": "Synthetic description of the.......",
+        "argumentHint": "<synthe",
+        "builtin": true
+       },
+       {
+        "name": "fixture-ea7792a2",
+        "description": "Synthetic description of..",
+        "argumentHint": "",
+        "builtin": true
+       },
+       {
+        "name": "fixture-a4f12c38",
+        "description": "Synthetic description of the....",
+        "argumentHint": "<synthetic argument> Synthetic fixture text........",
+        "builtin": true
+       },
+       {
+        "name": "fixture-115dc360",
+        "description": "Synthetic description of...",
+        "argumentHint": "<synthet",
+        "builtin": true
+       },
+       {
+        "name": "fixture-c51faa14",
+        "description": "Synthetic description of the fixture-c51faa14 command.....",
+        "argumentHint": "<synthet",
+        "builtin": true
+       },
+       {
+        "name": "fixture-c9ff04e5",
+        "description": "Synthetic description of the fixture-c9ff04e5 command. Synthetic fixture text.......",
+        "argumentHint": "",
+        "builtin": true
+       },
+       {
+        "name": "fixture-bb54068a",
+        "description": "Synthetic description of the fixture-bb54068a command......",
+        "argumentHint": "",
+        "builtin": true
+       },
+       {
+        "name": "fixture-10182ab8",
+        "description": "Synthetic.........",
+        "argumentHint": "<synthetic argument> Synthetic fixture...",
+        "builtin": true
+       },
+       {
+        "name": "fixture-d942f648",
+        "description": "Synthetic description of the..............",
+        "argumentHint": "",
+        "builtin": true
+       },
+       {
+        "name": "fixture-9372c470",
+        "description": "Synthetic description of the....",
+        "argumentHint": "<synthe",
+        "builtin": true
+       },
+       {
+        "name": "fixture-abce9328",
+        "description": "Synthetic description of the fixture-abce9328 command. Synthetic fixture text. Synthetic.....",
+        "argumentHint": "",
+        "builtin": true
+       },
+       {
+        "name": "fixture-c94eb2af",
+        "description": "Synthetic description of the fixture-c94eb2af command. Synthetic fixture text...",
+        "argumentHint": "",
+        "builtin": true
+       },
+       {
+        "name": "fixture-4fdb14bd",
+        "description": "Synthetic description of the fixture-4fdb14bd command.",
+        "argumentHint": "<syntheti",
+        "builtin": true
+       },
+       {
+        "name": "fixture-1fc500b9",
+        "description": "Synthetic description of the fixture-1fc500b9 command......",
+        "argumentHint": "",
+        "builtin": true
+       },
+       {
+        "name": "fixture-9e84869d",
+        "description": "Synthetic description of the...",
+        "argumentHint": "<synth",
+        "aliases": [
+         "fixture-82a3537f"
+        ],
+        "builtin": true
+       },
+       {
+        "name": "fixture-078bdee8",
+        "description": "Synthetic description of the fixture-078bdee8 command. Synthetic.......",
+        "argumentHint": "",
+        "builtin": true
+       },
+       {
+        "name": "fixture-0a4e4c29",
+        "description": "Synthetic description of the fixture-0a4e4c29 command. Synthetic.....",
+        "argumentHint": "",
+        "aliases": [
+         "fixture-9f82f7b3",
+         "fixture-4b5af442"
+        ],
+        "builtin": true
+       },
+       {
+        "name": "fixture-7f1fe30e",
+        "description": "Synthetic description of the fixture-7f1fe30e........",
+        "argumentHint": "",
+        "builtin": true
+       },
+       {
+        "name": "fixture-a3a6e0df",
+        "description": "Synthetic description of the.........",
+        "argumentHint": "",
+        "builtin": true
+       },
+       {
+        "name": "fixture-874b3105",
+        "description": "Synthetic description of the fixture-874b3105 command..",
+        "argumentHint": "",
+        "builtin": true
+       },
+       {
+        "name": "fixture-0304523e",
+        "description": "Synthetic description of the fixture-0304523e.......",
+        "argumentHint": "",
+        "builtin": true
+       },
+       {
+        "name": "fixture-906a4faa",
+        "description": "Synthetic description of the fixture-906a4faa....",
+        "argumentHint": "",
+        "builtin": true
+       },
+       {
+        "name": "fixture-173b0c08",
+        "description": "Synthetic description of the fixture-173b0c08.....",
+        "argumentHint": "",
+        "builtin": true
+       },
+       {
+        "name": "fixture-f96e1eaf",
+        "description": "Synthetic description of the fixture-f96e1eaf command. Synthetic....",
+        "argumentHint": "",
+        "aliases": [
+         "fixture-722c57af"
+        ],
+        "builtin": true
+       },
+       {
+        "name": "fixture-e72b49f1",
+        "description": "Synthetic description of the fixture-e72b49f1 command..........",
+        "argumentHint": "",
+        "builtin": true
+       }
+      ],
+      "agents": [
+       {
+        "name": "fixture-c857d09d",
+        "description": "Synthetic description of the fixture-c857d09d agent. Synthetic fixture text. Synthetic fixture text. Synthetic."
+       },
+       {
+        "name": "fixture-3b73900b",
+        "description": "Synthetic description of the fixture-3b73900b agent. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text..",
+        "model": "inherit"
+       },
+       {
+        "name": "general-purpose",
+        "description": "Synthetic description of the general-purpose agent. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic.."
+       },
+       {
+        "name": "fixture-fa8ed0bd",
+        "description": "Synthetic description of the fixture-fa8ed0bd agent. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text.......",
+        "model": "inherit"
+       },
+       {
+        "name": "reviewer",
+        "description": "Reviews one file and reports a single sentence. Use when asked to review a file.",
+        "model": "haiku"
+       },
+       {
+        "name": "fixture-7150d1ed",
+        "description": "Synthetic description of the fixture-7150d1ed agent. Synthetic fixture.",
+        "model": "sonnet"
+       }
+      ],
+      "output_style": "default",
+      "available_output_styles": [
+       "default",
+       "Proactive",
+       "Concise",
+       "Explanatory",
+       "Learning"
+      ],
+      "user_output_styles_dir": "/home/user/.claude/output-styles",
+      "models": [
+       {
+        "value": "default",
+        "resolvedModel": "claude-opus-5-5",
+        "displayName": "Default (recommended)",
+        "description": "Synthetic description of the default model. Synthetic.......",
+        "supportsEffort": true,
+        "supportedEffortLevels": [
+         "low",
+         "medium",
+         "high",
+         "xhigh",
+         "max"
+        ],
+        "supportsAdaptiveThinking": true,
+        "supportsFastMode": true,
+        "supportsAutoMode": true,
+        "supportsThinkingOff": false
+       },
+       {
+        "value": "opus",
+        "resolvedModel": "claude-opus-5-5",
+        "displayName": "Opus",
+        "description": "Synthetic description of the opus model. Synthetic fixture...",
+        "supportsEffort": true,
+        "supportedEffortLevels": [
+         "low",
+         "medium",
+         "high",
+         "xhigh",
+         "max"
+        ],
+        "supportsAdaptiveThinking": true,
+        "supportsFastMode": true,
+        "supportsAutoMode": true,
+        "supportsThinkingOff": false
+       },
+       {
+        "value": "claude-fable-5-2[1m]",
+        "resolvedModel": "claude-fable-5-2",
+        "displayName": "Fable",
+        "description": "Synthetic description of the claude-fable-5-2[1m] model. Synthetic fixture text......",
+        "supportsEffort": true,
+        "supportedEffortLevels": [
+         "low",
+         "medium",
+         "high",
+         "xhigh",
+         "max"
+        ],
+        "supportsAdaptiveThinking": true,
+        "supportsFastMode": true,
+        "supportsAutoMode": true,
+        "supportsThinkingOff": false
+       },
+       {
+        "value": "sonnet",
+        "resolvedModel": "claude-sonnet-5-5",
+        "displayName": "Sonnet",
+        "description": "Synthetic description of the sonnet model. Synthetic......",
+        "supportsEffort": true,
+        "supportedEffortLevels": [
+         "low",
+         "medium",
+         "high",
+         "xhigh",
+         "max"
+        ],
+        "supportsAdaptiveThinking": true,
+        "supportsAutoMode": true,
+        "supportsThinkingOff": false
+       },
+       {
+        "value": "haiku",
+        "resolvedModel": "claude-haiku-5-5",
+        "displayName": "Haiku",
+        "description": "Synthetic description of the haiku model. Synthetic fixture text. Synthetic fixture text........",
+        "supportsEffort": true,
+        "supportedEffortLevels": [
+         "low",
+         "medium",
+         "high",
+         "xhigh",
+         "max"
+        ],
+        "supportsAdaptiveThinking": true,
+        "supportsAutoMode": true,
+        "supportsThinkingOff": false
+       }
+      ],
+      "account": {
+       "tokenSource": "none",
+       "apiKeySource": "ANTHROPIC_API_KEY",
+       "apiProvider": "firstParty"
+      },
+      "pid": 33150,
+      "claude_code_version": "2.1.325",
+      "current_permission_mode": "default",
+      "hook_on_failure_supported": true,
+      "other_hook_ask_outranks_host": true,
+      "feedback_mode": {
+       "kind": "post"
+      },
+      "analytics_disabled": false,
+      "remote_control_auto_enable": false,
+      "remote_control_auto_connect_default": false,
+      "remote_control_available": true,
+      "remote_control_auto_on_by_default": false,
+      "ide_rc_auto_enable_gate": true,
+      "fast_mode_state": "off",
+      "fast_mode_disabled_reason": "sdk_opt_in_required",
+      "session_state": "idle",
+      "capabilities": [
+       "ui_surface_v1",
+       "mcp_call_result_not_for_model_v1",
+       "mcp_call_check_permissions_v1",
+       "voice_call_talk_line_v1",
+       "ui_pane_widget_v1",
+       "reload_plugins_refuse_if_busy_v1"
+      ]
+     },
+     "pending_permission_requests": [],
+     "pending_user_dialog_requests": []
+    }
+   }
+  },
+  {
+   "t": 409,
+   "direction": "stdin",
+   "frame": {
+    "type": "user",
+    "uuid": "00000000-0000-4000-8000-000000000005",
+    "session_id": "",
+    "parent_tool_use_id": null,
+    "message": {
+     "role": "user",
+     "content": [
+      {
+       "type": "text",
+       "text": "Run `echo owner-cli` with Bash and reply with its output."
+      }
+     ]
+    }
+   }
+  },
+  {
+   "t": 417,
+   "direction": "stdout",
+   "frame": {
+    "type": "system",
+    "subtype": "session_state_changed",
+    "state": "running",
+    "sdk_host_only": true,
+    "uuid": "00000000-0000-4000-8000-000000000006",
+    "session_id": "00000000-0000-4000-8000-000000000003"
+   }
+  },
+  {
+   "t": 418,
+   "direction": "stdout",
+   "frame": {
+    "type": "command_lifecycle",
+    "command_uuid": "00000000-0000-4000-8000-000000000005",
+    "state": "queued",
+    "uuid": "00000000-0000-4000-8000-000000000007",
+    "session_id": "00000000-0000-4000-8000-000000000003"
+   }
+  },
+  {
+   "t": 420,
+   "direction": "stdout",
+   "frame": {
+    "type": "command_lifecycle",
+    "command_uuid": "00000000-0000-4000-8000-000000000005",
+    "state": "started",
+    "uuid": "00000000-0000-4000-8000-000000000008",
+    "session_id": "00000000-0000-4000-8000-000000000003"
+   }
+  },
+  {
+   "t": 577,
+   "direction": "stdout",
+   "frame": {
+    "type": "system",
+    "subtype": "init",
+    "cwd": "/workspace/project",
+    "session_id": "00000000-0000-4000-8000-000000000003",
+    "tools": [
+     "Task",
+     "AskUserQuestion",
+     "Bash",
+     "CronCreate",
+     "CronDelete",
+     "CronList",
+     "DesignSync",
+     "Edit",
+     "EnterPlanMode",
+     "EnterWorktree",
+     "ExitPlanMode",
+     "ExitWorktree",
+     "ListAgents",
+     "Monitor",
+     "NotebookEdit",
+     "PushNotification",
+     "Read",
+     "ReportFindings",
+     "ScheduleWakeup",
+     "SendMessage",
+     "Skill",
+     "TaskStop",
+     "ToolSearch",
+     "WebFetch",
+     "WebSearch",
+     "Workflow",
+     "Write",
+     "mcp__spike-echo__ask_name",
+     "mcp__spike-echo__echo"
+    ],
+    "mcp_servers": [
+     {
+      "name": "spike-echo",
+      "status": "connected",
+      "source": "project"
+     }
+    ],
+    "model": "claude-haiku-5-5",
+    "permissionMode": "default",
+    "slash_commands": [
+     "fixture-7e51e8f3",
+     "fixture-a77de8a6",
+     "fixture-4f7db886",
+     "fixture-ca837db8",
+     "fixture-8af245ed",
+     "fixture-a12dd3a7",
+     "fixture-0b8e9e99",
+     "fixture-717d32bb",
+     "fixture-e55dea01",
+     "fixture-4bb24efc",
+     "fixture-bbb0c082",
+     "fixture-72f4be89",
+     "fixture-254637f7",
+     "fixture-fa70c7f1",
+     "fixture-f1864d86",
+     "fixture-acba2551",
+     "fixture-de62b253",
+     "fixture-7e1197fa",
+     "fixture-3ec7e611",
+     "fixture-8c70b25c",
+     "fixture-0a1b2d01",
+     "fixture-5a99bd65",
+     "fixture-913a4cb9",
+     "fixture-74284d9d",
+     "compact",
+     "fixture-b79606fb",
+     "fixture-097539e1",
+     "fixture-ea7792a2",
+     "fixture-a4f12c38",
+     "fixture-115dc360",
+     "fixture-c51faa14",
+     "fixture-c9ff04e5",
+     "fixture-bb54068a",
+     "fixture-10182ab8",
+     "fixture-d942f648",
+     "fixture-9372c470",
+     "fixture-abce9328",
+     "fixture-c94eb2af",
+     "fixture-4fdb14bd",
+     "fixture-1fc500b9",
+     "fixture-9e84869d",
+     "fixture-078bdee8",
+     "fixture-0a4e4c29",
+     "fixture-7f1fe30e",
+     "fixture-a3a6e0df",
+     "fixture-874b3105",
+     "fixture-0304523e",
+     "fixture-906a4faa",
+     "fixture-173b0c08",
+     "fixture-f96e1eaf",
+     "fixture-e72b49f1"
+    ],
+    "terminal_slash_commands": [
+     "fixture-72f4be89",
+     "fixture-74284d9d",
+     "fixture-c51faa14",
+     "fixture-4fdb14bd"
+    ],
+    "apiKeySource": "ANTHROPIC_API_KEY",
+    "claude_code_version": "2.1.325",
+    "output_style": "default",
+    "agents": [
+     "fixture-c857d09d",
+     "fixture-3b73900b",
+     "general-purpose",
+     "fixture-fa8ed0bd",
+     "reviewer",
+     "fixture-7150d1ed"
+    ],
+    "skills": [
+     "fixture-7e51e8f3",
+     "fixture-a77de8a6",
+     "fixture-4f7db886",
+     "fixture-ca837db8",
+     "fixture-8af245ed",
+     "fixture-a12dd3a7",
+     "fixture-0b8e9e99",
+     "fixture-717d32bb",
+     "fixture-e55dea01",
+     "fixture-4bb24efc",
+     "fixture-bbb0c082",
+     "fixture-72f4be89",
+     "fixture-254637f7",
+     "fixture-fa70c7f1",
+     "fixture-f1864d86",
+     "fixture-acba2551",
+     "fixture-de62b253",
+     "fixture-7e1197fa"
+    ],
+    "plugins": [
+     {
+      "name": "fixture-61d33d4d",
+      "path": "builtin",
+      "source": "fixture-61d33d4d@builtin"
+     },
+     {
+      "name": "fixture-c3be2a6c",
+      "path": "builtin",
+      "source": "fixture-c3be2a6c@builtin"
+     },
+     {
+      "name": "fixture-a72cc1f1",
+      "path": "builtin",
+      "source": "fixture-a72cc1f1@builtin"
+     },
+     {
+      "name": "fixture-804ebd68",
+      "path": "builtin",
+      "source": "fixture-804ebd68@builtin"
+     }
+    ],
+    "capabilities": [
+     "interrupt_receipt_v1",
+     "interrupt_cancel_queued_v1",
+     "interrupt_send_now_v1",
+     "interrupt_requeue_taken_v1",
+     "msg_lifecycle_v1",
+     "request_marker_lists_v1",
+     "ask_user_question_unanswered_v1",
+     "lifecycle_wakeup_source_v1",
+     "sdk_mcp_tools_list_changed",
+     "sdk_mcp_manifests",
+     "mcp_read_resource_v1",
+     "mcp_tool_ui_meta_v1",
+     "ui_surface_v1",
+     "mcp_call_result_not_for_model_v1",
+     "mcp_call_check_permissions_v1",
+     "voice_call_talk_line_v1",
+     "withdrawn_files_note_v2",
+     "ui_pane_widget_v1",
+     "reload_plugins_refuse_if_busy_v1"
+    ],
+    "analytics_disabled": false,
+    "product_feedback_disabled": false,
+    "uuid": "00000000-0000-4000-8000-000000000009",
+    "memory_paths": {
+     "auto": "/home/user/.claude/projects/-workspace-project/memory/"
+    },
+    "original_cwd": "/workspace/project",
+    "additional_directories": [],
+    "messaging_socket_path": "/tmp/cc-socks/1000.sock",
+    "fast_mode_state": "off",
+    "fast_mode_disabled_reason": "sdk_opt_in_required",
+    "per_turn_effort_active": true,
+    "ultrathink_available": false,
+    "ultrathink_typed_raises": false,
+    "view_mode": "default",
+    "user_message_uuids": [
+     "00000000-0000-4000-8000-000000000005"
+    ]
+   }
+  },
+  {
+   "t": 582,
+   "direction": "stdout",
+   "frame": {
+    "type": "system",
+    "subtype": "status",
+    "status": "requesting",
+    "session_id": "00000000-0000-4000-8000-000000000003",
+    "uuid": "00000000-0000-4000-8000-000000000010",
+    "user_message_uuids": [
+     "00000000-0000-4000-8000-000000000005"
+    ]
+   }
+  },
+  {
+   "t": 1234,
+   "direction": "stdout",
+   "frame": {
+    "type": "stream_event",
+    "event": {
+     "type": "message_start",
+     "message": {
+      "model": "claude-haiku-5-5",
+      "id": "msg_fake0001",
+      "type": "message",
+      "role": "assistant",
+      "content": [],
+      "container": null,
+      "stop_reason": null,
+      "stop_sequence": null,
+      "stop_details": null,
+      "usage": {
+       "input_tokens": 2,
+       "cache_creation_input_tokens": 19451,
+       "cache_read_input_tokens": 0,
+       "cache_creation": {
+        "ephemeral_5m_input_tokens": 19451,
+        "ephemeral_1h_input_tokens": 0
+       },
+       "output_tokens": 16,
+       "service_tier": "standard",
+       "inference_geo": "global",
+       "speed": "standard"
+      },
+      "input_transformations": [],
+      "diagnostics": null,
+      "context_management": null
+     }
+    },
+    "session_id": "00000000-0000-4000-8000-000000000003",
+    "parent_tool_use_id": null,
+    "uuid": "00000000-0000-4000-8000-000000000011",
+    "ttft_ms": 557,
+    "thinking_display": "updates",
+    "api_message_id": "msg_fake0001",
+    "user_message_uuid": "00000000-0000-4000-8000-000000000005",
+    "user_message_uuids": [
+     "00000000-0000-4000-8000-000000000005"
+    ],
+    "owed_rows": []
+   }
+  },
+  {
+   "t": 1234,
+   "direction": "stdout",
+   "frame": {
+    "type": "stream_event",
+    "event": {
+     "type": "content_block_start",
+     "index": 0,
+     "content_block": {
+      "type": "tool_use",
+      "id": "toolu_fake0001",
+      "name": "Bash",
+      "input": {},
+      "caller": {
+       "type": "direct"
+      }
+     }
+    },
+    "session_id": "00000000-0000-4000-8000-000000000003",
+    "parent_tool_use_id": null,
+    "uuid": "00000000-0000-4000-8000-000000000012",
+    "api_message_id": "msg_fake0001"
+   }
+  },
+  {
+   "t": 1234,
+   "direction": "stdout",
+   "frame": {
+    "type": "stream_event",
+    "event": {
+     "type": "content_block_delta",
+     "index": 0,
+     "delta": {
+      "type": "input_json_delta",
+      "partial_json": ""
+     }
+    },
+    "session_id": "00000000-0000-4000-8000-000000000003",
+    "parent_tool_use_id": null,
+    "uuid": "00000000-0000-4000-8000-000000000013",
+    "api_message_id": "msg_fake0001"
+   }
+  },
+  {
+   "t": 1570,
+   "direction": "stdout",
+   "frame": {
+    "type": "stream_event",
+    "event": {
+     "type": "content_block_delta",
+     "index": 0,
+     "delta": {
+      "type": "input_json_delta",
+      "partial_json": "{\"command\": \"echo owner-"
+     }
+    },
+    "session_id": "00000000-0000-4000-8000-000000000003",
+    "parent_tool_use_id": null,
+    "uuid": "00000000-0000-4000-8000-000000000014",
+    "api_message_id": "msg_fake0001"
+   }
+  },
+  {
+   "t": 1570,
+   "direction": "stdout",
+   "frame": {
+    "type": "stream_event",
+    "event": {
+     "type": "content_block_delta",
+     "index": 0,
+     "delta": {
+      "type": "input_json_delta",
+      "partial_json": "cli"
+     }
+    },
+    "session_id": "00000000-0000-4000-8000-000000000003",
+    "parent_tool_use_id": null,
+    "uuid": "00000000-0000-4000-8000-000000000015",
+    "api_message_id": "msg_fake0001"
+   }
+  },
+  {
+   "t": 1570,
+   "direction": "stdout",
+   "frame": {
+    "type": "stream_event",
+    "event": {
+     "type": "content_block_delta",
+     "index": 0,
+     "delta": {
+      "type": "input_json_delta",
+      "partial_json": "\", \"description\": \"Print"
+     }
+    },
+    "session_id": "00000000-0000-4000-8000-000000000003",
+    "parent_tool_use_id": null,
+    "uuid": "00000000-0000-4000-8000-000000000016",
+    "api_message_id": "msg_fake0001"
+   }
+  },
+  {
+   "t": 1570,
+   "direction": "stdout",
+   "frame": {
+    "type": "stream_event",
+    "event": {
+     "type": "content_block_delta",
+     "index": 0,
+     "delta": {
+      "type": "input_json_delta",
+      "partial_json": " owner-cli string"
+     }
+    },
+    "session_id": "00000000-0000-4000-8000-000000000003",
+    "parent_tool_use_id": null,
+    "uuid": "00000000-0000-4000-8000-000000000017",
+    "api_message_id": "msg_fake0001"
+   }
+  },
+  {
+   "t": 1570,
+   "direction": "stdout",
+   "frame": {
+    "type": "stream_event",
+    "event": {
+     "type": "content_block_delta",
+     "index": 0,
+     "delta": {
+      "type": "input_json_delta",
+      "partial_json": "\"}"
+     }
+    },
+    "session_id": "00000000-0000-4000-8000-000000000003",
+    "parent_tool_use_id": null,
+    "uuid": "00000000-0000-4000-8000-000000000018",
+    "api_message_id": "msg_fake0001"
+   }
+  },
+  {
+   "t": 1583,
+   "direction": "stdout",
+   "frame": {
+    "type": "assistant",
+    "message": {
+     "model": "claude-haiku-5-5",
+     "id": "msg_fake0001",
+     "type": "message",
+     "role": "assistant",
+     "content": [
+      {
+       "type": "tool_use",
+       "id": "toolu_fake0001",
+       "name": "Bash",
+       "input": {
+        "command": "echo owner-cli",
+        "description": "Print owner-cli string"
+       },
+       "caller": {
+        "type": "direct"
+       }
+      }
+     ],
+     "container": null,
+     "stop_reason": null,
+     "stop_sequence": null,
+     "stop_details": null,
+     "usage": {
+      "input_tokens": 2,
+      "cache_creation_input_tokens": 19451,
+      "cache_read_input_tokens": 0,
+      "cache_creation": {
+       "ephemeral_5m_input_tokens": 19451,
+       "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 16,
+      "service_tier": "standard",
+      "inference_geo": "global",
+      "speed": "standard"
+     },
+     "input_transformations": [],
+     "diagnostics": null,
+     "context_management": null
+    },
+    "parent_tool_use_id": null,
+    "session_id": "00000000-0000-4000-8000-000000000003",
+    "uuid": "00000000-0000-4000-8000-000000000019",
+    "timestamp": "2026-11-20T11:42:29.465Z",
+    "request_id": "msg_fake0002",
+    "wire_tool_inputs": {
+     "toolu_fake0001": {
+      "command": "echo owner-cli",
+      "description": "Print owner-cli string"
+     }
+    },
+    "user_message_uuid": "00000000-0000-4000-8000-000000000005",
+    "user_message_uuids": [
+     "00000000-0000-4000-8000-000000000005"
+    ]
+   }
+  },
+  {
+   "t": 1587,
+   "direction": "stdout",
+   "frame": {
+    "type": "stream_event",
+    "event": {
+     "type": "content_block_stop",
+     "index": 0
+    },
+    "session_id": "00000000-0000-4000-8000-000000000003",
+    "parent_tool_use_id": null,
+    "uuid": "00000000-0000-4000-8000-000000000020",
+    "api_message_id": "msg_fake0001"
+   }
+  },
+  {
+   "t": 1592,
+   "direction": "stdout",
+   "frame": {
+    "type": "stream_event",
+    "event": {
+     "type": "message_delta",
+     "delta": {
+      "stop_reason": "tool_use",
+      "stop_sequence": null,
+      "stop_details": null,
+      "container": null
+     },
+     "usage": {
+      "input_tokens": 2,
+      "cache_creation_input_tokens": 19451,
+      "cache_read_input_tokens": 0,
+      "output_tokens": 81,
+      "output_tokens_details": {
+       "thinking_tokens": 0
+      },
+      "iterations": [
+       {
+        "input_tokens": 2,
+        "output_tokens": 81,
+        "cache_read_input_tokens": 0,
+        "cache_creation_input_tokens": 19451,
+        "cache_creation": {
+         "ephemeral_5m_input_tokens": 19451,
+         "ephemeral_1h_input_tokens": 0
+        },
+        "type": "message"
+       }
+      ]
+     },
+     "context_management": {
+      "applied_edits": []
+     }
+    },
+    "session_id": "00000000-0000-4000-8000-000000000003",
+    "parent_tool_use_id": null,
+    "uuid": "00000000-0000-4000-8000-000000000021",
+    "api_message_id": "msg_fake0001"
+   }
+  },
+  {
+   "t": 1592,
+   "direction": "stdout",
+   "frame": {
+    "type": "stream_event",
+    "event": {
+     "type": "message_stop"
+    },
+    "session_id": "00000000-0000-4000-8000-000000000003",
+    "parent_tool_use_id": null,
+    "uuid": "00000000-0000-4000-8000-000000000022",
+    "api_message_id": "msg_fake0001"
+   }
+  },
+  {
+   "t": 1622,
+   "direction": "stdout",
+   "frame": {
+    "type": "system",
+    "subtype": "hook_started",
+    "hook_id": "00000000-0000-4000-8000-000000000023",
+    "hook_name": "PostToolUse:Bash",
+    "hook_event": "PostToolUse",
+    "uuid": "00000000-0000-4000-8000-000000000024",
+    "session_id": "00000000-0000-4000-8000-000000000003"
+   }
+  },
+  {
+   "t": 1627,
+   "direction": "stdout",
+   "frame": {
+    "type": "system",
+    "subtype": "hook_response",
+    "hook_id": "00000000-0000-4000-8000-000000000023",
+    "hook_name": "PostToolUse:Bash",
+    "hook_event": "PostToolUse",
+    "output": "post-tool-hook\n",
+    "stdout": "post-tool-hook\n",
+    "stderr": "",
+    "exit_code": 0,
+    "outcome": "success",
+    "uuid": "00000000-0000-4000-8000-000000000025",
+    "session_id": "00000000-0000-4000-8000-000000000003"
+   }
+  },
+  {
+   "t": 1629,
+   "direction": "stdout",
+   "frame": {
+    "type": "user",
+    "message": {
+     "role": "user",
+     "content": [
+      {
+       "tool_use_id": "toolu_fake0001",
+       "type": "tool_result",
+       "content": "owner-cli",
+       "is_error": false
+      }
+     ]
+    },
+    "parent_tool_use_id": null,
+    "session_id": "00000000-0000-4000-8000-000000000003",
+    "uuid": "00000000-0000-4000-8000-000000000026",
+    "timestamp": "2026-11-20T11:42:29.514Z",
+    "tool_use_result": {
+     "stdout": "owner-cli",
+     "stderr": "",
+     "interrupted": false,
+     "isImage": false,
+     "noOutputExpected": false
+    },
+    "tool_result_meta": [
+     {
+      "id": "toolu_fake0001",
+      "permission_decision": {
+       "decision": "accept",
+       "source": "config",
+       "reason_type": "subcommandResults"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "t": 1632,
+   "direction": "stdout",
+   "frame": {
+    "type": "system",
+    "subtype": "status",
+    "status": "requesting",
+    "session_id": "00000000-0000-4000-8000-000000000003",
+    "uuid": "00000000-0000-4000-8000-000000000027",
+    "user_message_uuids": [
+     "00000000-0000-4000-8000-000000000005"
+    ]
+   }
+  },
+  {
+   "t": 2136,
+   "direction": "stdout",
+   "frame": {
+    "type": "stream_event",
+    "event": {
+     "type": "message_start",
+     "message": {
+      "model": "claude-haiku-5-5",
+      "id": "msg_fake0003",
+      "type": "message",
+      "role": "assistant",
+      "content": [],
+      "container": null,
+      "stop_reason": null,
+      "stop_sequence": null,
+      "stop_details": null,
+      "usage": {
+       "input_tokens": 2,
+       "cache_creation_input_tokens": 259,
+       "cache_read_input_tokens": 19451,
+       "cache_creation": {
+        "ephemeral_5m_input_tokens": 259,
+        "ephemeral_1h_input_tokens": 0
+       },
+       "output_tokens": 1,
+       "service_tier": "standard",
+       "inference_geo": "global",
+       "speed": "standard"
+      },
+      "input_transformations": [],
+      "diagnostics": null,
+      "context_management": null
+     }
+    },
+    "session_id": "00000000-0000-4000-8000-000000000003",
+    "parent_tool_use_id": null,
+    "uuid": "00000000-0000-4000-8000-000000000028",
+    "ttft_ms": 499,
+    "thinking_display": "updates",
+    "api_message_id": "msg_fake0003"
+   }
+  },
+  {
+   "t": 2136,
+   "direction": "stdout",
+   "frame": {
+    "type": "stream_event",
+    "event": {
+     "type": "content_block_start",
+     "index": 0,
+     "content_block": {
+      "type": "text",
+      "text": ""
+     }
+    },
+    "session_id": "00000000-0000-4000-8000-000000000003",
+    "parent_tool_use_id": null,
+    "uuid": "00000000-0000-4000-8000-000000000029",
+    "api_message_id": "msg_fake0003"
+   }
+  },
+  {
+   "t": 2136,
+   "direction": "stdout",
+   "frame": {
+    "type": "stream_event",
+    "event": {
+     "type": "content_block_delta",
+     "index": 0,
+     "delta": {
+      "type": "text_delta",
+      "text": "ow"
+     }
+    },
+    "session_id": "00000000-0000-4000-8000-000000000003",
+    "parent_tool_use_id": null,
+    "uuid": "00000000-0000-4000-8000-000000000030",
+    "api_message_id": "msg_fake0003"
+   }
+  },
+  {
+   "t": 2226,
+   "direction": "stdout",
+   "frame": {
+    "type": "stream_event",
+    "event": {
+     "type": "content_block_delta",
+     "index": 0,
+     "delta": {
+      "type": "text_delta",
+      "text": "ner-cli"
+     }
+    },
+    "session_id": "00000000-0000-4000-8000-000000000003",
+    "parent_tool_use_id": null,
+    "uuid": "00000000-0000-4000-8000-000000000031",
+    "api_message_id": "msg_fake0003"
+   }
+  },
+  {
+   "t": 2229,
+   "direction": "stdout",
+   "frame": {
+    "type": "assistant",
+    "message": {
+     "model": "claude-haiku-5-5",
+     "id": "msg_fake0003",
+     "type": "message",
+     "role": "assistant",
+     "content": [
+      {
+       "type": "text",
+       "text": "owner-cli"
+      }
+     ],
+     "container": null,
+     "stop_reason": null,
+     "stop_sequence": null,
+     "stop_details": null,
+     "usage": {
+      "input_tokens": 2,
+      "cache_creation_input_tokens": 259,
+      "cache_read_input_tokens": 19451,
+      "cache_creation": {
+       "ephemeral_5m_input_tokens": 259,
+       "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 1,
+      "service_tier": "standard",
+      "inference_geo": "global",
+      "speed": "standard"
+     },
+     "input_transformations": [],
+     "diagnostics": null,
+     "context_management": null
+    },
+    "parent_tool_use_id": null,
+    "session_id": "00000000-0000-4000-8000-000000000003",
+    "uuid": "00000000-0000-4000-8000-000000000032",
+    "timestamp": "2026-11-20T11:42:30.115Z",
+    "request_id": "msg_fake0004"
+   }
+  },
+  {
+   "t": 2230,
+   "direction": "stdout",
+   "frame": {
+    "type": "stream_event",
+    "event": {
+     "type": "content_block_stop",
+     "index": 0
+    },
+    "session_id": "00000000-0000-4000-8000-000000000003",
+    "parent_tool_use_id": null,
+    "uuid": "00000000-0000-4000-8000-000000000033",
+    "api_message_id": "msg_fake0003"
+   }
+  },
+  {
+   "t": 2230,
+   "direction": "stdout",
+   "frame": {
+    "type": "stream_event",
+    "event": {
+     "type": "message_delta",
+     "delta": {
+      "stop_reason": "end_turn",
+      "stop_sequence": null,
+      "stop_details": null,
+      "container": null
+     },
+     "usage": {
+      "input_tokens": 2,
+      "cache_creation_input_tokens": 259,
+      "cache_read_input_tokens": 19451,
+      "output_tokens": 7,
+      "output_tokens_details": {
+       "thinking_tokens": 0
+      },
+      "iterations": [
+       {
+        "input_tokens": 2,
+        "output_tokens": 7,
+        "cache_read_input_tokens": 19451,
+        "cache_creation_input_tokens": 259,
+        "cache_creation": {
+         "ephemeral_5m_input_tokens": 259,
+         "ephemeral_1h_input_tokens": 0
+        },
+        "type": "message"
+       }
+      ]
+     },
+     "context_management": {
+      "applied_edits": []
+     }
+    },
+    "session_id": "00000000-0000-4000-8000-000000000003",
+    "parent_tool_use_id": null,
+    "uuid": "00000000-0000-4000-8000-000000000034",
+    "api_message_id": "msg_fake0003"
+   }
+  },
+  {
+   "t": 2230,
+   "direction": "stdout",
+   "frame": {
+    "type": "stream_event",
+    "event": {
+     "type": "message_stop"
+    },
+    "session_id": "00000000-0000-4000-8000-000000000003",
+    "parent_tool_use_id": null,
+    "uuid": "00000000-0000-4000-8000-000000000035",
+    "api_message_id": "msg_fake0003"
+   }
+  },
+  {
+   "t": 2234,
+   "direction": "stdout",
+   "frame": {
+    "duration_api_ms": 2317,
+    "stop_reason": "end_turn",
+    "session_id": "00000000-0000-4000-8000-000000000003",
+    "total_cost_usd": 0.00283026,
+    "usage": {
+     "input_tokens": 4,
+     "cache_creation_input_tokens": 19710,
+     "cache_read_input_tokens": 19451,
+     "output_tokens": 88,
+     "output_tokens_details": {
+      "thinking_tokens": 0
+     },
+     "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+     },
+     "service_tier": "standard",
+     "cache_creation": {
+      "ephemeral_1h_input_tokens": 0,
+      "ephemeral_5m_input_tokens": 19710
+     },
+     "inference_geo": "global",
+     "iterations": [
+      {
+       "input_tokens": 2,
+       "output_tokens": 7,
+       "cache_read_input_tokens": 19451,
+       "cache_creation_input_tokens": 259,
+       "cache_creation": {
+        "ephemeral_5m_input_tokens": 259,
+        "ephemeral_1h_input_tokens": 0
+       },
+       "type": "message"
+      }
+     ],
+     "speed": "standard",
+     "fallback_credit": null
+    },
+    "modelUsage": {
+     "claude-haiku-5-5": {
+      "inputTokens": 1190,
+      "outputTokens": 106,
+      "cacheReadInputTokens": 19451,
+      "cacheCreationInputTokens": 19710,
+      "webSearchRequests": 0,
+      "costUSD": 0.00283026,
+      "contextWindow": 1000000,
+      "maxOutputTokens": 128000,
+      "thinkingTokens": 0,
+      "cacheCreationEphemeral5mInputTokens": 19710,
+      "cacheCreationEphemeral1hInputTokens": 0,
+      "canonicalModel": "claude-haiku-5-5",
+      "provider": "firstParty",
+      "costBasis": "list"
+     }
+    },
+    "permission_denials": [],
+    "terminal_reason": "completed",
+    "fast_mode_state": "off",
+    "fast_mode_disabled_reason": "sdk_opt_in_required",
+    "subagent_stats": {
+     "spawned": 0,
+     "requested": {
+      "background": 0,
+      "foreground": 0,
+      "unset": 0
+     },
+     "started_in_background": 0,
+     "max_depth": 0,
+     "spawned_by_subagents": 0,
+     "completed": 0,
+     "failed": 0,
+     "killed": {
+      "parent": 0,
+      "user": 0,
+      "system": 0
+     },
+     "refused": {
+      "depth_limit": 0,
+      "concurrency_limit": 0,
+      "budget": 0
+     },
+     "by_type": {}
+    },
+    "safety_stops": 0,
+    "is_error": false,
+    "num_turns": 2,
+    "subtype": "success",
+    "api_error_status": null,
+    "result": "owner-cli",
+    "ttft_ms": 1158,
+    "type": "result",
+    "duration_ms": 1812,
+    "uuid": "00000000-0000-4000-8000-000000000036",
+    "ttft_stream_ms": 812,
+    "time_to_request_ms": 256,
+    "first_content_frame_ms": 813,
+    "user_message_uuid": "00000000-0000-4000-8000-000000000005",
+    "user_message_uuids": [
+     "00000000-0000-4000-8000-000000000005"
+    ],
+    "request_sent_wall_ms": 1795174948564,
+    "first_request_input_tokens": 19453,
+    "first_request_cache_read_input_tokens": 0,
+    "queued_turn_count": 0,
+    "result_index": 0,
+    "model_usage_since_last_result": {
+     "claude-haiku-5-5": {
+      "inputTokens": 1190,
+      "outputTokens": 106,
+      "cacheReadInputTokens": 19451,
+      "cacheCreationInputTokens": 19710,
+      "webSearchRequests": 0,
+      "costUSD": 0.00283026,
+      "contextWindow": 1000000,
+      "maxOutputTokens": 128000,
+      "thinkingTokens": 0,
+      "cacheCreationEphemeral5mInputTokens": 19710,
+      "cacheCreationEphemeral1hInputTokens": 0,
+      "canonicalModel": "claude-haiku-5-5",
+      "provider": "firstParty",
+      "costBasis": "list"
+     }
+    }
+   }
+  },
+  {
+   "t": 2236,
+   "direction": "stdout",
+   "frame": {
+    "type": "command_lifecycle",
+    "command_uuid": "00000000-0000-4000-8000-000000000005",
+    "state": "completed",
+    "uuid": "00000000-0000-4000-8000-000000000037",
+    "session_id": "00000000-0000-4000-8000-000000000003"
+   }
+  },
+  {
+   "t": 2236,
+   "direction": "stdout",
+   "frame": {
+    "type": "system",
+    "subtype": "session_state_changed",
+    "state": "idle",
+    "sdk_host_only": true,
+    "uuid": "00000000-0000-4000-8000-000000000038",
+    "session_id": "00000000-0000-4000-8000-000000000003"
+   }
+  }
+ ],
+ "exit": {
+  "code": 0,
+  "signal": null,
+  "stderrBytes": 0
+ }
+}

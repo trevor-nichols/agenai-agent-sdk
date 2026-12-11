@@ -3,6 +3,7 @@ import { parseAgentJsonValue } from '@agen-ai/agent-protocol';
 import type { AgentHistoryContent, AgentHistoryRecord } from '../../contracts/index.js';
 import { AgentHistoryError } from '../../lifecycle/errors.js';
 import { parseAgentHistoryRecord } from '../../validation/parse.js';
+import { parseUrl } from '../../validation/url.js';
 import { codexId, parseCodexNative, type CodexNativeItem } from './native.js';
 
 const contentArray = z.array(z.unknown()).max(1000);
@@ -14,8 +15,8 @@ function omitted(detail: string): AgentHistoryContent {
 }
 
 function uriAttachment(uri: string, attachmentKind: 'image' | 'unknown'): AgentHistoryContent {
-  if (uri.length > 8192 || !URL.canParse(uri)) return omitted('The native attachment has no bounded inert URI representation.');
-  const url = new URL(uri);
+  const url = uri.length > 8192 ? undefined : parseUrl(uri);
+  if (!url) return omitted('The native attachment has no bounded inert URI representation.');
   if (url.username || url.password) return omitted('The native attachment URI contains credentials and is omitted.');
   return { kind: 'attachment', attachmentKind, reference: { kind: 'uri', uri } };
 }

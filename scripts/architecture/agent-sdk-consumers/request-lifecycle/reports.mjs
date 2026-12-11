@@ -57,19 +57,3 @@ export function assertSessionContinuationExample(report) {
   })));
   assert.equal(report.refusals.find(({ name }) => name === 'missing-continuation-handler').closes, 1);
 }
-
-export function assertAcpContinuationExample(report) {
-  assert.equal(report.example, 'session-continuations-acp');
-  assert.equal(report.evidence, 'synthetic');
-  assert.equal(report.mapping, 'grok-build-1.0.60-session-requests-v1');
-  for (const [key, expected] of Object.entries({
-    operation: 'resume', requestKind: 'plan_review', timing: 'after_open_return', action: 'approve',
-    receipt: 'delivered', outcome: 'started', continuations: 1,
-    loads: 1, prompts: 0, nativeResponses: 1, parkedBeforeResponse: true, callbacksJoined: 1,
-    peerProcessGone: true, nativeQualification: 'not_performed', cleanup: 'joined',
-  })) assert.equal(report[key], expected, key);
-  assert.deepEqual(report.deadline, { kind: 'no_deadline' });
-  assert.deepEqual(report.output, ['Controlled continuation output.']);
-  ordered(report.transcript, ['opening.returned', 'review.offered', 'reader.parked',
-    'output:turn.started', 'output:turn.completed', 'session.closed', 'peer.process_gone']);
-}

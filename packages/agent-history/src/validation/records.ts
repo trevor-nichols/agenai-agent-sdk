@@ -12,6 +12,7 @@ import type {
   AgentHistorySourceIdentity, AgentHistoryStorageEffects, AgentHistoryTranscriptPage, AgentHistoryTranscriptView,
 } from '../contracts/records.js';
 import { AGENT_HISTORY_MAX_CONTENT_BLOCKS, AGENT_HISTORY_MAX_CURSOR_BYTES, AGENT_HISTORY_MAX_PAGE_BYTES, AGENT_HISTORY_MAX_PAGE_RECORDS, AGENT_HISTORY_MAX_SOURCE_ID_LENGTH } from './bounds.js';
+import { parseUrl } from './url.js';
 
 const encoder = new TextEncoder();
 const canonical = /^(?![\s\S]*[\u0000-\u001F\u007F-\u009F])\S(?:[\s\S]*\S)?$/u;
@@ -67,9 +68,8 @@ export const AgentHistoryNativeReferencesSchema: z.ZodType<AgentHistoryNativeRef
 export const AgentHistoryAttachmentReferenceSchema: z.ZodType<AgentHistoryAttachmentReference> = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('native'), id: HistoryNativeIdSchema }),
   z.strictObject({ kind: z.literal('uri'), uri: z.string().url().max(8192).refine((value) => {
-    if (!URL.canParse(value)) return false;
-    const uri = new URL(value);
-    return uri.username === '' && uri.password === '';
+    const uri = parseUrl(value);
+    return uri !== undefined && uri.username === '' && uri.password === '';
   }, 'Attachment references cannot contain URL user credentials.') }),
 ]);
 export const AgentHistoryOmissionSchema = z.enum(['compacted', 'deleted', 'unsupported_record_kind', 'unsupported_content', 'subagents_excluded', 'native_retention', 'resource_limit', 'provider_omission']);

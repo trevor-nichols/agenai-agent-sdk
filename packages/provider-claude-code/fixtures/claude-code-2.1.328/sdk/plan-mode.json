@@ -1,0 +1,4086 @@
+{
+ "scenario": "plan-mode",
+ "recorded": {
+  "sdk": "0.3.328"
+ },
+ "events": [
+  {
+   "t": 0,
+   "kind": "options",
+   "options": {
+    "cwd": "/workspace/project",
+    "tools": {
+     "type": "preset",
+     "preset": "claude_code"
+    },
+    "systemPrompt": {
+     "type": "preset",
+     "preset": "claude_code"
+    },
+    "permissionMode": "plan",
+    "model": "haiku",
+    "forwardSubagentText": true,
+    "includePartialMessages": true,
+    "includeHookEvents": true,
+    "maxBudgetUsd": 0.75
+   },
+   "envNames": [
+    "ANTHROPIC_API_KEY",
+    "CLAUDE_AGENT_SDK_VERSION",
+    "HOME",
+    "LANG",
+    "NODE_DISABLE_COMPILE_CACHE",
+    "NODE_PATH",
+    "PATH",
+    "SHELL",
+    "TERM",
+    "TMPDIR",
+    "USER"
+   ]
+  },
+  {
+   "t": 344,
+   "kind": "client",
+   "action": "startup",
+   "ms": 344
+  },
+  {
+   "t": 344,
+   "kind": "client",
+   "action": "push_user",
+   "message": {
+    "type": "user",
+    "uuid": "00000000-0000-4000-8000-000000000001",
+    "session_id": "",
+    "parent_tool_use_id": null,
+    "message": {
+     "role": "user",
+     "content": [
+      {
+       "type": "text",
+       "text": "Make a two-step plan to create plan.txt containing \"planned\", then present it with ExitPlanMode. If I ask for changes, revise once and present it again. After approval, create the file."
+      }
+     ]
+    }
+   }
+  },
+  {
+   "t": 344,
+   "kind": "message",
+   "message": {
+    "type": "system",
+    "subtype": "hook_started",
+    "hook_id": "00000000-0000-4000-8000-000000000002",
+    "hook_name": "SessionStart:startup",
+    "hook_event": "SessionStart",
+    "uuid": "00000000-0000-4000-8000-000000000003",
+    "session_id": "00000000-0000-4000-8000-000000000004"
+   }
+  },
+  {
+   "t": 344,
+   "kind": "message",
+   "message": {
+    "type": "system",
+    "subtype": "hook_response",
+    "hook_id": "00000000-0000-4000-8000-000000000002",
+    "hook_name": "SessionStart:startup",
+    "hook_event": "SessionStart",
+    "output": "session-start-hook\n",
+    "stdout": "session-start-hook\n",
+    "stderr": "",
+    "exit_code": 0,
+    "outcome": "success",
+    "uuid": "00000000-0000-4000-8000-000000000005",
+    "session_id": "00000000-0000-4000-8000-000000000004"
+   }
+  },
+  {
+   "t": 349,
+   "kind": "message",
+   "message": {
+    "type": "command_lifecycle",
+    "command_uuid": "00000000-0000-4000-8000-000000000001",
+    "state": "queued",
+    "uuid": "00000000-0000-4000-8000-000000000006",
+    "session_id": "00000000-0000-4000-8000-000000000004"
+   }
+  },
+  {
+   "t": 351,
+   "kind": "message",
+   "message": {
+    "type": "command_lifecycle",
+    "command_uuid": "00000000-0000-4000-8000-000000000001",
+    "state": "started",
+    "uuid": "00000000-0000-4000-8000-000000000007",
+    "session_id": "00000000-0000-4000-8000-000000000004"
+   }
+  },
+  {
+   "t": 369,
+   "kind": "message",
+   "message": {
+    "type": "system",
+    "subtype": "init",
+    "cwd": "/workspace/project",
+    "session_id": "00000000-0000-4000-8000-000000000004",
+    "tools": [
+     "Task",
+     "AskUserQuestion",
+     "Bash",
+     "CronCreate",
+     "CronDelete",
+     "CronList",
+     "DesignSync",
+     "Edit",
+     "EnterPlanMode",
+     "EnterWorktree",
+     "ExitPlanMode",
+     "ExitWorktree",
+     "ListAgents",
+     "Monitor",
+     "NotebookEdit",
+     "PushNotification",
+     "Read",
+     "ReportFindings",
+     "ScheduleWakeup",
+     "SendMessage",
+     "Skill",
+     "TaskStop",
+     "ToolSearch",
+     "WebFetch",
+     "WebSearch",
+     "Workflow",
+     "Write"
+    ],
+    "mcp_servers": [
+     {
+      "name": "spike-echo",
+      "status": "pending",
+      "source": "project"
+     }
+    ],
+    "model": "claude-haiku-5-5",
+    "permissionMode": "plan",
+    "slash_commands": [
+     "fixture-7e51e8f3",
+     "fixture-a77de8a6",
+     "fixture-4f7db886",
+     "fixture-ca837db8",
+     "fixture-8af245ed",
+     "fixture-a12dd3a7",
+     "fixture-0b8e9e99",
+     "fixture-717d32bb",
+     "fixture-e55dea01",
+     "fixture-4bb24efc",
+     "fixture-bbb0c082",
+     "fixture-72f4be89",
+     "fixture-254637f7",
+     "fixture-fa70c7f1",
+     "fixture-f1864d86",
+     "fixture-acba2551",
+     "fixture-de62b253",
+     "fixture-7e1197fa",
+     "fixture-3ec7e611",
+     "fixture-8c70b25c",
+     "fixture-0a1b2d01",
+     "fixture-5a99bd65",
+     "fixture-913a4cb9",
+     "fixture-74284d9d",
+     "compact",
+     "fixture-b79606fb",
+     "fixture-097539e1",
+     "fixture-ea7792a2",
+     "fixture-a4f12c38",
+     "fixture-115dc360",
+     "fixture-c51faa14",
+     "fixture-c9ff04e5",
+     "fixture-bb54068a",
+     "fixture-10182ab8",
+     "fixture-d942f648",
+     "fixture-9372c470",
+     "fixture-abce9328",
+     "fixture-c94eb2af",
+     "fixture-4fdb14bd",
+     "fixture-1fc500b9",
+     "fixture-9e84869d",
+     "fixture-078bdee8",
+     "fixture-0a4e4c29",
+     "fixture-7f1fe30e",
+     "fixture-a3a6e0df",
+     "fixture-874b3105",
+     "fixture-0304523e",
+     "fixture-906a4faa",
+     "fixture-173b0c08",
+     "fixture-f96e1eaf",
+     "fixture-e72b49f1"
+    ],
+    "terminal_slash_commands": [
+     "fixture-72f4be89",
+     "fixture-74284d9d",
+     "fixture-c51faa14",
+     "fixture-4fdb14bd"
+    ],
+    "apiKeySource": "ANTHROPIC_API_KEY",
+    "claude_code_version": "2.1.328",
+    "output_style": "default",
+    "agents": [
+     "fixture-c857d09d",
+     "fixture-3b73900b",
+     "general-purpose",
+     "fixture-fa8ed0bd",
+     "reviewer",
+     "fixture-7150d1ed"
+    ],
+    "skills": [
+     "fixture-7e51e8f3",
+     "fixture-a77de8a6",
+     "fixture-4f7db886",
+     "fixture-ca837db8",
+     "fixture-8af245ed",
+     "fixture-a12dd3a7",
+     "fixture-0b8e9e99",
+     "fixture-717d32bb",
+     "fixture-e55dea01",
+     "fixture-4bb24efc",
+     "fixture-bbb0c082",
+     "fixture-72f4be89",
+     "fixture-254637f7",
+     "fixture-fa70c7f1",
+     "fixture-f1864d86",
+     "fixture-acba2551",
+     "fixture-de62b253",
+     "fixture-7e1197fa"
+    ],
+    "plugins": [
+     {
+      "name": "fixture-61d33d4d",
+      "path": "builtin",
+      "source": "fixture-61d33d4d@builtin"
+     },
+     {
+      "name": "fixture-c3be2a6c",
+      "path": "builtin",
+      "source": "fixture-c3be2a6c@builtin"
+     },
+     {
+      "name": "fixture-a72cc1f1",
+      "path": "builtin",
+      "source": "fixture-a72cc1f1@builtin"
+     },
+     {
+      "name": "fixture-804ebd68",
+      "path": "builtin",
+      "source": "fixture-804ebd68@builtin"
+     }
+    ],
+    "capabilities": [
+     "interrupt_receipt_v1",
+     "interrupt_cancel_queued_v1",
+     "interrupt_send_now_v1",
+     "interrupt_requeue_taken_v1",
+     "msg_lifecycle_v1",
+     "request_marker_lists_v1",
+     "ask_user_question_unanswered_v1",
+     "lifecycle_wakeup_source_v1",
+     "sdk_mcp_tools_list_changed",
+     "sdk_mcp_manifests",
+     "mcp_read_resource_v1",
+     "mcp_tool_ui_meta_v1",
+     "ui_surface_v1",
+     "mcp_call_result_not_for_model_v1",
+     "mcp_call_check_permissions_v1",
+     "voice_call_talk_line_v1",
+     "withdrawn_files_note_v2",
+     "ui_pane_widget_v1",
+     "reload_plugins_refuse_if_busy_v1",
+     "silent_resend_files_v1"
+    ],
+    "analytics_disabled": false,
+    "product_feedback_disabled": false,
+    "uuid": "00000000-0000-4000-8000-000000000008",
+    "memory_paths": {
+     "auto": "/home/user/.claude/projects/-workspace-project/memory/"
+    },
+    "original_cwd": "/workspace/project",
+    "additional_directories": [],
+    "messaging_socket_path": "/tmp/cc-socks/1000.sock",
+    "fast_mode_state": "off",
+    "fast_mode_disabled_reason": "sdk_opt_in_required",
+    "per_turn_effort_active": true,
+    "ultrathink_available": false,
+    "ultrathink_typed_raises": false,
+    "view_mode": "default",
+    "user_message_uuids": [
+     "00000000-0000-4000-8000-000000000001"
+    ]
+   }
+  },
+  {
+   "t": 371,
+   "kind": "message",
+   "message": {
+    "type": "system",
+    "subtype": "status",
+    "status": "requesting",
+    "session_id": "00000000-0000-4000-8000-000000000004",
+    "uuid": "00000000-0000-4000-8000-000000000009",
+    "user_message_uuids": [
+     "00000000-0000-4000-8000-000000000001"
+    ]
+   }
+  },
+  {
+   "t": 1399,
+   "kind": "message",
+   "message": {
+    "type": "stream_event",
+    "event": {
+     "type": "message_start",
+     "message": {
+      "model": "claude-sonnet-5-5",
+      "id": "msg_fake0001",
+      "type": "message",
+      "role": "assistant",
+      "content": [],
+      "container": null,
+      "stop_reason": null,
+      "stop_sequence": null,
+      "stop_details": null,
+      "usage": {
+       "input_tokens": 2,
+       "cache_creation_input_tokens": 7280,
+       "cache_read_input_tokens": 13517,
+       "cache_creation": {
+        "ephemeral_5m_input_tokens": 7280,
+        "ephemeral_1h_input_tokens": 0
+       },
+       "output_tokens": 16,
+       "service_tier": "standard",
+       "inference_geo": "global",
+       "speed": "standard"
+      },
+      "input_transformations": [],
+      "diagnostics": null,
+      "context_management": null
+     }
+    },
+    "session_id": "00000000-0000-4000-8000-000000000004",
+    "parent_tool_use_id": null,
+    "uuid": "00000000-0000-4000-8000-000000000010",
+    "ttft_ms": 605,
+    "thinking_display": "updates",
+    "api_message_id": "msg_fake0001",
+    "user_message_uuid": "00000000-0000-4000-8000-000000000001",
+    "user_message_uuids": [
+     "00000000-0000-4000-8000-000000000001"
+    ],
+    "owed_rows": []
+   }
+  },
+  {
+   "t": 1399,
+   "kind": "message",
+   "message": {
+    "type": "stream_event",
+    "event": {
+     "type": "content_block_start",
+     "index": 0,
+     "content_block": {
+      "type": "tool_use",
+      "id": "toolu_fake0001",
+      "name": "Write",
+      "input": {},
+      "caller": {
+       "type": "direct"
+      }
+     }
+    },
+    "session_id": "00000000-0000-4000-8000-000000000004",
+    "parent_tool_use_id": null,
+    "uuid": "00000000-0000-4000-8000-000000000011",
+    "api_message_id": "msg_fake0001"
+   }
+  },
+  {
+   "t": 1399,
+   "kind": "message",
+   "message": {
+    "type": "stream_event",
+    "event": {
+     "type": "content_block_delta",
+     "index": 0,
+     "delta": {
+      "type": "input_json_delta",
+      "partial_json": ""
+     }
+    },
+    "session_id": "00000000-0000-4000-8000-000000000004",
+    "parent_tool_use_id": null,
+    "uuid": "00000000-0000-4000-8000-000000000012",
+    "api_message_id": "msg_fake0001"
+   }
+  },
+  {
+   "t": 1611,
+   "kind": "message",
+   "message": {
+    "type": "stream_event",
+    "event": {
+     "type": "content_block_delta",
+     "index": 0,
+     "delta": {
+      "type": "input_json_delta",
+      "partial_json": "{\"file_path\": \"/home/user"
+     }
+    },
+    "session_id": "00000000-0000-4000-8000-000000000004",
+    "parent_tool_use_id": null,
+    "uuid": "00000000-0000-4000-8000-000000000013",
+    "api_message_id": "msg_fake0001"
+   }
+  },
+  {
+   "t": 1611,
+   "kind": "message",
+   "message": {
+    "type": "stream_event",
+    "event": {
+     "type": "content_block_delta",
+     "index": 0,
+     "delta": {
+      "type": "input_json_delta",
+      "partial_json": ""
+     }
+    },
+    "session_id": "00000000-0000-4000-8000-000000000004",
+    "parent_tool_use_id": null,
+    "uuid": "00000000-0000-4000-8000-000000000014",
+    "api_message_id": "msg_fake0001"
+   }
+  },
+  {
+   "t": 1611,
+   "kind": "message",
+   "message": {
+    "type": "stream_event",
+    "event": {
+     "type": "content_block_delta",
+     "index": 0,
+     "delta": {
+      "type": "input_json_delta",
+      "partial_json": "/.claude"
+     }
+    },
+    "session_id": "00000000-0000-4000-8000-000000000004",
+    "parent_tool_use_id": null,
+    "uuid": "00000000-0000-4000-8000-000000000015",
+    "api_message_id": "msg_fake0001"
+   }
+  },
+  {
+   "t": 1611,
+   "kind": "message",
+   "message": {
+    "type": "stream_event",
+    "event": {
+     "type": "content_block_delta",
+     "index": 0,
+     "delta": {
+      "type": "input_json_delta",
+      "partial_json": "/plans/make-a-"
+     }
+    },
+    "session_id": "00000000-0000-4000-8000-000000000004",
+    "parent_tool_use_id": null,
+    "uuid": "00000000-0000-4000-8000-000000000016",
+    "api_message_id": "msg_fake0001"
+   }
+  },
+  {
+   "t": 1611,
+   "kind": "message",
+   "message": {
+    "type": "stream_event",
+    "event": {
+     "type": "content_block_delta",
+     "index": 0,
+     "delta": {
+      "type": "input_json_delta",
+      "partial_json": "two-step-plan-sn"
+     }
+    },
+    "session_id": "00000000-0000-4000-8000-000000000004",
+    "parent_tool_use_id": null,
+    "uuid": "00000000-0000-4000-8000-000000000017",
+    "api_message_id": "msg_fake0001"
+   }
+  },
+  {
+   "t": 1696,
+   "kind": "message",
+   "message": {
+    "type": "stream_event",
+    "event": {
+     "type": "content_block_delta",
+     "index": 0,
+     "delta": {
+      "type": "input_json_delta",
+      "partial_json": "uggly-lerdor"
+     }
+    },
+    "session_id": "00000000-0000-4000-8000-000000000004",
+    "parent_tool_use_id": null,
+    "uuid": "00000000-0000-4000-8000-000000000018",
+    "api_message_id": "msg_fake0001"
+   }
+  },
+  {
+   "t": 1696,
+   "kind": "message",
+   "message": {
+    "type": "stream_event",
+    "event": {
+     "type": "content_block_delta",
+     "index": 0,
+     "delta": {
+      "type": "input_json_delta",
+      "partial_json": "f.md"
+     }
+    },
+    "session_id": "00000000-0000-4000-8000-000000000004",
+    "parent_tool_use_id": null,
+    "uuid": "00000000-0000-4000-8000-000000000019",
+    "api_message_id": "msg_fake0001"
+   }
+  },
+  {
+   "t": 1752,
+   "kind": "message",
+   "message": {
+    "type": "stream_event",
+    "event": {
+     "type": "content_block_delta",
+     "index": 0,
+     "delta": {
+      "type": "input_json_delta",
+      "partial_json": "\", \"content\": \"#"
+     }
+    },
+    "session_id": "00000000-0000-4000-8000-000000000004",
+    "parent_tool_use_id": null,
+    "uuid": "00000000-0000-4000-8000-000000000020",
+    "api_message_id": "msg_fake0001"
+   }
+  },
+  {
+   "t": 1785,
+   "kind": "message",
+   "message": {
+    "type": "stream_event",
+    "event": {
+     "type": "content_block_delta",
+     "index": 0,
+     "delta": {
+      "type": "input_json_delta",
+      "partial_json": " Plan\\n\\n**Context:"
+     }
+    },
+    "session_id": "00000000-0000-4000-8000-000000000004",
+    "parent_tool_use_id": null,
+    "uuid": "00000000-0000-4000-8000-000000000021",
+    "api_message_id": "msg_fake0001"
+   }
+  },
+  {
+   "t": 1822,
+   "kind": "message",
+   "message": {
+    "type": "stream_event",
+    "event": {
+     "type": "content_block_delta",
+     "index": 0,
+     "delta": {
+      "type": "input_json_delta",
+      "partial_json": "** Create plan.txt"
+     }
+    },
+    "session_id": "00000000-0000-4000-8000-000000000004",
+    "parent_tool_use_id": null,
+    "uuid": "00000000-0000-4000-8000-000000000022",
+    "api_message_id": "msg_fake0001"
+   }
+  },
+  {
+   "t": 1856,
+   "kind": "message",
+   "message": {
+    "type": "stream_event",
+    "event": {
+     "type": "content_block_delta",
+     "index": 0,
+     "delta": {
+      "type": "input_json_delta",
+      "partial_json": " containing \\\"planned\\\"."
+     }
+    },
+    "session_id": "00000000-0000-4000-8000-000000000004",
+    "parent_tool_use_id": null,
+    "uuid": "00000000-0000-4000-8000-000000000023",
+    "api_message_id": "msg_fake0001"
+   }
+  },
+  {
+   "t": 1892,
+   "kind": "message",
+   "message": {
+    "type": "stream_event",
+    "event": {
+     "type": "content_block_delta",
+     "index": 0,
+     "delta": {
+      "type": "input_json_delta",
+      "partial_json": "\\n\\n1. Write `"
+     }
+    },
+    "session_id": "00000000-0000-4000-8000-000000000004",
+    "parent_tool_use_id": null,
+    "uuid": "00000000-0000-4000-8000-000000000024",
+    "api_message_id": "msg_fake0001"
+   }
+  },
+  {
+   "t": 1928,
+   "kind": "message",
+   "message": {
+    "type": "stream_event",
+    "event": {
+     "type": "content_block_delta",
+     "index": 0,
+     "delta": {
+      "type": "input_json_delta",
+      "partial_json": "plan.txt` in"
+     }
+    },
+    "session_id": "00000000-0000-4000-8000-000000000004",
+    "parent_tool_use_id": null,
+    "uuid": "00000000-0000-4000-8000-000000000025",
+    "api_message_id": "msg_fake0001"
+   }
+  },
+  {
+   "t": 1963,
+   "kind": "message",
+   "message": {
+    "type": "stream_event",
+    "event": {
+     "type": "content_block_delta",
+     "index": 0,
+     "delta": {
+      "type": "input_json_delta",
+      "partial_json": " the workspace root with content"
+     }
+    },
+    "session_id": "00000000-0000-4000-8000-000000000004",
+    "parent_tool_use_id": null,
+    "uuid": "00000000-0000-4000-8000-000000000026",
+    "api_message_id": "msg_fake0001"
+   }
+  },
+  {
+   "t": 1999,
+   "kind": "message",
+   "message": {
+    "type": "stream_event",
+    "event": {
+     "type": "content_block_delta",
+     "index": 0,
+     "delta": {
+      "type": "input_json_delta",
+      "partial_json": " `planned`.\\n2."
+     }
+    },
+    "session_id": "00000000-0000-4000-8000-000000000004",
+    "parent_tool_use_id": null,
+    "uuid": "00000000-0000-4000-8000-000000000027",
+    "api_message_id": "msg_fake0001"
+   }
+  },
+  {
+   "t": 2032,
+   "kind": "message",
+   "message": {
+    "type": "stream_event",
+    "event": {
+     "type": "content_block_delta",
+     "index": 0,
+     "delta": {
+      "type": "input_json_delta",
+      "partial_json": " Verify by reading the"
+     }
+    },
+    "session_id": "00000000-0000-4000-8000-000000000004",
+    "parent_tool_use_id": null,
+    "uuid": "00000000-0000-4000-8000-000000000028",
+    "api_message_id": "msg_fake0001"
+   }
+  },
+  {
+   "t": 2068,
+   "kind": "message",
+   "message": {
+    "type": "stream_event",
+    "event": {
+     "type": "content_block_delta",
+     "index": 0,
+     "delta": {
+      "type": "input_json_delta",
+      "partial_json": " file back"
+     }
+    },
+    "session_id": "00000000-0000-4000-8000-000000000004",
+    "parent_tool_use_id": null,
+    "uuid": "00000000-0000-4000-8000-000000000029",
+    "api_message_id": "msg_fake0001"
+   }
+  },
+  {
+   "t": 2101,
+   "kind": "message",
+   "message": {
+    "type": "stream_event",
+    "event": {
+     "type": "content_block_delta",
+     "index": 0,
+     "delta": {
+      "type": "input_json_delta",
+      "partial_json": "."
+     }
+    },
+    "session_id": "00000000-0000-4000-8000-000000000004",
+    "parent_tool_use_id": null,
+    "uuid": "00000000-0000-4000-8000-000000000030",
+    "api_message_id": "msg_fake0001"
+   }
+  },
+  {
+   "t": 2138,
+   "kind": "message",
+   "message": {
+    "type": "stream_event",
+    "event": {
+     "type": "content_block_delta",
+     "index": 0,
+     "delta": {
+      "type": "input_json_delta",
+      "partial_json": "\\n"
+     }
+    },
+    "session_id": "00000000-0000-4000-8000-000000000004",
+    "parent_tool_use_id": null,
+    "uuid": "00000000-0000-4000-8000-000000000031",
+    "api_message_id": "msg_fake0001"
+   }
+  },
+  {
+   "t": 2280,
+   "kind": "message",
+   "message": {
+    "type": "stream_event",
+    "event": {
+     "type": "content_block_delta",
+     "index": 0,
+     "delta": {
+      "type": "input_json_delta",
+      "partial_json": "\"}"
+     }
+    },
+    "session_id": "00000000-0000-4000-8000-000000000004",
+    "parent_tool_use_id": null,
+    "uuid": "00000000-0000-4000-8000-000000000032",
+    "api_message_id": "msg_fake0001"
+   }
+  },
+  {
+   "t": 2283,
+   "kind": "message",
+   "message": {
+    "type": "assistant",
+    "message": {
+     "model": "claude-sonnet-5-5",
+     "id": "msg_fake0001",
+     "type": "message",
+     "role": "assistant",
+     "content": [
+      {
+       "type": "tool_use",
+       "id": "toolu_fake0001",
+       "name": "Write",
+       "input": {
+        "file_path": "/home/user/.claude/plans/make-a-two-step-plan-snuggly-lerdorf.md",
+        "content": "# Plan\n\n**Context:** Create plan.txt containing \"planned\".\n\n1. Write `plan.txt` in the workspace root with content `planned`.\n2. Verify by reading the file back.\n"
+       },
+       "caller": {
+        "type": "direct"
+       }
+      }
+     ],
+     "container": null,
+     "stop_reason": null,
+     "stop_sequence": null,
+     "stop_details": null,
+     "usage": {
+      "input_tokens": 2,
+      "cache_creation_input_tokens": 7280,
+      "cache_read_input_tokens": 13517,
+      "cache_creation": {
+       "ephemeral_5m_input_tokens": 7280,
+       "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 16,
+      "service_tier": "standard",
+      "inference_geo": "global",
+      "speed": "standard"
+     },
+     "input_transformations": [],
+     "diagnostics": null,
+     "context_management": null
+    },
+    "parent_tool_use_id": null,
+    "session_id": "00000000-0000-4000-8000-000000000004",
+    "uuid": "00000000-0000-4000-8000-000000000033",
+    "timestamp": "2026-11-20T11:32:06.330Z",
+    "request_id": "msg_fake0002",
+    "wire_tool_inputs": {
+     "toolu_fake0001": {
+      "file_path": "/home/user/.claude/plans/make-a-two-step-plan-snuggly-lerdorf.md",
+      "content": "# Plan\n\n**Context:** Create plan.txt containing \"planned\".\n\n1. Write `plan.txt` in the workspace root with content `planned`.\n2. Verify by reading the file back.\n"
+     }
+    },
+    "user_message_uuid": "00000000-0000-4000-8000-000000000001",
+    "user_message_uuids": [
+     "00000000-0000-4000-8000-000000000001"
+    ]
+   }
+  },
+  {
+   "t": 2285,
+   "kind": "message",
+   "message": {
+    "type": "stream_event",
+    "event": {
+     "type": "content_block_stop",
+     "index": 0
+    },
+    "session_id": "00000000-0000-4000-8000-000000000004",
+    "parent_tool_use_id": null,
+    "uuid": "00000000-0000-4000-8000-000000000034",
+    "api_message_id": "msg_fake0001"
+   }
+  },
+  {
+   "t": 2285,
+   "kind": "message",
+   "message": {
+    "type": "stream_event",
+    "event": {
+     "type": "content_block_start",
+     "index": 1,
+     "content_block": {
+      "type": "tool_use",
+      "id": "toolu_fake0002",
+      "name": "ToolSearch",
+      "input": {},
+      "caller": {
+       "type": "direct"
+      }
+     }
+    },
+    "session_id": "00000000-0000-4000-8000-000000000004",
+    "parent_tool_use_id": null,
+    "uuid": "00000000-0000-4000-8000-000000000035",
+    "api_message_id": "msg_fake0001"
+   }
+  },
+  {
+   "t": 2285,
+   "kind": "message",
+   "message": {
+    "type": "stream_event",
+    "event": {
+     "type": "content_block_delta",
+     "index": 1,
+     "delta": {
+      "type": "input_json_delta",
+      "partial_json": ""
+     }
+    },
+    "session_id": "00000000-0000-4000-8000-000000000004",
+    "parent_tool_use_id": null,
+    "uuid": "00000000-0000-4000-8000-000000000036",
+    "api_message_id": "msg_fake0001"
+   }
+  },
+  {
+   "t": 2296,
+   "kind": "message",
+   "message": {
+    "type": "user",
+    "message": {
+     "role": "user",
+     "content": [
+      {
+       "tool_use_id": "toolu_fake0001",
+       "type": "tool_result",
+       "content": "Synthetic tool wrote the file /home/user/.claude/plans/make-a-two-step-plan-snuggly-lerdorf.md (synthetic note: the tool already knows what this file now holds)"
+      }
+     ]
+    },
+    "parent_tool_use_id": null,
+    "session_id": "00000000-0000-4000-8000-000000000004",
+    "uuid": "00000000-0000-4000-8000-000000000037",
+    "timestamp": "2026-11-20T11:32:06.344Z",
+    "tool_use_result": {
+     "type": "create",
+     "filePath": "/home/user/.claude/plans/make-a-two-step-plan-snuggly-lerdorf.md",
+     "content": "# Plan\n\n**Context:** Create plan.txt containing \"planned\".\n\n1. Write `plan.txt` in the workspace root with content `planned`.\n2. Verify by reading the file back.\n",
+     "structuredPatch": [],
+     "originalFile": null,
+     "userModified": false
+    },
+    "tool_result_meta": [
+     {
+      "id": "toolu_fake0001",
+      "permission_decision": {
+       "decision": "accept",
+       "source": "config",
+       "reason_type": "other"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "t": 2317,
+   "kind": "message",
+   "message": {
+    "type": "stream_event",
+    "event": {
+     "type": "content_block_delta",
+     "index": 1,
+     "delta": {
+      "type": "input_json_delta",
+      "partial_json": "{\"query\": \"select:"
+     }
+    },
+    "session_id": "00000000-0000-4000-8000-000000000004",
+    "parent_tool_use_id": null,
+    "uuid": "00000000-0000-4000-8000-000000000038",
+    "api_message_id": "msg_fake0001"
+   }
+  },
+  {
+   "t": 2351,
+   "kind": "message",
+   "message": {
+    "type": "stream_event",
+    "event": {
+     "type": "content_block_delta",
+     "index": 1,
+     "delta": {
+      "type": "input_json_delta",
+      "partial_json": "ExitPlanMode"
+     }
+    },
+    "session_id": "00000000-0000-4000-8000-000000000004",
+    "parent_tool_use_id": null,
+    "uuid": "00000000-0000-4000-8000-000000000039",
+    "api_message_id": "msg_fake0001"
+   }
+  },
+  {
+   "t": 2460,
+   "kind": "message",
+   "message": {
+    "type": "stream_event",
+    "event": {
+     "type": "content_block_delta",
+     "index": 1,
+     "delta": {
+      "type": "input_json_delta",
+      "partial_json": "\", \"max_results\": 1"
+     }
+    },
+    "session_id": "00000000-0000-4000-8000-000000000004",
+    "parent_tool_use_id": null,
+    "uuid": "00000000-0000-4000-8000-000000000040",
+    "api_message_id": "msg_fake0001"
+   }
+  },
+  {
+   "t": 2566,
+   "kind": "message",
+   "message": {
+    "type": "stream_event",
+    "event": {
+     "type": "content_block_delta",
+     "index": 1,
+     "delta": {
+      "type": "input_json_delta",
+      "partial_json": "}"
+     }
+    },
+    "session_id": "00000000-0000-4000-8000-000000000004",
+    "parent_tool_use_id": null,
+    "uuid": "00000000-0000-4000-8000-000000000041",
+    "api_message_id": "msg_fake0001"
+   }
+  },
+  {
+   "t": 2566,
+   "kind": "message",
+   "message": {
+    "type": "assistant",
+    "message": {
+     "model": "claude-sonnet-5-5",
+     "id": "msg_fake0001",
+     "type": "message",
+     "role": "assistant",
+     "content": [
+      {
+       "type": "tool_use",
+       "id": "toolu_fake0002",
+       "name": "ToolSearch",
+       "input": {
+        "query": "select:ExitPlanMode",
+        "max_results": 1
+       },
+       "caller": {
+        "type": "direct"
+       }
+      }
+     ],
+     "container": null,
+     "stop_reason": null,
+     "stop_sequence": null,
+     "stop_details": null,
+     "usage": {
+      "input_tokens": 2,
+      "cache_creation_input_tokens": 7280,
+      "cache_read_input_tokens": 13517,
+      "cache_creation": {
+       "ephemeral_5m_input_tokens": 7280,
+       "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 16,
+      "service_tier": "standard",
+      "inference_geo": "global",
+      "speed": "standard"
+     },
+     "input_transformations": [],
+     "diagnostics": null,
+     "context_management": null
+    },
+    "parent_tool_use_id": null,
+    "session_id": "00000000-0000-4000-8000-000000000004",
+    "uuid": "00000000-0000-4000-8000-000000000042",
+    "timestamp": "2026-11-20T11:32:06.615Z",
+    "request_id": "msg_fake0002",
+    "wire_tool_inputs": {
+     "toolu_fake0002": {
+      "query": "select:ExitPlanMode",
+      "max_results": 1
+     }
+    }
+   }
+  },
+  {
+   "t": 2568,
+   "kind": "message",
+   "message": {
+    "type": "stream_event",
+    "event": {
+     "type": "content_block_stop",
+     "index": 1
+    },
+    "session_id": "00000000-0000-4000-8000-000000000004",
+    "parent_tool_use_id": null,
+    "uuid": "00000000-0000-4000-8000-000000000043",
+    "api_message_id": "msg_fake0001"
+   }
+  },
+  {
+   "t": 2569,
+   "kind": "message",
+   "message": {
+    "type": "user",
+    "message": {
+     "role": "user",
+     "content": [
+      {
+       "type": "tool_result",
+       "tool_use_id": "toolu_fake0002",
+       "content": [
+        {
+         "type": "tool_reference",
+         "tool_name": "ExitPlanMode"
+        }
+       ]
+      }
+     ]
+    },
+    "parent_tool_use_id": null,
+    "session_id": "00000000-0000-4000-8000-000000000004",
+    "uuid": "00000000-0000-4000-8000-000000000044",
+    "timestamp": "2026-11-20T11:32:06.618Z",
+    "tool_use_result": {
+     "matches": [
+      "ExitPlanMode"
+     ],
+     "query": "select:ExitPlanMode",
+     "total_deferred_tools": 17
+    },
+    "tool_result_meta": [
+     {
+      "id": "toolu_fake0002",
+      "permission_decision": {
+       "decision": "accept",
+       "source": "config"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "t": 3091,
+   "kind": "message",
+   "message": {
+    "type": "stream_event",
+    "event": {
+     "type": "message_delta",
+     "delta": {
+      "stop_reason": "tool_use",
+      "stop_sequence": null,
+      "stop_details": null,
+      "container": null,
+      "safeguard_results": [
+       {
+        "type": "dangerous_tool_use",
+        "status": {
+         "type": "available",
+         "tool_uses": {
+          "toolu_fake0001": {
+           "type": "evaluated",
+           "outcome": "not_flagged",
+           "cited_rule": null
+          }
+         }
+        }
+       }
+      ]
+     },
+     "usage": {
+      "input_tokens": 2,
+      "cache_creation_input_tokens": 7280,
+      "cache_read_input_tokens": 13517,
+      "output_tokens": 255,
+      "output_tokens_details": {
+       "thinking_tokens": 0
+      },
+      "iterations": [
+       {
+        "input_tokens": 2,
+        "output_tokens": 255,
+        "cache_read_input_tokens": 13517,
+        "cache_creation_input_tokens": 7280,
+        "cache_creation": {
+         "ephemeral_5m_input_tokens": 7280,
+         "ephemeral_1h_input_tokens": 0
+        },
+        "type": "message"
+       }
+      ]
+     },
+     "context_management": {
+      "applied_edits": []
+     }
+    },
+    "session_id": "00000000-0000-4000-8000-000000000004",
+    "parent_tool_use_id": null,
+    "uuid": "00000000-0000-4000-8000-000000000045",
+    "api_message_id": "msg_fake0001"
+   }
+  },
+  {
+   "t": 3092,
+   "kind": "message",
+   "message": {
+    "type": "stream_event",
+    "event": {
+     "type": "message_stop"
+    },
+    "session_id": "00000000-0000-4000-8000-000000000004",
+    "parent_tool_use_id": null,
+    "uuid": "00000000-0000-4000-8000-000000000046",
+    "api_message_id": "msg_fake0001"
+   }
+  },
+  {
+   "t": 3096,
+   "kind": "message",
+   "message": {
+    "type": "system",
+    "subtype": "status",
+    "status": "requesting",
+    "session_id": "00000000-0000-4000-8000-000000000004",
+    "uuid": "00000000-0000-4000-8000-000000000047",
+    "user_message_uuids": [
+     "00000000-0000-4000-8000-000000000001"
+    ]
+   }
+  },
+  {
+   "t": 3715,
+   "kind": "message",
+   "message": {
+    "type": "stream_event",
+    "event": {
+     "type": "message_start",
+     "message": {
+      "model": "claude-sonnet-5-5",
+      "id": "msg_fake0003",
+      "type": "message",
+      "role": "assistant",
+      "content": [],
+      "container": null,
+      "stop_reason": null,
+      "stop_sequence": null,
+      "stop_details": null,
+      "usage": {
+       "input_tokens": 2,
+       "cache_creation_input_tokens": 1441,
+       "cache_read_input_tokens": 20797,
+       "cache_creation": {
+        "ephemeral_5m_input_tokens": 1441,
+        "ephemeral_1h_input_tokens": 0
+       },
+       "output_tokens": 24,
+       "service_tier": "standard",
+       "inference_geo": "global",
+       "speed": "standard"
+      },
+      "input_transformations": [],
+      "diagnostics": null,
+      "context_management": null
+     }
+    },
+    "session_id": "00000000-0000-4000-8000-000000000004",
+    "parent_tool_use_id": null,
+    "uuid": "00000000-0000-4000-8000-000000000048",
+    "ttft_ms": 614,
+    "thinking_display": "updates",
+    "api_message_id": "msg_fake0003"
+   }
+  },
+  {
+   "t": 3715,
+   "kind": "message",
+   "message": {
+    "type": "stream_event",
+    "event": {
+     "type": "content_block_start",
+     "index": 0,
+     "content_block": {
+      "type": "tool_use",
+      "id": "toolu_fake0003",
+      "name": "ExitPlanMode",
+      "input": {},
+      "caller": {
+       "type": "direct"
+      }
+     }
+    },
+    "session_id": "00000000-0000-4000-8000-000000000004",
+    "parent_tool_use_id": null,
+    "uuid": "00000000-0000-4000-8000-000000000049",
+    "api_message_id": "msg_fake0003"
+   }
+  },
+  {
+   "t": 3715,
+   "kind": "message",
+   "message": {
+    "type": "stream_event",
+    "event": {
+     "type": "content_block_delta",
+     "index": 0,
+     "delta": {
+      "type": "input_json_delta",
+      "partial_json": ""
+     }
+    },
+    "session_id": "00000000-0000-4000-8000-000000000004",
+    "parent_tool_use_id": null,
+    "uuid": "00000000-0000-4000-8000-000000000050",
+    "api_message_id": "msg_fake0003"
+   }
+  },
+  {
+   "t": 3794,
+   "kind": "message",
+   "message": {
+    "type": "assistant",
+    "message": {
+     "model": "claude-sonnet-5-5",
+     "id": "msg_fake0003",
+     "type": "message",
+     "role": "assistant",
+     "content": [
+      {
+       "type": "tool_use",
+       "id": "toolu_fake0003",
+       "name": "ExitPlanMode",
+       "input": {
+        "plan": "# Plan\n\n**Context:** Create plan.txt containing \"planned\".\n\n1. Write `plan.txt` in the workspace root with content `planned`.\n2. Verify by reading the file back.\n",
+        "planFilePath": "/home/user/.claude/plans/make-a-two-step-plan-snuggly-lerdorf.md"
+       },
+       "caller": {
+        "type": "direct"
+       }
+      }
+     ],
+     "container": null,
+     "stop_reason": null,
+     "stop_sequence": null,
+     "stop_details": null,
+     "usage": {
+      "input_tokens": 2,
+      "cache_creation_input_tokens": 1441,
+      "cache_read_input_tokens": 20797,
+      "cache_creation": {
+       "ephemeral_5m_input_tokens": 1441,
+       "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 24,
+      "service_tier": "standard",
+      "inference_geo": "global",
+      "speed": "standard"
+     },
+     "input_transformations": [],
+     "diagnostics": null,
+     "context_management": null
+    },
+    "parent_tool_use_id": null,
+    "session_id": "00000000-0000-4000-8000-000000000004",
+    "uuid": "00000000-0000-4000-8000-000000000051",
+    "timestamp": "2026-11-20T11:32:07.842Z",
+    "request_id": "msg_fake0004",
+    "wire_tool_inputs": {
+     "toolu_fake0003": {}
+    }
+   }
+  },
+  {
+   "t": 3797,
+   "kind": "can_use_tool",
+   "index": 0,
+   "toolName": "ExitPlanMode",
+   "input": {
+    "plan": "# Plan\n\n**Context:** Create plan.txt containing \"planned\".\n\n1. Write `plan.txt` in the workspace root with content `planned`.\n2. Verify by reading the file back.\n",
+    "planFilePath": "/home/user/.claude/plans/make-a-two-step-plan-snuggly-lerdorf.md"
+   },
+   "options": {
+    "displayName": "ExitPlanMode",
+    "toolUseID": "toolu_fake0003",
+    "requestId": "00000000-0000-4000-8000-000000000052",
+    "requiresUserInteraction": true
+   }
+  },
+  {
+   "t": 3797,
+   "kind": "can_use_tool_reply",
+   "index": 0,
+   "reply": {
+    "behavior": "deny",
+    "message": "Please add a verification step that reads the file back."
+   }
+  },
+  {
+   "t": 3797,
+   "kind": "message",
+   "message": {
+    "type": "stream_event",
+    "event": {
+     "type": "content_block_stop",
+     "index": 0
+    },
+    "session_id": "00000000-0000-4000-8000-000000000004",
+    "parent_tool_use_id": null,
+    "uuid": "00000000-0000-4000-8000-000000000053",
+    "api_message_id": "msg_fake0003"
+   }
+  },
+  {
+   "t": 3798,
+   "kind": "message",
+   "message": {
+    "type": "stream_event",
+    "event": {
+     "type": "message_delta",
+     "delta": {
+      "stop_reason": "tool_use",
+      "stop_sequence": null,
+      "stop_details": null,
+      "container": null,
+      "safeguard_results": [
+       {
+        "type": "dangerous_tool_use",
+        "status": {
+         "type": "available",
+         "tool_uses": {}
+        }
+       }
+      ]
+     },
+     "usage": {
+      "input_tokens": 2,
+      "cache_creation_input_tokens": 1441,
+      "cache_read_input_tokens": 20797,
+      "output_tokens": 31,
+      "output_tokens_details": {
+       "thinking_tokens": 0
+      },
+      "iterations": [
+       {
+        "input_tokens": 2,
+        "output_tokens": 31,
+        "cache_read_input_tokens": 20797,
+        "cache_creation_input_tokens": 1441,
+        "cache_creation": {
+         "ephemeral_5m_input_tokens": 1441,
+         "ephemeral_1h_input_tokens": 0
+        },
+        "type": "message"
+       }
+      ]
+     },
+     "context_management": {
+      "applied_edits": []
+     }
+    },
+    "session_id": "00000000-0000-4000-8000-000000000004",
+    "parent_tool_use_id": null,
+    "uuid": "00000000-0000-4000-8000-000000000054",
+    "api_message_id": "msg_fake0003"
+   }
+  },
+  {
+   "t": 3798,
+   "kind": "message",
+   "message": {
+    "type": "stream_event",
+    "event": {
+     "type": "message_stop"
+    },
+    "session_id": "00000000-0000-4000-8000-000000000004",
+    "parent_tool_use_id": null,
+    "uuid": "00000000-0000-4000-8000-000000000055",
+    "api_message_id": "msg_fake0003"
+   }
+  },
+  {
+   "t": 3800,
+   "kind": "message",
+   "message": {
+    "type": "user",
+    "message": {
+     "role": "user",
+     "content": [
+      {
+       "type": "tool_result",
+       "content": "Please add a verification step that reads the file back.",
+       "is_error": true,
+       "tool_use_id": "toolu_fake0003"
+      }
+     ]
+    },
+    "parent_tool_use_id": null,
+    "session_id": "00000000-0000-4000-8000-000000000004",
+    "uuid": "00000000-0000-4000-8000-000000000056",
+    "timestamp": "2026-11-20T11:32:07.848Z",
+    "tool_use_result": "Error: Please add a verification step that reads the file back.",
+    "tool_result_meta": [
+     {
+      "id": "toolu_fake0003",
+      "non_execution_kind": "permission-rule",
+      "permission_decision": {
+       "decision": "reject",
+       "source": "user_reject"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "t": 3801,
+   "kind": "message",
+   "message": {
+    "type": "system",
+    "subtype": "status",
+    "status": "requesting",
+    "session_id": "00000000-0000-4000-8000-000000000004",
+    "uuid": "00000000-0000-4000-8000-000000000057",
+    "user_message_uuids": [
+     "00000000-0000-4000-8000-000000000001"
+    ]
+   }
+  },
+  {
+   "t": 4318,
+   "kind": "message",
+   "message": {
+    "type": "stream_event",
+    "event": {
+     "type": "message_start",
+     "message": {
+      "model": "claude-sonnet-5-5",
+      "id": "msg_fake0005",
+      "type": "message",
+      "role": "assistant",
+      "content": [],
+      "container": null,
+      "stop_reason": null,
+      "stop_sequence": null,
+      "stop_details": null,
+      "usage": {
+       "input_tokens": 2,
+       "cache_creation_input_tokens": 108,
+       "cache_read_input_tokens": 22238,
+       "cache_creation": {
+        "ephemeral_5m_input_tokens": 108,
+        "ephemeral_1h_input_tokens": 0
+       },
+       "output_tokens": 3,
+       "service_tier": "standard",
+       "inference_geo": "global",
+       "speed": "standard"
+      },
+      "input_transformations": [],
+      "diagnostics": null,
+      "context_management": null
+     }
+    },
+    "session_id": "00000000-0000-4000-8000-000000000004",
+    "parent_tool_use_id": null,
+    "uuid": "00000000-0000-4000-8000-000000000058",
+    "ttft_ms": 513,
+    "thinking_display": "updates",
+    "api_message_id": "msg_fake0005"
+   }
+  },
+  {
+   "t": 4318,
+   "kind": "message",
+   "message": {
+    "type": "stream_event",
+    "event": {
+     "type": "content_block_start",
+     "index": 0,
+     "content_block": {
+      "type": "thinking",
+      "thinking": "",
+      "signature": ""
+     }
+    },
+    "session_id": "00000000-0000-4000-8000-000000000004",
+    "parent_tool_use_id": null,
+    "uuid": "00000000-0000-4000-8000-000000000059",
+    "thinking_display": "updates",
+    "api_message_id": "msg_fake0005"
+   }
+  },
+  {
+   "t": 4612,
+   "kind": "message",
+   "message": {
+    "type": "stream_event",
+    "event": {
+     "type": "content_block_delta",
+     "index": 0,
+     "delta": {
+      "type": "thinking_delta",
+      "thinking": "",
+      "estimated_tokens": null
+     }
+    },
+    "session_id": "00000000-0000-4000-8000-000000000004",
+    "parent_tool_use_id": null,
+    "uuid": "00000000-0000-4000-8000-000000000060",
+    "thinking_display": "updates",
+    "api_message_id": "msg_fake0005"
+   }
+  },
+  {
+   "t": 4613,
+   "kind": "message",
+   "message": {
+    "type": "stream_event",
+    "event": {
+     "type": "content_block_delta",
+     "index": 0,
+     "delta": {
+      "type": "signature_delta",
+      "signature": "CAQSjwUKEAgUGAI4AUIIdGhpbmtpbmcSDHxR59lvsY9jtIVClRoMz40ypWU8Y7Oa4vIjIjBsoaQS9ebSjhSdpmqhZ4g6z6MSf302+m/R/tdpEGVyk7ACO3YfDvKbXkBJ8H0ac8UqrARPz7t4EaqNe7+MJ6ktJPJRWjFTEvENWMprml0a07MAr2eiGJTRQXCtDn+q+PEXvbiGVORDeaTzYySYW2dKg0EHs3SrCzdvaPFcdhhMd0Gee/f2jxJkrsYGtZM4FSvo9fKZWeV9RA7v/M4j3pjjiuZP4X86JJNpU4tDhmGJooYgcqTU3noltYtHRoNG1fadPanYvBNPFwnBs6r+MKXHlxevtUAAlkns4c4+U5CDiJm4JYZZTKmQ9qhEJp17Wt6XZOhQP3H47UB3+0rbuWhxjPCqX2E5y8UmVZ4rsHq3IlCjca0nWx26OMwKOmzdsuzL8MJcMHRWY0lwc+4P9WPsT/BasVQKeOIhFhEXX8XZlL8Q0qvumw/3sjwRnCMYG5yMfEa4x6fQRI7AdFLTjRNMM4dc7BeQ62a2OZRalHciqYCWmU/7aYYH6eUcDHT9NtIOJFRHjXDeEf6gDJNjwH+2xhRKDAu59X2j6eeZ+BmXXE038fTaSALWb6ray4l4lloSZcL0038UN5iMRedcai+f4kRs2sf9k1bMHs7pVSvyAJf2CpZOynd0CA/I8blukQqjEkqr43niXgQdSgMZFyQZZYBDVijRE30uv5KU1694IjGipGgwdopZbUZxZpUemwitt3t8e4JO8S8HemehKqGRpDZZJkQtj7Detnxk2GvqtODnzg7oIU7Mki7b5DKo50rop+0PGqSggrimtKtEXLdR0V4q5TWGZx9n63TD+UoIGAE="
+     }
+    },
+    "session_id": "00000000-0000-4000-8000-000000000004",
+    "parent_tool_use_id": null,
+    "uuid": "00000000-0000-4000-8000-000000000061",
+    "api_message_id": "msg_fake0005"
+   }
+  },
+  {
+   "t": 4613,
+   "kind": "message",
+   "message": {
+    "type": "assistant",
+    "message": {
+     "model": "claude-sonnet-5-5",
+     "id": "msg_fake0005",
+     "type": "message",
+     "role": "assistant",
+     "content": [
+      {
+       "type": "thinking",
+       "thinking": "",
+       "signature": "CAQSjwUKEAgUGAI4AUIIdGhpbmtpbmcSDHxR59lvsY9jtIVClRoMz40ypWU8Y7Oa4vIjIjBsoaQS9ebSjhSdpmqhZ4g6z6MSf302+m/R/tdpEGVyk7ACO3YfDvKbXkBJ8H0ac8UqrARPz7t4EaqNe7+MJ6ktJPJRWjFTEvENWMprml0a07MAr2eiGJTRQXCtDn+q+PEXvbiGVORDeaTzYySYW2dKg0EHs3SrCzdvaPFcdhhMd0Gee/f2jxJkrsYGtZM4FSvo9fKZWeV9RA7v/M4j3pjjiuZP4X86JJNpU4tDhmGJooYgcqTU3noltYtHRoNG1fadPanYvBNPFwnBs6r+MKXHlxevtUAAlkns4c4+U5CDiJm4JYZZTKmQ9qhEJp17Wt6XZOhQP3H47UB3+0rbuWhxjPCqX2E5y8UmVZ4rsHq3IlCjca0nWx26OMwKOmzdsuzL8MJcMHRWY0lwc+4P9WPsT/BasVQKeOIhFhEXX8XZlL8Q0qvumw/3sjwRnCMYG5yMfEa4x6fQRI7AdFLTjRNMM4dc7BeQ62a2OZRalHciqYCWmU/7aYYH6eUcDHT9NtIOJFRHjXDeEf6gDJNjwH+2xhRKDAu59X2j6eeZ+BmXXE038fTaSALWb6ray4l4lloSZcL0038UN5iMRedcai+f4kRs2sf9k1bMHs7pVSvyAJf2CpZOynd0CA/I8blukQqjEkqr43niXgQdSgMZFyQZZYBDVijRE30uv5KU1694IjGipGgwdopZbUZxZpUemwitt3t8e4JO8S8HemehKqGRpDZZJkQtj7Detnxk2GvqtODnzg7oIU7Mki7b5DKo50rop+0PGqSggrimtKtEXLdR0V4q5TWGZx9n63TD+UoIGAE="
+      }
+     ],
+     "container": null,
+     "stop_reason": null,
+     "stop_sequence": null,
+     "stop_details": null,
+     "usage": {
+      "input_tokens": 2,
+      "cache_creation_input_tokens": 108,
+      "cache_read_input_tokens": 22238,
+      "cache_creation": {
+       "ephemeral_5m_input_tokens": 108,
+       "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 3,
+      "service_tier": "standard",
+      "inference_geo": "global",
+      "speed": "standard"
+     },
+     "input_transformations": [],
+     "diagnostics": null,
+     "context_management": null
+    },
+    "parent_tool_use_id": null,
+    "session_id": "00000000-0000-4000-8000-000000000004",
+    "uuid": "00000000-0000-4000-8000-000000000062",
+    "timestamp": "2026-11-20T11:32:08.661Z",
+    "request_id": "msg_fake0006",
+    "thinking_duration_ms": 294,
+    "thinking_display": "updates"
+   }
+  },
+  {
+   "t": 4613,
+   "kind": "message",
+   "message": {
+    "type": "stream_event",
+    "event": {
+     "type": "content_block_stop",
+     "index": 0
+    },
+    "session_id": "00000000-0000-4000-8000-000000000004",
+    "parent_tool_use_id": null,
+    "uuid": "00000000-0000-4000-8000-000000000063",
+    "api_message_id": "msg_fake0005"
+   }
+  },
+  {
+   "t": 4613,
+   "kind": "message",
+   "message": {
+    "type": "stream_event",
+    "event": {
+     "type": "content_block_start",
+     "index": 1,
+     "content_block": {
+      "type": "tool_use",
+      "id": "toolu_fake0004",
+      "name": "Write",
+      "input": {},
+      "caller": {
+       "type": "direct"
+      }
+     }
+    },
+    "session_id": "00000000-0000-4000-8000-000000000004",
+    "parent_tool_use_id": null,
+    "uuid": "00000000-0000-4000-8000-000000000064",
+    "api_message_id": "msg_fake0005"
+   }
+  },
+  {
+   "t": 4614,
+   "kind": "message",
+   "message": {
+    "type": "stream_event",
+    "event": {
+     "type": "content_block_delta",
+     "index": 1,
+     "delta": {
+      "type": "input_json_delta",
+      "partial_json": ""
+     }
+    },
+    "session_id": "00000000-0000-4000-8000-000000000004",
+    "parent_tool_use_id": null,
+    "uuid": "00000000-0000-4000-8000-000000000065",
+    "api_message_id": "msg_fake0005"
+   }
+  },
+  {
+   "t": 4653,
+   "kind": "message",
+   "message": {
+    "type": "stream_event",
+    "event": {
+     "type": "content_block_delta",
+     "index": 1,
+     "delta": {
+      "type": "input_json_delta",
+      "partial_json": "{\"file_path\": \"/home/user"
+     }
+    },
+    "session_id": "00000000-0000-4000-8000-000000000004",
+    "parent_tool_use_id": null,
+    "uuid": "00000000-0000-4000-8000-000000000066",
+    "api_message_id": "msg_fake0005"
+   }
+  },
+  {
+   "t": 4688,
+   "kind": "message",
+   "message": {
+    "type": "stream_event",
+    "event": {
+     "type": "content_block_delta",
+     "index": 1,
+     "delta": {
+      "type": "input_json_delta",
+      "partial_json": ""
+     }
+    },
+    "session_id": "00000000-0000-4000-8000-000000000004",
+    "parent_tool_use_id": null,
+    "uuid": "00000000-0000-4000-8000-000000000067",
+    "api_message_id": "msg_fake0005"
+   }
+  },
+  {
+   "t": 4724,
+   "kind": "message",
+   "message": {
+    "type": "stream_event",
+    "event": {
+     "type": "content_block_delta",
+     "index": 1,
+     "delta": {
+      "type": "input_json_delta",
+      "partial_json": "/.claude/plans/"
+     }
+    },
+    "session_id": "00000000-0000-4000-8000-000000000004",
+    "parent_tool_use_id": null,
+    "uuid": "00000000-0000-4000-8000-000000000068",
+    "api_message_id": "msg_fake0005"
+   }
+  },
+  {
+   "t": 4762,
+   "kind": "message",
+   "message": {
+    "type": "stream_event",
+    "event": {
+     "type": "content_block_delta",
+     "index": 1,
+     "delta": {
+      "type": "input_json_delta",
+      "partial_json": "make-a-two-step-"
+     }
+    },
+    "session_id": "00000000-0000-4000-8000-000000000004",
+    "parent_tool_use_id": null,
+    "uuid": "00000000-0000-4000-8000-000000000069",
+    "api_message_id": "msg_fake0005"
+   }
+  },
+  {
+   "t": 4842,
+   "kind": "message",
+   "message": {
+    "type": "stream_event",
+    "event": {
+     "type": "content_block_delta",
+     "index": 1,
+     "delta": {
+      "type": "input_json_delta",
+      "partial_json": "plan-snuggly-"
+     }
+    },
+    "session_id": "00000000-0000-4000-8000-000000000004",
+    "parent_tool_use_id": null,
+    "uuid": "00000000-0000-4000-8000-000000000070",
+    "api_message_id": "msg_fake0005"
+   }
+  },
+  {
+   "t": 4845,
+   "kind": "message",
+   "message": {
+    "type": "stream_event",
+    "event": {
+     "type": "content_block_delta",
+     "index": 1,
+     "delta": {
+      "type": "input_json_delta",
+      "partial_json": "lerdorf.md"
+     }
+    },
+    "session_id": "00000000-0000-4000-8000-000000000004",
+    "parent_tool_use_id": null,
+    "uuid": "00000000-0000-4000-8000-000000000071",
+    "api_message_id": "msg_fake0005"
+   }
+  },
+  {
+   "t": 4940,
+   "kind": "message",
+   "message": {
+    "type": "stream_event",
+    "event": {
+     "type": "content_block_delta",
+     "index": 1,
+     "delta": {
+      "type": "input_json_delta",
+      "partial_json": "\", \"content\": \"# Plan"
+     }
+    },
+    "session_id": "00000000-0000-4000-8000-000000000004",
+    "parent_tool_use_id": null,
+    "uuid": "00000000-0000-4000-8000-000000000072",
+    "api_message_id": "msg_fake0005"
+   }
+  },
+  {
+   "t": 4975,
+   "kind": "message",
+   "message": {
+    "type": "stream_event",
+    "event": {
+     "type": "content_block_delta",
+     "index": 1,
+     "delta": {
+      "type": "input_json_delta",
+      "partial_json": "\\n\\n**Context:** Create pl"
+     }
+    },
+    "session_id": "00000000-0000-4000-8000-000000000004",
+    "parent_tool_use_id": null,
+    "uuid": "00000000-0000-4000-8000-000000000073",
+    "api_message_id": "msg_fake0005"
+   }
+  },
+  {
+   "t": 5010,
+   "kind": "message",
+   "message": {
+    "type": "stream_event",
+    "event": {
+     "type": "content_block_delta",
+     "index": 1,
+     "delta": {
+      "type": "input_json_delta",
+      "partial_json": "an.txt containing \\\"plan"
+     }
+    },
+    "session_id": "00000000-0000-4000-8000-000000000004",
+    "parent_tool_use_id": null,
+    "uuid": "00000000-0000-4000-8000-000000000074",
+    "api_message_id": "msg_fake0005"
+   }
+  },
+  {
+   "t": 5045,
+   "kind": "message",
+   "message": {
+    "type": "stream_event",
+    "event": {
+     "type": "content_block_delta",
+     "index": 1,
+     "delta": {
+      "type": "input_json_delta",
+      "partial_json": "ned\\\".\\n\\n1. Write `"
+     }
+    },
+    "session_id": "00000000-0000-4000-8000-000000000004",
+    "parent_tool_use_id": null,
+    "uuid": "00000000-0000-4000-8000-000000000075",
+    "api_message_id": "msg_fake0005"
+   }
+  },
+  {
+   "t": 5082,
+   "kind": "message",
+   "message": {
+    "type": "stream_event",
+    "event": {
+     "type": "content_block_delta",
+     "index": 1,
+     "delta": {
+      "type": "input_json_delta",
+      "partial_json": "plan.txt` in the"
+     }
+    },
+    "session_id": "00000000-0000-4000-8000-000000000004",
+    "parent_tool_use_id": null,
+    "uuid": "00000000-0000-4000-8000-000000000076",
+    "api_message_id": "msg_fake0005"
+   }
+  },
+  {
+   "t": 5118,
+   "kind": "message",
+   "message": {
+    "type": "stream_event",
+    "event": {
+     "type": "content_block_delta",
+     "index": 1,
+     "delta": {
+      "type": "input_json_delta",
+      "partial_json": " workspace root with content `plan"
+     }
+    },
+    "session_id": "00000000-0000-4000-8000-000000000004",
+    "parent_tool_use_id": null,
+    "uuid": "00000000-0000-4000-8000-000000000077",
+    "api_message_id": "msg_fake0005"
+   }
+  },
+  {
+   "t": 5152,
+   "kind": "message",
+   "message": {
+    "type": "stream_event",
+    "event": {
+     "type": "content_block_delta",
+     "index": 1,
+     "delta": {
+      "type": "input_json_delta",
+      "partial_json": "ned`."
+     }
+    },
+    "session_id": "00000000-0000-4000-8000-000000000004",
+    "parent_tool_use_id": null,
+    "uuid": "00000000-0000-4000-8000-000000000078",
+    "api_message_id": "msg_fake0005"
+   }
+  },
+  {
+   "t": 5189,
+   "kind": "message",
+   "message": {
+    "type": "stream_event",
+    "event": {
+     "type": "content_block_delta",
+     "index": 1,
+     "delta": {
+      "type": "input_json_delta",
+      "partial_json": "\\n2. Verification: read `"
+     }
+    },
+    "session_id": "00000000-0000-4000-8000-000000000004",
+    "parent_tool_use_id": null,
+    "uuid": "00000000-0000-4000-8000-000000000079",
+    "api_message_id": "msg_fake0005"
+   }
+  },
+  {
+   "t": 5223,
+   "kind": "message",
+   "message": {
+    "type": "stream_event",
+    "event": {
+     "type": "content_block_delta",
+     "index": 1,
+     "delta": {
+      "type": "input_json_delta",
+      "partial_json": "plan.txt` back with"
+     }
+    },
+    "session_id": "00000000-0000-4000-8000-000000000004",
+    "parent_tool_use_id": null,
+    "uuid": "00000000-0000-4000-8000-000000000080",
+    "api_message_id": "msg_fake0005"
+   }
+  },
+  {
+   "t": 5260,
+   "kind": "message",
+   "message": {
+    "type": "stream_event",
+    "event": {
+     "type": "content_block_delta",
+     "index": 1,
+     "delta": {
+      "type": "input_json_delta",
+      "partial_json": " the Read tool and confir"
+     }
+    },
+    "session_id": "00000000-0000-4000-8000-000000000004",
+    "parent_tool_use_id": null,
+    "uuid": "00000000-0000-4000-8000-000000000081",
+    "api_message_id": "msg_fake0005"
+   }
+  },
+  {
+   "t": 5295,
+   "kind": "message",
+   "message": {
+    "type": "stream_event",
+    "event": {
+     "type": "content_block_delta",
+     "index": 1,
+     "delta": {
+      "type": "input_json_delta",
+      "partial_json": "m it contains exactly `"
+     }
+    },
+    "session_id": "00000000-0000-4000-8000-000000000004",
+    "parent_tool_use_id": null,
+    "uuid": "00000000-0000-4000-8000-000000000082",
+    "api_message_id": "msg_fake0005"
+   }
+  },
+  {
+   "t": 5368,
+   "kind": "message",
+   "message": {
+    "type": "stream_event",
+    "event": {
+     "type": "content_block_delta",
+     "index": 1,
+     "delta": {
+      "type": "input_json_delta",
+      "partial_json": "planned`.\\n"
+     }
+    },
+    "session_id": "00000000-0000-4000-8000-000000000004",
+    "parent_tool_use_id": null,
+    "uuid": "00000000-0000-4000-8000-000000000083",
+    "api_message_id": "msg_fake0005"
+   }
+  },
+  {
+   "t": 5403,
+   "kind": "message",
+   "message": {
+    "type": "stream_event",
+    "event": {
+     "type": "content_block_delta",
+     "index": 1,
+     "delta": {
+      "type": "input_json_delta",
+      "partial_json": "\"}"
+     }
+    },
+    "session_id": "00000000-0000-4000-8000-000000000004",
+    "parent_tool_use_id": null,
+    "uuid": "00000000-0000-4000-8000-000000000084",
+    "api_message_id": "msg_fake0005"
+   }
+  },
+  {
+   "t": 5403,
+   "kind": "message",
+   "message": {
+    "type": "assistant",
+    "message": {
+     "model": "claude-sonnet-5-5",
+     "id": "msg_fake0005",
+     "type": "message",
+     "role": "assistant",
+     "content": [
+      {
+       "type": "tool_use",
+       "id": "toolu_fake0004",
+       "name": "Write",
+       "input": {
+        "file_path": "/home/user/.claude/plans/make-a-two-step-plan-snuggly-lerdorf.md",
+        "content": "# Plan\n\n**Context:** Create plan.txt containing \"planned\".\n\n1. Write `plan.txt` in the workspace root with content `planned`.\n2. Verification: read `plan.txt` back with the Read tool and confirm it contains exactly `planned`.\n"
+       },
+       "caller": {
+        "type": "direct"
+       }
+      }
+     ],
+     "container": null,
+     "stop_reason": null,
+     "stop_sequence": null,
+     "stop_details": null,
+     "usage": {
+      "input_tokens": 2,
+      "cache_creation_input_tokens": 108,
+      "cache_read_input_tokens": 22238,
+      "cache_creation": {
+       "ephemeral_5m_input_tokens": 108,
+       "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 3,
+      "service_tier": "standard",
+      "inference_geo": "global",
+      "speed": "standard"
+     },
+     "input_transformations": [],
+     "diagnostics": null,
+     "context_management": null
+    },
+    "parent_tool_use_id": null,
+    "session_id": "00000000-0000-4000-8000-000000000004",
+    "uuid": "00000000-0000-4000-8000-000000000085",
+    "timestamp": "2026-11-20T11:32:09.452Z",
+    "request_id": "msg_fake0006",
+    "wire_tool_inputs": {
+     "toolu_fake0004": {
+      "file_path": "/home/user/.claude/plans/make-a-two-step-plan-snuggly-lerdorf.md",
+      "content": "# Plan\n\n**Context:** Create plan.txt containing \"planned\".\n\n1. Write `plan.txt` in the workspace root with content `planned`.\n2. Verification: read `plan.txt` back with the Read tool and confirm it contains exactly `planned`.\n"
+     }
+    }
+   }
+  },
+  {
+   "t": 5404,
+   "kind": "message",
+   "message": {
+    "type": "stream_event",
+    "event": {
+     "type": "content_block_stop",
+     "index": 1
+    },
+    "session_id": "00000000-0000-4000-8000-000000000004",
+    "parent_tool_use_id": null,
+    "uuid": "00000000-0000-4000-8000-000000000086",
+    "api_message_id": "msg_fake0005"
+   }
+  },
+  {
+   "t": 5410,
+   "kind": "message",
+   "message": {
+    "type": "user",
+    "message": {
+     "role": "user",
+     "content": [
+      {
+       "tool_use_id": "toolu_fake0004",
+       "type": "tool_result",
+       "content": "The file /home/user/.claude/plans/make-a-two-step-plan-snuggly-lerdorf.md was changed by a fixture tool. (synthetic note: the tool already knows what this file now holds)"
+      }
+     ]
+    },
+    "parent_tool_use_id": null,
+    "session_id": "00000000-0000-4000-8000-000000000004",
+    "uuid": "00000000-0000-4000-8000-000000000087",
+    "timestamp": "2026-11-20T11:32:09.459Z",
+    "tool_use_result": {
+     "type": "update",
+     "filePath": "/home/user/.claude/plans/make-a-two-step-plan-snuggly-lerdorf.md",
+     "content": "# Plan\n\n**Context:** Create plan.txt containing \"planned\".\n\n1. Write `plan.txt` in the workspace root with content `planned`.\n2. Verification: read `plan.txt` back with the Read tool and confirm it contains exactly `planned`.\n",
+     "structuredPatch": [
+      {
+       "oldStart": 3,
+       "oldLines": 4,
+       "newStart": 3,
+       "newLines": 4,
+       "lines": [
+        " **Context:** Create plan.txt containing \"planned\".",
+        " ",
+        " 1. Write `plan.txt` in the workspace root with content `planned`.",
+        "-2. Verify by reading the file back.",
+        "+2. Verification: read `plan.txt` back with the Read tool and confirm it contains exactly `planned`."
+       ]
+      }
+     ],
+     "originalFile": "# Plan\n\n**Context:** Create plan.txt containing \"planned\".\n\n1. Write `plan.txt` in the workspace root with content `planned`.\n2. Verify by reading the file back.\n",
+     "userModified": false
+    },
+    "tool_result_meta": [
+     {
+      "id": "toolu_fake0004",
+      "permission_decision": {
+       "decision": "accept",
+       "source": "config",
+       "reason_type": "other"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "t": 6138,
+   "kind": "message",
+   "message": {
+    "type": "stream_event",
+    "event": {
+     "type": "message_delta",
+     "delta": {
+      "stop_reason": "tool_use",
+      "stop_sequence": null,
+      "stop_details": null,
+      "container": null,
+      "safeguard_results": [
+       {
+        "type": "dangerous_tool_use",
+        "status": {
+         "type": "available",
+         "tool_uses": {
+          "toolu_fake0004": {
+           "type": "evaluated",
+           "outcome": "not_flagged",
+           "cited_rule": null
+          }
+         }
+        }
+       }
+      ]
+     },
+     "usage": {
+      "input_tokens": 2,
+      "cache_creation_input_tokens": 108,
+      "cache_read_input_tokens": 22238,
+      "output_tokens": 226,
+      "output_tokens_details": {
+       "thinking_tokens": 25
+      },
+      "iterations": [
+       {
+        "input_tokens": 2,
+        "output_tokens": 226,
+        "cache_read_input_tokens": 22238,
+        "cache_creation_input_tokens": 108,
+        "cache_creation": {
+         "ephemeral_5m_input_tokens": 108,
+         "ephemeral_1h_input_tokens": 0
+        },
+        "type": "message"
+       }
+      ]
+     },
+     "context_management": {
+      "applied_edits": []
+     }
+    },
+    "session_id": "00000000-0000-4000-8000-000000000004",
+    "parent_tool_use_id": null,
+    "uuid": "00000000-0000-4000-8000-000000000088",
+    "api_message_id": "msg_fake0005"
+   }
+  },
+  {
+   "t": 6139,
+   "kind": "message",
+   "message": {
+    "type": "stream_event",
+    "event": {
+     "type": "message_stop"
+    },
+    "session_id": "00000000-0000-4000-8000-000000000004",
+    "parent_tool_use_id": null,
+    "uuid": "00000000-0000-4000-8000-000000000089",
+    "api_message_id": "msg_fake0005"
+   }
+  },
+  {
+   "t": 6142,
+   "kind": "message",
+   "message": {
+    "type": "system",
+    "subtype": "status",
+    "status": "requesting",
+    "session_id": "00000000-0000-4000-8000-000000000004",
+    "uuid": "00000000-0000-4000-8000-000000000090",
+    "user_message_uuids": [
+     "00000000-0000-4000-8000-000000000001"
+    ]
+   }
+  },
+  {
+   "t": 6818,
+   "kind": "message",
+   "message": {
+    "type": "stream_event",
+    "event": {
+     "type": "message_start",
+     "message": {
+      "model": "claude-sonnet-5-5",
+      "id": "msg_fake0007",
+      "type": "message",
+      "role": "assistant",
+      "content": [],
+      "container": null,
+      "stop_reason": null,
+      "stop_sequence": null,
+      "stop_details": null,
+      "usage": {
+       "input_tokens": 2,
+       "cache_creation_input_tokens": 357,
+       "cache_read_input_tokens": 22346,
+       "cache_creation": {
+        "ephemeral_5m_input_tokens": 357,
+        "ephemeral_1h_input_tokens": 0
+       },
+       "output_tokens": 24,
+       "service_tier": "standard",
+       "inference_geo": "global",
+       "speed": "standard"
+      },
+      "input_transformations": [],
+      "diagnostics": null,
+      "context_management": null
+     }
+    },
+    "session_id": "00000000-0000-4000-8000-000000000004",
+    "parent_tool_use_id": null,
+    "uuid": "00000000-0000-4000-8000-000000000091",
+    "ttft_ms": 673,
+    "thinking_display": "updates",
+    "api_message_id": "msg_fake0007"
+   }
+  },
+  {
+   "t": 6818,
+   "kind": "message",
+   "message": {
+    "type": "stream_event",
+    "event": {
+     "type": "content_block_start",
+     "index": 0,
+     "content_block": {
+      "type": "tool_use",
+      "id": "toolu_fake0005",
+      "name": "ExitPlanMode",
+      "input": {},
+      "caller": {
+       "type": "direct"
+      }
+     }
+    },
+    "session_id": "00000000-0000-4000-8000-000000000004",
+    "parent_tool_use_id": null,
+    "uuid": "00000000-0000-4000-8000-000000000092",
+    "api_message_id": "msg_fake0007"
+   }
+  },
+  {
+   "t": 6818,
+   "kind": "message",
+   "message": {
+    "type": "stream_event",
+    "event": {
+     "type": "content_block_delta",
+     "index": 0,
+     "delta": {
+      "type": "input_json_delta",
+      "partial_json": ""
+     }
+    },
+    "session_id": "00000000-0000-4000-8000-000000000004",
+    "parent_tool_use_id": null,
+    "uuid": "00000000-0000-4000-8000-000000000093",
+    "api_message_id": "msg_fake0007"
+   }
+  },
+  {
+   "t": 6851,
+   "kind": "message",
+   "message": {
+    "type": "assistant",
+    "message": {
+     "model": "claude-sonnet-5-5",
+     "id": "msg_fake0007",
+     "type": "message",
+     "role": "assistant",
+     "content": [
+      {
+       "type": "tool_use",
+       "id": "toolu_fake0005",
+       "name": "ExitPlanMode",
+       "input": {
+        "plan": "# Plan\n\n**Context:** Create plan.txt containing \"planned\".\n\n1. Write `plan.txt` in the workspace root with content `planned`.\n2. Verification: read `plan.txt` back with the Read tool and confirm it contains exactly `planned`.\n",
+        "planFilePath": "/home/user/.claude/plans/make-a-two-step-plan-snuggly-lerdorf.md"
+       },
+       "caller": {
+        "type": "direct"
+       }
+      }
+     ],
+     "container": null,
+     "stop_reason": null,
+     "stop_sequence": null,
+     "stop_details": null,
+     "usage": {
+      "input_tokens": 2,
+      "cache_creation_input_tokens": 357,
+      "cache_read_input_tokens": 22346,
+      "cache_creation": {
+       "ephemeral_5m_input_tokens": 357,
+       "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 24,
+      "service_tier": "standard",
+      "inference_geo": "global",
+      "speed": "standard"
+     },
+     "input_transformations": [],
+     "diagnostics": null,
+     "context_management": null
+    },
+    "parent_tool_use_id": null,
+    "session_id": "00000000-0000-4000-8000-000000000004",
+    "uuid": "00000000-0000-4000-8000-000000000094",
+    "timestamp": "2026-11-20T11:32:10.900Z",
+    "request_id": "msg_fake0008",
+    "wire_tool_inputs": {
+     "toolu_fake0005": {}
+    }
+   }
+  },
+  {
+   "t": 6853,
+   "kind": "can_use_tool",
+   "index": 1,
+   "toolName": "ExitPlanMode",
+   "input": {
+    "plan": "# Plan\n\n**Context:** Create plan.txt containing \"planned\".\n\n1. Write `plan.txt` in the workspace root with content `planned`.\n2. Verification: read `plan.txt` back with the Read tool and confirm it contains exactly `planned`.\n",
+    "planFilePath": "/home/user/.claude/plans/make-a-two-step-plan-snuggly-lerdorf.md"
+   },
+   "options": {
+    "displayName": "ExitPlanMode",
+    "toolUseID": "toolu_fake0005",
+    "requestId": "00000000-0000-4000-8000-000000000095",
+    "requiresUserInteraction": true
+   }
+  },
+  {
+   "t": 6853,
+   "kind": "can_use_tool_reply",
+   "index": 1,
+   "reply": {
+    "behavior": "allow",
+    "updatedInput": {
+     "plan": "# Plan\n\n**Context:** Create plan.txt containing \"planned\".\n\n1. Write `plan.txt` in the workspace root with content `planned`.\n2. Verification: read `plan.txt` back with the Read tool and confirm it contains exactly `planned`.\n",
+     "planFilePath": "/home/user/.claude/plans/make-a-two-step-plan-snuggly-lerdorf.md"
+    },
+    "updatedPermissions": []
+   }
+  },
+  {
+   "t": 6853,
+   "kind": "message",
+   "message": {
+    "type": "stream_event",
+    "event": {
+     "type": "content_block_stop",
+     "index": 0
+    },
+    "session_id": "00000000-0000-4000-8000-000000000004",
+    "parent_tool_use_id": null,
+    "uuid": "00000000-0000-4000-8000-000000000096",
+    "api_message_id": "msg_fake0007"
+   }
+  },
+  {
+   "t": 6854,
+   "kind": "message",
+   "message": {
+    "type": "system",
+    "subtype": "status",
+    "status": null,
+    "permissionMode": "default",
+    "uuid": "00000000-0000-4000-8000-000000000097",
+    "session_id": "00000000-0000-4000-8000-000000000004"
+   }
+  },
+  {
+   "t": 6856,
+   "kind": "message",
+   "message": {
+    "type": "user",
+    "message": {
+     "role": "user",
+     "content": [
+      {
+       "type": "tool_result",
+       "content": "Synthetic plan approval: the user accepted the plan, so the work can start now. Synthetic fixture text.\n\nSynthetic note, the plan...: /home/user/.claude/plans/make-a-two-step-plan-snuggly-lerdorf.md\nSynthetic note: the plan file stays available while......\n\n## Plan approved:\n# Plan\n\n**Context:** Create plan.txt containing \"planned\".\n\n1. Write `plan.txt` in the workspace root with content `planned`.\n2. Verification: read `plan.txt` back with the Read tool and confirm it contains exactly `planned`.\n",
+       "tool_use_id": "toolu_fake0005"
+      }
+     ]
+    },
+    "parent_tool_use_id": null,
+    "session_id": "00000000-0000-4000-8000-000000000004",
+    "uuid": "00000000-0000-4000-8000-000000000098",
+    "timestamp": "2026-11-20T11:32:10.904Z",
+    "tool_use_result": {
+     "plan": "# Plan\n\n**Context:** Create plan.txt containing \"planned\".\n\n1. Write `plan.txt` in the workspace root with content `planned`.\n2. Verification: read `plan.txt` back with the Read tool and confirm it contains exactly `planned`.\n",
+     "isAgent": false,
+     "filePath": "/home/user/.claude/plans/make-a-two-step-plan-snuggly-lerdorf.md"
+    },
+    "tool_result_meta": [
+     {
+      "id": "toolu_fake0005",
+      "permission_decision": {
+       "decision": "accept",
+       "source": "user_temporary"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "t": 6858,
+   "kind": "message",
+   "message": {
+    "type": "stream_event",
+    "event": {
+     "type": "message_delta",
+     "delta": {
+      "stop_reason": "tool_use",
+      "stop_sequence": null,
+      "stop_details": null,
+      "container": null,
+      "safeguard_results": [
+       {
+        "type": "dangerous_tool_use",
+        "status": {
+         "type": "available",
+         "tool_uses": {}
+        }
+       }
+      ]
+     },
+     "usage": {
+      "input_tokens": 2,
+      "cache_creation_input_tokens": 357,
+      "cache_read_input_tokens": 22346,
+      "output_tokens": 31,
+      "output_tokens_details": {
+       "thinking_tokens": 0
+      },
+      "iterations": [
+       {
+        "input_tokens": 2,
+        "output_tokens": 31,
+        "cache_read_input_tokens": 22346,
+        "cache_creation_input_tokens": 357,
+        "cache_creation": {
+         "ephemeral_5m_input_tokens": 357,
+         "ephemeral_1h_input_tokens": 0
+        },
+        "type": "message"
+       }
+      ]
+     },
+     "context_management": {
+      "applied_edits": []
+     }
+    },
+    "session_id": "00000000-0000-4000-8000-000000000004",
+    "parent_tool_use_id": null,
+    "uuid": "00000000-0000-4000-8000-000000000099",
+    "api_message_id": "msg_fake0007"
+   }
+  },
+  {
+   "t": 6859,
+   "kind": "message",
+   "message": {
+    "type": "stream_event",
+    "event": {
+     "type": "message_stop"
+    },
+    "session_id": "00000000-0000-4000-8000-000000000004",
+    "parent_tool_use_id": null,
+    "uuid": "00000000-0000-4000-8000-000000000100",
+    "api_message_id": "msg_fake0007"
+   }
+  },
+  {
+   "t": 6861,
+   "kind": "message",
+   "message": {
+    "type": "system",
+    "subtype": "status",
+    "status": "requesting",
+    "session_id": "00000000-0000-4000-8000-000000000004",
+    "uuid": "00000000-0000-4000-8000-000000000101",
+    "user_message_uuids": [
+     "00000000-0000-4000-8000-000000000001"
+    ]
+   }
+  },
+  {
+   "t": 7477,
+   "kind": "message",
+   "message": {
+    "type": "stream_event",
+    "event": {
+     "type": "message_start",
+     "message": {
+      "model": "claude-haiku-5-5",
+      "id": "msg_fake0009",
+      "type": "message",
+      "role": "assistant",
+      "content": [],
+      "container": null,
+      "stop_reason": null,
+      "stop_sequence": null,
+      "stop_details": null,
+      "usage": {
+       "input_tokens": 2,
+       "cache_creation_input_tokens": 9810,
+       "cache_read_input_tokens": 13517,
+       "cache_creation": {
+        "ephemeral_5m_input_tokens": 9810,
+        "ephemeral_1h_input_tokens": 0
+       },
+       "output_tokens": 8,
+       "service_tier": "standard",
+       "inference_geo": "global",
+       "speed": "standard"
+      },
+      "input_transformations": [],
+      "diagnostics": {
+       "cache_miss_reason": {
+        "type": "model_changed",
+        "cache_missed_input_tokens": 22056
+       }
+      },
+      "context_management": null
+     }
+    },
+    "session_id": "00000000-0000-4000-8000-000000000004",
+    "parent_tool_use_id": null,
+    "uuid": "00000000-0000-4000-8000-000000000102",
+    "ttft_ms": 612,
+    "thinking_display": "updates",
+    "api_message_id": "msg_fake0009"
+   }
+  },
+  {
+   "t": 7477,
+   "kind": "message",
+   "message": {
+    "type": "stream_event",
+    "event": {
+     "type": "content_block_start",
+     "index": 0,
+     "content_block": {
+      "type": "thinking",
+      "thinking": "",
+      "signature": ""
+     }
+    },
+    "session_id": "00000000-0000-4000-8000-000000000004",
+    "parent_tool_use_id": null,
+    "uuid": "00000000-0000-4000-8000-000000000103",
+    "thinking_display": "updates",
+    "api_message_id": "msg_fake0009"
+   }
+  },
+  {
+   "t": 7683,
+   "kind": "message",
+   "message": {
+    "type": "system",
+    "subtype": "thinking_tokens",
+    "estimated_tokens": 50,
+    "estimated_tokens_delta": 50,
+    "session_id": "00000000-0000-4000-8000-000000000004",
+    "uuid": "00000000-0000-4000-8000-000000000104",
+    "user_message_uuid": "00000000-0000-4000-8000-000000000001"
+   }
+  },
+  {
+   "t": 7683,
+   "kind": "message",
+   "message": {
+    "type": "stream_event",
+    "event": {
+     "type": "content_block_delta",
+     "index": 0,
+     "delta": {
+      "type": "thinking_delta",
+      "thinking": "",
+      "estimated_tokens": 50
+     }
+    },
+    "session_id": "00000000-0000-4000-8000-000000000004",
+    "parent_tool_use_id": null,
+    "uuid": "00000000-0000-4000-8000-000000000105",
+    "thinking_display": "updates",
+    "api_message_id": "msg_fake0009"
+   }
+  },
+  {
+   "t": 8086,
+   "kind": "message",
+   "message": {
+    "type": "stream_event",
+    "event": {
+     "type": "content_block_delta",
+     "index": 0,
+     "delta": {
+      "type": "thinking_delta",
+      "thinking": "",
+      "estimated_tokens": null
+     }
+    },
+    "session_id": "00000000-0000-4000-8000-000000000004",
+    "parent_tool_use_id": null,
+    "uuid": "00000000-0000-4000-8000-000000000106",
+    "thinking_display": "updates",
+    "api_message_id": "msg_fake0009"
+   }
+  },
+  {
+   "t": 8086,
+   "kind": "message",
+   "message": {
+    "type": "system",
+    "subtype": "thinking_tokens",
+    "estimated_tokens": 267,
+    "estimated_tokens_delta": 217,
+    "session_id": "00000000-0000-4000-8000-000000000004",
+    "uuid": "00000000-0000-4000-8000-000000000107",
+    "user_message_uuid": "00000000-0000-4000-8000-000000000001"
+   }
+  },
+  {
+   "t": 8086,
+   "kind": "message",
+   "message": {
+    "type": "stream_event",
+    "event": {
+     "type": "content_block_delta",
+     "index": 0,
+     "delta": {
+      "type": "signature_delta",
+      "signature": "CAQSpQgKEAgUGAI4AUIIdGhpbmtpbmcSDF9MMfri/+SZa7SLlBoMDqT5VH61FU3sUCGqIjBHABsMlN8/XC2+foVm5QzWzdZ9SBp7ZJPD9IFeXvE7W3poWsOsJFo372S5LVyrdqwqwgc+s/5pfbhmO95tI6DsP/BGg5XGVWiDnXYXdrdGCCkIRL44MSZHmUiWXEUFdVAcWDqpNjvsi0Nr6LeATITHKPlaEVLAlUKh1OjY7qDAZiDf1TxrePrDMQT9OBHmIz+UTcgnRUYWBh8qqpZ3NIBZhTEFsvTK8xKxOelk2Ldu/0UNVjmr5Svpbhnx0ZqTKdHLIcEs5MGei5CFEFhtJ8vXSMIHdILWwMrDo6212NZdHdn4QGlwntpkLPFjPYpgxdGEabrpSawBTb58wINdDeBs7eN0UBYS1wXCchL+ZLbZxRwpd7tsIIy0k+FYmRy/wnvpyzi191ZNDaoxgNwfjMdhQP7ele6DznzDEuRCOrHquXHgEtLsmC0IqHKyBlTixqfdv1O2vLsdvsLQc0MwHONssPrwPIg9aeHuLhKvYvwV1ZbzMfTPDWRSoBTw51uqnz6SeUe3tuFf7yI7t9pWNszpEHuIBZh3WFvGPJof1H+1g5SoBydcCkdppP2faZfle/jGJDe3wLz5kLQIpWxUZGnafW6KXoBvKzNeoQgKQOK9jgwMsXm0J+vjTr6gZ5/KG8DV6O1s7X3d4DguX07gtH2fAr2hDEdubr2x1W8POpOCxksHIfj8av9RCtr+EQmfODgZvn/AzhtDBdwqWjhMUgFx5qgzH3FsfdUfFagXkGX5zvZvnLBfY+abwTDZWW1rahsERyNE9CvJdTOAx0CEkA1s4QJXSVbCRHR2sAuSMeRDOw+oD1TFuv2C1z+XJAqizKSnWX+o3UZgo2iazCjDr3zuYCIAuQ/k/e6gKgveGt1XJ+QsHWRrd2hdROWjyURbrChUP6QhQme7a1LK5mqRvWDE94arofHygx9yC5oIwTfONea/4/k1byZcaw3WPFmxVXZnnyFCRyR4VTHR0W5DZr8QB+oPg7C2UJ+9Isl24d6GVWqQLcWGeZtj36p95WP9K772NUsJeC9z/O1+T/GzOmJp7LEz6Ev8KWRHY4MiSB2d72wShjgB3StvXbGxQkf1fmUbcLj0EzIdgDq4rNcFeZ5skaJu2iUQG7/ss5rtg0XoizsgL9KgdnSIMfACWzx2ZzYZVg7dWkBvQpGoytktJCr9a+2kCLOR3Lp1/wQ6drQi7rliemeB6xFByGFEyj5lvajuiwhbyBFN+jZpQeHedneZ7BYaP+I1G70ckb6EqAzosjYpLxgJY9VS/3QMBlgqo+Za0+qkk2dvWEdjEsdnSHEAxugCZYffcw8/rg8XfhJE+gva8ZyCaet1zUcrscr/P3RP0nMfoBgB"
+     }
+    },
+    "session_id": "00000000-0000-4000-8000-000000000004",
+    "parent_tool_use_id": null,
+    "uuid": "00000000-0000-4000-8000-000000000108",
+    "api_message_id": "msg_fake0009"
+   }
+  },
+  {
+   "t": 8087,
+   "kind": "message",
+   "message": {
+    "type": "assistant",
+    "message": {
+     "model": "claude-haiku-5-5",
+     "id": "msg_fake0009",
+     "type": "message",
+     "role": "assistant",
+     "content": [
+      {
+       "type": "thinking",
+       "thinking": "",
+       "signature": "CAQSpQgKEAgUGAI4AUIIdGhpbmtpbmcSDF9MMfri/+SZa7SLlBoMDqT5VH61FU3sUCGqIjBHABsMlN8/XC2+foVm5QzWzdZ9SBp7ZJPD9IFeXvE7W3poWsOsJFo372S5LVyrdqwqwgc+s/5pfbhmO95tI6DsP/BGg5XGVWiDnXYXdrdGCCkIRL44MSZHmUiWXEUFdVAcWDqpNjvsi0Nr6LeATITHKPlaEVLAlUKh1OjY7qDAZiDf1TxrePrDMQT9OBHmIz+UTcgnRUYWBh8qqpZ3NIBZhTEFsvTK8xKxOelk2Ldu/0UNVjmr5Svpbhnx0ZqTKdHLIcEs5MGei5CFEFhtJ8vXSMIHdILWwMrDo6212NZdHdn4QGlwntpkLPFjPYpgxdGEabrpSawBTb58wINdDeBs7eN0UBYS1wXCchL+ZLbZxRwpd7tsIIy0k+FYmRy/wnvpyzi191ZNDaoxgNwfjMdhQP7ele6DznzDEuRCOrHquXHgEtLsmC0IqHKyBlTixqfdv1O2vLsdvsLQc0MwHONssPrwPIg9aeHuLhKvYvwV1ZbzMfTPDWRSoBTw51uqnz6SeUe3tuFf7yI7t9pWNszpEHuIBZh3WFvGPJof1H+1g5SoBydcCkdppP2faZfle/jGJDe3wLz5kLQIpWxUZGnafW6KXoBvKzNeoQgKQOK9jgwMsXm0J+vjTr6gZ5/KG8DV6O1s7X3d4DguX07gtH2fAr2hDEdubr2x1W8POpOCxksHIfj8av9RCtr+EQmfODgZvn/AzhtDBdwqWjhMUgFx5qgzH3FsfdUfFagXkGX5zvZvnLBfY+abwTDZWW1rahsERyNE9CvJdTOAx0CEkA1s4QJXSVbCRHR2sAuSMeRDOw+oD1TFuv2C1z+XJAqizKSnWX+o3UZgo2iazCjDr3zuYCIAuQ/k/e6gKgveGt1XJ+QsHWRrd2hdROWjyURbrChUP6QhQme7a1LK5mqRvWDE94arofHygx9yC5oIwTfONea/4/k1byZcaw3WPFmxVXZnnyFCRyR4VTHR0W5DZr8QB+oPg7C2UJ+9Isl24d6GVWqQLcWGeZtj36p95WP9K772NUsJeC9z/O1+T/GzOmJp7LEz6Ev8KWRHY4MiSB2d72wShjgB3StvXbGxQkf1fmUbcLj0EzIdgDq4rNcFeZ5skaJu2iUQG7/ss5rtg0XoizsgL9KgdnSIMfACWzx2ZzYZVg7dWkBvQpGoytktJCr9a+2kCLOR3Lp1/wQ6drQi7rliemeB6xFByGFEyj5lvajuiwhbyBFN+jZpQeHedneZ7BYaP+I1G70ckb6EqAzosjYpLxgJY9VS/3QMBlgqo+Za0+qkk2dvWEdjEsdnSHEAxugCZYffcw8/rg8XfhJE+gva8ZyCaet1zUcrscr/P3RP0nMfoBgB"
+      }
+     ],
+     "container": null,
+     "stop_reason": null,
+     "stop_sequence": null,
+     "stop_details": null,
+     "usage": {
+      "input_tokens": 2,
+      "cache_creation_input_tokens": 9810,
+      "cache_read_input_tokens": 13517,
+      "cache_creation": {
+       "ephemeral_5m_input_tokens": 9810,
+       "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 8,
+      "service_tier": "standard",
+      "inference_geo": "global",
+      "speed": "standard"
+     },
+     "input_transformations": [],
+     "diagnostics": {
+      "cache_miss_reason": {
+       "type": "model_changed",
+       "cache_missed_input_tokens": 22056
+      }
+     },
+     "context_management": null
+    },
+    "parent_tool_use_id": null,
+    "session_id": "00000000-0000-4000-8000-000000000004",
+    "uuid": "00000000-0000-4000-8000-000000000109",
+    "timestamp": "2026-11-20T11:32:12.135Z",
+    "request_id": "msg_fake0010",
+    "thinking_duration_ms": 609,
+    "thinking_display": "updates"
+   }
+  },
+  {
+   "t": 8087,
+   "kind": "message",
+   "message": {
+    "type": "stream_event",
+    "event": {
+     "type": "content_block_stop",
+     "index": 0
+    },
+    "session_id": "00000000-0000-4000-8000-000000000004",
+    "parent_tool_use_id": null,
+    "uuid": "00000000-0000-4000-8000-000000000110",
+    "api_message_id": "msg_fake0009"
+   }
+  },
+  {
+   "t": 8087,
+   "kind": "message",
+   "message": {
+    "type": "stream_event",
+    "event": {
+     "type": "content_block_start",
+     "index": 1,
+     "content_block": {
+      "type": "tool_use",
+      "id": "toolu_fake0006",
+      "name": "Write",
+      "input": {},
+      "caller": {
+       "type": "direct"
+      }
+     }
+    },
+    "session_id": "00000000-0000-4000-8000-000000000004",
+    "parent_tool_use_id": null,
+    "uuid": "00000000-0000-4000-8000-000000000111",
+    "api_message_id": "msg_fake0009"
+   }
+  },
+  {
+   "t": 8087,
+   "kind": "message",
+   "message": {
+    "type": "stream_event",
+    "event": {
+     "type": "content_block_delta",
+     "index": 1,
+     "delta": {
+      "type": "input_json_delta",
+      "partial_json": ""
+     }
+    },
+    "session_id": "00000000-0000-4000-8000-000000000004",
+    "parent_tool_use_id": null,
+    "uuid": "00000000-0000-4000-8000-000000000112",
+    "api_message_id": "msg_fake0009"
+   }
+  },
+  {
+   "t": 8087,
+   "kind": "message",
+   "message": {
+    "type": "stream_event",
+    "event": {
+     "type": "content_block_delta",
+     "index": 1,
+     "delta": {
+      "type": "input_json_delta",
+      "partial_json": "{\"file_path\": \"/workspace/project"
+     }
+    },
+    "session_id": "00000000-0000-4000-8000-000000000004",
+    "parent_tool_use_id": null,
+    "uuid": "00000000-0000-4000-8000-000000000113",
+    "api_message_id": "msg_fake0009"
+   }
+  },
+  {
+   "t": 8087,
+   "kind": "message",
+   "message": {
+    "type": "stream_event",
+    "event": {
+     "type": "content_block_delta",
+     "index": 1,
+     "delta": {
+      "type": "input_json_delta",
+      "partial_json": ""
+     }
+    },
+    "session_id": "00000000-0000-4000-8000-000000000004",
+    "parent_tool_use_id": null,
+    "uuid": "00000000-0000-4000-8000-000000000114",
+    "api_message_id": "msg_fake0009"
+   }
+  },
+  {
+   "t": 8087,
+   "kind": "message",
+   "message": {
+    "type": "stream_event",
+    "event": {
+     "type": "content_block_delta",
+     "index": 1,
+     "delta": {
+      "type": "input_json_delta",
+      "partial_json": ""
+     }
+    },
+    "session_id": "00000000-0000-4000-8000-000000000004",
+    "parent_tool_use_id": null,
+    "uuid": "00000000-0000-4000-8000-000000000115",
+    "api_message_id": "msg_fake0009"
+   }
+  },
+  {
+   "t": 8089,
+   "kind": "message",
+   "message": {
+    "type": "stream_event",
+    "event": {
+     "type": "content_block_delta",
+     "index": 1,
+     "delta": {
+      "type": "input_json_delta",
+      "partial_json": ""
+     }
+    },
+    "session_id": "00000000-0000-4000-8000-000000000004",
+    "parent_tool_use_id": null,
+    "uuid": "00000000-0000-4000-8000-000000000116",
+    "api_message_id": "msg_fake0009"
+   }
+  },
+  {
+   "t": 8113,
+   "kind": "message",
+   "message": {
+    "type": "stream_event",
+    "event": {
+     "type": "content_block_delta",
+     "index": 1,
+     "delta": {
+      "type": "input_json_delta",
+      "partial_json": "/plan.txt"
+     }
+    },
+    "session_id": "00000000-0000-4000-8000-000000000004",
+    "parent_tool_use_id": null,
+    "uuid": "00000000-0000-4000-8000-000000000117",
+    "api_message_id": "msg_fake0009"
+   }
+  },
+  {
+   "t": 8177,
+   "kind": "message",
+   "message": {
+    "type": "stream_event",
+    "event": {
+     "type": "content_block_delta",
+     "index": 1,
+     "delta": {
+      "type": "input_json_delta",
+      "partial_json": "\", \"content\": \"planned"
+     }
+    },
+    "session_id": "00000000-0000-4000-8000-000000000004",
+    "parent_tool_use_id": null,
+    "uuid": "00000000-0000-4000-8000-000000000118",
+    "api_message_id": "msg_fake0009"
+   }
+  },
+  {
+   "t": 8249,
+   "kind": "message",
+   "message": {
+    "type": "stream_event",
+    "event": {
+     "type": "content_block_delta",
+     "index": 1,
+     "delta": {
+      "type": "input_json_delta",
+      "partial_json": "\"}"
+     }
+    },
+    "session_id": "00000000-0000-4000-8000-000000000004",
+    "parent_tool_use_id": null,
+    "uuid": "00000000-0000-4000-8000-000000000119",
+    "api_message_id": "msg_fake0009"
+   }
+  },
+  {
+   "t": 8249,
+   "kind": "message",
+   "message": {
+    "type": "assistant",
+    "message": {
+     "model": "claude-haiku-5-5",
+     "id": "msg_fake0009",
+     "type": "message",
+     "role": "assistant",
+     "content": [
+      {
+       "type": "tool_use",
+       "id": "toolu_fake0006",
+       "name": "Write",
+       "input": {
+        "file_path": "/workspace/project/plan.txt",
+        "content": "planned"
+       },
+       "caller": {
+        "type": "direct"
+       }
+      }
+     ],
+     "container": null,
+     "stop_reason": null,
+     "stop_sequence": null,
+     "stop_details": null,
+     "usage": {
+      "input_tokens": 2,
+      "cache_creation_input_tokens": 9810,
+      "cache_read_input_tokens": 13517,
+      "cache_creation": {
+       "ephemeral_5m_input_tokens": 9810,
+       "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 8,
+      "service_tier": "standard",
+      "inference_geo": "global",
+      "speed": "standard"
+     },
+     "input_transformations": [],
+     "diagnostics": {
+      "cache_miss_reason": {
+       "type": "model_changed",
+       "cache_missed_input_tokens": 22056
+      }
+     },
+     "context_management": null
+    },
+    "parent_tool_use_id": null,
+    "session_id": "00000000-0000-4000-8000-000000000004",
+    "uuid": "00000000-0000-4000-8000-000000000120",
+    "timestamp": "2026-11-20T11:32:12.298Z",
+    "request_id": "msg_fake0010",
+    "wire_tool_inputs": {
+     "toolu_fake0006": {
+      "file_path": "/workspace/project/plan.txt",
+      "content": "planned"
+     }
+    }
+   }
+  },
+  {
+   "t": 8250,
+   "kind": "message",
+   "message": {
+    "type": "stream_event",
+    "event": {
+     "type": "content_block_stop",
+     "index": 1
+    },
+    "session_id": "00000000-0000-4000-8000-000000000004",
+    "parent_tool_use_id": null,
+    "uuid": "00000000-0000-4000-8000-000000000121",
+    "api_message_id": "msg_fake0009"
+   }
+  },
+  {
+   "t": 8255,
+   "kind": "can_use_tool",
+   "index": 2,
+   "toolName": "Write",
+   "input": {
+    "file_path": "/workspace/project/plan.txt",
+    "content": "planned"
+   },
+   "options": {
+    "suggestions": [
+     {
+      "type": "setMode",
+      "mode": "acceptEdits",
+      "destination": "session"
+     }
+    ],
+    "serverPolicyAskOnly": true,
+    "displayName": "Write",
+    "description": "plan.txt",
+    "toolUseID": "toolu_fake0006",
+    "requestId": "00000000-0000-4000-8000-000000000122"
+   }
+  },
+  {
+   "t": 8255,
+   "kind": "can_use_tool_reply",
+   "index": 2,
+   "reply": {
+    "behavior": "allow",
+    "updatedInput": {
+     "file_path": "/workspace/project/plan.txt",
+     "content": "planned"
+    }
+   }
+  },
+  {
+   "t": 8255,
+   "kind": "message",
+   "message": {
+    "type": "stream_event",
+    "event": {
+     "type": "message_delta",
+     "delta": {
+      "stop_reason": "tool_use",
+      "stop_sequence": null,
+      "stop_details": null,
+      "container": null,
+      "safeguard_results": []
+     },
+     "usage": {
+      "input_tokens": 2,
+      "cache_creation_input_tokens": 9810,
+      "cache_read_input_tokens": 13517,
+      "output_tokens": 229,
+      "output_tokens_details": {
+       "thinking_tokens": 126
+      },
+      "iterations": [
+       {
+        "input_tokens": 2,
+        "output_tokens": 229,
+        "cache_read_input_tokens": 13517,
+        "cache_creation_input_tokens": 9810,
+        "cache_creation": {
+         "ephemeral_5m_input_tokens": 9810,
+         "ephemeral_1h_input_tokens": 0
+        },
+        "type": "message"
+       }
+      ]
+     },
+     "context_management": {
+      "applied_edits": []
+     }
+    },
+    "session_id": "00000000-0000-4000-8000-000000000004",
+    "parent_tool_use_id": null,
+    "uuid": "00000000-0000-4000-8000-000000000123",
+    "api_message_id": "msg_fake0009"
+   }
+  },
+  {
+   "t": 8256,
+   "kind": "message",
+   "message": {
+    "type": "stream_event",
+    "event": {
+     "type": "message_stop"
+    },
+    "session_id": "00000000-0000-4000-8000-000000000004",
+    "parent_tool_use_id": null,
+    "uuid": "00000000-0000-4000-8000-000000000124",
+    "api_message_id": "msg_fake0009"
+   }
+  },
+  {
+   "t": 8260,
+   "kind": "message",
+   "message": {
+    "type": "user",
+    "message": {
+     "role": "user",
+     "content": [
+      {
+       "tool_use_id": "toolu_fake0006",
+       "type": "tool_result",
+       "content": "Synthetic tool wrote the file /workspace/project/plan.txt (synthetic note: the tool already knows what this file now holds)"
+      }
+     ]
+    },
+    "parent_tool_use_id": null,
+    "session_id": "00000000-0000-4000-8000-000000000004",
+    "uuid": "00000000-0000-4000-8000-000000000125",
+    "timestamp": "2026-11-20T11:32:12.308Z",
+    "tool_use_result": {
+     "type": "create",
+     "filePath": "/workspace/project/plan.txt",
+     "content": "planned",
+     "structuredPatch": [],
+     "originalFile": null,
+     "userModified": false
+    },
+    "tool_result_meta": [
+     {
+      "id": "toolu_fake0006",
+      "permission_decision": {
+       "decision": "accept",
+       "source": "user_temporary"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "t": 8262,
+   "kind": "message",
+   "message": {
+    "type": "system",
+    "subtype": "status",
+    "status": "requesting",
+    "session_id": "00000000-0000-4000-8000-000000000004",
+    "uuid": "00000000-0000-4000-8000-000000000126",
+    "user_message_uuids": [
+     "00000000-0000-4000-8000-000000000001"
+    ]
+   }
+  },
+  {
+   "t": 8790,
+   "kind": "message",
+   "message": {
+    "type": "stream_event",
+    "event": {
+     "type": "message_start",
+     "message": {
+      "model": "claude-haiku-5-5",
+      "id": "msg_fake0011",
+      "type": "message",
+      "role": "assistant",
+      "content": [],
+      "container": null,
+      "stop_reason": null,
+      "stop_sequence": null,
+      "stop_details": null,
+      "usage": {
+       "input_tokens": 2,
+       "cache_creation_input_tokens": 343,
+       "cache_read_input_tokens": 23327,
+       "cache_creation": {
+        "ephemeral_5m_input_tokens": 343,
+        "ephemeral_1h_input_tokens": 0
+       },
+       "output_tokens": 16,
+       "service_tier": "standard",
+       "inference_geo": "global",
+       "speed": "standard"
+      },
+      "input_transformations": [],
+      "diagnostics": null,
+      "context_management": null
+     }
+    },
+    "session_id": "00000000-0000-4000-8000-000000000004",
+    "parent_tool_use_id": null,
+    "uuid": "00000000-0000-4000-8000-000000000127",
+    "ttft_ms": 525,
+    "thinking_display": "updates",
+    "api_message_id": "msg_fake0011"
+   }
+  },
+  {
+   "t": 8790,
+   "kind": "message",
+   "message": {
+    "type": "stream_event",
+    "event": {
+     "type": "content_block_start",
+     "index": 0,
+     "content_block": {
+      "type": "tool_use",
+      "id": "toolu_fake0007",
+      "name": "Read",
+      "input": {},
+      "caller": {
+       "type": "direct"
+      }
+     }
+    },
+    "session_id": "00000000-0000-4000-8000-000000000004",
+    "parent_tool_use_id": null,
+    "uuid": "00000000-0000-4000-8000-000000000128",
+    "api_message_id": "msg_fake0011"
+   }
+  },
+  {
+   "t": 8790,
+   "kind": "message",
+   "message": {
+    "type": "stream_event",
+    "event": {
+     "type": "content_block_delta",
+     "index": 0,
+     "delta": {
+      "type": "input_json_delta",
+      "partial_json": ""
+     }
+    },
+    "session_id": "00000000-0000-4000-8000-000000000004",
+    "parent_tool_use_id": null,
+    "uuid": "00000000-0000-4000-8000-000000000129",
+    "api_message_id": "msg_fake0011"
+   }
+  },
+  {
+   "t": 8927,
+   "kind": "message",
+   "message": {
+    "type": "stream_event",
+    "event": {
+     "type": "content_block_delta",
+     "index": 0,
+     "delta": {
+      "type": "input_json_delta",
+      "partial_json": "{\"file_path\": \"/workspace/project"
+     }
+    },
+    "session_id": "00000000-0000-4000-8000-000000000004",
+    "parent_tool_use_id": null,
+    "uuid": "00000000-0000-4000-8000-000000000130",
+    "api_message_id": "msg_fake0011"
+   }
+  },
+  {
+   "t": 8927,
+   "kind": "message",
+   "message": {
+    "type": "stream_event",
+    "event": {
+     "type": "content_block_delta",
+     "index": 0,
+     "delta": {
+      "type": "input_json_delta",
+      "partial_json": ""
+     }
+    },
+    "session_id": "00000000-0000-4000-8000-000000000004",
+    "parent_tool_use_id": null,
+    "uuid": "00000000-0000-4000-8000-000000000131",
+    "api_message_id": "msg_fake0011"
+   }
+  },
+  {
+   "t": 8927,
+   "kind": "message",
+   "message": {
+    "type": "stream_event",
+    "event": {
+     "type": "content_block_delta",
+     "index": 0,
+     "delta": {
+      "type": "input_json_delta",
+      "partial_json": ""
+     }
+    },
+    "session_id": "00000000-0000-4000-8000-000000000004",
+    "parent_tool_use_id": null,
+    "uuid": "00000000-0000-4000-8000-000000000132",
+    "api_message_id": "msg_fake0011"
+   }
+  },
+  {
+   "t": 8927,
+   "kind": "message",
+   "message": {
+    "type": "stream_event",
+    "event": {
+     "type": "content_block_delta",
+     "index": 0,
+     "delta": {
+      "type": "input_json_delta",
+      "partial_json": "/"
+     }
+    },
+    "session_id": "00000000-0000-4000-8000-000000000004",
+    "parent_tool_use_id": null,
+    "uuid": "00000000-0000-4000-8000-000000000133",
+    "api_message_id": "msg_fake0011"
+   }
+  },
+  {
+   "t": 8927,
+   "kind": "message",
+   "message": {
+    "type": "stream_event",
+    "event": {
+     "type": "content_block_delta",
+     "index": 0,
+     "delta": {
+      "type": "input_json_delta",
+      "partial_json": "plan.txt"
+     }
+    },
+    "session_id": "00000000-0000-4000-8000-000000000004",
+    "parent_tool_use_id": null,
+    "uuid": "00000000-0000-4000-8000-000000000134",
+    "api_message_id": "msg_fake0011"
+   }
+  },
+  {
+   "t": 8964,
+   "kind": "message",
+   "message": {
+    "type": "stream_event",
+    "event": {
+     "type": "content_block_delta",
+     "index": 0,
+     "delta": {
+      "type": "input_json_delta",
+      "partial_json": "\"}"
+     }
+    },
+    "session_id": "00000000-0000-4000-8000-000000000004",
+    "parent_tool_use_id": null,
+    "uuid": "00000000-0000-4000-8000-000000000135",
+    "api_message_id": "msg_fake0011"
+   }
+  },
+  {
+   "t": 8965,
+   "kind": "message",
+   "message": {
+    "type": "assistant",
+    "message": {
+     "model": "claude-haiku-5-5",
+     "id": "msg_fake0011",
+     "type": "message",
+     "role": "assistant",
+     "content": [
+      {
+       "type": "tool_use",
+       "id": "toolu_fake0007",
+       "name": "Read",
+       "input": {
+        "file_path": "/workspace/project/plan.txt"
+       },
+       "caller": {
+        "type": "direct"
+       }
+      }
+     ],
+     "container": null,
+     "stop_reason": null,
+     "stop_sequence": null,
+     "stop_details": null,
+     "usage": {
+      "input_tokens": 2,
+      "cache_creation_input_tokens": 343,
+      "cache_read_input_tokens": 23327,
+      "cache_creation": {
+       "ephemeral_5m_input_tokens": 343,
+       "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 16,
+      "service_tier": "standard",
+      "inference_geo": "global",
+      "speed": "standard"
+     },
+     "input_transformations": [],
+     "diagnostics": null,
+     "context_management": null
+    },
+    "parent_tool_use_id": null,
+    "session_id": "00000000-0000-4000-8000-000000000004",
+    "uuid": "00000000-0000-4000-8000-000000000136",
+    "timestamp": "2026-11-20T11:32:13.013Z",
+    "request_id": "msg_fake0012",
+    "wire_tool_inputs": {
+     "toolu_fake0007": {
+      "file_path": "/workspace/project/plan.txt"
+     }
+    }
+   }
+  },
+  {
+   "t": 8966,
+   "kind": "message",
+   "message": {
+    "type": "stream_event",
+    "event": {
+     "type": "content_block_stop",
+     "index": 0
+    },
+    "session_id": "00000000-0000-4000-8000-000000000004",
+    "parent_tool_use_id": null,
+    "uuid": "00000000-0000-4000-8000-000000000137",
+    "api_message_id": "msg_fake0011"
+   }
+  },
+  {
+   "t": 8971,
+   "kind": "message",
+   "message": {
+    "type": "user",
+    "message": {
+     "role": "user",
+     "content": [
+      {
+       "tool_use_id": "toolu_fake0007",
+       "type": "tool_result",
+       "content": "1\tplanned"
+      }
+     ]
+    },
+    "parent_tool_use_id": null,
+    "session_id": "00000000-0000-4000-8000-000000000004",
+    "uuid": "00000000-0000-4000-8000-000000000138",
+    "timestamp": "2026-11-20T11:32:13.020Z",
+    "tool_use_result": {
+     "type": "text",
+     "file": {
+      "filePath": "/workspace/project/plan.txt",
+      "content": "planned",
+      "numLines": 1,
+      "startLine": 1,
+      "totalLines": 1
+     }
+    },
+    "tool_result_meta": [
+     {
+      "id": "toolu_fake0007",
+      "permission_decision": {
+       "decision": "accept",
+       "source": "config",
+       "reason_type": "mode"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "t": 9042,
+   "kind": "message",
+   "message": {
+    "type": "stream_event",
+    "event": {
+     "type": "message_delta",
+     "delta": {
+      "stop_reason": "tool_use",
+      "stop_sequence": null,
+      "stop_details": null,
+      "container": null,
+      "safeguard_results": []
+     },
+     "usage": {
+      "input_tokens": 2,
+      "cache_creation_input_tokens": 343,
+      "cache_read_input_tokens": 23327,
+      "output_tokens": 80,
+      "output_tokens_details": {
+       "thinking_tokens": 0
+      },
+      "iterations": [
+       {
+        "input_tokens": 2,
+        "output_tokens": 80,
+        "cache_read_input_tokens": 23327,
+        "cache_creation_input_tokens": 343,
+        "cache_creation": {
+         "ephemeral_5m_input_tokens": 343,
+         "ephemeral_1h_input_tokens": 0
+        },
+        "type": "message"
+       }
+      ]
+     },
+     "context_management": {
+      "applied_edits": []
+     }
+    },
+    "session_id": "00000000-0000-4000-8000-000000000004",
+    "parent_tool_use_id": null,
+    "uuid": "00000000-0000-4000-8000-000000000139",
+    "api_message_id": "msg_fake0011"
+   }
+  },
+  {
+   "t": 9043,
+   "kind": "message",
+   "message": {
+    "type": "stream_event",
+    "event": {
+     "type": "message_stop"
+    },
+    "session_id": "00000000-0000-4000-8000-000000000004",
+    "parent_tool_use_id": null,
+    "uuid": "00000000-0000-4000-8000-000000000140",
+    "api_message_id": "msg_fake0011"
+   }
+  },
+  {
+   "t": 9046,
+   "kind": "message",
+   "message": {
+    "type": "system",
+    "subtype": "status",
+    "status": "requesting",
+    "session_id": "00000000-0000-4000-8000-000000000004",
+    "uuid": "00000000-0000-4000-8000-000000000141",
+    "user_message_uuids": [
+     "00000000-0000-4000-8000-000000000001"
+    ]
+   }
+  },
+  {
+   "t": 9636,
+   "kind": "message",
+   "message": {
+    "type": "stream_event",
+    "event": {
+     "type": "message_start",
+     "message": {
+      "model": "claude-haiku-5-5",
+      "id": "msg_fake0013",
+      "type": "message",
+      "role": "assistant",
+      "content": [],
+      "container": null,
+      "stop_reason": null,
+      "stop_sequence": null,
+      "stop_details": null,
+      "usage": {
+       "input_tokens": 2,
+       "cache_creation_input_tokens": 141,
+       "cache_read_input_tokens": 23670,
+       "cache_creation": {
+        "ephemeral_5m_input_tokens": 141,
+        "ephemeral_1h_input_tokens": 0
+       },
+       "output_tokens": 9,
+       "service_tier": "standard",
+       "inference_geo": "global",
+       "speed": "standard"
+      },
+      "input_transformations": [],
+      "diagnostics": null,
+      "context_management": null
+     }
+    },
+    "session_id": "00000000-0000-4000-8000-000000000004",
+    "parent_tool_use_id": null,
+    "uuid": "00000000-0000-4000-8000-000000000142",
+    "ttft_ms": 587,
+    "thinking_display": "updates",
+    "api_message_id": "msg_fake0013"
+   }
+  },
+  {
+   "t": 9636,
+   "kind": "message",
+   "message": {
+    "type": "stream_event",
+    "event": {
+     "type": "content_block_start",
+     "index": 0,
+     "content_block": {
+      "type": "text",
+      "text": ""
+     }
+    },
+    "session_id": "00000000-0000-4000-8000-000000000004",
+    "parent_tool_use_id": null,
+    "uuid": "00000000-0000-4000-8000-000000000143",
+    "api_message_id": "msg_fake0013"
+   }
+  },
+  {
+   "t": 9636,
+   "kind": "message",
+   "message": {
+    "type": "stream_event",
+    "event": {
+     "type": "content_block_delta",
+     "index": 0,
+     "delta": {
+      "type": "text_delta",
+      "text": "Created `plan.txt`"
+     }
+    },
+    "session_id": "00000000-0000-4000-8000-000000000004",
+    "parent_tool_use_id": null,
+    "uuid": "00000000-0000-4000-8000-000000000144",
+    "api_message_id": "msg_fake0013"
+   }
+  },
+  {
+   "t": 9701,
+   "kind": "message",
+   "message": {
+    "type": "stream_event",
+    "event": {
+     "type": "content_block_delta",
+     "index": 0,
+     "delta": {
+      "type": "text_delta",
+      "text": " in the workspace root with"
+     }
+    },
+    "session_id": "00000000-0000-4000-8000-000000000004",
+    "parent_tool_use_id": null,
+    "uuid": "00000000-0000-4000-8000-000000000145",
+    "api_message_id": "msg_fake0013"
+   }
+  },
+  {
+   "t": 9701,
+   "kind": "message",
+   "message": {
+    "type": "stream_event",
+    "event": {
+     "type": "content_block_delta",
+     "index": 0,
+     "delta": {
+      "type": "text_delta",
+      "text": " `planned`, and read it"
+     }
+    },
+    "session_id": "00000000-0000-4000-8000-000000000004",
+    "parent_tool_use_id": null,
+    "uuid": "00000000-0000-4000-8000-000000000146",
+    "api_message_id": "msg_fake0013"
+   }
+  },
+  {
+   "t": 9708,
+   "kind": "message",
+   "message": {
+    "type": "stream_event",
+    "event": {
+     "type": "content_block_delta",
+     "index": 0,
+     "delta": {
+      "type": "text_delta",
+      "text": " back to confirm."
+     }
+    },
+    "session_id": "00000000-0000-4000-8000-000000000004",
+    "parent_tool_use_id": null,
+    "uuid": "00000000-0000-4000-8000-000000000147",
+    "api_message_id": "msg_fake0013"
+   }
+  },
+  {
+   "t": 9732,
+   "kind": "message",
+   "message": {
+    "type": "assistant",
+    "message": {
+     "model": "claude-haiku-5-5",
+     "id": "msg_fake0013",
+     "type": "message",
+     "role": "assistant",
+     "content": [
+      {
+       "type": "text",
+       "text": "Created `plan.txt` in the workspace root with `planned`, and read it back to confirm."
+      }
+     ],
+     "container": null,
+     "stop_reason": null,
+     "stop_sequence": null,
+     "stop_details": null,
+     "usage": {
+      "input_tokens": 2,
+      "cache_creation_input_tokens": 141,
+      "cache_read_input_tokens": 23670,
+      "cache_creation": {
+       "ephemeral_5m_input_tokens": 141,
+       "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 9,
+      "service_tier": "standard",
+      "inference_geo": "global",
+      "speed": "standard"
+     },
+     "input_transformations": [],
+     "diagnostics": null,
+     "context_management": null
+    },
+    "parent_tool_use_id": null,
+    "session_id": "00000000-0000-4000-8000-000000000004",
+    "uuid": "00000000-0000-4000-8000-000000000148",
+    "timestamp": "2026-11-20T11:32:13.780Z",
+    "request_id": "msg_fake0014"
+   }
+  },
+  {
+   "t": 9732,
+   "kind": "message",
+   "message": {
+    "type": "stream_event",
+    "event": {
+     "type": "content_block_stop",
+     "index": 0
+    },
+    "session_id": "00000000-0000-4000-8000-000000000004",
+    "parent_tool_use_id": null,
+    "uuid": "00000000-0000-4000-8000-000000000149",
+    "api_message_id": "msg_fake0013"
+   }
+  },
+  {
+   "t": 9733,
+   "kind": "message",
+   "message": {
+    "type": "stream_event",
+    "event": {
+     "type": "message_delta",
+     "delta": {
+      "stop_reason": "end_turn",
+      "stop_sequence": null,
+      "stop_details": null,
+      "container": null,
+      "safeguard_results": []
+     },
+     "usage": {
+      "input_tokens": 2,
+      "cache_creation_input_tokens": 141,
+      "cache_read_input_tokens": 23670,
+      "output_tokens": 32,
+      "output_tokens_details": {
+       "thinking_tokens": 0
+      },
+      "iterations": [
+       {
+        "input_tokens": 2,
+        "output_tokens": 32,
+        "cache_read_input_tokens": 23670,
+        "cache_creation_input_tokens": 141,
+        "cache_creation": {
+         "ephemeral_5m_input_tokens": 141,
+         "ephemeral_1h_input_tokens": 0
+        },
+        "type": "message"
+       }
+      ]
+     },
+     "context_management": {
+      "applied_edits": []
+     }
+    },
+    "session_id": "00000000-0000-4000-8000-000000000004",
+    "parent_tool_use_id": null,
+    "uuid": "00000000-0000-4000-8000-000000000150",
+    "api_message_id": "msg_fake0013"
+   }
+  },
+  {
+   "t": 9734,
+   "kind": "message",
+   "message": {
+    "type": "stream_event",
+    "event": {
+     "type": "message_stop"
+    },
+    "session_id": "00000000-0000-4000-8000-000000000004",
+    "parent_tool_use_id": null,
+    "uuid": "00000000-0000-4000-8000-000000000151",
+    "api_message_id": "msg_fake0013"
+   }
+  },
+  {
+   "t": 9737,
+   "kind": "message",
+   "message": {
+    "duration_api_ms": 9736,
+    "stop_reason": "end_turn",
+    "session_id": "00000000-0000-4000-8000-000000000004",
+    "total_cost_usd": 0.038498990000000004,
+    "usage": {
+     "input_tokens": 14,
+     "cache_creation_input_tokens": 19480,
+     "cache_read_input_tokens": 139412,
+     "output_tokens": 884,
+     "output_tokens_details": {
+      "thinking_tokens": 151
+     },
+     "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+     },
+     "service_tier": "standard",
+     "cache_creation": {
+      "ephemeral_1h_input_tokens": 0,
+      "ephemeral_5m_input_tokens": 19480
+     },
+     "inference_geo": "global",
+     "iterations": [
+      {
+       "input_tokens": 2,
+       "output_tokens": 32,
+       "cache_read_input_tokens": 23670,
+       "cache_creation_input_tokens": 141,
+       "cache_creation": {
+        "ephemeral_5m_input_tokens": 141,
+        "ephemeral_1h_input_tokens": 0
+       },
+       "type": "message"
+      }
+     ],
+     "speed": "standard",
+     "fallback_credit": null
+    },
+    "modelUsage": {
+     "claude-haiku-5-5": {
+      "inputTokens": 1228,
+      "outputTokens": 367,
+      "cacheReadInputTokens": 60514,
+      "cacheCreationInputTokens": 10294,
+      "webSearchRequests": 0,
+      "costUSD": 0.00219819,
+      "contextWindow": 1000000,
+      "maxOutputTokens": 128000,
+      "thinkingTokens": 126,
+      "cacheCreationEphemeral5mInputTokens": 10294,
+      "cacheCreationEphemeral1hInputTokens": 0,
+      "canonicalModel": "claude-haiku-5-5",
+      "provider": "firstParty",
+      "costBasis": "list"
+     },
+     "claude-sonnet-5-5": {
+      "inputTokens": 8,
+      "outputTokens": 543,
+      "cacheReadInputTokens": 78898,
+      "cacheCreationInputTokens": 9186,
+      "webSearchRequests": 0,
+      "costUSD": 0.03630080000000001,
+      "contextWindow": 1000000,
+      "maxOutputTokens": 128000,
+      "thinkingTokens": 25,
+      "cacheCreationEphemeral5mInputTokens": 9186,
+      "cacheCreationEphemeral1hInputTokens": 0,
+      "canonicalModel": "claude-sonnet-5-5",
+      "provider": "firstParty",
+      "costBasis": "list"
+     }
+    },
+    "permission_denials": [
+     {
+      "tool_name": "ExitPlanMode",
+      "tool_use_id": "toolu_fake0003",
+      "tool_input": {
+       "plan": "# Plan\n\n**Context:** Create plan.txt containing \"planned\".\n\n1. Write `plan.txt` in the workspace root with content `planned`.\n2. Verify by reading the file back.\n",
+       "planFilePath": "/home/user/.claude/plans/make-a-two-step-plan-snuggly-lerdorf.md"
+      }
+     }
+    ],
+    "terminal_reason": "completed",
+    "fast_mode_state": "off",
+    "fast_mode_disabled_reason": "sdk_opt_in_required",
+    "subagent_stats": {
+     "spawned": 0,
+     "requested": {
+      "background": 0,
+      "foreground": 0,
+      "unset": 0
+     },
+     "started_in_background": 0,
+     "max_depth": 0,
+     "spawned_by_subagents": 0,
+     "completed": 0,
+     "failed": 0,
+     "killed": {
+      "parent": 0,
+      "user": 0,
+      "system": 0
+     },
+     "refused": {
+      "depth_limit": 0,
+      "concurrency_limit": 0,
+      "budget": 0
+     },
+     "by_type": {}
+    },
+    "safety_stops": 0,
+    "is_error": false,
+    "num_turns": 8,
+    "subtype": "success",
+    "api_error_status": null,
+    "result": "Created `plan.txt` in the workspace root with `planned`, and read it back to confirm.",
+    "ttft_ms": 1929,
+    "type": "result",
+    "duration_ms": 9384,
+    "uuid": "00000000-0000-4000-8000-000000000152",
+    "ttft_stream_ms": 1047,
+    "time_to_request_ms": 443,
+    "first_content_frame_ms": 1047,
+    "user_message_uuid": "00000000-0000-4000-8000-000000000001",
+    "user_message_uuids": [
+     "00000000-0000-4000-8000-000000000001"
+    ],
+    "request_sent_wall_ms": 1795174324843,
+    "first_request_input_tokens": 20799,
+    "first_request_cache_read_input_tokens": 13517,
+    "queued_turn_count": 0,
+    "result_index": 0,
+    "model_usage_since_last_result": {
+     "claude-haiku-5-5": {
+      "inputTokens": 1228,
+      "outputTokens": 367,
+      "cacheReadInputTokens": 60514,
+      "cacheCreationInputTokens": 10294,
+      "webSearchRequests": 0,
+      "costUSD": 0.00219819,
+      "contextWindow": 1000000,
+      "maxOutputTokens": 128000,
+      "thinkingTokens": 126,
+      "cacheCreationEphemeral5mInputTokens": 10294,
+      "cacheCreationEphemeral1hInputTokens": 0,
+      "canonicalModel": "claude-haiku-5-5",
+      "provider": "firstParty",
+      "costBasis": "list"
+     },
+     "claude-sonnet-5-5": {
+      "inputTokens": 8,
+      "outputTokens": 543,
+      "cacheReadInputTokens": 78898,
+      "cacheCreationInputTokens": 9186,
+      "webSearchRequests": 0,
+      "costUSD": 0.03630080000000001,
+      "contextWindow": 1000000,
+      "maxOutputTokens": 128000,
+      "thinkingTokens": 25,
+      "cacheCreationEphemeral5mInputTokens": 9186,
+      "cacheCreationEphemeral1hInputTokens": 0,
+      "canonicalModel": "claude-sonnet-5-5",
+      "provider": "firstParty",
+      "costBasis": "list"
+     }
+    }
+   }
+  },
+  {
+   "t": 9737,
+   "kind": "client",
+   "action": "close"
+  },
+  {
+   "t": 10310,
+   "kind": "end"
+  }
+ ]
+}

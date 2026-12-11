@@ -3,20 +3,21 @@ import { defineAgentProviderDriver, type AgentProviderDriver } from '@agen-ai/ag
 import { parseAcpProviderConfiguration } from './configuration.js';
 import type { CreateAcpProviderDriverOptions } from './contracts.js';
 import { createAcpProviderInstance } from './instance.js';
-import type { AcpSessionInteractionSelection } from './sessionInteractions/contracts.js';
 import { resolveAcpProviderLimits } from './limits.js';
 import { resolveAuthenticationMapping } from './auth/methods.js';
 import { resolveHostFacilities } from './host/validation.js';
 import { resolveAcpMcpServers, resolveAcpSessionMcpBinding } from './mcp.js';
 import type { AcpConnectionSource } from './connection/contracts.js';
 import { resolveAcpPermissionMapping } from './permissions/selection.js';
-import { resolveAcpStructuredOutputMapping } from './structuredOutput/mapping.js';
-import { controlledGrokError, type ResolvedNodeAcpProtocolDialect } from './node/protocolDialect.js';
+
+export function rejectRetiredAcpOptions(options: object): void {
+  for (const option of ['sessionInteractions', 'structuredOutputMapping']) {
+    if (Object.hasOwn(options, option)) throw new TypeError(`ACP option ${option} was removed. Use @agen-ai/provider-grok-build for the native harness.`);
+  }
+}
 
 export function createAcpProviderDriverInternal(
   options: Omit<CreateAcpProviderDriverOptions, 'createConnection'> & Readonly<{ connectionSource: AcpConnectionSource }>,
-  sessionInteractions?: AcpSessionInteractionSelection,
-  protocolDialect?: ResolvedNodeAcpProtocolDialect,
 ): AgentProviderDriver {
   const providerKey = parseAgentProviderKey(options.providerKey);
   const connectionSource = options.connectionSource;
@@ -31,36 +32,24 @@ export function createAcpProviderDriverInternal(
   const mcpServers = resolveAcpMcpServers(options.mcpServers);
   const sessionMcpBinding = resolveAcpSessionMcpBinding(options.sessionMcpBinding);
   const permissionMapping = resolveAcpPermissionMapping(options.permissionMapping);
-  const structuredOutputMapping = resolveAcpStructuredOutputMapping(options.structuredOutputMapping);
   const usedStreams = new WeakSet<object>();
-  let materialized = false;
   return defineAgentProviderDriver({
     providerKey,
-    supportsMultipleInstances: protocolDialect === undefined,
+    supportsMultipleInstances: true,
     parseConfiguration: parseAcpProviderConfiguration,
-    createInstance: ({ instanceId }) => {
-      if (protocolDialect) {
-        if (instanceId !== protocolDialect.instanceId || materialized) throw controlledGrokError(providerKey,
-          'approval_policy_unavailable', 'The controlled Grok dialect admits only its original instance once.');
-        materialized = true;
-      }
-      return createAcpProviderInstance({
-        providerKey,
-        instanceId,
-        connectionSource,
-        unknownExtensionPolicy,
-        limits,
-        usedStreams,
-        configuration,
-        authentication,
-        host,
-        mcpServers,
-        permissionMapping,
-        ...(structuredOutputMapping ? { structuredOutputMapping } : {}),
-        ...(sessionMcpBinding ? { sessionMcpBinding } : {}),
-        ...(sessionInteractions ? { sessionInteractions } : {}),
-        ...(protocolDialect ? { protocolDialect } : {}),
-      });
-    },
+    createInstance: ({ instanceId }) => createAcpProviderInstance({
+      providerKey,
+      instanceId,
+      connectionSource,
+      unknownExtensionPolicy,
+      limits,
+      usedStreams,
+      configuration,
+      authentication,
+      host,
+      mcpServers,
+      permissionMapping,
+      ...(sessionMcpBinding ? { sessionMcpBinding } : {}),
+    }),
   });
 }

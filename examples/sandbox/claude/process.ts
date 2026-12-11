@@ -1,5 +1,5 @@
 // ------------------------------------------------------------------------------------------------
-//                process.ts - Synchronous .273 facade over one asynchronous sandbox process
+//                process.ts - Synchronous facade over one asynchronous sandbox process
 // ------------------------------------------------------------------------------------------------
 
 import { EventEmitter } from 'node:events';

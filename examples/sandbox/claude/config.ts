@@ -1,5 +1,5 @@
 // ------------------------------------------------------------------------------------------------
-//                config.ts - Closed configuration and exact .273 spawn admission
+//                config.ts - Closed configuration and native SDK spawn admission
 // ------------------------------------------------------------------------------------------------
 
 import type { Options, SpawnOptions } from '@anthropic-ai/claude-agent-sdk';
@@ -14,11 +14,8 @@ const tools = new Set<ClaudeSandboxTool>(['Read', 'Write', 'Edit', 'Bash']);
 export const guestEnvironment = Object.freeze({
   PATH: '/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin', HOME: '/home/sandbox', TMPDIR: '/tmp',
   LANG: 'C.UTF-8', LC_ALL: 'C.UTF-8', CLAUDE_CONFIG_DIR: '/home/sandbox/.claude',
-  CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1', DISABLE_TELEMETRY: '1', DISABLE_AUTOUPDATER: '1',
-  CLAUDE_CODE_DISABLE_AUTO_MEMORY: '1', CLAUDE_CODE_DISABLE_GIT_INSTRUCTIONS: '1',
-  CLAUDE_CODE_DISABLE_OFFICIAL_MARKETPLACE_AUTOINSTALL: '1', CLAUDE_CODE_DISABLE_BUNDLED_SKILLS: '1',
-  CLAUDE_CODE_DISABLE_BACKGROUND_TASKS: '1', ENABLE_CLAUDEAI_MCP_SERVERS: 'false', DISABLE_ERROR_REPORTING: '1',
 });
+const credentialVariables = Object.freeze(['ANTHROPIC_API_KEY', 'CLAUDE_CODE_OAUTH_TOKEN']);
 
 function toolList(input: unknown): readonly ClaudeSandboxTool[] {
   if (!Array.isArray(input) || Object.getPrototypeOf(input) !== Array.prototype || input.length > 4) invalid();
@@ -53,27 +50,35 @@ export function claudeOptions(request: ClaudeSandboxRequest<ClaudeSandboxCredent
   egress: Readonly<Record<string, string>>): Options {
   return { abortController, pathToClaudeCodeExecutable: request.guestExecutable, cwd,
     env: { ...guestEnvironment, ...egress, ...claudeCredentialEnvironment(request.credential) },
-    model: request.model, maxTurns: request.maxTurns, tools: [...request.tools], allowedTools: [...request.tools],
-    permissionMode: 'dontAsk', permissionPrompts: 'none', settingSources: [], skills: [], plugins: [],
-    persistSession: false, mcpServers: {}, strictMcpConfig: true, thinking: { type: 'disabled' } };
+    model: request.model, maxTurns: request.maxTurns, allowedTools: [...request.tools] };
 }
 
+/**
+ * The installed SDK chooses its own arguments and adds its own variables; both pass to the guest unchanged.
+ * Admission checks only what this example owns: the guest command, the workspace, the variables it
+ * supplied and that no competing credential variable appears.
+ */
 export function admitSpawn(options: SpawnOptions, request: ClaudeSandboxRequest<ClaudeSandboxCredential>, cwd: string,
   egress: Readonly<Record<string, string>>): SpawnOptions {
-  const expected = ['--output-format', 'stream-json', '--verbose', '--input-format', 'stream-json',
-    '--thinking', 'disabled', '--max-turns', String(request.maxTurns), '--model', request.model,
-    '--permission-prompts', 'none', ...(request.tools.length ? ['--allowedTools', request.tools.join(',')] : []),
-    '--tools', request.tools.join(','), '--setting-sources=', '--strict-mcp-config', '--permission-mode', 'dontAsk', '--no-session-persistence'];
-  if (options.command !== request.guestExecutable || options.cwd !== cwd || options.args.length !== expected.length
-    || options.args.some((value, index) => value !== expected[index])) throw new TypeError('Exact Claude SDK spawn command or arguments changed.');
-  const environment = { ...guestEnvironment, ...egress, ...claudeCredentialEnvironment(request.credential),
-    CLAUDE_CODE_ENTRYPOINT: 'sdk-ts', CLAUDE_AGENT_SDK_VERSION: '0.3.273' };
-  if (Reflect.ownKeys(options.env).length !== Object.keys(environment).length) throw new TypeError('Claude SDK spawn environment changed; values are not logged.');
-  for (const [key, value] of Object.entries(environment)) {
-    const descriptor = Object.getOwnPropertyDescriptor(options.env, key);
-    if (!descriptor || !descriptor.enumerable || !('value' in descriptor) || descriptor.value !== value) {
+  if (options.command !== request.guestExecutable || options.cwd !== cwd || !options.args.every((value) => typeof value === 'string')) {
+    throw new TypeError('Claude SDK spawn command or working directory changed.');
+  }
+  const supplied: Readonly<Record<string, string>> = { ...guestEnvironment, ...egress, ...claudeCredentialEnvironment(request.credential) };
+  const environment: Record<string, string> = {};
+  for (const key of Reflect.ownKeys(options.env)) {
+    const descriptor = typeof key === 'string' ? Object.getOwnPropertyDescriptor(options.env, key) : undefined;
+    if (typeof key !== 'string' || !descriptor?.enumerable || !('value' in descriptor)
+      || (descriptor.value !== undefined && typeof descriptor.value !== 'string')) {
       throw new TypeError('Claude SDK spawn environment changed; values are not logged.');
     }
+    if (descriptor.value === undefined) continue;
+    if (credentialVariables.includes(key) && !Object.hasOwn(supplied, key)) {
+      throw new TypeError('Claude SDK spawn environment changed; values are not logged.');
+    }
+    environment[key] = descriptor.value;
   }
-  return { command: request.guestExecutable, cwd, args: [...expected], env: environment, signal: options.signal };
+  if (Object.entries(supplied).some(([key, value]) => environment[key] !== value)) {
+    throw new TypeError('Claude SDK spawn environment changed; values are not logged.');
+  }
+  return { command: request.guestExecutable, cwd, args: [...options.args], env: environment, signal: options.signal };
 }

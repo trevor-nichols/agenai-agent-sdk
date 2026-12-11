@@ -4,8 +4,9 @@ import { parseAgentHistoryLimits } from '../../lifecycle/limits.js';
 import { captureHistoryData } from '../../validation/bounds.js';
 import { HistoryIdSchema } from '../../validation/records.js';
 import { HistoryManagementSelectionSchema } from '../../validation/operations.js';
+import { HarnessVersionSchema } from '../version.js';
 import { GROK_PAGE_BYTES, GrokDirectorySchema } from './native.js';
-import { assertGrokInitialization, GROK_RAW_BYTES } from './native.js';
+import { GROK_RAW_BYTES, readGrokInitialization } from './native.js';
 import type { GrokHistoryConnection } from './contracts.js';
 
 const common = z.strictObject({ sourceId: HistoryIdSchema, generation: HistoryIdSchema,
@@ -40,7 +41,7 @@ export function parseGrokProcessOptions(input: unknown) {
 }
 export type ResolvedGrokProcessOptions = ReturnType<typeof parseGrokProcessOptions>;
 
-const connectionData = z.strictObject({ protocolProfile: z.literal('schema-v1.23.0'), runtimeVersion: z.literal('1.0.62'),
+const connectionData = z.strictObject({ protocolProfile: z.literal('schema-v1.23.0'), runtimeVersion: HarnessVersionSchema,
   initialization: z.unknown(), resources: z.strictObject({ kind: z.literal('caller_owned'),
     maxInboundFrameBytes: z.int().min(1024).max(GROK_RAW_BYTES) }) });
 
@@ -59,7 +60,7 @@ export function parseBorrowedGrokOptions(input: unknown) {
     const list = method(listSessions), state = method(sessionState), updates = method(sessionUpdates);
     const search = sessionSearch === undefined || ('value' in sessionSearch && sessionSearch.value === undefined) ? undefined : method(sessionSearch);
     const metadata = connectionData.parse(captureHistoryData(Object.defineProperties({}, descriptors)));
-    assertGrokInitialization(metadata.initialization);
+    readGrokInitialization(metadata.initialization);
     const connection: GrokHistoryConnection = Object.freeze({ ...metadata,
       listSessions: async (params, options) => Reflect.apply(list, raw, [params, options]),
       sessionState: async (params, options) => Reflect.apply(state, raw, [params, options]),
@@ -70,6 +71,6 @@ export function parseBorrowedGrokOptions(input: unknown) {
     return { options: parseGrokOptions(Object.defineProperties({}, data)), connection };
   } catch (error) {
     if (error instanceof AgentHistoryError) throw error;
-    throw new AgentHistoryError('invalid_input', 'Grok history requires exact initialization, named read methods and caller-owned transport bounds.');
+    throw new AgentHistoryError('invalid_input', 'Grok history requires an initialization, its reported Grok release, named read methods and caller-owned transport bounds.');
   }
 }

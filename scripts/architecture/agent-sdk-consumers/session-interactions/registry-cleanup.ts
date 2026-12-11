@@ -16,7 +16,7 @@ function deferred<T>() {
 }
 
 /** Installed exports and registry wrapping are the contract here; no native work is started. */
-export async function proveRegistryStartupCleanup(executable: string, cwd: string) {
+async function proveRegistryStartupCleanup() {
   const startup = deferred<AcpConnectionStreams>();
   const release = deferred<void>();
   const streams = { stdin: new PassThrough(), stdout: new PassThrough(), stderr: new PassThrough() };
@@ -43,8 +43,7 @@ export async function proveRegistryStartupCleanup(executable: string, cwd: strin
   };
   const driver = createNodeAcpProviderDriver({
     providerKey: 'packed-node-startup-cleanup', executionBoundary: boundary,
-    sessionInteractions: { mapping: 'grok-folder-trust-v1' },
-    launch: { executable, args: ['agent', '--no-leader', 'stdio'], cwd, shutdownTimeoutMs: 100 },
+    launch: { executable: process.execPath, cwd: process.cwd(), shutdownTimeoutMs: 100 },
     limits: { initializationTimeoutMs: 20 },
   });
   try {
@@ -88,3 +87,5 @@ export async function proveRegistryStartupCleanup(executable: string, cwd: strin
     finally { streams.stdin.destroy(); streams.stdout.destroy(); streams.stderr.destroy(); }
   }
 }
+
+process.stdout.write(JSON.stringify(await proveRegistryStartupCleanup()) + '\n');

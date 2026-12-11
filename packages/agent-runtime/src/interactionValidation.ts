@@ -2,8 +2,6 @@
 //                interactionValidation.ts - Capability-bound interaction validation - Dependencies: protocol, contract errors
 // ------------------------------------------------------------------------------------------------
 
-import { isDeepStrictEqual } from "node:util";
-
 import {
   parseAgentCollaborationNode,
   parseAgentConfigurationCatalog,
@@ -30,6 +28,7 @@ import {
 } from "@agen-ai/agent-protocol";
 
 import { throwAgentProviderContractError } from "./contractErrors.js";
+import { isStructurallyEqual } from "./internal/structuralEquality.js";
 
 // ------------------------------------------------------------------------------------------------
 //                Catalog Validation
@@ -239,6 +238,22 @@ function collaborationUsageIsMonotonic(
   return next.kind === "reference" && next.scopeId === previous.scopeId;
 }
 
+/** Collaboration display fields can conceal previously visible text if the provider learns a credential. */
+function isUnchangedOrRedactedDisplay(previous: string, next: string): boolean {
+  if (previous === next) return true;
+  const [first = "", ...parts] = next.split("[REDACTED]");
+  const last = parts.pop();
+  if (last === undefined || !previous.startsWith(first) || !previous.endsWith(last)) return false;
+  let offset = first.length;
+  const end = previous.length - last.length;
+  for (const part of parts) {
+    const index = previous.indexOf(part, offset + 1);
+    if (index < 0 || index + part.length >= end) return false;
+    offset = index + part.length;
+  }
+  return offset < end;
+}
+
 export function validateAgentCollaborationNodeForCapabilities(input: {
   readonly capabilities: AgentCapabilities;
   /** Collaboration usage may name only a scope this session's usage ledger already admitted. */
@@ -284,7 +299,7 @@ export function validateAgentCollaborationNodeForCapabilities(input: {
   if (
     input.previous !== undefined
     && Date.parse(node.updatedAt) === Date.parse(input.previous.updatedAt)
-    && !isDeepStrictEqual(node, input.previous)
+    && !isStructurallyEqual(node, input.previous)
   ) {
     return throwAgentProviderContractError(
       input.capabilities.providerKey,
@@ -299,8 +314,8 @@ export function validateAgentCollaborationNodeForCapabilities(input: {
       || node.rootCollaborationId !== input.previous.rootCollaborationId
       || node.parentCollaborationId !== input.previous.parentCollaborationId
       || node.role !== input.previous.role
-      || node.title !== input.previous.title
-      || node.objective !== input.previous.objective
+      || !isUnchangedOrRedactedDisplay(input.previous.title, node.title)
+      || !isUnchangedOrRedactedDisplay(input.previous.objective, node.objective)
       || node.createdAt !== input.previous.createdAt
       || Date.parse(node.updatedAt) < Date.parse(input.previous.updatedAt)
       || !collaborationUsageIsMonotonic(input.previous.usage, node.usage)
@@ -314,15 +329,15 @@ export function validateAgentCollaborationNodeForCapabilities(input: {
       )
       || (
         input.previous.outcome !== undefined
-        && !isDeepStrictEqual(node.outcome, input.previous.outcome)
+        && !isStructurallyEqual(node.outcome, input.previous.outcome)
       )
       || (
         input.previous.artifactIds !== undefined
-        && !isDeepStrictEqual(node.artifactIds, input.previous.artifactIds)
+        && !isStructurallyEqual(node.artifactIds, input.previous.artifactIds)
       )
       || (
         input.previous.resourceIds !== undefined
-        && !isDeepStrictEqual(node.resourceIds, input.previous.resourceIds)
+        && !isStructurallyEqual(node.resourceIds, input.previous.resourceIds)
       )
     )
   ) {
@@ -379,13 +394,13 @@ export function validateAgentGeneratedResourceForCapabilities(input: {
     if (
       resource.kind !== input.previous.kind
       || resource.displayName !== input.previous.displayName
-      || !isDeepStrictEqual(resource.producer, input.previous.producer)
+      || !isStructurallyEqual(resource.producer, input.previous.producer)
       || resource.createdAt !== input.previous.createdAt
       || !transitions[input.previous.status].includes(resource.status)
       || (
         input.previous.status !== "pending"
         && input.previous.status === resource.status
-        && !isDeepStrictEqual(resource, input.previous)
+        && !isStructurallyEqual(resource, input.previous)
       )
     ) {
       return throwAgentProviderContractError(

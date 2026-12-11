@@ -45,7 +45,11 @@ await retainCleanupOwner({operation:async()=>{},onRetained:async()=>{process.std
     directory: join(directory, 'command'), timeoutMs: 1000 });
   t.after(() => { if (exists(result.pid)) result.retryCleanup(); });
   assert.equal(result.disposition, 'retained_cleanup'); assert.equal(result.receipt.reason, 'diagnostic_capacity');
-  assert.equal(result.receipt.diagnostics[0].observedBytes, 300000); assert.equal(result.receipt.diagnostics[0].capturedPrefixBytes, 262144);
+  const [diagnostic] = result.receipt.diagnostics; assert.equal(diagnostic.path, result.stderrPath);
+  // The child's single 300000-byte write can still be landing before or after the observer's read.
+  assert(diagnostic.observedBytes > 262144 && diagnostic.observedBytes <= 300000, `observedBytes ${diagnostic.observedBytes}`);
+  assert(diagnostic.capturedPrefixBytes <= 262144 && diagnostic.capturedPrefixBytes <= diagnostic.observedBytes,
+    `capturedPrefixBytes ${diagnostic.capturedPrefixBytes}`);
   assert.equal(result.terminationSent, true); assert.equal(exists(result.pid), true);
   result.retryCleanup();
   const deadline = performance.now() + 5000; while (exists(result.pid) && performance.now() < deadline) await delay(25);

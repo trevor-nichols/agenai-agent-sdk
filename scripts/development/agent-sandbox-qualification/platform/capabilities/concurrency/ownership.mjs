@@ -33,11 +33,13 @@ export async function runResidentCommand({ command, args, cwd, env, directory, t
       for (const [kind, path] of [['stdout', stdoutPath], ['stderr', stderrPath]]) {
         const file = await open(path, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
         try {
-          const stat = await file.stat(); assert(stat.isFile());
+          assert((await file.stat()).isFile());
           const buffer = Buffer.alloc(result.diagnosticCapacity + 1);
           const { bytesRead } = await file.read(buffer, 0, buffer.length, 0);
-          diagnostics[kind] = { path, size: stat.size, bytes: buffer.subarray(0, Math.min(bytesRead, result.diagnosticCapacity)),
-            exceeded: stat.size > result.diagnosticCapacity || bytesRead > result.diagnosticCapacity };
+          // Sized after the read: the child may write between the calls, and the size must cover the bytes read.
+          const size = Math.max((await file.stat()).size, bytesRead);
+          diagnostics[kind] = { path, size, bytes: buffer.subarray(0, Math.min(bytesRead, result.diagnosticCapacity)),
+            exceeded: size > result.diagnosticCapacity };
         } finally { await file.close(); }
       }
     } catch (error) {
@@ -49,7 +51,7 @@ export async function runResidentCommand({ command, args, cwd, env, directory, t
     if (excess.length) {
       if (child.pid) { child.kill('SIGTERM'); result.terminationSent = true; }
       return retained({ pid: child.pid, retrySignal: 'SIGUSR2', reason: 'diagnostic_capacity',
-        diagnostics: excess.map(({ path, size }) => ({ path, observedBytes: size, capturedPrefixBytes: result.diagnosticCapacity })) });
+        diagnostics: excess.map(({ path, size, bytes }) => ({ path, observedBytes: size, capturedPrefixBytes: bytes.length })) });
     }
     const lines = diagnostics.stdout.bytes.toString('utf8').split('\n');
     for (const line of lines.slice(0, -1)) {
