@@ -18,7 +18,7 @@ async function runVerification(t, fail) {
   t.after(() => rm(root, { recursive: true, force: true }));
   await mkdir(path.join(root, "release"));
   await mkdir(path.join(root, "bin"));
-  const archives = Array.from({ length: 14 }, (_, index) => `release/package-${index}.tgz`);
+  const archives = Array.from({ length: 17 }, (_, index) => `release/package-${index}.tgz`);
   for (const archive of archives) await writeFile(path.join(root, archive), "admitted fixture");
   await writeFile(path.join(root, "bin/node"), '#!/bin/sh\nexec "$ACTUAL_NODE" "$RECORDER" "$@"\n', { mode: 0o755 });
   const recorder = path.join(root, "recorder.mjs");
@@ -64,7 +64,7 @@ async function runVerification(t, fail) {
   return { exitCode, events, archives };
 }
 
-test("publication workflow verifies all fourteen archives with at most three concurrent checks", async (t) => {
+test("publication workflow verifies all 17 archives with at most three concurrent checks", async (t) => {
   const { exitCode, events, archives } = await runVerification(t, false);
   assert.equal(exitCode, 0);
   const starts = events.filter((event) => event.kind === "start");

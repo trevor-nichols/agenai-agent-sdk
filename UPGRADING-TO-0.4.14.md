@@ -35,7 +35,7 @@ exhaustive `AgentApprovalPolicy.kind` handling for `provider_accept_edits`.
   ships; their history readers remain independent.
 
 See the [approval-policy example](examples/approval-policy/README.md),
-[accept-edits example](examples/accept-edits/README.md) and their original handoffs for exact Linux
+[accept-edits example](https://github.com/trevor-nichols/agenai-agent-sdk/blob/v0.4.14/examples/accept-edits/README.md) and their original handoffs for exact Linux
 x64/native-arm64 Docker Desktop tuples, authentication, containment and cleanup limits. Native
 Darwin execution and unqualified native versions are not admitted by publication.
 

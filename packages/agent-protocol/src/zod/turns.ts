@@ -33,10 +33,12 @@ import {
   AGENT_CONTEXT_COMPACTION_TRIGGERS,
   AGENT_FILE_CHANGE_KINDS,
   AGENT_IMAGE_INPUT_MEDIA_TYPES,
+  AGENT_ITEM_FINAL_CONTENT_CHUNKS_LIMIT,
   AGENT_ITEM_KINDS,
   AGENT_ITEM_STATUSES,
   AGENT_TURN_INTERACTION_MODES,
   type AgentBrowserActionDetails,
+  type AgentItemCompletedSnapshot,
   type AgentCollaborationToolCallDetails,
   type AgentCommandExecutionDetails,
   type AgentComputerActionDetails,
@@ -589,6 +591,21 @@ export const AgentContextCompactionDetailsSchema: z.ZodType<AgentContextCompacti
     })
     .readonly();
 
+export const AgentContentStreamKindSchema = z.enum(AGENT_CONTENT_STREAM_KINDS);
+
+const AgentItemFinalContentChunkShape = {
+  chunkIndex: z.number().int().min(0).max(AGENT_ITEM_FINAL_CONTENT_CHUNKS_LIMIT - 1),
+  text: z.string().max(AGENT_PROTOCOL_TEXT_MAX_LENGTH),
+} as const;
+const AgentItemFinalContentSchema = z.discriminatedUnion('streamKind', [
+  z.object({ ...AgentItemFinalContentChunkShape, streamKind: z.enum(['reasoning_summary', 'reasoning_text']),
+    partIndex: NonNegativeSafeIntegerSchema.optional() }).strict().readonly(),
+  z.object({ ...AgentItemFinalContentChunkShape,
+    streamKind: AgentContentStreamKindSchema.exclude(['reasoning_summary', 'reasoning_text']) }).strict().readonly(),
+]);
+const AgentItemFinalContentArraySchema = z.array(AgentItemFinalContentSchema)
+  .min(1).max(AGENT_ITEM_FINAL_CONTENT_CHUNKS_LIMIT).readonly().optional();
+
 const AgentItemSnapshotCommonShape = {
   itemId: AgentItemIdSchema,
   status: z.enum(AGENT_ITEM_STATUSES),
@@ -608,8 +625,7 @@ function itemWithoutDetails<Kind extends (typeof AGENT_ITEM_KINDS)[number]>(
     .readonly();
 }
 
-export const AgentItemSnapshotSchema: z.ZodType<AgentItemSnapshot> =
-  z.discriminatedUnion('itemKind', [
+const AgentItemSnapshotVariants = [
     itemWithoutDetails('user_message'),
     itemWithoutDetails('assistant_message'),
     itemWithoutDetails('reasoning'),
@@ -703,9 +719,18 @@ export const AgentItemSnapshotSchema: z.ZodType<AgentItemSnapshot> =
       .strict()
       .readonly(),
     itemWithoutDetails('unknown'),
-  ]);
+  ] as const;
 
-export const AgentContentStreamKindSchema = z.enum(AGENT_CONTENT_STREAM_KINDS);
+export const AgentItemSnapshotSchema: z.ZodType<AgentItemSnapshot> =
+  z.discriminatedUnion('itemKind', AgentItemSnapshotVariants);
+
+const [firstItem, ...otherItems] = AgentItemSnapshotVariants;
+const finalContentShape = { finalContent: AgentItemFinalContentArraySchema };
+export const AgentItemCompletedSnapshotSchema: z.ZodType<AgentItemCompletedSnapshot> =
+  z.discriminatedUnion('itemKind', [
+    firstItem.unwrap().extend(finalContentShape).readonly(),
+    ...otherItems.map((variant) => variant.unwrap().extend(finalContentShape).readonly()),
+  ]);
 
 export const AgentPlanStepSchema: z.ZodType<AgentPlanStep> = z
   .object({

@@ -1,7 +1,6 @@
 // ------------------------------------------------------------------------------------------------
 //                admission.ts - Exact prepared response entry and retained execution ownership
 // ------------------------------------------------------------------------------------------------
-import { randomUUID } from "node:crypto";
 import { parseAgentTurnId, type AgentSessionResponse } from "@agen-ai/agent-protocol";
 import { AgentProviderContractError, AgentProviderSessionCleanupError } from "../contractErrors.js";
 import type { AgentRequestResolutionResult } from "../sessions.js";
@@ -15,7 +14,7 @@ import type { AgentNativeContinuationOutcome, AgentPreparedSessionResponse, Agen
 
 export function mintSessionResponseAttemptId(): AgentSessionResponseAttemptId {
   // This is private process-local authority, minted only after response admission.
-  return randomUUID() as AgentSessionResponseAttemptId;
+  return globalThis.crypto.randomUUID() as AgentSessionResponseAttemptId;
 }
 function continuationError(owner: SessionInteractionOwner, code: "native_continuation_preparation_failed" | "native_continuation_reader_not_ready" | "invalid_native_continuation", message: string, cause?: unknown) {
   return new AgentProviderContractError(owner.providerKey, code, message, ...(cause === undefined ? [] : [{ cause }]));
@@ -135,7 +134,7 @@ export async function dispatchPreparedSessionResponse(input: Readonly<{
       owner.validationOwner.requireNativeContinuationSupport();
       owner.requireContinuation(input.candidate.request.kind);
       reservation = owner.validationOwner.reserveExecution();
-      const turnId = parseAgentTurnId(`native-${randomUUID()}`);
+      const turnId = parseAgentTurnId(`native-${globalThis.crypto.randomUUID()}`);
       execution = owner.validationOwner.installNativeExecution(reservation, turnId, (executionSignal) => value.createExecution({ turnId, signal: executionSignal }));
       const offered = execution;
       try { callback = Promise.resolve(owner.continuations!.onExecution(Object.freeze({

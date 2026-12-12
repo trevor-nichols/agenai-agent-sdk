@@ -16,15 +16,8 @@ import { acquireAcpLease, releaseOwnedLease } from './acquire.js';
 import { readNegotiatedAgent } from './negotiation.js';
 import type { AcpAuthenticationMethods, AcpHostFacilities, AcpHostInteractionScope } from '../host/contracts.js';
 import { AcpHostRouter, type AcpBoundSession } from '../host/router.js';
-import { SessionInteractionBroker } from '../sessionInteractions/broker.js';
-import { createSessionInteractionExtensionRegistry } from '../sessionInteractions/extensions.js';
-import { GROK_FOLDER_TRUST_CAPABILITY_META, GROK_FOLDER_TRUST_METHOD } from '../sessionInteractions/grokFolderTrust.js';
-import type { AcpSessionInteractionSelection } from '../sessionInteractions/contracts.js';
 import { awaitHost } from '../host/lifecycle.js';
 import type { AcpPermissionMappingSelection } from '../permissions/contracts.js';
-import type { AcpStructuredOutputMappingSelection } from '../structuredOutput/mapping.js';
-import { GROK_PLAN_REVIEW_METHOD, GROK_QUEUE_METHOD, GROK_SESSION_NOTIFICATION_METHOD } from '../sessionInteractions/grokPlanReview.js';
-import { assertControlledGrokInitialization, GROK_CONTROLLED_CLIENT, type ResolvedNodeAcpProtocolDialect } from '../node/protocolDialect.js';
 
 export async function initializeAcpConnection(input: {
   readonly source: AcpConnectionAcquisition;
@@ -35,10 +28,7 @@ export async function initializeAcpConnection(input: {
   readonly host?: AcpHostFacilities;
   readonly authentication?: AcpAuthenticationMethods;
   readonly configuration?: 'managed' | 'selectable';
-  readonly sessionInteractions?: AcpSessionInteractionSelection;
   readonly permissionMapping?: AcpPermissionMappingSelection;
-  readonly structuredOutputMapping?: AcpStructuredOutputMappingSelection;
-  readonly protocolDialect?: ResolvedNodeAcpProtocolDialect;
 }): Promise<AcpInitializedConnection> {
   throwIfAgentOperationAborted(input.context.signal);
   const initialization = new AbortController();
@@ -80,11 +70,9 @@ export async function initializeAcpConnection(input: {
   let closePromise: Promise<void> | undefined;
   let releasePromise: Promise<void> | undefined;
   let released = false;
-  let sessionInteractions: SessionInteractionBroker | undefined;
   const host = input.host ?? {};
   const router = new AcpHostRouter({ instanceId: input.context.instanceId, host, limits: input.limits,
     stopped: stopped.signal, ingress: () => ingress,
-    ...(input.sessionInteractions ? { humanTimeoutMs: () => sessionInteractions?.humanTimeoutMs() } : {}),
   });
   const release = (): Promise<void> => {
     if (released) return Promise.resolve();
@@ -104,7 +92,7 @@ export async function initializeAcpConnection(input: {
           // Start transport disposal and actual producer release before joining callbacks.
           const stopping = [router.close(), ...(client ? [client.dispose()] : []), release()];
           const cleanup = await Promise.allSettled([...stopping,
-            ...(joinSessionCallbacks ? [joinSessionCallbacks()] : []), ...(sessionInteractions ? [sessionInteractions.join()] : [])]);
+            ...(joinSessionCallbacks ? [joinSessionCallbacks()] : [])]);
           const failures = cleanup.filter((result): result is PromiseRejectedResult => result.status === 'rejected');
           if (failures.length) throw new AggregateError(failures.map((result) => result.reason), 'ACP connection cleanup failed.');
         } finally {
@@ -116,7 +104,6 @@ export async function initializeAcpConnection(input: {
           initialization.signal.removeEventListener('abort', onAbort);
         }
       }).catch((error) => { closePromise = undefined; throw error; });
-      sessionInteractions?.stop({ kind: 'session_closed' });
       stop(new AcpProviderConnectionError('acp_provider_connection_closed', 'The ACP connection was closed.'));
     }
     return closePromise;
@@ -128,9 +115,6 @@ export async function initializeAcpConnection(input: {
     stop(error);
     void close().catch(() => undefined);
   };
-  if (input.sessionInteractions) sessionInteractions = new SessionInteractionBroker({
-    stopped: stopped.signal, limits: input.limits, onFailure: fail, selection: input.sessionInteractions,
-  });
   const onPeerEnd = () => {
     fail(new AcpProviderConnectionError('acp_provider_peer_closed', 'The ACP peer closed its stream.'));
   };
@@ -158,7 +142,6 @@ export async function initializeAcpConnection(input: {
       schemaChannel: 'stable',
       unknownExtensionPolicy: input.unknownExtensionPolicy,
       outboundRequestIdPrefix: 'agenai-acp-',
-      ...(input.sessionInteractions ? { extensions: createSessionInteractionExtensionRegistry(input.sessionInteractions) } : {}),
       limits: {
         maxInboundFrameBytes: Math.min(input.limits.maxQueuedBytes, 1_024 * 1_024),
         maxOutboundFrameBytes: Math.min(input.limits.maxQueuedBytes, 8 * 1_024 * 1_024),
@@ -170,12 +153,6 @@ export async function initializeAcpConnection(input: {
         shutdownDrainMs: 0,
       },
       notificationHandlers: {
-        ...(input.sessionInteractions?.mapping === 'grok-build-1.0.60-session-requests-v1'
-          ? Object.fromEntries([GROK_QUEUE_METHOD, GROK_SESSION_NOTIFICATION_METHOD].map((method) => [method,
-            (notification: import('@agen-ai/acp-transport').AcpNotificationContext) => {
-              if (!ingress?.onExtensionNotification) throw new AcpProviderConnectionError('acp_provider_session_not_attached', 'Native continuation output has no bound owner.');
-              return ingress.onExtensionNotification(notification);
-            }])) : {}),
         'session/update': (notification) => {
           if (!ingress) throw new AcpProviderConnectionError('acp_provider_session_not_attached', 'ACP output has no bound session.');
           return ingress.onNotification(notification);
@@ -183,8 +160,6 @@ export async function initializeAcpConnection(input: {
         'elicitation/complete': (notification) => router.complete(notification.params ?? null),
       },
       reverseRequestHandlers: {
-        ...(sessionInteractions ? { [input.sessionInteractions?.mapping === 'grok-folder-trust-v1'
-          ? GROK_FOLDER_TRUST_METHOD : GROK_PLAN_REVIEW_METHOD]: sessionInteractions.handleRequest } : {}),
         ...Object.fromEntries(['session/request_permission', 'elicitation/create', 'fs/read_text_file', 'fs/write_text_file',
           'terminal/create', 'terminal/output', 'terminal/wait_for_exit', 'terminal/kill', 'terminal/release']
           .map((method) => [method, (request: import('@agen-ai/acp-transport').AcpReverseRequestContext) => router.admit(request)])),
@@ -196,31 +171,26 @@ export async function initializeAcpConnection(input: {
     });
     const response = await createAcpStandardSessionOperations(client).initialize({
       protocolVersion: 1,
-      clientCapabilities: input.protocolDialect ? {} : {
-        ...(input.sessionInteractions?.mapping === 'grok-folder-trust-v1' ? { _meta: GROK_FOLDER_TRUST_CAPABILITY_META } : {}),
+      clientCapabilities: {
         fs: { readTextFile: !!host.readTextFile, writeTextFile: !!host.writeTextFile },
         terminal: !!host.createTerminal,
         auth: { terminal: !!host.authenticateInTerminal && !!input.authentication?.terminal },
         elicitation: { form: {}, ...(host.url ? { url: {} } : {}) },
         ...(input.configuration === 'selectable' ? { session: { configOptions: { boolean: {} } } } : {}),
       },
-      clientInfo: { name: input.protocolDialect ? GROK_CONTROLLED_CLIENT : '@agen-ai/provider-acp', version: input.protocolDialect ? '0.4.13' : '0.4.2' },
-      ...(input.protocolDialect ? { _meta: { clientType: 'extension', clientIdentifier: GROK_CONTROLLED_CLIENT, mcpApps: false } } : {}),
+      clientInfo: { name: '@agen-ai/provider-acp', version: '0.4.2' },
     }, {
       timeoutMs: input.limits.initializationTimeoutMs,
       signal: initialization.signal,
     });
     if (stopped.signal.aborted) throw stopped.signal.reason;
-    const negotiated = readNegotiatedAgent(response, input.permissionMapping, input.sessionInteractions, input.structuredOutputMapping);
-    if (input.protocolDialect) assertControlledGrokInitialization(input.protocolDialect.providerKey, response);
+    const negotiated = readNegotiatedAgent(response, input.permissionMapping);
     initialization.signal.removeEventListener('abort', onAbort);
     return Object.freeze({
       client,
       negotiated,
       stopped: stopped.signal,
       ...(execution ? { execution } : {}),
-      ...(sessionInteractions ? { sessionInteractions } : {}),
-      ...(input.protocolDialect ? { protocolDialect: input.protocolDialect } : {}),
       bindSession: (binding: AcpBoundSession) => router.bindSession(binding),
       ...(host.form || host.url ? { hostElicitation: (context: import('@agen-ai/acp-transport').AcpReverseRequestContext,
         observeCallback?: (work: Promise<void>) => void) => router.sessionElicitation(context, observeCallback) } : {}),

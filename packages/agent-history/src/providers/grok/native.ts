@@ -4,6 +4,7 @@ import { captureHistoryData } from '../../validation/bounds.js';
 import { AgentHistoryValidationError } from '../../validation/errors.js';
 import { HistoryNativeIdSchema, HistoryPathSchema } from '../../validation/records.js';
 import { AcpHistorySessionSchema, acpHistoryNegotiatedList } from '../acp/native.js';
+import { HarnessVersionSchema } from '../version.js';
 
 export const GROK_RAW_BYTES = 1_048_576;
 export const GROK_PAGE_BYTES = 196_608;
@@ -35,7 +36,7 @@ export const GrokMutationReceiptSchema = z.object({ success: z.literal(true) });
 const session = AcpHistorySessionSchema.extend({ sessionId: GrokSessionIdSchema,
   _meta: z.object({ 'x.ai/session': z.object({ kind: z.literal('build') }) }) });
 export const GrokListSchema = z.object({ sessions: z.array(session).max(1000), nextCursor: z.string().min(1).max(8192).nullable().optional() });
-const initialization = z.object({ _meta: z.object({ grokShell: z.literal(true), agentVersion: z.literal('1.0.62') }) });
+const initialization = z.object({ _meta: z.object({ grokShell: z.literal(true), agentVersion: z.unknown().optional() }) });
 export const GrokUpdateParamsSchema = z.object({ sessionId: GrokSessionIdSchema,
   update: z.object({ sessionUpdate: z.string().min(1).max(256) }).passthrough(),
   _meta: z.object({ eventId: HistoryNativeIdSchema.optional() }).optional() });
@@ -60,8 +61,16 @@ export function parseGrokNative<Schema extends z.ZodType>(schema: Schema, input:
   }
 }
 
-export function assertGrokInitialization(value: unknown): void {
-  if (!acpHistoryNegotiatedList(value) || !initialization.safeParse(captureHistoryData(value)).success) {
-    throw new AgentHistoryError('unsupported_scope', 'Grok history requires the observed Grok Build 1.0.62 initialization and negotiated session listing.');
+/**
+ * Grok identifies its initialization with `_meta.grokShell: true`. Every release is admitted; the reported
+ * `_meta.agentVersion` is returned when it is a bounded single-line value and never decides admission.
+ */
+export function readGrokInitialization(value: unknown): Readonly<{ agentVersion?: string }> {
+  const parsed = initialization.safeParse(captureHistoryData(value));
+  if (!parsed.success) throw new AgentHistoryError('unsupported_scope', 'Grok history requires a Grok Build initialization (_meta.grokShell).');
+  const reported = HarnessVersionSchema.safeParse(parsed.data._meta.agentVersion);
+  if (!acpHistoryNegotiatedList(value)) {
+    throw new AgentHistoryError('unsupported_scope', `Grok Build ${reported.success ? reported.data : '(unreported release)'} did not negotiate session listing.`);
   }
+  return reported.success ? { agentVersion: reported.data } : {};
 }

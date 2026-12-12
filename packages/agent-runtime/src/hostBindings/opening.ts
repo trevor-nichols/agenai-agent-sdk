@@ -3,6 +3,7 @@
 // ------------------------------------------------------------------------------------------------
 
 import type { AgentProviderKey } from "@agen-ai/agent-protocol";
+import { requireAgentCleanupComplete } from "../cleanupOutcome.js";
 import { AgentProviderSessionCleanupError } from "../contractErrors.js";
 import type { MaybePromise } from "../foundation.js";
 import { associateAgentSessionCleanupError, isAgentProviderSessionCleanupErrorFor } from "../sessionCleanup.js";
@@ -72,16 +73,16 @@ async function invokeInteractiveSessionOpening<Input extends AgentProviderSessio
       }
       if (!providerClosed) {
         if (nativeCleanup) await nativeCleanup.retryCleanup();
-        else if (candidate) await candidate.close({ reason: "contract_rejected" });
+        else if (candidate) requireAgentCleanupComplete(await candidate.close({ reason: "contract_rejected" }));
         providerClosed = true;
       }
       await input.interactions.join();
       await input.lease?.release();
     };
-    try { await input.interactions.close(cleanup, false); }
+    try { requireAgentCleanupComplete(await input.interactions.close(cleanup, false)); }
     catch (cleanupError) {
       const ownership = { providerKey: input.providerKey, errors: [error, cleanupError],
-        retryCleanup: () => input.interactions.close(cleanup, false) };
+        retryCleanup: () => input.interactions.close(cleanup, false).then(requireAgentCleanupComplete) };
       const retained = input.lease ? createAgentHostBindingCleanupError({ ...ownership, lease: input.lease })
         : new AgentProviderSessionCleanupError(ownership);
       throw associateAgentSessionCleanupError(retained, input.openingInput);

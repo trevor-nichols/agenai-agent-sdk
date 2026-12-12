@@ -14,7 +14,7 @@ export async function temporaryRoot() {
   const base = await realpath(requested);
   const filesystem = await statfs(base);
   if (filesystem.type !== 0xEF53) throw new Error("Durable qualification requires the inspected persistent local filesystem (0xEF53).");
-  const root = await mkdtemp(join(base, "ms005-"));
+  const root = await mkdtemp(join(base, "delegation-journal-"));
   await mkdir(join(root, "database"), { mode: 0o700 });
   return { root, tuple: { node: process.version, sqlite: process.versions.sqlite, filesystem: `0x${filesystem.type.toString(16)}` },
     remove: () => rm(root, { recursive: true, force: true }) };

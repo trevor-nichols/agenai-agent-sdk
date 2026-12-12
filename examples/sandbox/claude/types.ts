@@ -1,5 +1,5 @@
 // ------------------------------------------------------------------------------------------------
-//                types.ts - Exact-version contained Claude consumer contracts
+//                types.ts - Contained Claude consumer contracts
 // ------------------------------------------------------------------------------------------------
 
 import type { Options, SDKMessage } from '@anthropic-ai/claude-agent-sdk';
@@ -28,7 +28,7 @@ export interface ClaudeSandboxRequest<Credential extends ClaudeSandboxCredential
   readonly signal?: AbortSignal;
 }
 
-/** The supplied exact SDK implements this subset; no native query mutators are exported. */
+/** The supplied SDK implements this subset; no native query mutators are exported. */
 export interface ClaudeSdk {
   query(input: { prompt: string; options: Options }): AsyncIterable<SDKMessage> & { close(): void };
 }

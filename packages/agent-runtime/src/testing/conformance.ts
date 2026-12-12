@@ -9,6 +9,8 @@ import {
   parseAgentEnvironmentId,
   parseAgentRequestResolutionFor,
   parseAgentTurnId,
+  safeParseAgentEvent,
+  type AgentAuthenticationFlow,
   type AgentCollaborationSpawnInput,
   type AgentJsonObject,
   type AgentOutputSchema,
@@ -32,6 +34,20 @@ import {
 import { isAgentOperationAbortError } from "../foundation.js";
 import { AgentProviderContractError } from "../contractErrors.js";
 import {
+  checkHostCollaborationControls,
+  checkReportedCollaborationNodes,
+} from "./collaborationConformance.js";
+import { checkCloseBesideTurn, observeNativeClose, type CloseBesideTurnObservation } from "./closeConformance.js";
+import { AgentProviderConformanceError, requireCheck } from "./conformanceError.js";
+import { findConfigurationDependentOptionsIssue } from "./dependentOptionsConformance.js";
+import { checkModelTransition, type AgentProviderTransitionFixture } from "./transitionConformance.js";
+import {
+  checkInstanceAuthentication,
+  checkInstanceReadsAfterAbort,
+  readInstanceConfigurationForConformance,
+  requireMatchingSessionCatalog,
+} from "./instanceConformance.js";
+import {
   createAgentProviderRegistry,
   AgentProviderRegistryError,
 } from "../providerInstanceRegistry.js";
@@ -53,11 +69,32 @@ import type {
 //                Conformance Contracts
 // ------------------------------------------------------------------------------------------------
 
+type CompletedItemPayload = Extract<AgentEvent, { type: "item.completed" }>["payload"];
+type CompletedItemFinalContent = NonNullable<CompletedItemPayload[Extract<"finalContent", keyof CompletedItemPayload>]>;
+
 export interface AgentProviderConformanceScenario {
   readonly driver: AgentProviderDriver;
   readonly definition: AgentProviderInstanceDefinition;
   readonly workingDirectory: string;
+  /** The primary session opens at an instance catalog's harness-default values under this revision when one is published. */
   readonly configuration: AgentSessionConfiguration;
+  /** Declared login flows to start and cancel; each starts the harness's own login, so a scenario opts in. */
+  readonly authenticationFlows?: readonly AgentAuthenticationFlow[];
+  /** How long a sign-in read beside a held login may take before it fails `authentication_read_beside_login`; 10,000 ms by default. */
+  readonly authenticationReadTimeoutMs?: number;
+  /** When set, each instance read must settle within it once its signal aborts, before any disposal (`instance_read_abort`). */
+  readonly instanceReadAbortTimeoutMs?: number;
+  /**
+   * When set, a session closed beside a held turn with an entered pull and turn operation must close natively within
+   * `timeoutMs` (10,000 ms by default), and what was in flight must then settle within `cleanupTimeoutMs` (10,000 ms by
+   * default), neither waiting for the turn iterator's `return()` (`close_beside_turn`); `turn` defaults to the scenario's.
+   */
+  readonly closeBesideTurn?: Readonly<{ sessionId: AgentSessionId; timeoutMs?: number; cleanupTimeoutMs?: number; turn?: AgentProviderStartTurnInput }>;
+  /**
+   * The monotonic clock, in milliseconds, that `instance_read_abort` and `close_beside_turn` judge their deadlines on;
+   * `performance.now()` by default. Timers only bound how long those checks wait.
+   */
+  readonly clock?: () => number;
   /** Optional explicit policy for the primary create; other scenarios retain their own opening contracts. */
   readonly approvalPolicy?: AgentApprovalPolicy;
   readonly configurationSelection?: AgentConfigurationSelectionInput;
@@ -82,6 +119,14 @@ export interface AgentProviderConformanceScenario {
   ) => AgentSessionBranchSource;
   readonly steeringInput?: AgentTurnInputContent;
   readonly structuredOutput?: AgentStructuredOutputConformanceScenario;
+  /** Checks a model switch's dependent-value writes in a session of its own (`model_transition`); see the fixture. */
+  readonly modelTransition?: Readonly<{
+    fixture: AgentProviderTransitionFixture;
+    sessionId: AgentSessionId;
+    turns: readonly [AgentProviderStartTurnInput, AgentProviderStartTurnInput, AgentProviderStartTurnInput];
+  }>;
+  /** Final values the primary turn publishes, in terminal item order. */
+  readonly expectedFinalContent?: readonly CompletedItemFinalContent[];
 }
 
 export interface AgentStructuredOutputConformanceScenario {
@@ -100,29 +145,13 @@ export interface AgentStructuredOutputConformanceScenario {
 export interface AgentProviderConformanceReport {
   readonly providerKey: string;
   readonly checks: readonly string[];
-}
-
-export class AgentProviderConformanceError extends Error {
-  constructor(
-    readonly check: string,
-    message: string,
-  ) {
-    super(message);
-    this.name = "AgentProviderConformanceError";
-  }
+  /** Present when `close_beside_turn` ran: the native operations in flight at its close (none means only the close's timing was checked). */
+  readonly closeBesideTurn?: CloseBesideTurnObservation;
 }
 
 // ------------------------------------------------------------------------------------------------
 //                Conformance Helpers
 // ------------------------------------------------------------------------------------------------
-
-function requireCheck(
-  condition: unknown,
-  check: string,
-  message: string,
-): asserts condition {
-  if (!condition) throw new AgentProviderConformanceError(check, message);
-}
 
 async function checkEnvironmentWatch(input: {
   readonly iterator: AsyncIterator<AgentEnvironmentInvalidation>;
@@ -469,8 +498,11 @@ export async function runAgentProviderConformance(
     checks.push("duplicate_instance");
   }
 
+  const clock = scenario.clock ?? (() => performance.now());
+  const closeObserver = scenario.closeBesideTurn === undefined ? undefined : observeNativeClose(scenario.closeBesideTurn.sessionId, clock);
+  let closeBesideTurn: CloseBesideTurnObservation | undefined;
   const registry = await createAgentProviderRegistry({
-    drivers: [scenario.driver],
+    drivers: [closeObserver?.driver(scenario.driver) ?? scenario.driver],
     definitions: [scenario.definition],
   });
   let disposed = false;
@@ -514,6 +546,10 @@ export async function runAgentProviderConformance(
       "Version-reporting capability did not return a runtime version.",
     );
     checks.push("readiness", "version_reporting_capability");
+    checks.push(...await checkInstanceAuthentication(instance, scenario.authenticationFlows ?? [], scenario.authenticationReadTimeoutMs ?? 10_000));
+    if (scenario.instanceReadAbortTimeoutMs !== undefined) {
+      checks.push(...await checkInstanceReadsAfterAbort(instance, scenario.instanceReadAbortTimeoutMs, clock));
+    }
 
     const quota = instance.accountQuota;
     const quotaAbort = new AbortController();
@@ -579,6 +615,8 @@ export async function runAgentProviderConformance(
     }
     checks.push("environment_instance");
 
+    const instanceConfiguration = await readInstanceConfigurationForConformance(instance, scenario.configuration);
+    scenario = { ...scenario, configuration: instanceConfiguration.configuration };
     let createdBindingCount = 0;
     const created = await instance.adapter.createSession({
       sessionId: scenario.createSessionId,
@@ -685,6 +723,8 @@ export async function runAgentProviderConformance(
         "Selectable configuration requires a handler and selection fixture.",
       );
       const catalog = await created.configuration.listConfiguration();
+      const dependentOptionsIssue = findConfigurationDependentOptionsIssue(catalog);
+      requireCheck(dependentOptionsIssue === undefined, "configuration", dependentOptionsIssue ?? "");
       requireCheck(
         catalog.fields.some(
           (field) => field.key === scenario.configurationSelection?.key,
@@ -692,6 +732,7 @@ export async function runAgentProviderConformance(
         "configuration",
         "Configuration catalog did not offer the selected field.",
       );
+      requireMatchingSessionCatalog(instanceConfiguration.catalog, catalog);
       let executionStarted = 0;
       const result = await created.configuration.applyConfigurationSelection({
         selection: scenario.configurationSelection,
@@ -717,7 +758,7 @@ export async function runAgentProviderConformance(
         "Managed configuration exposed a selection handler.",
       );
     }
-    checks.push("configuration");
+    checks.push("configuration", ...instanceConfiguration.checks);
 
     if (instance.capabilities.operations.kind === "supported") {
       requireCheck(
@@ -775,64 +816,12 @@ export async function runAgentProviderConformance(
     }
     checks.push("managed_content");
 
-    if (instance.capabilities.collaboration.kind === "supported") {
-      requireCheck(
-        created.collaboration.kind === "supported"
-          && scenario.collaborationSpawn !== undefined,
-        "collaboration",
-        "Supported collaboration requires matching ports and a spawn fixture.",
-      );
-      let executionStarted = 0;
-      const spawned = await created.collaboration.spawnCollaboration({
-        spawn: scenario.collaborationSpawn,
-        onProviderExecutionStarted: () => {
-          executionStarted += 1;
-        },
-      });
-      const stopped = await created.collaboration.controlCollaboration({
-        control: {
-          action: "stop",
-          collaborationId: spawned.collaborationId,
-          reason: "user_requested",
-        },
-        onProviderExecutionStarted: () => {
-          executionStarted += 1;
-        },
-      });
-      const closed = await created.collaboration.controlCollaboration({
-        control: {
-          action: "close",
-          collaborationId: stopped.collaborationId,
-        },
-        onProviderExecutionStarted: () => {
-          executionStarted += 1;
-        },
-      });
-      const replayedClose = await created.collaboration.controlCollaboration({
-        control: {
-          action: "close",
-          collaborationId: stopped.collaborationId,
-        },
-        onProviderExecutionStarted: () => {
-          executionStarted += 1;
-        },
-      });
-      requireCheck(
-        closed.status === "canceled"
-          && closed.outcome?.kind === "canceled"
-          && closed.closedAt !== undefined
-          && replayedClose === closed
-          && executionStarted === 3,
-        "collaboration",
-        "Collaboration lifecycle did not preserve control and execution receipts.",
-      );
-    } else {
-      requireCheck(
-        created.collaboration.kind === "unsupported",
-        "collaboration",
-        "Unsupported collaboration exposed callable ports.",
-      );
-    }
+    const hostCollaborationNodes = await checkHostCollaborationControls({
+      capability: instance.capabilities.collaboration,
+      session: created,
+      spawn: scenario.collaborationSpawn,
+      steeringInput: scenario.steeringInput,
+    });
     checks.push("collaboration");
 
     const turnChecks: string[] = [];
@@ -866,6 +855,12 @@ export async function runAgentProviderConformance(
         );
       }
       turnResult = await collectRemainingOutputs(startedTurn, scenario.resolutionFor, async () => {
+        await checkReportedCollaborationNodes({
+          capability: instance.capabilities.collaboration,
+          session: created,
+          outputs: startedTurn.outputs,
+          hostExercisedNodes: hostCollaborationNodes,
+        });
         if (instance.capabilities.generatedResources.kind === "supported") {
           requireCheck(
             created.generatedResources.kind === "supported"
@@ -910,6 +905,22 @@ export async function runAgentProviderConformance(
     );
     turnChecks.push("turn_order");
 
+    const finalItems = events.filter((event) => "finalContent" in event.payload);
+    if (scenario.expectedFinalContent !== undefined || finalItems.length > 0) {
+      requireCheck(
+        finalItems.every((event) => event.type === "item.completed" && safeParseAgentEvent(event).success),
+        "item_final_content",
+        "Final content must use bounded, ordered chunks on a terminal item.",
+      );
+      const actual = finalItems.flatMap((event) => event.type === "item.completed" && "finalContent" in event.payload && event.payload.finalContent
+        ? [event.payload.finalContent] : []);
+      if (scenario.expectedFinalContent !== undefined) {
+        requireCheck(isDeepStrictEqual(actual, scenario.expectedFinalContent), "item_final_content",
+          "The turn did not publish its expected final content.");
+      }
+      turnChecks.push("item_final_content");
+    }
+
     if (turnResult.deliveredRequests > 0) turnChecks.push("request_resolution");
     if (events.some((event) => event.type === "request.unavailable")) turnChecks.push("request_unavailability");
 
@@ -921,11 +932,26 @@ export async function runAgentProviderConformance(
     await created.close({ reason: "idle" });
     checks.push("idempotent_session_close");
 
+    if (scenario.modelTransition !== undefined && instance.capabilities.configuration.kind === "selectable") {
+      await checkModelTransition(instance.adapter, scenario, scenario.modelTransition, async (session, turn) => {
+        const started = await advanceToStartedTurn(session, turn);
+        return (await collectRemainingOutputs(started, scenario.resolutionFor, undefined, false)).outputs;
+      });
+      checks.push("model_transition");
+    }
+
     const structuredChecks = structuredOutput.kind === "supported"
       ? await checkSupportedStructuredOutput({ adapter: instance.adapter, capability: structuredOutput, scenario })
       : [];
     if (instance.capabilities.turns.interrupt) await checkInterruption(instance.adapter, scenario);
     checks.splice(turnChecksIndex + turnChecks.length, 0, "interruption");
+    if (scenario.closeBesideTurn !== undefined && closeObserver !== undefined) {
+      const { sessionId, timeoutMs = 10_000, cleanupTimeoutMs = 10_000, turn = scenario.turn } = scenario.closeBesideTurn;
+      closeBesideTurn = await checkCloseBesideTurn(instance.adapter, closeObserver, { sessionId, timeoutMs, cleanupTimeoutMs, turn, clock,
+        resolutionFor: async (request) => scenario.resolutionFor(request, { signal: new AbortController().signal }),
+        workingDirectory: scenario.workingDirectory, configuration: scenario.configuration });
+      checks.push("close_beside_turn");
+    }
     checks.splice(structuredChecksIndex, 0, ...structuredChecks);
 
     if (instance.capabilities.sessions.resume) {
@@ -1002,6 +1028,7 @@ export async function runAgentProviderConformance(
     return Object.freeze({
       providerKey: scenario.definition.providerKey,
       checks: Object.freeze(checks),
+      ...(closeBesideTurn === undefined ? {} : { closeBesideTurn }),
     });
   } catch (error) {
     failure = { error };

@@ -1,0 +1,63 @@
+{
+  "recordedWith": "grok 1.0.88 (2fe3608f7398) [stable]",
+  "initialize": {"protocolVersion": 1, "agentCapabilities": {"loadSession": true, "promptCapabilities": {"image": true, "audio": false, "embeddedContext": true}, "mcpCapabilities": {"http": true, "sse": true}, "sessionCapabilities": {"list": {}, "resume": {}, "close": {}}, "auth": {}, "_meta": {"x.ai/fs_notify": true, "x.ai/hooks": {"blockingEvents": ["pre_tool_use", "stop", "subagent_stop"], "decisions": ["deny", "block"], "stopSignals": ["continue", "stopReason", "additionalContext"]}, "x.ai/capabilities": {"toolOverrides": {"x_keyword_search": true, "x_semantic_search": true, "x_user_search": false, "x_thread_fetch": false}}}}, "authMethods": [{"id": "cached_token", "name": "cached_token", "description": "Cached token from ~/.grok/auth.json"}, {"id": "grok.com", "name": "Grok", "description": "Sign in with Grok"}], "_meta": {"currentWorkingDirectory": "{{WORKSPACE}}", "agentVersion": "1.0.88", "agentId": "00000000-0000-4000-8000-000000000001", "agentInstanceId": "00000000-0000-4000-8000-000000000002", "hostname": "workspace-vm", "metadata": null, "grokShell": true, "defaultAuthMethodId": "cached_token", "x.ai/mcp/sdk": true, "x.ai/pluginDirs": true, "modelState": {"currentModelId": "grok-4.7", "availableModels": [{"modelId": "grok-4.7", "name": "Grok 4.7", "description": "SpaceXAI's latest frontier model", "_meta": {"totalContextTokens": 256000, "agentType": "grok-build-plan", "supportsReasoningEffort": true, "reasoningEffort": "high", "reasoningEfforts": [{"id": "xhigh", "value": "xhigh", "label": "Extra High", "description": "Use the extra-high reasoning setting.", "default": false}, {"id": "high", "value": "high", "label": "High", "description": "Use the high reasoning setting.", "default": true}, {"id": "medium", "value": "medium", "label": "Medium", "description": "Use the medium reasoning setting.", "default": false}, {"id": "low", "value": "low", "label": "Low", "description": "Use the low reasoning setting.", "default": false}], "contextWindows": [256000, 500000]}}, {"modelId": "grok-4.7-build-fast", "name": "Grok 4.7 Fast", "description": "Alternate model for this test catalog.", "_meta": {"totalContextTokens": 256000, "agentType": "grok-build-plan", "supportsReasoningEffort": true, "reasoningEffort": "high", "reasoningEfforts": [{"id": "xhigh", "value": "xhigh", "label": "Extra High", "description": "Use the extra-high reasoning setting.", "default": false}, {"id": "high", "value": "high", "label": "High", "description": "Use the high reasoning setting.", "default": true}, {"id": "medium", "value": "medium", "label": "Medium", "description": "Use the medium reasoning setting.", "default": false}, {"id": "low", "value": "low", "label": "Low", "description": "Use the low reasoning setting.", "default": false}], "contextWindows": [256000, 500000]}}, {"modelId": "grok-4.6", "name": "Grok 4.6", "_meta": {"totalContextTokens": 256000, "agentType": "grok-build-plan", "supportsReasoningEffort": true, "reasoningEffort": "high", "reasoningEfforts": [{"id": "xhigh", "value": "xhigh", "label": "Extra High", "description": "Highest effort and reasoning level", "default": false}, {"id": "high", "value": "high", "label": "High", "description": "Higher implementation quality with extensive reasoning", "default": true}, {"id": "medium", "value": "medium", "label": "Medium", "description": "Balanced effort with standard implementation and testing", "default": false}, {"id": "low", "value": "low", "label": "Low", "description": "Quick, fast implementations", "default": false}], "contextWindows": [256000, 500000]}}, {"modelId": "grok-4.5", "name": "Grok 4.5", "_meta": {"totalContextTokens": 256000, "agentType": "grok-build-plan", "supportsReasoningEffort": true, "reasoningEffort": "high", "reasoningEfforts": [{"id": "high", "value": "high", "label": "High", "description": "Highest implementation quality with extensive reasoning", "default": true}, {"id": "medium", "value": "medium", "label": "Medium", "description": "Balanced effort with standard implementation and testing", "default": false}, {"id": "low", "value": "low", "label": "Low", "description": "Quick, fast implementations", "default": false}], "contextWindows": [256000, 500000]}}]}, "mcpServers": [], "mcpApps": false, "availableCommands": [{"name": "compact", "description": "Compress conversation history to save context window", "input": null}, {"name": "always-approve", "description": "Toggle always-approve mode (skip all permission prompts)", "input": {"hint": "on|off"}}, {"name": "context", "description": "Show context window usage and session stats", "input": null}, {"name": "session-info", "description": "Show session details (model, turns, context usage)", "input": null}, {"name": "deep-research", "description": "Research with bounded parallel agents, cross-check evidence, and write a cited report", "input": {"hint": "<query>"}}, {"name": "workflow", "description": "Launch a saved workflow, list runs, or manage a run (pause, resume, stop, save)", "input": {"hint": "<name> [--agent-budget N] [--effort LEVEL] [args] | runs | pause|resume|stop|save [name]"}}, {"name": "goal", "description": "Set, manage, or check an autonomous goal", "input": {"hint": "<objective> [--budget <tokens>] | status | pause | resume | clear"}}], "cancelRewind": true, "sessionRecap": true, "feedbackTraceOffer": false, "voiceMode": true}},
+  "sessionNew": {"sessionId": "01a1ec22-3a8f-7e92-a7db-38725e98671c", "models": {"currentModelId": "grok-4.7", "availableModels": [{"modelId": "grok-4.7", "name": "Grok 4.7", "description": "SpaceXAI's latest frontier model", "_meta": {"totalContextTokens": 256000, "agentType": "grok-build-plan", "supportsReasoningEffort": true, "reasoningEffort": "high", "reasoningEfforts": [{"id": "xhigh", "value": "xhigh", "label": "Extra High", "description": "Use the extra-high reasoning setting.", "default": false}, {"id": "high", "value": "high", "label": "High", "description": "Use the high reasoning setting.", "default": true}, {"id": "medium", "value": "medium", "label": "Medium", "description": "Use the medium reasoning setting.", "default": false}, {"id": "low", "value": "low", "label": "Low", "description": "Use the low reasoning setting.", "default": false}], "contextWindows": [256000, 500000]}}, {"modelId": "grok-4.7-build-fast", "name": "Grok 4.7 Fast", "description": "Alternate model for this test catalog.", "_meta": {"totalContextTokens": 256000, "agentType": "grok-build-plan", "supportsReasoningEffort": true, "reasoningEffort": "high", "reasoningEfforts": [{"id": "xhigh", "value": "xhigh", "label": "Extra High", "description": "Use the extra-high reasoning setting.", "default": false}, {"id": "high", "value": "high", "label": "High", "description": "Use the high reasoning setting.", "default": true}, {"id": "medium", "value": "medium", "label": "Medium", "description": "Use the medium reasoning setting.", "default": false}, {"id": "low", "value": "low", "label": "Low", "description": "Use the low reasoning setting.", "default": false}], "contextWindows": [256000, 500000]}}, {"modelId": "grok-4.6", "name": "Grok 4.6", "_meta": {"totalContextTokens": 256000, "agentType": "grok-build-plan", "supportsReasoningEffort": true, "reasoningEffort": "high", "reasoningEfforts": [{"id": "xhigh", "value": "xhigh", "label": "Extra High", "description": "Highest effort and reasoning level", "default": false}, {"id": "high", "value": "high", "label": "High", "description": "Higher implementation quality with extensive reasoning", "default": true}, {"id": "medium", "value": "medium", "label": "Medium", "description": "Balanced effort with standard implementation and testing", "default": false}, {"id": "low", "value": "low", "label": "Low", "description": "Quick, fast implementations", "default": false}], "contextWindows": [256000, 500000]}}, {"modelId": "grok-4.5", "name": "Grok 4.5", "_meta": {"totalContextTokens": 256000, "agentType": "grok-build-plan", "supportsReasoningEffort": true, "reasoningEffort": "high", "reasoningEfforts": [{"id": "high", "value": "high", "label": "High", "description": "Highest implementation quality with extensive reasoning", "default": true}, {"id": "medium", "value": "medium", "label": "Medium", "description": "Balanced effort with standard implementation and testing", "default": false}, {"id": "low", "value": "low", "label": "Low", "description": "Quick, fast implementations", "default": false}], "contextWindows": [256000, 500000]}}]}, "configOptions": [{"id": "model", "name": "Model", "category": "model", "type": "select", "currentValue": "grok-4.7", "options": [{"value": "grok-4.7", "name": "Grok 4.7"}, {"value": "grok-4.7-build-fast", "name": "Grok 4.7 Fast"}, {"value": "grok-4.6", "name": "Grok 4.6"}, {"value": "grok-4.5", "name": "Grok 4.5"}]}, {"id": "reasoning_effort", "name": "Reasoning Effort", "category": "thought_level", "type": "select", "currentValue": "high", "options": [{"value": "xhigh", "name": "Extra High", "description": "Use the extra-high reasoning setting."}, {"value": "high", "name": "High", "description": "Use the high reasoning setting."}, {"value": "medium", "name": "Medium", "description": "Use the medium reasoning setting."}, {"value": "low", "name": "Low", "description": "Use the low reasoning setting."}]}], "_meta": {"currentWorkingDirectory": "{{WORKSPACE}}", "isGitRepo": false, "gitRoot": null, "showNonGitWarning": false, "feedbackEnabled": true, "codebaseIndexed": [], "x.ai/sessionConfig": {"options": [{"id": "grok-4.7", "category": "model", "label": "Grok 4.7", "selected": true}, {"id": "grok-4.7-build-fast", "category": "model", "label": "Grok 4.7 Fast", "selected": false}, {"id": "grok-4.6", "category": "model", "label": "Grok 4.6", "selected": false}, {"id": "grok-4.5", "category": "model", "label": "Grok 4.5", "selected": false}, {"id": "xhigh", "category": "mode", "label": "Extra High", "description": "Use the extra-high reasoning setting.", "selected": false}, {"id": "high", "category": "mode", "label": "High", "description": "Use the high reasoning setting.", "selected": true}, {"id": "medium", "category": "mode", "label": "Medium", "description": "Use the medium reasoning setting.", "selected": false}, {"id": "low", "category": "mode", "label": "Low", "description": "Use the low reasoning setting.", "selected": false}]}, "x.ai/sessionDetail": {"sessionId": "01a1ec22-3a8f-7e92-a7db-38725e98671c", "kind": "build", "cwd": "{{WORKSPACE}}", "currentModelId": "grok-4.7"}, "x.ai/memoryNotesWritable": false}},
+  "setReasoningEffort": {
+    "configOptions": [
+      {
+        "id": "model",
+        "name": "Model",
+        "category": "model",
+        "type": "select",
+        "currentValue": "grok-4.7",
+        "options": [
+          {
+            "value": "grok-4.7",
+            "name": "Grok 4.7"
+          },
+          {
+            "value": "grok-4.7-build-fast",
+            "name": "Grok 4.7 Fast"
+          },
+          {
+            "value": "grok-4.6",
+            "name": "Grok 4.6"
+          },
+          {
+            "value": "grok-4.5",
+            "name": "Grok 4.5"
+          }
+        ]
+      },
+      {
+        "id": "reasoning_effort",
+        "name": "Reasoning Effort",
+        "category": "thought_level",
+        "type": "select",
+        "currentValue": "low",
+        "options": [
+          {
+            "value": "xhigh",
+            "name": "Extra High",
+            "description": "Use the extra-high reasoning setting."
+          },
+          {
+            "value": "high",
+            "name": "High",
+            "description": "Use the high reasoning setting."
+          },
+          {
+            "value": "medium",
+            "name": "Medium",
+            "description": "Use the medium reasoning setting."
+          },
+          {
+            "value": "low",
+            "name": "Low",
+            "description": "Use the low reasoning setting."
+          }
+        ]
+      }
+    ]
+  }
+}

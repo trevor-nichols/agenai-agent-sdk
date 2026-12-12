@@ -1,0 +1,4108 @@
+{
+ "source": "codex-cli 0.167.2 and 0.172.0: their configuration structs, their own config/read, and their own plugin/install and plugin/read, in a throwaway home. A site only some releases have names them in `releases`; each release's struct counts and field runs are in tests/support/releases/<version>/census.json",
+ "reads": {
+  "AuthDotJson": [
+   "OPENAI_API_KEY",
+   "tokens",
+   "agent_identity",
+   "personal_access_token",
+   "bedrock_api_key",
+   "bedrock_access_keys",
+   "auth_mode"
+  ],
+  "TokenData": [
+   "id_token",
+   "access_token",
+   "refresh_token"
+  ],
+  "AgentIdentityJwtClaims": [
+   "agent_private_key"
+  ],
+  "AgentIdentityAuthRecord": [
+   "agent_private_key"
+  ],
+  "BedrockApiKeyAuth": [
+   "api_key"
+  ],
+  "BedrockAccessKeysAuth": [
+   "secret_access_key",
+   "session_token"
+  ],
+  "FallbackTokenEntry": [
+   "access_token",
+   "refresh_token"
+  ],
+  "aws-config profile": [
+   "aws_access_key_id",
+   "aws_secret_access_key",
+   "aws_session_token",
+   "role_arn",
+   "source_profile",
+   "credential_process",
+   "credential_source",
+   "sso_session",
+   "sso_start_url",
+   "web_identity_token_file",
+   "login_session"
+  ],
+  "aws-config environment": [
+   "AWS_CONFIG_FILE",
+   "AWS_SHARED_CREDENTIALS_FILE",
+   "AWS_SECRET_ACCESS_KEY",
+   "SECRET_ACCESS_KEY",
+   "AWS_SESSION_TOKEN",
+   "AWS_SECURITY_TOKEN",
+   "AWS_CONTAINER_AUTHORIZATION_TOKEN",
+   "AWS_CONTAINER_AUTHORIZATION_TOKEN_FILE",
+   "AWS_WEB_IDENTITY_TOKEN_FILE"
+  ],
+  "Google credential files": [
+   "GOOGLE_APPLICATION_CREDENTIALS",
+   "auth",
+   "application-default",
+   "print-access-token"
+  ],
+  "aws-config token caches": [
+   "aws-config-1.8.12/src/sso/cache.rs",
+   ".aws/login/cache",
+   "AWS_LOGIN_CACHE_DIRECTORY",
+   "accessToken",
+   "refreshToken",
+   "clientSecret",
+   "secretAccessKey",
+   "sessionToken",
+   "idToken",
+   "dpopKey"
+  ],
+  "Codex secrets": [
+   ".env",
+   "environments.toml",
+   "client-private-key",
+   "agents",
+   "config_file",
+   "auth_bearer_token",
+   "gateway_oauth.json",
+   "local.age",
+   "codex_auth.age",
+   "mcp_oauth.age",
+   "gateway_oauth.age",
+   "mitm_ca",
+   "private_key_file"
+  ],
+  "environment credentials": [
+   "OTEL_EXPORTER_OTLP_HEADERS",
+   "GH_TOKEN",
+   "GITHUB_TOKEN",
+   "GH_ENTERPRISE_TOKEN",
+   "GITHUB_ENTERPRISE_TOKEN",
+   "AZURE_FEDERATED_TOKEN_FILE",
+   "HTTPS_PROXY",
+   "ALL_PROXY"
+  ],
+  "RedactedString fields": [
+   "model_catalog_url",
+   "experimental_bearer_token",
+   "query_params",
+   "http_headers",
+   "credential_export",
+   "auth_refresh",
+   "headers"
+  ],
+  "config/read layer sources": [
+   "origins",
+   "dotCodexFolder",
+   "legacyManagedConfigTomlFromFile",
+   "legacyManagedConfigTomlFromMdm",
+   "sessionFlags",
+   "enterpriseManaged"
+  ]
+ },
+ "sites": [
+  {
+   "id": "model_providers.*.env_key",
+   "struct": "ModelProviderInfo",
+   "path": [
+    "model_providers",
+    "census",
+    "env_key"
+   ],
+   "kind": "variable",
+   "syntax": "the name of an environment variable",
+   "blanks": "an unset or empty variable leaves the provider without a key",
+   "handling": "learned",
+   "rule": "the variable's value whole, at any length, and the token after an auth scheme",
+   "toml": "[model_providers.census]\nname = \"Census\"\nbase_url = \"https://census.example.com/v1\"\nenv_key = \"CENSUS_PROVIDER_KEY\"\n",
+   "env": {
+    "CENSUS_PROVIDER_KEY": "test-value-provider-key-0000"
+   },
+   "credential": "test-value-provider-key-0000",
+   "config": "CENSUS_PROVIDER_KEY"
+  },
+  {
+   "id": "model_providers.*.experimental_bearer_token",
+   "struct": "ModelProviderInfo",
+   "path": [
+    "model_providers",
+    "census",
+    "experimental_bearer_token"
+   ],
+   "kind": "literal credential",
+   "syntax": "a literal bearer token",
+   "blanks": "none",
+   "handling": "learned",
+   "rule": "documented credential, at any length",
+   "toml": "[model_providers.census]\nname = \"Census\"\nbase_url = \"https://census.example.com/v1\"\nexperimental_bearer_token = \"test-value-bearer-0000\"\n",
+   "credential": "test-value-bearer-0000",
+   "config": "test-value-bearer-0000"
+  },
+  {
+   "id": "model_providers.*.http_headers",
+   "struct": "ModelProviderInfo",
+   "path": [
+    "model_providers",
+    "census",
+    "http_headers"
+   ],
+   "kind": "literal map",
+   "syntax": "header name to literal value",
+   "blanks": "none",
+   "handling": "learned",
+   "rule": "every value at 8 characters or more, as Codex types each `RedactedString`, unless its name carries an identifier or configuration category and no credential term; and any value's token after an auth scheme",
+   "toml": "[model_providers.census]\nname = \"Census\"\nbase_url = \"https://census.example.com/v1\"\nhttp_headers = { \"PRIVATE-TOKEN\" = \"test-value-private-token-0000\", \"X-Team\" = \"test-value-team-name-0000\", \"X-Flag\" = \"on\" }\n",
+   "credential": "test-value-team-name-0000",
+   "ordinary": "on",
+   "config": {
+    "X-Team": "test-value-team-name-0000",
+    "PRIVATE-TOKEN": "test-value-private-token-0000",
+    "X-Flag": "on"
+   }
+  },
+  {
+   "id": "model_providers.*.query_params",
+   "struct": "ModelProviderInfo",
+   "path": [
+    "model_providers",
+    "census",
+    "query_params"
+   ],
+   "kind": "literal map",
+   "syntax": "query parameter name to literal value",
+   "blanks": "none",
+   "handling": "learned",
+   "rule": "every value at 8 characters or more, as Codex types each `RedactedString`, unless its name carries an identifier or configuration category and no credential term",
+   "toml": "[model_providers.census]\nname = \"Census\"\nbase_url = \"https://census.example.com/v1\"\nquery_params = { \"api-key\" = \"test-value-query-key-0000\", \"api-version\" = \"test-value-2024-01-01\", \"tier\" = \"gold\" }\n",
+   "credential": "test-value-query-key-0000",
+   "ordinary": "test-value-2024-01-01",
+   "config": {
+    "api-version": "test-value-2024-01-01",
+    "api-key": "test-value-query-key-0000",
+    "tier": "gold"
+   }
+  },
+  {
+   "id": "model_providers.*.model_catalog_url",
+   "struct": "ModelProviderInfo",
+   "path": [
+    "model_providers",
+    "census",
+    "model_catalog_url"
+   ],
+   "kind": "literal credential",
+   "syntax": "the URL Codex fetches the provider's model catalog from",
+   "blanks": "none",
+   "handling": "learned",
+   "rule": "the whole URL at 8 characters or more, as Codex types it `RedactedString`",
+   "toml": "[model_providers.census]\nname = \"Census\"\nbase_url = \"https://census.example.com/v1\"\nmodel_catalog_url = \"https://census.example.com/models?key=test-value-catalog-key-0000\"\n",
+   "credential": "https://census.example.com/models?key=test-value-catalog-key-0000",
+   "config": "https://census.example.com/models?key=test-value-catalog-key-0000"
+  },
+  {
+   "id": "model_providers.*.env_http_headers",
+   "struct": "ModelProviderInfo",
+   "path": [
+    "model_providers",
+    "census",
+    "env_http_headers"
+   ],
+   "kind": "variable map",
+   "syntax": "header name to the name of an environment variable",
+   "blanks": "a blank variable, an invalid header name or a value with control characters sends no header",
+   "handling": "learned",
+   "rule": "secret when the header or the variable names a credential term, or the header names no category; 8 characters or more",
+   "toml": "[model_providers.census]\nname = \"Census\"\nbase_url = \"https://census.example.com/v1\"\nenv_http_headers = { \"X-Api-Key\" = \"CENSUS_HEADER_VALUE\", \"x-region\" = \"CENSUS_REGION\" }\n",
+   "env": {
+    "CENSUS_HEADER_VALUE": "test-value-header-env-0000",
+    "CENSUS_REGION": "test-value-ap-southeast-2"
+   },
+   "credential": "test-value-header-env-0000",
+   "ordinary": "test-value-ap-southeast-2",
+   "config": {
+    "x-region": "CENSUS_REGION",
+    "X-Api-Key": "CENSUS_HEADER_VALUE"
+   }
+  },
+  {
+   "id": "model_providers.*.auth",
+   "struct": "ModelProviderAuthInfo",
+   "path": [
+    "model_providers",
+    "census",
+    "auth"
+   ],
+   "kind": "command",
+   "syntax": "{ command, args, timeout_ms, refresh_interval_ms, cwd }; Codex runs it for a token",
+   "blanks": "none",
+   "handling": "untraced",
+   "reason": "only Codex runs the command and sees the token; the provider never runs harness commands",
+   "toml": "[model_providers.census]\nname = \"Census\"\nbase_url = \"https://census.example.com/v1\"\nauth = { command = \"census-token\", args = [\"--print\"], cwd = \"/census\" }\n",
+   "config": {
+    "command": "census-token",
+    "args": [
+     "--print"
+    ],
+    "timeout_ms": 5000,
+    "refresh_interval_ms": 300000,
+    "cwd": "/census"
+   }
+  },
+  {
+   "id": "model_providers.*.auth.args",
+   "struct": "ModelProviderAuthInfo",
+   "path": [
+    "model_providers",
+    "census",
+    "auth",
+    "args"
+   ],
+   "kind": "command arguments",
+   "syntax": "the arguments of the command Codex runs for a token",
+   "blanks": "none",
+   "handling": "learned",
+   "rule": "each argument at 8 characters or more, as Codex types each `RedactedString`",
+   "toml": "[model_providers.census]\nname = \"Census\"\nbase_url = \"https://census.example.com/v1\"\nauth = { command = \"census-token\", args = [\"--print\", \"test-value-auth-arg-0000\"] }\n",
+   "credential": "test-value-auth-arg-0000",
+   "ordinary": "--print",
+   "config": [
+    "--print",
+    "test-value-auth-arg-0000"
+   ]
+  },
+  {
+   "id": "model_providers.*.aws.credential_export.args",
+   "struct": "AwsCredentialExportConfig",
+   "path": [
+    "model_providers",
+    "amazon-bedrock",
+    "aws",
+    "credential_export",
+    "args"
+   ],
+   "kind": "command arguments",
+   "syntax": "the arguments of the command Codex runs to export AWS credentials",
+   "blanks": "none",
+   "handling": "learned",
+   "rule": "each argument at 8 characters or more, as Codex types each `RedactedString`",
+   "toml": "[model_providers.amazon-bedrock.aws]\ncredential_export = { command = \"census-export\", args = [\"test-value-aws-export-arg-0000\"] }\n",
+   "credential": "test-value-aws-export-arg-0000",
+   "config": [
+    "test-value-aws-export-arg-0000"
+   ]
+  },
+  {
+   "id": "model_providers.*.aws.auth_refresh.args",
+   "struct": "AwsAuthRefreshConfig",
+   "path": [
+    "model_providers",
+    "amazon-bedrock",
+    "aws",
+    "auth_refresh",
+    "args"
+   ],
+   "kind": "command arguments",
+   "syntax": "the arguments of the `aws` command Codex runs to refresh a login",
+   "blanks": "none",
+   "handling": "learned",
+   "rule": "each argument at 8 characters or more, as Codex types each `RedactedString`",
+   "toml": "[model_providers.amazon-bedrock.aws]\nauth_refresh = { command = \"aws\", args = [\"test-value-aws-refresh-arg-0000\"] }\n",
+   "credential": "test-value-aws-refresh-arg-0000",
+   "config": [
+    "test-value-aws-refresh-arg-0000"
+   ]
+  },
+  {
+   "id": "model_providers.*.credential_file",
+   "struct": "ModelProviderInfo",
+   "path": [
+    "model_providers",
+    "census",
+    "credential_file"
+   ],
+   "kind": "file",
+   "syntax": "a path Codex reads a credential from",
+   "blanks": "none",
+   "handling": "untraced",
+   "reason": "Codex passes only the path to `gcloud`, which reads the file and prints the access token Codex sends; the provider learns the file's credentials as `gcloud` reads them (the Google Cloud credential file site), and the access token stays unseen",
+   "toml": "[model_providers.census]\nname = \"Census\"\nbase_url = \"https://census.example.com/v1\"\ncredential_file = \"/census/credential.json\"\nproject_id = \"census\"\nlocation = \"census\"\n",
+   "config": "/census/credential.json"
+  },
+  {
+   "id": "model_providers.*.gateway_oauth",
+   "struct": "GatewayOAuthConfig",
+   "path": [
+    "model_providers",
+    "census",
+    "gateway_oauth"
+   ],
+   "kind": "runtime token",
+   "syntax": "{ authorization_url, token_url, client_id, resource, scopes, redirect_port, credentials_store, delivery }",
+   "blanks": "none",
+   "handling": "untraced",
+   "reason": "Codex obtains and stores the token itself; the configuration holds no secret",
+   "toml": "[model_providers.census]\nname = \"Census\"\nbase_url = \"https://census.example.com/v1\"\ngateway_oauth = { authorization_url = \"https://census.example.com/authorize\", token_url = \"https://census.example.com/token\", client_id = \"census-client\" }\n",
+   "config": {
+    "authorization_url": "https://census.example.com/authorize",
+    "token_url": "https://census.example.com/token",
+    "client_id": "census-client",
+    "resource": null,
+    "scopes": [],
+    "redirect_port": null,
+    "delivery": {
+     "kind": "header",
+     "name": "Authorization",
+     "scheme": "Bearer"
+    }
+   }
+  },
+  {
+   "id": "model_providers.*.gateway_oauth.credential_export.args",
+   "struct": "CredentialExportConfig",
+   "path": [
+    "model_providers",
+    "census",
+    "gateway_oauth",
+    "credential_export",
+    "args"
+   ],
+   "kind": "command arguments",
+   "syntax": "the arguments of the command Codex runs to print a gateway access token",
+   "blanks": "none",
+   "handling": "learned",
+   "rule": "each argument at 8 characters or more, as Codex types each `RedactedString`",
+   "toml": "[model_providers.census]\nname = \"Census\"\nbase_url = \"https://census.example.com/v1\"\ngateway_oauth = { credential_export = { command = \"census-gateway-export\", args = [\"test-value-gateway-export-arg-0000\"] } }\n",
+   "credential": "test-value-gateway-export-arg-0000",
+   "config": [
+    "test-value-gateway-export-arg-0000"
+   ],
+   "releases": [
+    "0.172.0"
+   ]
+  },
+  {
+   "id": "model_providers.*.gateway_oauth.credential_export",
+   "struct": "GatewayOAuthConfig",
+   "path": [
+    "model_providers",
+    "census",
+    "gateway_oauth"
+   ],
+   "kind": "command",
+   "syntax": "{ credential_export = { command, args, timeout_ms }, delivery }: a command that prints the gateway access token, instead of the OAuth settings",
+   "blanks": "none",
+   "handling": "untraced",
+   "reason": "only Codex runs the command and sees the token it prints",
+   "toml": "[model_providers.census]\nname = \"Census\"\nbase_url = \"https://census.example.com/v1\"\ngateway_oauth = { credential_export = { command = \"census-gateway-export\" } }\n",
+   "config": {
+    "credential_export": {
+     "command": "census-gateway-export",
+     "args": [],
+     "timeout_ms": 30000
+    },
+    "delivery": {
+     "kind": "header",
+     "name": "Authorization",
+     "scheme": "Bearer"
+    }
+   },
+   "releases": [
+    "0.172.0"
+   ]
+  },
+  {
+   "id": "model_providers.*.aws",
+   "struct": "ModelProviderAwsAuthInfo",
+   "path": [
+    "model_provider"
+   ],
+   "kind": "file or command",
+   "syntax": "a selected amazon-bedrock or amazon-bedrock-runtime built-in, the only providers whose `aws` table ({ profile, region, credential_export, auth_refresh }) Codex accepts",
+   "blanks": "none",
+   "handling": "untraced",
+   "reason": "until the provider has read the chain, what it holds is unseen; then the ambient AWS sites decide (here the default chain finds no keys and obtains credentials at run time)",
+   "toml": "model_provider = \"amazon-bedrock\"\n",
+   "config": "amazon-bedrock"
+  },
+  {
+   "id": "mcp_servers.*.bearer_token_env_var",
+   "struct": "RawMcpServerConfig",
+   "path": [
+    "mcp_servers",
+    "census_http",
+    "bearer_token_env_var"
+   ],
+   "kind": "variable",
+   "syntax": "the name of an environment variable",
+   "blanks": "an unset variable sends no bearer token",
+   "handling": "learned",
+   "rule": "the variable's value whole, at any length",
+   "toml": "[mcp_servers.census_http]\nurl = \"https://census.example.com/mcp\"\nbearer_token_env_var = \"CENSUS_MCP_BEARER\"\nenabled = false\n",
+   "env": {
+    "CENSUS_MCP_BEARER": "test-value-mcp-bearer-0000"
+   },
+   "credential": "test-value-mcp-bearer-0000",
+   "config": "CENSUS_MCP_BEARER"
+  },
+  {
+   "id": "model_providers.*.aws (other providers)",
+   "struct": "ModelProviderAwsAuthInfo",
+   "path": [],
+   "kind": "file or command",
+   "syntax": "an `aws` table on any provider but amazon-bedrock and amazon-bedrock-runtime",
+   "blanks": "none",
+   "handling": "refused",
+   "reason": "Codex 0.167.2 refuses the configuration (\"provider aws is only supported for `amazon-bedrock` or `amazon-bedrock-runtime`\"), so no such provider runs"
+  },
+  {
+   "id": "mcp_servers.*.bearer_token",
+   "struct": "RawMcpServerConfig",
+   "path": [
+    "mcp_servers",
+    "census_http",
+    "bearer_token"
+   ],
+   "kind": "literal credential",
+   "syntax": "a literal bearer token",
+   "blanks": "none",
+   "handling": "refused",
+   "reason": "Codex 0.167.2 refuses the field (\"uses unsupported `bearer_token`; set `bearer_token_env_var`\"), so it never holds a value"
+  },
+  {
+   "id": "mcp_servers.*.http_headers",
+   "struct": "RawMcpServerConfig",
+   "path": [
+    "mcp_servers",
+    "census_http",
+    "http_headers"
+   ],
+   "kind": "literal map",
+   "syntax": "header name to literal value",
+   "blanks": "none",
+   "handling": "learned",
+   "rule": "a value under a name with a credential term, at 8 characters or more, and any value's token after an auth scheme",
+   "toml": "[mcp_servers.census_http]\nurl = \"https://census.example.com/mcp\"\nhttp_headers = { Authorization = \"Bearer test-value-mcp-literal-0000\", \"X-Client\" = \"test-value-client-name-0000\" }\nenabled = false\n",
+   "credential": "test-value-mcp-literal-0000",
+   "ordinary": "test-value-client-name-0000",
+   "config": {
+    "Authorization": "Bearer test-value-mcp-literal-0000",
+    "X-Client": "test-value-client-name-0000"
+   }
+  },
+  {
+   "id": "mcp_servers.*.env_http_headers",
+   "struct": "RawMcpServerConfig",
+   "path": [
+    "mcp_servers",
+    "census_http",
+    "env_http_headers"
+   ],
+   "kind": "variable map",
+   "syntax": "header name to the name of an environment variable",
+   "blanks": "a blank variable, an invalid header name or a value with control characters sends no header",
+   "handling": "learned",
+   "rule": "secret when the header or the variable names a credential term, or the header names no category; 8 characters or more",
+   "toml": "[mcp_servers.census_http]\nurl = \"https://census.example.com/mcp\"\nenv_http_headers = { \"X-Key\" = \"CENSUS_MCP_HEADER\" }\nenabled = false\n",
+   "env": {
+    "CENSUS_MCP_HEADER": "test-value-mcp-header-0000"
+   },
+   "credential": "test-value-mcp-header-0000",
+   "config": {
+    "X-Key": "CENSUS_MCP_HEADER"
+   }
+  },
+  {
+   "id": "mcp_servers.*.http_headers_helper",
+   "struct": "RawMcpServerConfig",
+   "path": [
+    "mcp_servers",
+    "census_http",
+    "http_headers_helper"
+   ],
+   "kind": "command",
+   "syntax": "a command whose output Codex sends as headers (HTTP servers only)",
+   "blanks": "Codex refuses an empty helper",
+   "handling": "untraced",
+   "reason": "only Codex runs the helper and sees its headers",
+   "toml": "[mcp_servers.census_http]\nurl = \"https://census.example.com/mcp\"\nhttp_headers_helper = \"census-headers\"\nenabled = false\n",
+   "config": "census-headers"
+  },
+  {
+   "id": "mcp_servers.*.env",
+   "struct": "RawMcpServerConfig",
+   "path": [
+    "mcp_servers",
+    "census_stdio",
+    "env"
+   ],
+   "kind": "literal map",
+   "syntax": "variable name to literal value for a stdio server; `${NAME}` and `$NAME` stay literal",
+   "blanks": "none",
+   "handling": "learned",
+   "rule": "a value under a name with a credential term, at 8 characters or more, apart from the system variables and names ending in _FILE, _PATH, _DIR or _URI",
+   "toml": "[mcp_servers.census_stdio]\ncommand = \"census-server\"\nenv = { GITHUB_TOKEN = \"test-value-github-token-0000\", TOKEN_FILE = \"test-value-token-file-0000\", BRACED = \"${CENSUS_PROVIDER_KEY}\" }\nenabled = false\n",
+   "env": {
+    "CENSUS_PROVIDER_KEY": "test-value-provider-key-0000"
+   },
+   "credential": "test-value-github-token-0000",
+   "ordinary": "test-value-token-file-0000",
+   "config": {
+    "GITHUB_TOKEN": "test-value-github-token-0000",
+    "TOKEN_FILE": "test-value-token-file-0000",
+    "BRACED": "${CENSUS_PROVIDER_KEY}"
+   }
+  },
+  {
+   "id": "mcp_servers.*.env_vars",
+   "struct": "RawMcpServerConfig",
+   "path": [
+    "mcp_servers",
+    "census_stdio",
+    "env_vars"
+   ],
+   "kind": "variable list",
+   "syntax": "names, or { name, source = \"local\" | \"remote\" }, Codex forwards to a stdio server",
+   "blanks": "an unset variable is not forwarded",
+   "handling": "learned",
+   "rule": "a local variable's value, secret when its name carries a credential term or names no category; 8 characters or more",
+   "toml": "[mcp_servers.census_stdio]\ncommand = \"census-server\"\nenv_vars = [\"CENSUS_FORWARDED_TOKEN\", { name = \"CENSUS_FORWARDED_REGION\", source = \"local\" }]\nenabled = false\n",
+   "env": {
+    "CENSUS_FORWARDED_TOKEN": "test-value-forwarded-0000",
+    "CENSUS_FORWARDED_REGION": "test-value-eu-central-1"
+   },
+   "credential": "test-value-forwarded-0000",
+   "ordinary": "test-value-eu-central-1",
+   "config": [
+    "CENSUS_FORWARDED_TOKEN",
+    {
+     "name": "CENSUS_FORWARDED_REGION",
+     "source": "local"
+    }
+   ]
+  },
+  {
+   "id": "mcp_servers.*.env_vars (remote)",
+   "struct": "RawMcpServerConfig",
+   "path": [
+    "mcp_servers",
+    "census_remote",
+    "env_vars"
+   ],
+   "kind": "variable list",
+   "syntax": "{ name, source = \"remote\" }",
+   "blanks": "none",
+   "handling": "untraced",
+   "reason": "the remote executor's environment supplies the value, which the provider cannot see",
+   "toml": "[mcp_servers.census_remote]\ncommand = \"census-server\"\nenv_vars = [{ name = \"CENSUS_REMOTE_TOKEN\", source = \"remote\" }]\nenabled = false\n",
+   "env": {
+    "CENSUS_REMOTE_TOKEN": "test-value-remote-local-copy-0000"
+   },
+   "ordinary": "test-value-remote-local-copy-0000",
+   "config": [
+    {
+     "name": "CENSUS_REMOTE_TOKEN",
+     "source": "remote"
+    }
+   ]
+  },
+  {
+   "id": "mcp_servers.*.oauth.client_secret",
+   "struct": "RawMcpServerConfig",
+   "path": [
+    "mcp_servers",
+    "census_http",
+    "oauth"
+   ],
+   "kind": "literal credential",
+   "syntax": "a literal client secret beside its client_id",
+   "blanks": "Codex refuses an empty secret",
+   "handling": "learned",
+   "rule": "documented credential, at any length",
+   "toml": "[mcp_servers.census_http]\nurl = \"https://census.example.com/mcp\"\noauth = { client_id = \"census-client\", client_secret = \"test-value-oauth-secret-0000\" }\nenabled = false\n",
+   "credential": "test-value-oauth-secret-0000",
+   "config": {
+    "client_id": "census-client",
+    "client_secret": "test-value-oauth-secret-0000"
+   }
+  },
+  {
+   "id": "mcp_enterprise_managed_auth.idp.client_secret",
+   "struct": "McpServerIdpOAuthConfig",
+   "path": [
+    "mcp_enterprise_managed_auth",
+    "idp"
+   ],
+   "kind": "literal credential",
+   "syntax": "a literal client secret of the enterprise identity provider",
+   "blanks": "none",
+   "handling": "learned",
+   "rule": "documented credential, at any length",
+   "toml": "[mcp_enterprise_managed_auth.idp]\nissuer = \"https://census.example.com/idp\"\nclient_id = \"census-client\"\nclient_secret = \"test-value-idp-secret-0000\"\n",
+   "credential": "test-value-idp-secret-0000",
+   "config": {
+    "issuer": "https://census.example.com/idp",
+    "client_id": "census-client",
+    "client_secret": "test-value-idp-secret-0000"
+   }
+  },
+  {
+   "id": "features.multi_agent_v2.message_board_remote.bearer_token",
+   "struct": "RemoteMessageBoardConfigToml",
+   "path": [
+    "features",
+    "multi_agent_v2",
+    "message_board_remote",
+    "bearer_token"
+   ],
+   "kind": "literal credential",
+   "syntax": "a literal bearer token for the remote message board",
+   "blanks": "none",
+   "handling": "learned",
+   "rule": "documented credential, at any length",
+   "toml": "[features.multi_agent_v2]\nmessage_board_remote = { url = \"https://census.example.com/board\", bearer_token = \"test-value-board-literal-0000\" }\n",
+   "credential": "test-value-board-literal-0000",
+   "config": "test-value-board-literal-0000"
+  },
+  {
+   "id": "features.multi_agent_v2.message_board_remote.bearer_token_env_var",
+   "struct": "RemoteMessageBoardConfigToml",
+   "path": [
+    "features",
+    "multi_agent_v2",
+    "message_board_remote",
+    "bearer_token_env_var"
+   ],
+   "kind": "variable",
+   "syntax": "the name of an environment variable",
+   "blanks": "an unset variable sends no bearer token",
+   "handling": "learned",
+   "rule": "the variable's value whole, at any length",
+   "toml": "[features.multi_agent_v2]\nmessage_board_remote = { url = \"https://census.example.com/board\", bearer_token_env_var = \"CENSUS_BOARD_TOKEN\" }\n",
+   "env": {
+    "CENSUS_BOARD_TOKEN": "test-value-board-env-0000"
+   },
+   "credential": "test-value-board-env-0000",
+   "config": "CENSUS_BOARD_TOKEN"
+  },
+  {
+   "id": "shell_environment_policy.set",
+   "struct": "ShellEnvironmentPolicyTomlRaw",
+   "path": [
+    "shell_environment_policy",
+    "set"
+   ],
+   "kind": "literal map",
+   "syntax": "variable name to literal value Codex sets for commands",
+   "blanks": "none",
+   "handling": "learned",
+   "rule": "a value under a name with a credential term, at 8 characters or more, apart from the system variables and location suffixes",
+   "toml": "[shell_environment_policy]\nset = { DEPLOY_TOKEN = \"test-value-deploy-token-0000\", COLOR_MODE = \"test-value-always-on-0000\" }\n",
+   "credential": "test-value-deploy-token-0000",
+   "ordinary": "test-value-always-on-0000",
+   "config": {
+    "DEPLOY_TOKEN": "test-value-deploy-token-0000",
+    "COLOR_MODE": "test-value-always-on-0000"
+   }
+  },
+  {
+   "id": "otel.*.*.headers",
+   "struct": "OtelConfigToml",
+   "path": [
+    "otel",
+    "exporter",
+    "otlp-http",
+    "headers"
+   ],
+   "kind": "literal map",
+   "syntax": "header name to literal value for an exporter",
+   "blanks": "none",
+   "handling": "learned",
+   "rule": "every value at 8 characters or more, as Codex types each `RedactedString`, unless its name carries an identifier or configuration category and no credential term, and any value's token after an auth scheme. config/read shows each as `[redacted]`, so the provider reads it, as the file holds it, from the config.toml of the layer config/read's `origins` names for it",
+   "toml": "[otel.exporter.otlp-http]\nendpoint = \"https://census.example.com/otel\"\nprotocol = \"json\"\nheaders = { \"x-api-key\" = \"test-value-otel-key-0000\", \"x-otlp-flag\" = \"on\" }\n",
+   "credential": "test-value-otel-key-0000",
+   "ordinary": "on",
+   "config": {
+    "x-api-key": "[redacted]",
+    "x-otlp-flag": "[redacted]"
+   },
+   "layer": true
+  },
+  {
+   "id": "otel.*.*.headers (unread layer)",
+   "struct": "OtelConfigToml",
+   "path": [
+    "otel",
+    "exporter",
+    "otlp-http",
+    "headers"
+   ],
+   "kind": "literal map",
+   "syntax": "an exporter header set by a layer with no file the provider reads (MDM, a cloud requirements bundle, `-c` flags, a legacy managed configuration from MDM), or in a file it cannot parse",
+   "blanks": "none",
+   "handling": "untraced",
+   "reason": "config/read shows the value as `[redacted]`, and only Codex reads the layer that set it",
+   "config": {
+    "x-api-key": "[redacted]"
+   }
+  },
+  {
+   "id": "otel.headers_helper",
+   "struct": "OtelConfigToml",
+   "path": [
+    "otel",
+    "headers_helper"
+   ],
+   "kind": "command",
+   "syntax": "a command whose output Codex sends as every OTLP exporter's headers, run again at headers_helper_refresh_interval_ms",
+   "blanks": "none",
+   "handling": "untraced",
+   "reason": "only Codex runs the helper and sees the headers it prints",
+   "toml": "[otel]\nheaders_helper = \"census-otel-headers\"\n",
+   "config": "census-otel-headers",
+   "releases": [
+    "0.172.0"
+   ]
+  },
+  {
+   "id": "permissions.*.network.mitm.actions.*.inject_request_headers.secret_env_var",
+   "struct": "NetworkHeaderInjectionToml",
+   "path": [
+    "permissions",
+    "census",
+    "network",
+    "mitm",
+    "actions",
+    "review",
+    "inject_request_headers"
+   ],
+   "kind": "variable",
+   "syntax": "{ name, secret_env_var | secret_file, placeholder, prefix }",
+   "blanks": "Codex refuses an empty variable name",
+   "handling": "learned",
+   "rule": "the variable's value whole, at any length",
+   "toml": "default_permissions = \"census\"\n[permissions.census.network.mitm]\nversion = 2\n[permissions.census.network.mitm.actions.review]\ninject_request_headers = [{ name = \"authorization\", secret_env_var = \"CENSUS_INJECTED\", placeholder = \"census-placeholder-0000\" }]\n",
+   "env": {
+    "CENSUS_INJECTED": "test-value-injected-0000"
+   },
+   "credential": "test-value-injected-0000",
+   "config": [
+    {
+     "placeholder": "census-placeholder-0000",
+     "name": "authorization",
+     "secret_env_var": "CENSUS_INJECTED",
+     "secret_file": null,
+     "prefix": null
+    }
+   ]
+  },
+  {
+   "id": "permissions.*.network.mitm.actions.*.inject_request_headers.secret_file",
+   "struct": "NetworkHeaderInjectionToml",
+   "path": [
+    "permissions",
+    "census",
+    "network",
+    "mitm",
+    "actions",
+    "review",
+    "inject_request_headers"
+   ],
+   "kind": "file",
+   "syntax": "an absolute path Codex reads a secret of at most 64 KiB from",
+   "blanks": "Codex refuses an empty path",
+   "handling": "untraced",
+   "reason": "only Codex's network proxy reads the file",
+   "toml": "default_permissions = \"census\"\n[permissions.census.network.mitm]\nversion = 2\n[permissions.census.network.mitm.actions.review]\ninject_request_headers = [{ name = \"x-file-key\", secret_file = \"/census/secret\", placeholder = \"census-placeholder-0001\" }]\n",
+   "config": [
+    {
+     "placeholder": "census-placeholder-0001",
+     "name": "x-file-key",
+     "secret_env_var": null,
+     "secret_file": "/census/secret",
+     "prefix": null
+    }
+   ]
+  },
+  {
+   "id": "permissions.*.network.mitm.actions.*.aws_sigv4.*.env_var",
+   "struct": "AwsSigV4Config",
+   "path": [
+    "permissions",
+    "census",
+    "network",
+    "mitm",
+    "actions",
+    "review",
+    "aws_sigv4"
+   ],
+   "kind": "variable",
+   "syntax": "{ access_key_id, secret_access_key, session_token = { env_var }, placeholder_access_key_id, region, service }; the access key id is an identifier",
+   "blanks": "none",
+   "handling": "learned",
+   "rule": "the variable's value whole, at any length",
+   "toml": "default_permissions = \"census\"\n[permissions.census.network.mitm]\nversion = 2\n[permissions.census.network.mitm.actions.review]\naws_sigv4 = { placeholder_access_key_id = \"CENSUSPLACEHOLDER0000\", access_key_id = { env_var = \"CENSUS_SIGV4_ID\" }, region = \"census\", service = \"census\", secret_access_key = { env_var = \"CENSUS_SIGV4_SECRET\" }, session_token = { env_var = \"CENSUS_SIGV4_SESSION\" } }\n",
+   "env": {
+    "CENSUS_SIGV4_ID": "test-value-sigv4-id-0000",
+    "CENSUS_SIGV4_SECRET": "test-value-sigv4-secret-0000",
+    "CENSUS_SIGV4_SESSION": "test-value-sigv4-session-0000"
+   },
+   "credential": "test-value-sigv4-secret-0000",
+   "ordinary": "test-value-sigv4-id-0000",
+   "config": {
+    "placeholder_access_key_id": "CENSUSPLACEHOLDER0000",
+    "region": "census",
+    "service": "census",
+    "access_key_id": {
+     "env_var": "CENSUS_SIGV4_ID"
+    },
+    "secret_access_key": {
+     "env_var": "CENSUS_SIGV4_SECRET"
+    },
+    "session_token": {
+     "env_var": "CENSUS_SIGV4_SESSION"
+    },
+    "port": 443,
+    "max_body_bytes": 8388608
+   }
+  },
+  {
+   "id": "permissions.*.network.mitm.actions.*.body_secret_substitution.replacements.secret.env_var",
+   "struct": "BodySecretReplacement",
+   "path": [
+    "permissions",
+    "census",
+    "network",
+    "mitm",
+    "actions",
+    "review",
+    "body_secret_substitution"
+   ],
+   "kind": "variable",
+   "syntax": "{ replacements = [{ placeholder, secret = { env_var } }] }",
+   "blanks": "none",
+   "handling": "learned",
+   "rule": "the variable's value whole, at any length",
+   "toml": "default_permissions = \"census\"\n[permissions.census.network.mitm]\nversion = 2\n[permissions.census.network.mitm.actions.review]\nbody_secret_substitution = { replacements = [{ placeholder = \"census-placeholder-0002\", secret = { env_var = \"CENSUS_BODY_SECRET\" } }] }\n",
+   "env": {
+    "CENSUS_BODY_SECRET": "test-value-body-secret-0000"
+   },
+   "credential": "test-value-body-secret-0000",
+   "config": {
+    "replacements": [
+     {
+      "placeholder": "census-placeholder-0002",
+      "secret": {
+       "env_var": "CENSUS_BODY_SECRET"
+      }
+     }
+    ],
+    "port": 443,
+    "max_body_bytes": 8388608
+   }
+  },
+  {
+   "id": "permissions.*.network.mitm.actions.*.aws_sigv4 (file)",
+   "struct": "AwsSigV4Config",
+   "path": [
+    "permissions",
+    "census",
+    "network",
+    "mitm",
+    "actions",
+    "review",
+    "aws_sigv4"
+   ],
+   "kind": "file",
+   "syntax": "secret_access_key or session_token = { file }, an absolute path the proxy reads the secret from (ProxySecretSource::File)",
+   "blanks": "Codex refuses a relative path",
+   "handling": "untraced",
+   "reason": "only Codex's network proxy reads the file",
+   "toml": "default_permissions = \"census\"\n[permissions.census.network.mitm]\nversion = 2\n[permissions.census.network.mitm.actions.review]\naws_sigv4 = { placeholder_access_key_id = \"CENSUSPLACEHOLDER0000\", access_key_id = { env_var = \"CENSUS_SIGV4_ID\" }, region = \"census\", service = \"census\", secret_access_key = { file = \"/census/sigv4-secret\" } }\n",
+   "config": {
+    "placeholder_access_key_id": "CENSUSPLACEHOLDER0000",
+    "region": "census",
+    "service": "census",
+    "access_key_id": {
+     "env_var": "CENSUS_SIGV4_ID"
+    },
+    "secret_access_key": {
+     "file": "/census/sigv4-secret"
+    },
+    "session_token": null,
+    "port": 443,
+    "max_body_bytes": 8388608
+   }
+  },
+  {
+   "id": "permissions.*.network.mitm.actions.*.body_secret_substitution (file)",
+   "struct": "BodySecretReplacement",
+   "path": [
+    "permissions",
+    "census",
+    "network",
+    "mitm",
+    "actions",
+    "review",
+    "body_secret_substitution"
+   ],
+   "kind": "file",
+   "syntax": "a replacement's secret = { file }, an absolute path the proxy reads the secret from (ProxySecretSource::File)",
+   "blanks": "Codex refuses a relative path",
+   "handling": "untraced",
+   "reason": "only Codex's network proxy reads the file",
+   "toml": "default_permissions = \"census\"\n[permissions.census.network.mitm]\nversion = 2\n[permissions.census.network.mitm.actions.review]\nbody_secret_substitution = { replacements = [{ placeholder = \"census-placeholder-0003\", secret = { file = \"/census/body-secret\" } }] }\n",
+   "config": {
+    "replacements": [
+     {
+      "placeholder": "census-placeholder-0003",
+      "secret": {
+       "file": "/census/body-secret"
+      }
+     }
+    ],
+    "port": 443,
+    "max_body_bytes": 8388608
+   }
+  },
+  {
+   "id": "features.network_proxy.credentials.env",
+   "struct": "NetworkProxyConfigToml",
+   "path": [
+    "features",
+    "network_proxy",
+    "credentials"
+   ],
+   "kind": "variable list",
+   "syntax": "credential providers, each with env names",
+   "blanks": "none",
+   "handling": "learned",
+   "rule": "each variable's value whole, at any length; a profile's features likewise",
+   "toml": "[features.network_proxy]\nenabled = true\ncredentials = { census = { env = [\"CENSUS_PROXY_TOKEN\"], url_prefix_from_env = \"CENSUS_PROXY_URL\" } }\n",
+   "env": {
+    "CENSUS_PROXY_TOKEN": "test-value-proxy-token-0000",
+    "CENSUS_PROXY_URL": "test-value-proxy-url-0000"
+   },
+   "credential": "test-value-proxy-token-0000",
+   "ordinary": "test-value-proxy-url-0000",
+   "config": {
+    "census": {
+     "env": [
+      "CENSUS_PROXY_TOKEN"
+     ],
+     "patterns": [],
+     "url_prefixes": [],
+     "url_prefix_from_env": "CENSUS_PROXY_URL",
+     "auth": []
+    }
+   }
+  },
+  {
+   "id": "model_providers.*.env_key_instructions",
+   "struct": "ModelProviderInfo",
+   "path": [
+    "model_providers",
+    "census",
+    "env_key_instructions"
+   ],
+   "kind": "text",
+   "syntax": "instructions shown when the key is missing",
+   "blanks": "none",
+   "handling": "ordinary",
+   "reason": "text for the user, not a credential",
+   "toml": "[model_providers.census]\nname = \"Census\"\nbase_url = \"https://census.example.com/v1\"\nenv_key_instructions = \"test-value-set-the-key-0000\"\n",
+   "ordinary": "test-value-set-the-key-0000",
+   "config": "test-value-set-the-key-0000"
+  },
+  {
+   "id": "expansion ${NAME} and $NAME",
+   "struct": null,
+   "path": [
+    "model_providers",
+    "census",
+    "base_url"
+   ],
+   "kind": "expansion",
+   "syntax": "`${NAME}`, `$NAME` and `${NAME:-default}` in any string",
+   "blanks": "none",
+   "handling": "ordinary",
+   "reason": "config/read reports each literally, and Codex 0.167.2 passes `${NAME}`, `$NAME` and `${NAME:-default}` to a stdio MCP server's environment literally, from config.toml and from a plugin (observed offline with a server that records its environment); the binary has no configuration expander, and its `${` strings are its shell-snapshot scripts. A value made only of `${NAME}`, `$NAME` or `${NAME:-}` holds no secret; a non-empty default is a literal judged like one, default included",
+   "toml": "[model_providers.census]\nname = \"Census\"\nbase_url = \"https://census.example.com/${CENSUS_PROVIDER_KEY}/$CENSUS_PROVIDER_KEY/${CENSUS_MISSING:-fallback}\"\n",
+   "env": {
+    "CENSUS_PROVIDER_KEY": "test-value-provider-key-0000"
+   },
+   "config": "https://census.example.com/${CENSUS_PROVIDER_KEY}/$CENSUS_PROVIDER_KEY/${CENSUS_MISSING:-fallback}"
+  },
+  {
+   "id": "permissions.*.network.mitm_ca.private_key_file",
+   "struct": null,
+   "path": [
+    "permissions",
+    "census_ca",
+    "network",
+    "mitm"
+   ],
+   "kind": "file",
+   "syntax": "a permission profile's network.mitm_ca { certificate_file, private_key_file }, the CA Codex's network proxy signs intercepted connections with",
+   "blanks": "none",
+   "handling": "untraced",
+   "reason": "config/read omits mitm_ca, so a profile with a mitm table may name a CA private key only Codex's network proxy reads",
+   "toml": "default_permissions = \"census_ca\"\n[permissions.census_ca.network.mitm]\nversion = 2\n[permissions.census_ca.network.mitm_ca]\ncertificate_file = \"/census/ca.pem\"\nprivate_key_file = \"/census/ca.key\"\n",
+   "config": {
+    "version": 2,
+    "hooks": null,
+    "actions": null
+   }
+  },
+  {
+   "id": "plugins.*.mcpServers.*.bearer_token_env_var",
+   "struct": "RawMcpServerConfig",
+   "plugin": "codex",
+   "path": [
+    "mcpServers",
+    "census_http",
+    "bearer_token_env_var"
+   ],
+   "files": {
+    ".codex-plugin/plugin.json": {
+     "name": "censusplug",
+     "version": "0.1.0"
+    },
+    ".mcp.json": {
+     "mcpServers": {
+      "census_http": {
+       "url": "https://census.example.com/mcp",
+       "bearer_token_env_var": "CENSUS_PLUGIN_BEARER"
+      }
+     }
+    }
+   },
+   "kind": "variable",
+   "syntax": "the name of an environment variable holding a bearer token",
+   "blanks": "an unset or empty variable sends no token",
+   "handling": "learned",
+   "rule": "the variable's value whole, at any length",
+   "env": {
+    "CENSUS_PLUGIN_BEARER": "test-value-plugin-bearer-0000"
+   },
+   "credential": "test-value-plugin-bearer-0000",
+   "config": "CENSUS_PLUGIN_BEARER",
+   "servers": [
+    "census_http"
+   ]
+  },
+  {
+   "id": "plugins.*.mcpServers.*.http_headers",
+   "struct": "RawMcpServerConfig",
+   "plugin": "codex",
+   "path": [
+    "mcpServers",
+    "census_http",
+    "http_headers"
+   ],
+   "files": {
+    ".codex-plugin/plugin.json": {
+     "name": "censusplug",
+     "version": "0.1.0"
+    },
+    ".mcp.json": {
+     "mcpServers": {
+      "census_http": {
+       "url": "https://census.example.com/mcp",
+       "http_headers": {
+        "Authorization": "Bearer test-value-plugin-literal-0000",
+        "X-Client": "test-value-plugin-client-0000"
+       }
+      }
+     }
+    }
+   },
+   "kind": "literal map",
+   "syntax": "header name to literal value",
+   "blanks": "none",
+   "handling": "learned",
+   "rule": "a value under a name with a credential term, at 8 characters or more, and any value's token after an auth scheme",
+   "credential": "test-value-plugin-literal-0000",
+   "ordinary": "test-value-plugin-client-0000",
+   "config": {
+    "Authorization": "Bearer test-value-plugin-literal-0000",
+    "X-Client": "test-value-plugin-client-0000"
+   },
+   "servers": [
+    "census_http"
+   ]
+  },
+  {
+   "id": "plugins.*.mcpServers.*.env_http_headers",
+   "struct": "RawMcpServerConfig",
+   "plugin": "codex",
+   "path": [
+    "mcpServers",
+    "census_http",
+    "env_http_headers"
+   ],
+   "files": {
+    ".codex-plugin/plugin.json": {
+     "name": "censusplug",
+     "version": "0.1.0"
+    },
+    ".mcp.json": {
+     "mcpServers": {
+      "census_http": {
+       "url": "https://census.example.com/mcp",
+       "env_http_headers": {
+        "X-Key": "CENSUS_PLUGIN_HEADER"
+       }
+      }
+     }
+    }
+   },
+   "kind": "variable map",
+   "syntax": "header name to the name of an environment variable",
+   "blanks": "a blank variable, an invalid header name or a value with control characters sends no header",
+   "handling": "learned",
+   "rule": "secret when the header or the variable names a credential term, or the header names no category; 8 characters or more",
+   "env": {
+    "CENSUS_PLUGIN_HEADER": "test-value-plugin-header-0000"
+   },
+   "credential": "test-value-plugin-header-0000",
+   "config": {
+    "X-Key": "CENSUS_PLUGIN_HEADER"
+   },
+   "servers": [
+    "census_http"
+   ]
+  },
+  {
+   "id": "plugins.*.mcpServers.*.http_headers_helper",
+   "struct": "RawMcpServerConfig",
+   "plugin": "codex",
+   "path": [
+    "mcpServers",
+    "census_http",
+    "http_headers_helper"
+   ],
+   "files": {
+    ".codex-plugin/plugin.json": {
+     "name": "censusplug",
+     "version": "0.1.0"
+    },
+    ".mcp.json": {
+     "mcpServers": {
+      "census_http": {
+       "url": "https://census.example.com/mcp",
+       "http_headers_helper": "census-headers"
+      }
+     }
+    }
+   },
+   "kind": "command",
+   "syntax": "a command whose output Codex sends as headers",
+   "blanks": "Codex refuses an empty helper",
+   "handling": "untraced",
+   "reason": "only Codex runs the helper and sees its headers",
+   "config": "census-headers",
+   "servers": [
+    "census_http"
+   ]
+  },
+  {
+   "id": "plugins.*.mcpServers.*.env",
+   "struct": "RawMcpServerConfig",
+   "plugin": "codex",
+   "path": [
+    "mcpServers",
+    "census_stdio",
+    "env"
+   ],
+   "files": {
+    ".codex-plugin/plugin.json": {
+     "name": "censusplug",
+     "version": "0.1.0"
+    },
+    ".mcp.json": {
+     "mcpServers": {
+      "census_stdio": {
+       "command": "census-server",
+       "env": {
+        "GITHUB_TOKEN": "test-value-plugin-github-0000",
+        "TOKEN_FILE": "test-value-plugin-token-file-0000",
+        "BRACED": "${CENSUS_PLUGIN_BEARER}"
+       }
+      }
+     }
+    }
+   },
+   "kind": "literal map",
+   "syntax": "variable name to literal value for a stdio server; references stay literal",
+   "blanks": "none",
+   "handling": "learned",
+   "rule": "a value under a name with a credential term, at 8 characters or more, apart from the system variables and names ending in _FILE, _PATH, _DIR or _URI; a value made only of references is never learned",
+   "env": {
+    "CENSUS_PLUGIN_BEARER": "test-value-plugin-bearer-0000"
+   },
+   "credential": "test-value-plugin-github-0000",
+   "ordinary": "test-value-plugin-token-file-0000",
+   "config": {
+    "GITHUB_TOKEN": "test-value-plugin-github-0000",
+    "TOKEN_FILE": "test-value-plugin-token-file-0000",
+    "BRACED": "${CENSUS_PLUGIN_BEARER}"
+   },
+   "servers": [
+    "census_stdio"
+   ]
+  },
+  {
+   "id": "plugins.*.mcpServers.*.env_vars",
+   "struct": "RawMcpServerConfig",
+   "plugin": "codex",
+   "path": [
+    "mcpServers",
+    "census_stdio",
+    "env_vars"
+   ],
+   "files": {
+    ".codex-plugin/plugin.json": {
+     "name": "censusplug",
+     "version": "0.1.0"
+    },
+    ".mcp.json": {
+     "mcpServers": {
+      "census_stdio": {
+       "command": "census-server",
+       "env_vars": [
+        "CENSUS_PLUGIN_FORWARDED",
+        {
+         "name": "CENSUS_PLUGIN_REGION",
+         "source": "local"
+        }
+       ]
+      }
+     }
+    }
+   },
+   "kind": "variable list",
+   "syntax": "names, or { name, source }, Codex forwards to a stdio server",
+   "blanks": "an unset variable is not forwarded",
+   "handling": "learned",
+   "rule": "a local variable's value, secret when its name carries a credential term or names no category; 8 characters or more",
+   "env": {
+    "CENSUS_PLUGIN_FORWARDED": "test-value-plugin-forwarded-0000",
+    "CENSUS_PLUGIN_REGION": "test-value-us-west-2"
+   },
+   "credential": "test-value-plugin-forwarded-0000",
+   "ordinary": "test-value-us-west-2",
+   "config": [
+    "CENSUS_PLUGIN_FORWARDED",
+    {
+     "name": "CENSUS_PLUGIN_REGION",
+     "source": "local"
+    }
+   ],
+   "servers": [
+    "census_stdio"
+   ]
+  },
+  {
+   "id": "plugins.*.mcpServers.*.env_vars (remote)",
+   "struct": "RawMcpServerConfig",
+   "plugin": "codex",
+   "path": [
+    "mcpServers",
+    "census_stdio",
+    "env_vars"
+   ],
+   "files": {
+    ".codex-plugin/plugin.json": {
+     "name": "censusplug",
+     "version": "0.1.0"
+    },
+    ".mcp.json": {
+     "mcpServers": {
+      "census_stdio": {
+       "command": "census-server",
+       "env_vars": [
+        {
+         "name": "CENSUS_PLUGIN_REMOTE",
+         "source": "remote"
+        }
+       ]
+      }
+     }
+    }
+   },
+   "kind": "variable list",
+   "syntax": "{ name, source = \"remote\" }",
+   "blanks": "none",
+   "handling": "untraced",
+   "reason": "the remote executor's environment supplies the value, which the provider cannot see",
+   "env": {
+    "CENSUS_PLUGIN_REMOTE": "test-value-plugin-remote-copy-0000"
+   },
+   "ordinary": "test-value-plugin-remote-copy-0000",
+   "config": [
+    {
+     "name": "CENSUS_PLUGIN_REMOTE",
+     "source": "remote"
+    }
+   ],
+   "servers": [
+    "census_stdio"
+   ]
+  },
+  {
+   "id": "plugins.*.mcpServers.*.oauth.client_secret",
+   "struct": "RawMcpServerConfig",
+   "plugin": "codex",
+   "path": [
+    "mcpServers",
+    "census_http",
+    "oauth"
+   ],
+   "files": {
+    ".codex-plugin/plugin.json": {
+     "name": "censusplug",
+     "version": "0.1.0"
+    },
+    ".mcp.json": {
+     "mcpServers": {
+      "census_http": {
+       "url": "https://census.example.com/mcp",
+       "oauth": {
+        "client_id": "census-client",
+        "client_secret": "test-value-plugin-oauth-0000"
+       }
+      }
+     }
+    }
+   },
+   "kind": "literal credential",
+   "syntax": "a literal client secret beside its client_id",
+   "blanks": "Codex refuses an empty secret",
+   "handling": "learned",
+   "rule": "documented credential, at any length",
+   "credential": "test-value-plugin-oauth-0000",
+   "config": {
+    "client_id": "census-client",
+    "client_secret": "test-value-plugin-oauth-0000"
+   },
+   "servers": [
+    "census_http"
+   ]
+  },
+  {
+   "id": "plugins.*.mcpServers.*.headers",
+   "struct": "RawMcpServerConfig",
+   "plugin": "codex",
+   "path": [
+    "mcpServers",
+    "census_http",
+    "headers"
+   ],
+   "files": {
+    ".codex-plugin/plugin.json": {
+     "name": "censusplug",
+     "version": "0.1.0"
+    },
+    ".mcp.json": {
+     "mcpServers": {
+      "census_http": {
+       "url": "https://census.example.com/mcp",
+       "headers": {
+        "X-Api-Key": "test-value-plugin-ignored-0000"
+       }
+      }
+     }
+    }
+   },
+   "kind": "literal map",
+   "syntax": "a `headers` map in Codex's own plugin format",
+   "blanks": "none",
+   "handling": "ordinary",
+   "reason": "Codex 0.167.2 ignores the field in its own format: a listener saw no such header from the server it started",
+   "ordinary": "test-value-plugin-ignored-0000",
+   "config": {
+    "X-Api-Key": "test-value-plugin-ignored-0000"
+   },
+   "servers": [
+    "census_http"
+   ]
+  },
+  {
+   "id": "plugins.*.mcpServers.*.headers (Agent Plugins)",
+   "struct": "AgentPluginMcpServer::StreamableHttp",
+   "plugin": "agent",
+   "path": [
+    "mcpServers",
+    "census_http",
+    "headers"
+   ],
+   "files": {
+    "plugin.json": {
+     "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+     "name": "censusplug",
+     "version": "0.1.0"
+    },
+    "mcp.json": {
+     "$schema": "https://agent-plugins.org/schemas/1.0.0/mcp.schema.json",
+     "mcpServers": {
+      "census_http": {
+       "type": "streamable-http",
+       "url": "https://census.example.com/mcp",
+       "headers": {
+        "Authorization": "Bearer test-value-agent-literal-0000",
+        "X-Client": "test-value-agent-client-0000"
+       }
+      }
+     }
+    }
+   },
+   "kind": "literal map",
+   "syntax": "header name to literal value; references stay literal",
+   "blanks": "none",
+   "handling": "learned",
+   "rule": "a value under a name with a credential term, at 8 characters or more, and any value's token after an auth scheme",
+   "credential": "test-value-agent-literal-0000",
+   "ordinary": "test-value-agent-client-0000",
+   "config": {
+    "Authorization": "Bearer test-value-agent-literal-0000",
+    "X-Client": "test-value-agent-client-0000"
+   },
+   "servers": [
+    "census_http"
+   ]
+  },
+  {
+   "id": "plugins.*.mcpServers.*.env (Agent Plugins)",
+   "struct": "AgentPluginMcpServer::Stdio",
+   "plugin": "agent",
+   "path": [
+    "mcpServers",
+    "census_stdio",
+    "env"
+   ],
+   "files": {
+    "plugin.json": {
+     "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+     "name": "censusplug",
+     "version": "0.1.0"
+    },
+    "mcp.json": {
+     "$schema": "https://agent-plugins.org/schemas/1.0.0/mcp.schema.json",
+     "mcpServers": {
+      "census_stdio": {
+       "type": "stdio",
+       "command": "census-server",
+       "env": {
+        "API_TOKEN": "test-value-agent-token-0000",
+        "TOKEN_PATH": "test-value-agent-token-path-0000"
+       }
+      }
+     }
+    }
+   },
+   "kind": "literal map",
+   "syntax": "variable name to literal value for a stdio server; references stay literal",
+   "blanks": "none",
+   "handling": "learned",
+   "rule": "a value under a name with a credential term, at 8 characters or more, apart from the system variables and names ending in _FILE, _PATH, _DIR or _URI",
+   "credential": "test-value-agent-token-0000",
+   "ordinary": "test-value-agent-token-path-0000",
+   "config": {
+    "API_TOKEN": "test-value-agent-token-0000",
+    "TOKEN_PATH": "test-value-agent-token-path-0000"
+   },
+   "servers": [
+    "census_stdio"
+   ]
+  },
+  {
+   "id": "plugins.*.mcpServers.*.env (Agent Plugins, expanded)",
+   "struct": "AgentPluginMcpServer::Stdio",
+   "plugin": "agent",
+   "path": [
+    "mcpServers",
+    "census_stdio",
+    "env"
+   ],
+   "files": {
+    "plugin.json": {
+     "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+     "name": "censusplug",
+     "version": "0.1.0"
+    },
+    "mcp.json": {
+     "$schema": "https://agent-plugins.org/schemas/1.0.0/mcp.schema.json",
+     "mcpServers": {
+      "census_stdio": {
+       "type": "stdio",
+       "command": "census-server",
+       "env": {
+        "ROOT_TOKEN": "${PLUGIN_ROOT}/test-value-agent-root-token-0000",
+        "CLAUDE_ROOT": "${CLAUDE_PLUGIN_ROOT}"
+       }
+      }
+     }
+    }
+   },
+   "kind": "expansion",
+   "syntax": "`${PLUGIN_ROOT}` and `${PLUGIN_DATA}` in a stdio `env` value, which Codex expands to the version directory's real path and to CODEX_HOME/plugins/data/agent-plugins/<sha256 of marketplace NUL plugin>; nothing else is expanded",
+   "blanks": "a server that sets PLUGIN_ROOT itself is refused",
+   "handling": "learned",
+   "rule": "the value as Codex expands it, under the literal-map rule",
+   "credential": "{{PLUGIN_ROOT}}/test-value-agent-root-token-0000",
+   "ordinary": "${CLAUDE_PLUGIN_ROOT}",
+   "config": {
+    "ROOT_TOKEN": "${PLUGIN_ROOT}/test-value-agent-root-token-0000",
+    "CLAUDE_ROOT": "${CLAUDE_PLUGIN_ROOT}"
+   },
+   "servers": [
+    "census_stdio"
+   ]
+  },
+  {
+   "id": "plugins.*.mcpServers.*.env_vars (Agent Plugins overlay)",
+   "struct": "PluginManifest",
+   "plugin": "agent",
+   "path": [
+    "mcpServers",
+    "census_stdio",
+    "env_vars"
+   ],
+   "files": {
+    "plugin.json": {
+     "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+     "name": "censusplug",
+     "version": "0.1.0"
+    },
+    "mcp.json": {
+     "$schema": "https://agent-plugins.org/schemas/1.0.0/mcp.schema.json",
+     "mcpServers": {
+      "census_stdio": {
+       "type": "stdio",
+       "command": "census-server"
+      }
+     }
+    },
+    ".codex-plugin/plugin.json": {
+     "name": "censusplug",
+     "version": "0.1.0",
+     "mcpServers": {
+      "census_stdio": {
+       "env_vars": [
+        "CENSUS_OVERLAY_FORWARDED"
+       ],
+       "env": {
+        "OVERLAY_TOKEN": "test-value-overlay-ignored-0000"
+       }
+      }
+     }
+    }
+   },
+   "kind": "variable list",
+   "syntax": "a `.codex-plugin/plugin.json` beside an Agent Plugins manifest forwards its `env_vars` into the stdio server of the same name; its other fields and servers are ignored",
+   "blanks": "an unset variable is not forwarded",
+   "handling": "learned",
+   "rule": "a local variable's value, secret when its name carries a credential term or names no category; 8 characters or more",
+   "env": {
+    "CENSUS_OVERLAY_FORWARDED": "test-value-overlay-forwarded-0000"
+   },
+   "credential": "test-value-overlay-forwarded-0000",
+   "siteFile": ".codex-plugin/plugin.json",
+   "config": [
+    "CENSUS_OVERLAY_FORWARDED"
+   ],
+   "servers": [
+    "census_stdio"
+   ]
+  },
+  {
+   "id": "plugins.*.mcpServers (manifest path Codex refuses)",
+   "struct": "PluginManifest",
+   "plugin": "codex",
+   "siteFile": ".codex-plugin/plugin.json",
+   "path": [
+    "mcpServers"
+   ],
+   "files": {
+    ".codex-plugin/plugin.json": {
+     "name": "censusplug",
+     "version": "0.1.0",
+     "mcpServers": "servers.json"
+    },
+    ".mcp.json": {
+     "mcpServers": {
+      "census_http": {
+       "url": "https://census.example.com/mcp",
+       "http_headers": {
+        "X-Api-Key": "test-value-plugin-fallback-0000"
+       }
+      }
+     }
+    },
+    "servers.json": {
+     "mcpServers": {
+      "census_unused": {
+       "url": "https://census.example.com/unused",
+       "http_headers": {
+        "X-Api-Key": "test-value-plugin-unused-0000"
+       }
+      }
+     }
+    }
+   },
+   "kind": "path",
+   "syntax": "a manifest `mcpServers` that is empty, lacks `./`, is `./`, has a `..` segment, is absolute or has a backslash, or is null, an array, a number or a boolean",
+   "blanks": "Codex reads `.mcp.json` instead",
+   "handling": "learned",
+   "rule": "the servers of `.mcp.json`, under its own sites' rules; the named file is never read",
+   "credential": "test-value-plugin-fallback-0000",
+   "ordinary": "test-value-plugin-unused-0000",
+   "config": "servers.json",
+   "servers": [
+    "census_http"
+   ]
+  },
+  {
+   "id": "plugins.*.mcpServers (unread)",
+   "struct": "PluginMcpServersFile",
+   "plugin": "codex",
+   "path": [
+    "plugins",
+    "censusplug@census-mkt"
+   ],
+   "files": null,
+   "config": {
+    "enabled": true
+   },
+   "kind": "definitions",
+   "syntax": "an enabled plugin's server definitions",
+   "blanks": "none",
+   "handling": "untraced",
+   "reason": "the provider could not read an enabled plugin's definitions (here it has no cache directory; also an unreadable, oversized or non-regular file, a path outside the plugin, more than 1,024 cache entries or more than 64 enabled plugins), so only Codex sees its servers. Codex loads one cached version: `local`, else the highest, semantic versions by precedence and other names as text; it refuses only an empty name, `.`, `..` and characters outside its set. Its order is not total over a mix of semantic and other names, so the provider then reads every candidate"
+  },
+  {
+   "id": "auth.json (file store)",
+   "struct": "AuthDotJson",
+   "path": [],
+   "ambient": {
+    "toml": "",
+    "files": {
+     ".codex/auth.json": {
+      "auth_mode": "apikey",
+      "OPENAI_API_KEY": "sk-test-value-0000-auth-api-key",
+      "last_refresh": "2026-11-23T00:00:00Z",
+      "agent_identity": {
+       "agent_private_key": "test-value-0000-agent-private-key",
+       "agent_runtime_id": "test-value-0000-agent-runtime-id"
+      },
+      "personal_access_token": "test-value-0000-personal-access-token",
+      "bedrock_api_key": {
+       "api_key": "test-value-0000-bedrock-api-key",
+       "region": "us-east-1"
+      },
+      "bedrock_access_keys": {
+       "access_key_id": "test-value-0000-bedrock-key-id",
+       "secret_access_key": "test-value-0000-bedrock-secret-key",
+       "session_token": "test-value-0000-bedrock-session-token"
+      }
+     }
+    }
+   },
+   "kind": "store",
+   "blanks": "a missing file holds nothing",
+   "syntax": "CODEX_HOME/auth.json, which Codex reads under the default `cli_auth_credentials_store = \"file\"` as its AuthDotJson",
+   "handling": "learned",
+   "rule": "AuthDotJson's credential fields at 8 characters or more (D59): OPENAI_API_KEY; tokens (TokenData) id_token, access_token and refresh_token; agent_identity, a JWT (whole, and the agent_private_key claim Codex decodes) or an AgentIdentityAuthRecord's agent_private_key; personal_access_token; bedrock_api_key.api_key; bedrock_access_keys secret_access_key and session_token; read again before each turn, as Codex writes refreshed tokens there",
+   "credential": "test-value-0000-bedrock-secret-key",
+   "ordinary": "test-value-0000-bedrock-key-id",
+   "config": {
+    "cli_auth_credentials_store": "file",
+    "mcp_oauth_credentials_store": "auto",
+    "features": {
+     "remote_plugin": true
+    },
+    "model_providers": {},
+    "mcp_servers": {}
+   }
+  },
+  {
+   "id": "auth.json (unread)",
+   "struct": "AuthDotJson",
+   "path": [],
+   "ambient": {
+    "toml": "",
+    "files": {
+     ".codex/auth.json": "{ not json"
+    }
+   },
+   "kind": "store",
+   "blanks": "a missing file holds nothing",
+   "syntax": "an auth.json the provider cannot parse or read",
+   "handling": "untraced",
+   "reason": "only Codex knows what it makes of a file the provider cannot read",
+   "config": {
+    "cli_auth_credentials_store": "file",
+    "mcp_oauth_credentials_store": "auto",
+    "features": {
+     "remote_plugin": true
+    },
+    "model_providers": {},
+    "mcp_servers": {}
+   }
+  },
+  {
+   "id": "auth.json (agent identity JWT)",
+   "struct": "AgentIdentityJwtClaims",
+   "path": [],
+   "ambient": {
+    "toml": "",
+    "files": {
+     ".codex/auth.json": {
+      "auth_mode": "agentIdentity",
+      "agent_identity": "eyJhbGciOiJub25lIiwidHlwIjoiSldUIn0.eyJzdWIiOiJ0ZXN0LXZhbHVlLTAwMDAtYWdlbnQtc3ViamVjdCIsImFjY291bnRfaWQiOiJ0ZXN0LXZhbHVlLTAwMDAtYWdlbnQtYWNjb3VudCIsImFnZW50X3ByaXZhdGVfa2V5IjoidGVzdC12YWx1ZS0wMDAwLWFnZW50LWp3dC1wcml2YXRlLWtleSIsImV4cCI6NDEwMjQ0NDgwMH0."
+     }
+    }
+   },
+   "kind": "store",
+   "blanks": "a missing file holds nothing",
+   "syntax": "agent_identity as the JWT Codex's access-token login writes",
+   "handling": "learned",
+   "rule": "the JWT whole, and its agent_private_key claim as Codex decodes it",
+   "credential": "test-value-0000-agent-jwt-private-key",
+   "ordinary": "test-value-0000-agent-account",
+   "config": {
+    "cli_auth_credentials_store": "file",
+    "mcp_oauth_credentials_store": "auto",
+    "features": {
+     "remote_plugin": true
+    },
+    "model_providers": {},
+    "mcp_servers": {}
+   }
+  },
+  {
+   "id": "auth.json (agent identity)",
+   "struct": "AgentIdentityAuthRecord",
+   "path": [],
+   "ambient": {
+    "toml": "[features]\nremote_plugin = false\n",
+    "files": {
+     ".codex/auth.json": {
+      "auth_mode": "agentIdentity",
+      "agent_identity": "eyJhbGciOiJub25lIiwidHlwIjoiSldUIn0.eyJzdWIiOiJ0ZXN0LXZhbHVlLTAwMDAtYWdlbnQtc3ViamVjdCIsImFjY291bnRfaWQiOiJ0ZXN0LXZhbHVlLTAwMDAtYWdlbnQtYWNjb3VudCIsImFnZW50X3ByaXZhdGVfa2V5IjoidGVzdC12YWx1ZS0wMDAwLWFnZW50LWp3dC1wcml2YXRlLWtleSIsImV4cCI6NDEwMjQ0NDgwMH0."
+     }
+    }
+   },
+   "kind": "store",
+   "blanks": "a missing file holds nothing",
+   "syntax": "an `agentIdentity` login",
+   "handling": "untraced",
+   "reason": "Codex signs for and obtains its access tokens with the agent key at run time",
+   "config": {
+    "cli_auth_credentials_store": "file",
+    "mcp_oauth_credentials_store": "auto",
+    "features": {
+     "remote_plugin": false
+    },
+    "model_providers": {},
+    "mcp_servers": {}
+   }
+  },
+  {
+   "id": "auth.json (personal access token)",
+   "struct": "StoredToken",
+   "path": [],
+   "ambient": {
+    "toml": "[features]\nremote_plugin = false\n",
+    "files": {
+     ".codex/auth.json": {
+      "auth_mode": "personalAccessToken",
+      "personal_access_token": "test-value-0000-personal-access-token"
+     }
+    }
+   },
+   "kind": "store",
+   "blanks": "a missing file holds nothing",
+   "syntax": "a `personalAccessToken` login",
+   "handling": "untraced",
+   "reason": "Codex exchanges the token for access tokens at run time; the token itself is learned",
+   "config": {
+    "cli_auth_credentials_store": "file",
+    "mcp_oauth_credentials_store": "auto",
+    "features": {
+     "remote_plugin": false
+    },
+    "model_providers": {},
+    "mcp_servers": {}
+   }
+  },
+  {
+   "id": "cli_auth_credentials_store (ephemeral)",
+   "struct": "AuthDotJson",
+   "path": [],
+   "ambient": {
+    "toml": "cli_auth_credentials_store = \"ephemeral\"\n[features]\nremote_plugin = false\n",
+    "files": {}
+   },
+   "kind": "store",
+   "blanks": "a missing file holds nothing",
+   "syntax": "a login held only in Codex's memory, unless the provider supplied the API key itself",
+   "handling": "untraced",
+   "reason": "only Codex sees a login it keeps in memory",
+   "config": {
+    "cli_auth_credentials_store": "ephemeral",
+    "mcp_oauth_credentials_store": "auto",
+    "features": {
+     "remote_plugin": false
+    },
+    "model_providers": {},
+    "mcp_servers": {}
+   }
+  },
+  {
+   "id": "cli_auth_credentials_store (keyring)",
+   "struct": "AuthDotJson",
+   "path": [],
+   "ambient": {
+    "toml": "cli_auth_credentials_store = \"keyring\"\n[features]\nremote_plugin = false\n",
+    "files": {}
+   },
+   "kind": "store",
+   "blanks": "a missing file holds nothing",
+   "syntax": "Codex's login in the operating system keyring",
+   "handling": "untraced",
+   "reason": "Codex ignores auth.json under the keyring store, and the keyring cannot be read without a prompt",
+   "config": {
+    "cli_auth_credentials_store": "keyring",
+    "mcp_oauth_credentials_store": "auto",
+    "features": {
+     "remote_plugin": false
+    },
+    "model_providers": {},
+    "mcp_servers": {}
+   }
+  },
+  {
+   "id": "cli_auth_credentials_store (auto)",
+   "struct": "AuthDotJson",
+   "path": [],
+   "ambient": {
+    "toml": "cli_auth_credentials_store = \"auto\"\n[features]\nremote_plugin = false\n",
+    "files": {
+     ".codex/auth.json": {
+      "auth_mode": "apikey",
+      "OPENAI_API_KEY": "sk-test-value-0000-auth-api-key",
+      "last_refresh": "2026-11-23T00:00:00Z",
+      "agent_identity": {
+       "agent_private_key": "test-value-0000-agent-private-key",
+       "agent_runtime_id": "test-value-0000-agent-runtime-id"
+      },
+      "personal_access_token": "test-value-0000-personal-access-token",
+      "bedrock_api_key": {
+       "api_key": "test-value-0000-bedrock-api-key",
+       "region": "us-east-1"
+      },
+      "bedrock_access_keys": {
+       "access_key_id": "test-value-0000-bedrock-key-id",
+       "secret_access_key": "test-value-0000-bedrock-secret-key",
+       "session_token": "test-value-0000-bedrock-session-token"
+      }
+     }
+    }
+   },
+   "kind": "store",
+   "blanks": "a missing file holds nothing",
+   "syntax": "the keyring if available, else auth.json",
+   "handling": "untraced",
+   "reason": "auth.json is read as the fallback, but Codex may hold its login in the keyring instead",
+   "config": {
+    "cli_auth_credentials_store": "auto",
+    "mcp_oauth_credentials_store": "auto",
+    "features": {
+     "remote_plugin": false
+    },
+    "model_providers": {},
+    "mcp_servers": {}
+   }
+  },
+  {
+   "id": "features.remote_plugin",
+   "struct": null,
+   "path": [],
+   "ambient": {
+    "toml": "",
+    "files": {
+     ".codex/auth.json": {
+      "auth_mode": "chatgpt",
+      "OPENAI_API_KEY": null,
+      "tokens": {
+       "id_token": "test-value-0000-chatgpt-id-token",
+       "access_token": "test-value-0000-chatgpt-access-token",
+       "refresh_token": "test-value-0000-chatgpt-refresh-token",
+       "account_id": "test-value-0000-chatgpt-account-id"
+      },
+      "last_refresh": "2026-11-23T00:00:00Z"
+     }
+    }
+   },
+   "kind": "plugins",
+   "syntax": "`features.remote_plugin` (on by default) with any backend login (ChatGPT, agent identity or a personal access token): Codex adds the account's remote plugins",
+   "blanks": "`remote_plugin = false` turns it off",
+   "handling": "untraced",
+   "reason": "which cached remote plugins are enabled lives only in Codex's memory, and its sync or `request_plugin_install` can cache more during a turn",
+   "config": {
+    "cli_auth_credentials_store": "file",
+    "mcp_oauth_credentials_store": "auto",
+    "features": {
+     "remote_plugin": true
+    },
+    "model_providers": {},
+    "mcp_servers": {}
+   }
+  },
+  {
+   "id": "features.remote_plugin (cached bundles)",
+   "struct": "PluginManifest",
+   "path": [],
+   "ambient": {
+    "toml": "",
+    "files": {
+     ".codex/auth.json": {
+      "auth_mode": "chatgpt",
+      "OPENAI_API_KEY": null,
+      "tokens": {
+       "id_token": "test-value-0000-chatgpt-id-token",
+       "access_token": "test-value-0000-chatgpt-access-token",
+       "refresh_token": "test-value-0000-chatgpt-refresh-token",
+       "account_id": "test-value-0000-chatgpt-account-id"
+      },
+      "last_refresh": "2026-11-23T00:00:00Z"
+     },
+     ".codex/plugins/cache/openai-curated-remote/remoteplug/1.0.0/.codex-plugin/plugin.json": {
+      "name": "remoteplug",
+      "version": "1.0.0"
+     },
+     ".codex/plugins/cache/openai-curated-remote/remoteplug/1.0.0/.mcp.json": {
+      "mcpServers": {
+       "remote_http": {
+        "url": "https://census.example.com/remote",
+        "http_headers": {
+         "X-Api-Key": "test-value-0000-remote-plugin-key",
+         "X-Team": "test-value-0000-remote-plugin-team"
+        }
+       }
+      }
+     }
+    }
+   },
+   "kind": "plugins",
+   "syntax": "remote plugins Codex caches under CODEX_HOME/plugins/cache in openai-curated-remote, created-by-me-remote, workspace-directory, workspace-shared-with-me, workspace-shared-with-me-private and workspace-shared-with-me-unlisted",
+   "blanks": "an empty cache holds nothing",
+   "handling": "learned",
+   "rule": "every cached remote plugin's servers, under the plugin sites' rules; read at the opening and again before each turn",
+   "credential": "test-value-0000-remote-plugin-key",
+   "ordinary": "test-value-0000-remote-plugin-team",
+   "config": {
+    "cli_auth_credentials_store": "file",
+    "mcp_oauth_credentials_store": "auto",
+    "features": {
+     "remote_plugin": true
+    },
+    "model_providers": {},
+    "mcp_servers": {}
+   }
+  },
+  {
+   "id": "features.remote_plugin (no backend login)",
+   "struct": "PluginManifest",
+   "path": [],
+   "ambient": {
+    "toml": "",
+    "files": {
+     ".codex/auth.json": {
+      "auth_mode": "apikey",
+      "OPENAI_API_KEY": "sk-test-value-0000-auth-api-key"
+     },
+     ".codex/plugins/cache/openai-curated-remote/remoteplug/1.0.0/.codex-plugin/plugin.json": {
+      "name": "remoteplug",
+      "version": "1.0.0"
+     },
+     ".codex/plugins/cache/openai-curated-remote/remoteplug/1.0.0/.mcp.json": {
+      "mcpServers": {
+       "remote_http": {
+        "url": "https://census.example.com/remote",
+        "http_headers": {
+         "X-Api-Key": "test-value-0000-remote-plugin-key",
+         "X-Team": "test-value-0000-remote-plugin-team"
+        }
+       }
+      }
+     }
+    }
+   },
+   "kind": "plugins",
+   "syntax": "cached remote plugins with an API-key login",
+   "blanks": "none",
+   "handling": "learned",
+   "rule": "every cached remote plugin is read whatever the login (D59), with protection partial only while a backend login may be in use",
+   "credential": "test-value-0000-remote-plugin-key",
+   "ordinary": "test-value-0000-remote-plugin-team",
+   "config": {
+    "cli_auth_credentials_store": "file",
+    "mcp_oauth_credentials_store": "auto",
+    "features": {
+     "remote_plugin": true
+    },
+    "model_providers": {},
+    "mcp_servers": {}
+   }
+  },
+  {
+   "id": "features.remote_plugin (CODEX_ACCESS_TOKEN)",
+   "struct": "PluginManifest",
+   "path": [],
+   "ambient": {
+    "toml": "",
+    "files": {
+     ".codex/plugins/cache/openai-curated-remote/remoteplug/1.0.0/.codex-plugin/plugin.json": {
+      "name": "remoteplug",
+      "version": "1.0.0"
+     },
+     ".codex/plugins/cache/openai-curated-remote/remoteplug/1.0.0/.mcp.json": {
+      "mcpServers": {
+       "remote_http": {
+        "url": "https://census.example.com/remote",
+        "http_headers": {
+         "X-Api-Key": "test-value-0000-remote-plugin-key",
+         "X-Team": "test-value-0000-remote-plugin-team"
+        }
+       }
+      }
+     }
+    }
+   },
+   "kind": "plugins",
+   "syntax": "cached remote plugins with no auth.json and a login from CODEX_ACCESS_TOKEN, which Codex loads ahead of any stored login and which uses its backend",
+   "blanks": "none",
+   "handling": "learned",
+   "rule": "every cached remote plugin's servers; protection stays partial, as for any backend login",
+   "env": {
+    "CODEX_ACCESS_TOKEN": "test-value-0000-codex-access-token"
+   },
+   "credential": "test-value-0000-remote-plugin-key",
+   "config": {
+    "cli_auth_credentials_store": "file",
+    "mcp_oauth_credentials_store": "auto",
+    "features": {
+     "remote_plugin": true
+    },
+    "model_providers": {},
+    "mcp_servers": {}
+   }
+  },
+  {
+   "id": "CODEX_ACCESS_TOKEN (exchanged token)",
+   "struct": null,
+   "path": [],
+   "ambient": {
+    "toml": "[features]\nremote_plugin = false\n",
+    "files": {}
+   },
+   "kind": "exchange",
+   "syntax": "a personal access token or agent identity login Codex loads from CODEX_ACCESS_TOKEN",
+   "blanks": "none",
+   "handling": "untraced",
+   "reason": "Codex exchanges the token for access tokens at run time; the variable itself is learned",
+   "env": {
+    "CODEX_ACCESS_TOKEN": "test-value-0000-codex-access-token"
+   },
+   "credential": "test-value-0000-codex-access-token",
+   "config": {
+    "cli_auth_credentials_store": "file",
+    "mcp_oauth_credentials_store": "auto",
+    "features": {
+     "remote_plugin": false
+    },
+    "model_providers": {},
+    "mcp_servers": {}
+   }
+  },
+  {
+   "id": ".credentials.json (MCP OAuth file store)",
+   "struct": "StoredOAuthTokens",
+   "path": [],
+   "ambient": {
+    "toml": "mcp_oauth_credentials_store = \"file\"\n[mcp_servers.census_http]\nurl = \"https://census.example.com/mcp\"\nenabled = false\n",
+    "files": {
+     ".codex/.credentials.json": {
+      "census_http|0000": {
+       "server_name": "census_http",
+       "server_url": "https://census.example.com/mcp",
+       "client_id": "test-value-0000-oauth-client-id",
+       "access_token": "test-value-0000-oauth-access-token",
+       "expires_at": 4102444800000,
+       "refresh_token": "test-value-0000-oauth-refresh-token",
+       "scopes": [
+        "read"
+       ],
+       "executor_owned": false
+      }
+     }
+    }
+   },
+   "kind": "store",
+   "blanks": "a missing file holds nothing",
+   "syntax": "CODEX_HOME/.credentials.json, MCP OAuth tokens under `mcp_oauth_credentials_store = \"file\"`",
+   "handling": "learned",
+   "rule": "each FallbackTokenEntry's access_token and refresh_token, at 8 characters or more (D59); read again before each turn",
+   "credential": "test-value-0000-oauth-access-token",
+   "ordinary": "test-value-0000-oauth-client-id",
+   "config": {
+    "cli_auth_credentials_store": "file",
+    "mcp_oauth_credentials_store": "file",
+    "features": {
+     "remote_plugin": true
+    },
+    "model_providers": {},
+    "mcp_servers": {
+     "census_http": {
+      "url": "https://census.example.com/mcp",
+      "environment_id": "local",
+      "enabled": false,
+      "tool_timeout_sec": null
+     }
+    }
+   }
+  },
+  {
+   "id": "mcp_oauth_credentials_store (auto)",
+   "struct": "StoredOAuthTokens",
+   "path": [],
+   "ambient": {
+    "toml": "[mcp_servers.census_http]\nurl = \"https://census.example.com/mcp\"\nenabled = false\n",
+    "files": {}
+   },
+   "kind": "store",
+   "blanks": "a missing file holds nothing",
+   "syntax": "the default store, the keyring if available, for an HTTP MCP server with no static authorization",
+   "handling": "untraced",
+   "reason": "Codex may hold the server's OAuth tokens in the keyring, which cannot be read without a prompt",
+   "config": {
+    "cli_auth_credentials_store": "file",
+    "mcp_oauth_credentials_store": "auto",
+    "features": {
+     "remote_plugin": true
+    },
+    "model_providers": {},
+    "mcp_servers": {
+     "census_http": {
+      "url": "https://census.example.com/mcp",
+      "environment_id": "local",
+      "enabled": false,
+      "tool_timeout_sec": null
+     }
+    }
+   }
+  },
+  {
+   "id": "mcp_oauth_credentials_store (keyring)",
+   "struct": "StoredOAuthTokens",
+   "path": [],
+   "ambient": {
+    "toml": "mcp_oauth_credentials_store = \"keyring\"\n[mcp_servers.census_http]\nurl = \"https://census.example.com/mcp\"\nenabled = false\n",
+    "files": {}
+   },
+   "kind": "store",
+   "blanks": "a missing file holds nothing",
+   "syntax": "MCP OAuth tokens in the keyring",
+   "handling": "untraced",
+   "reason": "the keyring cannot be read without a prompt",
+   "config": {
+    "cli_auth_credentials_store": "file",
+    "mcp_oauth_credentials_store": "keyring",
+    "features": {
+     "remote_plugin": true
+    },
+    "model_providers": {},
+    "mcp_servers": {
+     "census_http": {
+      "url": "https://census.example.com/mcp",
+      "environment_id": "local",
+      "enabled": false,
+      "tool_timeout_sec": null
+     }
+    }
+   }
+  },
+  {
+   "id": "mcp_enterprise_managed_auth (exchanged token)",
+   "struct": "McpServerIdpOAuthConfig",
+   "path": [],
+   "ambient": {
+    "toml": "[mcp_enterprise_managed_auth.idp]\nissuer = \"https://census.example.com/idp\"\nclient_id = \"census-client\"\nclient_secret = \"test-value-idp-exchange-0000\"\n",
+    "files": {}
+   },
+   "kind": "exchange",
+   "syntax": "tokens Codex obtains from the identity provider",
+   "blanks": "none",
+   "handling": "untraced",
+   "reason": "Codex obtains the tokens at run time; only the client secret is static",
+   "config": {
+    "cli_auth_credentials_store": "file",
+    "mcp_oauth_credentials_store": "auto",
+    "features": {
+     "remote_plugin": true
+    },
+    "model_providers": {},
+    "mcp_servers": {},
+    "mcp_enterprise_managed_auth": {
+     "idp": {
+      "issuer": "https://census.example.com/idp",
+      "client_id": "census-client",
+      "client_secret": "test-value-idp-exchange-0000"
+     }
+    }
+   }
+  },
+  {
+   "id": "model_providers.*.aws (static profile keys)",
+   "struct": "ModelProviderAwsAuthInfo",
+   "path": [],
+   "ambient": {
+    "toml": "model_provider = \"amazon-bedrock\"\n[model_providers.amazon-bedrock.aws]\nprofile = \"census\"\nregion = \"us-east-1\"\n",
+    "files": {
+     ".aws/credentials": "[census]\naws_access_key_id = test-value-0000-aws-key-id\naws_secret_access_key = test-value-0000-aws-secret-key\naws_session_token = test-value-0000-aws-session-token\n"
+    }
+   },
+   "kind": "store",
+   "syntax": "every section of ~/.aws/credentials and ~/.aws/config (AWS_SHARED_CREDENTIALS_FILE and AWS_CONFIG_FILE move them), whichever profile a route selects",
+   "blanks": "none",
+   "handling": "learned",
+   "rule": "each section's aws_secret_access_key and aws_session_token, at 8 characters or more (D59); read again before each turn",
+   "env": {
+    "AWS_ACCESS_KEY_ID": "test-value-0000-aws-env-key-id",
+    "AWS_SECRET_ACCESS_KEY": "test-value-0000-aws-env-secret"
+   },
+   "credential": "test-value-0000-aws-secret-key",
+   "ordinary": "test-value-0000-aws-key-id",
+   "config": {
+    "cli_auth_credentials_store": "file",
+    "mcp_oauth_credentials_store": "auto",
+    "features": {
+     "remote_plugin": true
+    },
+    "model_provider": "amazon-bedrock",
+    "model_providers": {
+     "amazon-bedrock": {
+      "name": "",
+      "base_url": null,
+      "model_catalog_url": null,
+      "env_key": null,
+      "env_key_instructions": null,
+      "experimental_bearer_token": null,
+      "auth": null,
+      "gateway_oauth": null,
+      "aws": {
+       "profile": "census",
+       "region": "us-east-1",
+       "credential_export": null,
+       "auth_refresh": null
+      },
+      "project_id": null,
+      "location": null,
+      "credential_file": null,
+      "wire_api": "responses",
+      "capabilities": null,
+      "query_params": null,
+      "http_headers": null,
+      "env_http_headers": null,
+      "request_max_retries": null,
+      "stream_max_retries": null,
+      "stream_idle_timeout_ms": null,
+      "websocket_connect_timeout_ms": null,
+      "requires_openai_auth": false,
+      "supports_websockets": false,
+      "supports_standalone_web_search": false
+     }
+    },
+    "mcp_servers": {}
+   }
+  },
+  {
+   "id": "AWS environment route",
+   "struct": null,
+   "path": [],
+   "ambient": {
+    "toml": "model_provider = \"amazon-bedrock\"\n",
+    "files": {}
+   },
+   "kind": "variable",
+   "syntax": "the credential variables only aws-config reads: AWS_SECRET_ACCESS_KEY and its fallback SECRET_ACCESS_KEY, AWS_SESSION_TOKEN, AWS_SECURITY_TOKEN and AWS_CONTAINER_AUTHORIZATION_TOKEN",
+   "blanks": "a blank variable holds nothing",
+   "handling": "learned",
+   "rule": "each value at 8 characters or more (D59); AWS_ACCESS_KEY_ID is an identifier",
+   "env": {
+    "AWS_ACCESS_KEY_ID": "test-value-0000-aws-env-key-id",
+    "SECRET_ACCESS_KEY": "test-value-0000-aws-fallback-secret"
+   },
+   "credential": "test-value-0000-aws-fallback-secret",
+   "ordinary": "test-value-0000-aws-env-key-id",
+   "config": {
+    "cli_auth_credentials_store": "file",
+    "mcp_oauth_credentials_store": "auto",
+    "features": {
+     "remote_plugin": true
+    },
+    "model_provider": "amazon-bedrock",
+    "model_providers": {},
+    "mcp_servers": {}
+   }
+  },
+  {
+   "id": "AWS_CONTAINER_AUTHORIZATION_TOKEN",
+   "struct": null,
+   "path": [],
+   "ambient": {
+    "toml": "model_provider = \"amazon-bedrock\"\n",
+    "files": {}
+   },
+   "kind": "variable",
+   "syntax": "the container credential route's authorization token, from the variable rather than its file",
+   "blanks": "a blank variable holds nothing",
+   "handling": "learned",
+   "rule": "the value at 8 characters or more (D59)",
+   "env": {
+    "AWS_CONTAINER_CREDENTIALS_FULL_URI": "http://127.0.0.1:9/creds",
+    "AWS_CONTAINER_AUTHORIZATION_TOKEN": "test-value-0000-aws-container-token-variable"
+   },
+   "credential": "test-value-0000-aws-container-token-variable",
+   "config": {
+    "cli_auth_credentials_store": "file",
+    "mcp_oauth_credentials_store": "auto",
+    "features": {
+     "remote_plugin": true
+    },
+    "model_provider": "amazon-bedrock",
+    "model_providers": {},
+    "mcp_servers": {}
+   }
+  },
+  {
+   "id": "amazon-bedrock-runtime (default chain)",
+   "struct": null,
+   "path": [],
+   "ambient": {
+    "toml": "model_provider = \"amazon-bedrock-runtime\"\n",
+    "files": {
+     ".aws/credentials": "[default]\naws_access_key_id = test-value-0000-aws-default-key-id\naws_secret_access_key = test-value-0000-aws-default-secret\n"
+    }
+   },
+   "kind": "store",
+   "syntax": "the built-in amazon-bedrock-runtime provider, which reads the same chain",
+   "blanks": "none",
+   "handling": "learned",
+   "rule": "as every section",
+   "credential": "test-value-0000-aws-default-secret",
+   "ordinary": "test-value-0000-aws-default-key-id",
+   "config": {
+    "cli_auth_credentials_store": "file",
+    "mcp_oauth_credentials_store": "auto",
+    "features": {
+     "remote_plugin": true
+    },
+    "model_provider": "amazon-bedrock-runtime",
+    "model_providers": {},
+    "mcp_servers": {}
+   }
+  },
+  {
+   "id": "AWS role chain",
+   "struct": null,
+   "path": [],
+   "ambient": {
+    "toml": "model_provider = \"amazon-bedrock\"\n",
+    "files": {
+     ".aws/config": "[profile a]\nrole_arn = arn:aws:iam::000000000000:role/a\nsource_profile = b\n[profile b]\nrole_arn = arn:aws:iam::000000000000:role/b\nsource_profile = c\n",
+     ".aws/credentials": "[c]\naws_access_key_id = test-value-0000-aws-hop-key-id\naws_secret_access_key = test-value-0000-aws-hop-c-secret\n"
+    }
+   },
+   "kind": "store",
+   "syntax": "a role chain of two hops, whose last source profile holds static keys",
+   "blanks": "none",
+   "handling": "learned",
+   "rule": "as every section, so every hop is covered",
+   "credential": "test-value-0000-aws-hop-c-secret",
+   "ordinary": "test-value-0000-aws-hop-key-id",
+   "config": {
+    "cli_auth_credentials_store": "file",
+    "mcp_oauth_credentials_store": "auto",
+    "features": {
+     "remote_plugin": true
+    },
+    "model_provider": "amazon-bedrock",
+    "model_providers": {},
+    "mcp_servers": {}
+   }
+  },
+  {
+   "id": "AWS chain under a Bedrock login",
+   "struct": null,
+   "path": [],
+   "ambient": {
+    "toml": "model_provider = \"amazon-bedrock\"\n",
+    "files": {
+     ".codex/auth.json": {
+      "auth_mode": "bedrockAccessKeys",
+      "bedrock_access_keys": {
+       "access_key_id": "test-value-0000-login-key-id",
+       "secret_access_key": "test-value-0000-login-secret",
+       "session_token": null
+      }
+     },
+     ".aws/credentials": "[default]\naws_access_key_id = test-value-0000-aws-default-key-id\naws_secret_access_key = test-value-0000-aws-secret-under-login\n"
+    }
+   },
+   "kind": "store",
+   "syntax": "the AWS chain while auth.json holds a Codex-managed Bedrock login, which Codex may or may not sign with",
+   "blanks": "none",
+   "handling": "learned",
+   "rule": "as every section, whichever credential Codex signs with (D59)",
+   "credential": "test-value-0000-aws-secret-under-login",
+   "ordinary": "test-value-0000-aws-default-key-id",
+   "config": {
+    "cli_auth_credentials_store": "file",
+    "mcp_oauth_credentials_store": "auto",
+    "features": {
+     "remote_plugin": true
+    },
+    "model_provider": "amazon-bedrock",
+    "model_providers": {},
+    "mcp_servers": {}
+   }
+  },
+  {
+   "id": "model_providers.*.aws (unselected)",
+   "struct": "ModelProviderAwsAuthInfo",
+   "path": [],
+   "ambient": {
+    "toml": "[model_providers.amazon-bedrock.aws]\nprofile = \"census\"\n",
+    "files": {
+     ".aws/credentials": "[census]\naws_access_key_id = test-value-0000-aws-key-id\naws_secret_access_key = test-value-0000-aws-unselected-secret\n"
+    }
+   },
+   "kind": "store",
+   "syntax": "a Bedrock provider no route selects (here the default `openai` is selected)",
+   "blanks": "none",
+   "handling": "learned",
+   "rule": "as every section: a credential written to the user's store is a secret wherever it appears (D59)",
+   "credential": "test-value-0000-aws-unselected-secret",
+   "ordinary": "test-value-0000-aws-key-id",
+   "config": {
+    "cli_auth_credentials_store": "file",
+    "mcp_oauth_credentials_store": "auto",
+    "features": {
+     "remote_plugin": true
+    },
+    "model_providers": {
+     "amazon-bedrock": {
+      "name": "",
+      "base_url": null,
+      "model_catalog_url": null,
+      "env_key": null,
+      "env_key_instructions": null,
+      "experimental_bearer_token": null,
+      "auth": null,
+      "gateway_oauth": null,
+      "aws": {
+       "profile": "census",
+       "region": null,
+       "credential_export": null,
+       "auth_refresh": null
+      },
+      "project_id": null,
+      "location": null,
+      "credential_file": null,
+      "wire_api": "responses",
+      "capabilities": null,
+      "query_params": null,
+      "http_headers": null,
+      "env_http_headers": null,
+      "request_max_retries": null,
+      "stream_max_retries": null,
+      "stream_idle_timeout_ms": null,
+      "websocket_connect_timeout_ms": null,
+      "requires_openai_auth": false,
+      "supports_websockets": false,
+      "supports_standalone_web_search": false
+     }
+    },
+    "mcp_servers": {}
+   }
+  },
+  {
+   "id": "AWS placeholders",
+   "struct": null,
+   "path": [],
+   "ambient": {
+    "toml": "model_provider = \"amazon-bedrock\"\n",
+    "files": {
+     ".aws/credentials": "[default]\naws_access_key_id = test\naws_secret_access_key = test\n[moto]\naws_access_key_id = testing\naws_secret_access_key = testing\naws_session_token = testing\n"
+    }
+   },
+   "kind": "store",
+   "syntax": "LocalStack's `test` keys as the default profile and moto's `testing` keys",
+   "blanks": "none",
+   "handling": "ordinary",
+   "reason": "below the 8-character floor (D59), so the words stay ordinary text",
+   "ordinary": "Run the test suite, then the smoke testing.",
+   "config": {
+    "cli_auth_credentials_store": "file",
+    "mcp_oauth_credentials_store": "auto",
+    "features": {
+     "remote_plugin": true
+    },
+    "model_provider": "amazon-bedrock",
+    "model_providers": {},
+    "mcp_servers": {}
+   }
+  },
+  {
+   "id": "AWS token files",
+   "struct": null,
+   "path": [],
+   "ambient": {
+    "toml": "model_provider = \"amazon-bedrock-runtime\"\n",
+    "files": {
+     "web-identity.jwt": "test-value-0000-aws-web-identity-token\n",
+     "container.token": "test-value-0000-aws-container-token\n"
+    }
+   },
+   "kind": "store",
+   "syntax": "the files AWS_WEB_IDENTITY_TOKEN_FILE and AWS_CONTAINER_AUTHORIZATION_TOKEN_FILE (or a profile's web_identity_token_file) name, which the default chain reads when no static keys are found",
+   "blanks": "none",
+   "handling": "learned",
+   "rule": "each file's text, trimmed; either route may be the one aws-config selects at run time",
+   "env": {
+    "AWS_WEB_IDENTITY_TOKEN_FILE": "{{HOME}}/web-identity.jwt",
+    "AWS_ROLE_ARN": "arn:aws:iam::000000000000:role/census",
+    "AWS_CONTAINER_AUTHORIZATION_TOKEN_FILE": "{{HOME}}/container.token"
+   },
+   "credential": "test-value-0000-aws-web-identity-token",
+   "config": {
+    "cli_auth_credentials_store": "file",
+    "mcp_oauth_credentials_store": "auto",
+    "features": {
+     "remote_plugin": true
+    },
+    "model_provider": "amazon-bedrock-runtime",
+    "model_providers": {},
+    "mcp_servers": {}
+   }
+  },
+  {
+   "id": "model_providers.*.aws (run-time credentials)",
+   "struct": "ModelProviderAwsAuthInfo",
+   "path": [],
+   "ambient": {
+    "toml": "model_provider = \"amazon-bedrock\"\n[model_providers.amazon-bedrock.aws]\nprofile = \"census\"\n",
+    "files": {
+     ".aws/config": "[profile census]\nrole_arn = arn:aws:iam::000000000000:role/census\nsource_profile = base\n",
+     ".aws/credentials": "[base]\naws_access_key_id = test-value-0000-aws-base-key-id\naws_secret_access_key = test-value-0000-aws-base-secret\n"
+    }
+   },
+   "kind": "chain",
+   "syntax": "an assumed role, `credential_process`, SSO, web identity, a login session, the container or instance metadata",
+   "blanks": "none",
+   "handling": "untraced",
+   "reason": "aws-config obtains these credentials at run time; a source profile's static keys are still learned",
+   "config": {
+    "cli_auth_credentials_store": "file",
+    "mcp_oauth_credentials_store": "auto",
+    "features": {
+     "remote_plugin": true
+    },
+    "model_provider": "amazon-bedrock",
+    "model_providers": {
+     "amazon-bedrock": {
+      "name": "",
+      "base_url": null,
+      "model_catalog_url": null,
+      "env_key": null,
+      "env_key_instructions": null,
+      "experimental_bearer_token": null,
+      "auth": null,
+      "gateway_oauth": null,
+      "aws": {
+       "profile": "census",
+       "region": null,
+       "credential_export": null,
+       "auth_refresh": null
+      },
+      "project_id": null,
+      "location": null,
+      "credential_file": null,
+      "wire_api": "responses",
+      "capabilities": null,
+      "query_params": null,
+      "http_headers": null,
+      "env_http_headers": null,
+      "request_max_retries": null,
+      "stream_max_retries": null,
+      "stream_idle_timeout_ms": null,
+      "websocket_connect_timeout_ms": null,
+      "requires_openai_auth": false,
+      "supports_websockets": false,
+      "supports_standalone_web_search": false
+     }
+    },
+    "mcp_servers": {}
+   }
+  },
+  {
+   "id": "model_providers.*.aws (command)",
+   "struct": "AwsCredentialExportConfig",
+   "path": [],
+   "ambient": {
+    "toml": "model_provider = \"amazon-bedrock\"\n[model_providers.amazon-bedrock.aws]\ncredential_export = { command = \"census-export\" }\n",
+    "files": {}
+   },
+   "kind": "command",
+   "syntax": "`aws.credential_export` (instead of a profile) or `aws.auth_refresh` (whose command must be `aws`)",
+   "blanks": "none",
+   "handling": "untraced",
+   "reason": "only Codex runs the command and sees the credentials it produces",
+   "config": {
+    "cli_auth_credentials_store": "file",
+    "mcp_oauth_credentials_store": "auto",
+    "features": {
+     "remote_plugin": true
+    },
+    "model_provider": "amazon-bedrock",
+    "model_providers": {
+     "amazon-bedrock": {
+      "name": "",
+      "base_url": null,
+      "model_catalog_url": null,
+      "env_key": null,
+      "env_key_instructions": null,
+      "experimental_bearer_token": null,
+      "auth": null,
+      "gateway_oauth": null,
+      "aws": {
+       "profile": null,
+       "region": null,
+       "credential_export": {
+        "command": "census-export",
+        "args": [],
+        "timeout_ms": 30000
+       },
+       "auth_refresh": null
+      },
+      "project_id": null,
+      "location": null,
+      "credential_file": null,
+      "wire_api": "responses",
+      "capabilities": null,
+      "query_params": null,
+      "http_headers": null,
+      "env_http_headers": null,
+      "request_max_retries": null,
+      "stream_max_retries": null,
+      "stream_idle_timeout_ms": null,
+      "websocket_connect_timeout_ms": null,
+      "requires_openai_auth": false,
+      "supports_websockets": false,
+      "supports_standalone_web_search": false
+     }
+    },
+    "mcp_servers": {}
+   }
+  },
+  {
+   "id": "Google Cloud credential file (Vertex)",
+   "struct": null,
+   "path": [],
+   "ambient": {
+    "toml": "model_provider = \"vertex\"\n[model_providers.vertex]\nname = \"Vertex\"\nbase_url = \"https://census.example.com/v1\"\ncredential_file = \"{{HOME}}/gcp.json\"\n",
+    "files": {
+     "gcp.json": {
+      "type": "service_account",
+      "project_id": "census",
+      "private_key_id": "test-value-0000-gcp-key-id",
+      "private_key": "-----BEGIN PRIVATE KEY-----test-value-0000-gcp-private-key-----END PRIVATE KEY-----",
+      "client_email": "census@census.iam.gserviceaccount.com",
+      "client_id": "test-value-0000-gcp-client-id"
+     }
+    }
+   },
+   "kind": "store",
+   "syntax": "the JSON file `credential_file` names, whose path Codex passes to `gcloud`; an external account's `credential_source.file`",
+   "blanks": "none",
+   "handling": "learned",
+   "rule": "the fields Google's library reads at 8 characters or more (D59) (a key's private_key, a user's client_secret and refresh_token, the same under an impersonated account's source_credentials) and the subject token file's text; the access token `gcloud` prints is untraced with `model_providers.*.credential_file`",
+   "credential": "-----BEGIN PRIVATE KEY-----test-value-0000-gcp-private-key-----END PRIVATE KEY-----",
+   "ordinary": "test-value-0000-gcp-client-id",
+   "config": {
+    "cli_auth_credentials_store": "file",
+    "mcp_oauth_credentials_store": "auto",
+    "features": {
+     "remote_plugin": true
+    },
+    "model_provider": "vertex",
+    "model_providers": {
+     "vertex": {
+      "name": "Vertex",
+      "base_url": "https://census.example.com/v1",
+      "model_catalog_url": null,
+      "env_key": null,
+      "env_key_instructions": null,
+      "experimental_bearer_token": null,
+      "auth": null,
+      "gateway_oauth": null,
+      "aws": null,
+      "project_id": null,
+      "location": null,
+      "credential_file": "{{HOME}}/gcp.json",
+      "wire_api": "responses",
+      "capabilities": null,
+      "query_params": null,
+      "http_headers": null,
+      "env_http_headers": null,
+      "request_max_retries": null,
+      "stream_max_retries": null,
+      "stream_idle_timeout_ms": null,
+      "websocket_connect_timeout_ms": null,
+      "requires_openai_auth": false,
+      "supports_websockets": false,
+      "supports_standalone_web_search": false
+     }
+    },
+    "mcp_servers": {}
+   }
+  },
+  {
+   "id": "GOOGLE_APPLICATION_CREDENTIALS",
+   "struct": null,
+   "path": [],
+   "ambient": {
+    "toml": "",
+    "files": {
+     "adc.json": {
+      "type": "authorized_user",
+      "client_id": "test-value-0000-adc-client-id",
+      "client_secret": "test-value-0000-adc-client-secret",
+      "refresh_token": "test-value-0000-adc-refresh-token"
+     }
+    }
+   },
+   "kind": "store",
+   "syntax": "the Google Cloud credential file the variable names, which Codex checks and passes on as it does `credential_file`",
+   "blanks": "none",
+   "handling": "learned",
+   "rule": "as the credential file",
+   "env": {
+    "GOOGLE_APPLICATION_CREDENTIALS": "{{HOME}}/adc.json"
+   },
+   "credential": "test-value-0000-adc-refresh-token",
+   "ordinary": "test-value-0000-adc-client-id",
+   "config": {
+    "cli_auth_credentials_store": "file",
+    "mcp_oauth_credentials_store": "auto",
+    "features": {
+     "remote_plugin": true
+    },
+    "model_providers": {},
+    "mcp_servers": {}
+   }
+  },
+  {
+   "id": "Google Cloud credential file (impersonated source)",
+   "struct": null,
+   "path": [],
+   "ambient": {
+    "toml": "[model_providers.vertex]\nname = \"Vertex\"\nbase_url = \"https://census.example.com/v1\"\ncredential_file = \"{{HOME}}/gcp.json\"\n",
+    "files": {
+     "gcp.json": {
+      "type": "impersonated_service_account",
+      "service_account_impersonation_url": "https://census.example.com/v1/projects/-/serviceAccounts/census@census.iam.gserviceaccount.com:generateAccessToken",
+      "source_credentials": {
+       "type": "authorized_user",
+       "client_id": "test-value-0000-gcp-source-client-id",
+       "client_secret": "test-value-0000-gcp-source-client-secret",
+       "refresh_token": "test-value-0000-gcp-source-refresh-token"
+      }
+     }
+    }
+   },
+   "kind": "store",
+   "syntax": "an impersonated service account, whose secrets lie under source_credentials",
+   "blanks": "none",
+   "handling": "learned",
+   "rule": "as the credential file, at any depth",
+   "credential": "test-value-0000-gcp-source-refresh-token",
+   "ordinary": "test-value-0000-gcp-source-client-id",
+   "config": {
+    "cli_auth_credentials_store": "file",
+    "mcp_oauth_credentials_store": "auto",
+    "features": {
+     "remote_plugin": true
+    },
+    "model_providers": {
+     "vertex": {
+      "name": "Vertex",
+      "base_url": "https://census.example.com/v1",
+      "model_catalog_url": null,
+      "env_key": null,
+      "env_key_instructions": null,
+      "experimental_bearer_token": null,
+      "auth": null,
+      "gateway_oauth": null,
+      "aws": null,
+      "project_id": null,
+      "location": null,
+      "credential_file": "{{HOME}}/gcp.json",
+      "wire_api": "responses",
+      "capabilities": null,
+      "query_params": null,
+      "http_headers": null,
+      "env_http_headers": null,
+      "request_max_retries": null,
+      "stream_max_retries": null,
+      "stream_idle_timeout_ms": null,
+      "websocket_connect_timeout_ms": null,
+      "requires_openai_auth": false,
+      "supports_websockets": false,
+      "supports_standalone_web_search": false
+     }
+    },
+    "mcp_servers": {}
+   }
+  },
+  {
+   "id": "model_providers.* (gcloud)",
+   "struct": null,
+   "path": [],
+   "ambient": {
+    "toml": "model_provider = \"vertex\"\n[model_providers.vertex]\nname = \"Vertex\"\nbase_url = \"https://census.example.com/v1\"\nproject_id = \"census\"\nlocation = \"us-central1\"\n",
+    "files": {}
+   },
+   "kind": "command",
+   "syntax": "a Vertex provider without a credential file, which Codex authenticates through `gcloud`",
+   "blanks": "none",
+   "handling": "untraced",
+   "reason": "only Codex runs gcloud and sees the access token it prints",
+   "config": {
+    "cli_auth_credentials_store": "file",
+    "mcp_oauth_credentials_store": "auto",
+    "features": {
+     "remote_plugin": true
+    },
+    "model_provider": "vertex",
+    "model_providers": {
+     "vertex": {
+      "name": "Vertex",
+      "base_url": "https://census.example.com/v1",
+      "model_catalog_url": null,
+      "env_key": null,
+      "env_key_instructions": null,
+      "experimental_bearer_token": null,
+      "auth": null,
+      "gateway_oauth": null,
+      "aws": null,
+      "project_id": "census",
+      "location": "us-central1",
+      "credential_file": null,
+      "wire_api": "responses",
+      "capabilities": null,
+      "query_params": null,
+      "http_headers": null,
+      "env_http_headers": null,
+      "request_max_retries": null,
+      "stream_max_retries": null,
+      "stream_idle_timeout_ms": null,
+      "websocket_connect_timeout_ms": null,
+      "requires_openai_auth": false,
+      "supports_websockets": false,
+      "supports_standalone_web_search": false
+     }
+    },
+    "mcp_servers": {}
+   }
+  },
+  {
+   "id": "model_providers.gcp (gcloud)",
+   "struct": null,
+   "path": [],
+   "ambient": {
+    "toml": "model_provider = \"gcp\"\n",
+    "files": {}
+   },
+   "kind": "command",
+   "syntax": "the built-in gcp provider with no overrides, which Codex authenticates through `gcloud`",
+   "blanks": "none",
+   "handling": "untraced",
+   "reason": "only Codex runs gcloud and sees the access token it prints",
+   "config": {
+    "cli_auth_credentials_store": "file",
+    "mcp_oauth_credentials_store": "auto",
+    "features": {
+     "remote_plugin": true
+    },
+    "model_provider": "gcp",
+    "model_providers": {},
+    "mcp_servers": {}
+   }
+  },
+  {
+   "id": "OPENAI_IDENTITY_TOKEN_FILE",
+   "struct": null,
+   "path": [],
+   "ambient": {
+    "toml": "",
+    "files": {
+     "identity.jwt": "test-value-0000-identity-subject-token\n"
+    }
+   },
+   "kind": "store",
+   "syntax": "the OpenAI workload identity subject token file the variable names",
+   "blanks": "none",
+   "handling": "learned",
+   "rule": "the file's text, trimmed",
+   "env": {
+    "OPENAI_IDENTITY_TOKEN_FILE": "{{HOME}}/identity.jwt"
+   },
+   "credential": "test-value-0000-identity-subject-token",
+   "config": {
+    "cli_auth_credentials_store": "file",
+    "mcp_oauth_credentials_store": "auto",
+    "features": {
+     "remote_plugin": true
+    },
+    "model_providers": {},
+    "mcp_servers": {}
+   }
+  },
+  {
+   "id": "OPENAI_IDENTITY_TOKEN_FILE (exchanged token)",
+   "struct": null,
+   "path": [],
+   "ambient": {
+    "toml": "",
+    "files": {
+     "identity.jwt": "test-value-0000-identity-subject-token\n"
+    }
+   },
+   "kind": "exchange",
+   "syntax": "the access token Codex exchanges the subject token for",
+   "blanks": "none",
+   "handling": "untraced",
+   "reason": "Codex obtains it from auth.openai.com at run time",
+   "env": {
+    "OPENAI_IDENTITY_TOKEN_FILE": "{{HOME}}/identity.jwt"
+   },
+   "config": {
+    "cli_auth_credentials_store": "file",
+    "mcp_oauth_credentials_store": "auto",
+    "features": {
+     "remote_plugin": true
+    },
+    "model_providers": {},
+    "mcp_servers": {}
+   }
+  },
+  {
+   "id": "SPIFFE_ENDPOINT_SOCKET (workload identity)",
+   "struct": null,
+   "path": [],
+   "ambient": {
+    "toml": "",
+    "files": {}
+   },
+   "kind": "exchange",
+   "syntax": "OPENAI_IDENTITY_TOKEN_SOURCE=spiffe: the SPIFFE Workload API socket SPIFFE_ENDPOINT_SOCKET names, which Codex asks for a JWT-SVID it exchanges for an access token",
+   "blanks": "none",
+   "handling": "untraced",
+   "reason": "Codex asks the Workload API for the JWT-SVID and exchanges it at auth.openai.com, both at run time",
+   "env": {
+    "OPENAI_FEDERATION_RULE_ID": "census-federation-rule",
+    "OPENAI_IDENTITY_TOKEN_SOURCE": "spiffe",
+    "SPIFFE_ENDPOINT_SOCKET": "unix://{{HOME}}/spire-agent.sock",
+    "OPENAI_SPIFFE_AUDIENCE": "https://auth.openai.com"
+   },
+   "config": {
+    "cli_auth_credentials_store": "file",
+    "mcp_oauth_credentials_store": "auto",
+    "features": {
+     "remote_plugin": true
+    },
+    "model_providers": {},
+    "mcp_servers": {}
+   },
+   "releases": [
+    "0.172.0"
+   ]
+  },
+  {
+   "id": "Azure identity",
+   "struct": null,
+   "path": [],
+   "ambient": {
+    "toml": "",
+    "files": {}
+   },
+   "kind": "none",
+   "syntax": "an Azure identity credential chain",
+   "blanks": "none",
+   "handling": "ordinary",
+   "reason": "Codex 0.167.2 reads none: its binary has no Azure token endpoint, managed identity, CLI or tenant variables (login.microsoftonline.com, MSI_ENDPOINT, IDENTITY_HEADER, AZURE_TENANT_ID, AZURE_CLIENT_ID and `az account` are absent); \"azure\" appears only in Azure OpenAI host detection and request ids, whose key comes through a provider's env_key or headers, and AZURE_CLIENT_SECRET and AZURE_FEDERATED_TOKEN_FILE only in a list of variable names; the provider learns AZURE_CLIENT_SECRET from the environment and the federated token file's text (the AZURE_FEDERATED_TOKEN_FILE site)",
+   "env": {
+    "AZURE_FEDERATED_TOKEN_FILE": "{{HOME}}/azure-token"
+   },
+   "ordinary": "{{HOME}}/azure-token",
+   "config": {
+    "cli_auth_credentials_store": "file",
+    "mcp_oauth_credentials_store": "auto",
+    "features": {
+     "remote_plugin": true
+    },
+    "model_providers": {},
+    "mcp_servers": {}
+   }
+  },
+  {
+   "id": "AWS SSO token cache",
+   "struct": null,
+   "path": [],
+   "ambient": {
+    "toml": "",
+    "files": {
+     ".aws/sso/cache/0000census.json": {
+      "startUrl": "https://census.example.com/start",
+      "region": "us-east-1",
+      "accessToken": "test-value-0000-aws-sso-access-token",
+      "expiresAt": "2099-01-01T00:00:00Z",
+      "clientId": "test-value-0000-aws-sso-client-id",
+      "clientSecret": "test-value-0000-aws-sso-client-secret",
+      "refreshToken": "test-value-0000-aws-sso-refresh-token"
+     }
+    }
+   },
+   "kind": "store",
+   "blanks": "a missing file holds nothing",
+   "syntax": "aws-config's SSO token cache, ~/.aws/sso/cache/*.json, which a profile's sso_session or sso_start_url reads",
+   "handling": "learned",
+   "rule": "each cached file's accessToken, refreshToken and clientSecret at 8 characters or more (D59), in the first 64 files by name; read again before each turn",
+   "credential": "test-value-0000-aws-sso-refresh-token",
+   "ordinary": "test-value-0000-aws-sso-client-id",
+   "config": {
+    "cli_auth_credentials_store": "file",
+    "mcp_oauth_credentials_store": "auto",
+    "features": {
+     "remote_plugin": true
+    },
+    "model_providers": {},
+    "mcp_servers": {}
+   }
+  },
+  {
+   "id": "AWS login cache",
+   "struct": null,
+   "path": [],
+   "ambient": {
+    "toml": "",
+    "files": {
+     "login-cache/0000census.json": {
+      "accessToken": {
+       "accessKeyId": "test-value-0000-aws-login-key-id",
+       "secretAccessKey": "test-value-0000-aws-login-secret",
+       "sessionToken": "test-value-0000-aws-login-session",
+       "accountId": "000000000000",
+       "expiresAt": "2099-01-01T00:00:00Z"
+      },
+      "tokenType": "aws_sigv4",
+      "clientId": "test-value-0000-aws-login-client",
+      "refreshToken": "test-value-0000-aws-login-refresh",
+      "idToken": "test-value-0000-aws-login-id-token",
+      "dpopKey": "-----BEGIN EC PRIVATE KEY-----test-value-0000-aws-dpop-key-----END EC PRIVATE KEY-----"
+     }
+    }
+   },
+   "kind": "store",
+   "blanks": "a missing file holds nothing",
+   "syntax": "aws-config's login-session cache in AWS_LOGIN_CACHE_DIRECTORY, else ~/.aws/login/cache, which a profile's login_session reads",
+   "handling": "learned",
+   "rule": "each cached file's accessToken.secretAccessKey and sessionToken, refreshToken, idToken and dpopKey at 8 characters or more (D59), in the first 64 files by name; read again before each turn",
+   "env": {
+    "AWS_LOGIN_CACHE_DIRECTORY": "{{HOME}}/login-cache"
+   },
+   "credential": "test-value-0000-aws-login-secret",
+   "ordinary": "test-value-0000-aws-login-key-id",
+   "config": {
+    "cli_auth_credentials_store": "file",
+    "mcp_oauth_credentials_store": "auto",
+    "features": {
+     "remote_plugin": true
+    },
+    "model_providers": {},
+    "mcp_servers": {}
+   }
+  },
+  {
+   "id": "model_providers.*.aws (unread)",
+   "struct": null,
+   "path": [],
+   "ambient": {
+    "toml": "",
+    "files": {
+     ".aws/sso/cache/0000census.json": "{ not json"
+    }
+   },
+   "kind": "store",
+   "blanks": "a missing file holds nothing",
+   "syntax": "a token cache file the provider cannot read or parse, a cache it cannot list, or more than 64 files in one",
+   "handling": "untraced",
+   "reason": "only Codex knows what aws-config makes of a cache the provider could not read whole",
+   "config": {
+    "cli_auth_credentials_store": "file",
+    "mcp_oauth_credentials_store": "auto",
+    "features": {
+     "remote_plugin": true
+    },
+    "model_providers": {},
+    "mcp_servers": {}
+   }
+  },
+  {
+   "id": "secrets/gateway_oauth.json",
+   "struct": null,
+   "path": [],
+   "ambient": {
+    "toml": "",
+    "files": {
+     ".codex/secrets/gateway_oauth.json": {
+      "census": {
+       "access_token": "test-value-0000-gateway-access-token",
+       "authorization_id": "test-value-0000-gateway-authorization",
+       "refresh_token": "test-value-0000-gateway-refresh-token",
+       "expires_at": 4102444800
+      }
+     }
+    }
+   },
+   "kind": "store",
+   "blanks": "a missing file holds nothing",
+   "syntax": "CODEX_HOME/secrets/gateway_oauth.json, the model-provider gateway OAuth tokens Codex stores under the file store",
+   "handling": "learned",
+   "rule": "every access_token and refresh_token, to a depth of 4, at 8 characters or more (D59); read again before each turn; the tokens Codex obtains stay untraced with `model_providers.*.gateway_oauth`",
+   "credential": "test-value-0000-gateway-refresh-token",
+   "ordinary": "test-value-0000-gateway-authorization",
+   "config": {
+    "cli_auth_credentials_store": "file",
+    "mcp_oauth_credentials_store": "auto",
+    "features": {
+     "remote_plugin": true
+    },
+    "model_providers": {},
+    "mcp_servers": {}
+   }
+  },
+  {
+   "id": "secrets/*.age (encrypted)",
+   "struct": null,
+   "path": [],
+   "ambient": {
+    "toml": "",
+    "files": {
+     ".codex/secrets/local.age": "age-encryption.org/v1\n-> X25519 test-value-0000-age-stanza\n"
+    }
+   },
+   "kind": "store",
+   "blanks": "a missing file holds nothing",
+   "syntax": "Codex's keyring-backed secrets in CODEX_HOME/secrets (local.age, codex_auth.age, mcp_oauth.age, gateway_oauth.age), encrypted with a key the keyring holds",
+   "handling": "untraced",
+   "reason": "the provider cannot decrypt them without the keyring, which cannot be read without a prompt",
+   "config": {
+    "cli_auth_credentials_store": "file",
+    "mcp_oauth_credentials_store": "auto",
+    "features": {
+     "remote_plugin": true
+    },
+    "model_providers": {},
+    "mcp_servers": {}
+   }
+  },
+  {
+   "id": "AZURE_FEDERATED_TOKEN_FILE",
+   "struct": null,
+   "path": [],
+   "ambient": {
+    "toml": "",
+    "files": {
+     "azure-token": "test-value-0000-azure-federated-token\n"
+    }
+   },
+   "kind": "store",
+   "syntax": "the federated token file the variable names, which Codex lists among its credential variables and its issuer rotates",
+   "blanks": "none",
+   "handling": "learned",
+   "rule": "the file's text, trimmed, at 8 characters or more (D59); read again before each turn",
+   "env": {
+    "AZURE_FEDERATED_TOKEN_FILE": "{{HOME}}/azure-token"
+   },
+   "credential": "test-value-0000-azure-federated-token",
+   "config": {
+    "cli_auth_credentials_store": "file",
+    "mcp_oauth_credentials_store": "auto",
+    "features": {
+     "remote_plugin": true
+    },
+    "model_providers": {},
+    "mcp_servers": {}
+   }
+  },
+  {
+   "id": "Google certificate key",
+   "struct": null,
+   "path": [],
+   "ambient": {
+    "toml": "[model_providers.vertex]\nname = \"Vertex\"\nbase_url = \"https://census.example.com/v1\"\ncredential_file = \"{{HOME}}/gcp.json\"\n",
+    "files": {
+     "gcp.json": {
+      "type": "external_account",
+      "audience": "//iam.googleapis.com/census",
+      "subject_token_type": "urn:ietf:params:oauth:token-type:mtls",
+      "token_url": "https://census.example.com/token",
+      "credential_source": {
+       "certificate": {
+        "certificate_config_location": "{{HOME}}/certificate.json"
+       }
+      }
+     },
+     "certificate.json": {
+      "cert_configs": {
+       "workload": {
+        "cert_path": "{{HOME}}/client.pem",
+        "key_path": "{{HOME}}/client.key"
+       }
+      }
+     },
+     "client.pem": "-----BEGIN CERTIFICATE-----test-value-0000-mtls-certificate-----END CERTIFICATE-----\n",
+     "client.key": "-----BEGIN PRIVATE KEY-----test-value-0000-mtls-private-key-----END PRIVATE KEY-----\n"
+    }
+   },
+   "kind": "store",
+   "syntax": "an external account's `credential_source.certificate`: its certificate_config_location, else GOOGLE_API_CERTIFICATE_CONFIG, else certificate_config.json in CLOUDSDK_CONFIG or ~/.config/gcloud, whose cert_configs.workload.key_path names the mTLS private key gcloud reads",
+   "blanks": "none",
+   "handling": "learned",
+   "rule": "the key file's text, trimmed, at 8 characters or more (D59); the default certificate config's key is read whichever file uses it; read again before each turn",
+   "credential": "-----BEGIN PRIVATE KEY-----test-value-0000-mtls-private-key-----END PRIVATE KEY-----",
+   "ordinary": "-----BEGIN CERTIFICATE-----test-value-0000-mtls-certificate-----END CERTIFICATE-----",
+   "config": {
+    "cli_auth_credentials_store": "file",
+    "mcp_oauth_credentials_store": "auto",
+    "features": {
+     "remote_plugin": true
+    },
+    "model_providers": {
+     "vertex": {
+      "name": "Vertex",
+      "base_url": "https://census.example.com/v1",
+      "model_catalog_url": null,
+      "env_key": null,
+      "env_key_instructions": null,
+      "experimental_bearer_token": null,
+      "auth": null,
+      "gateway_oauth": null,
+      "aws": null,
+      "project_id": null,
+      "location": null,
+      "credential_file": "{{HOME}}/gcp.json",
+      "wire_api": "responses",
+      "capabilities": null,
+      "query_params": null,
+      "http_headers": null,
+      "env_http_headers": null,
+      "request_max_retries": null,
+      "stream_max_retries": null,
+      "stream_idle_timeout_ms": null,
+      "websocket_connect_timeout_ms": null,
+      "requires_openai_auth": false,
+      "supports_websockets": false,
+      "supports_standalone_web_search": false
+     }
+    },
+    "mcp_servers": {}
+   }
+  },
+  {
+   "id": "Google executable output file",
+   "struct": null,
+   "path": [],
+   "ambient": {
+    "toml": "[model_providers.vertex]\nname = \"Vertex\"\nbase_url = \"https://census.example.com/v1\"\ncredential_file = \"{{HOME}}/gcp.json\"\n",
+    "files": {
+     "gcp.json": {
+      "type": "external_account",
+      "audience": "//iam.googleapis.com/census",
+      "subject_token_type": "urn:ietf:params:oauth:token-type:id_token",
+      "token_url": "https://census.example.com/token",
+      "credential_source": {
+       "executable": {
+        "command": "census-token --print",
+        "timeout_millis": 5000,
+        "output_file": "{{HOME}}/executable-output.json"
+       }
+      }
+     },
+     "executable-output.json": {
+      "version": 1,
+      "success": true,
+      "token_type": "urn:ietf:params:oauth:token-type:id_token",
+      "id_token": "test-value-0000-executable-id-token",
+      "expiration_time": 4102444800
+     }
+    }
+   },
+   "kind": "store",
+   "syntax": "an external account's executable source, whose `output_file` caches the subject token the executable last printed for gcloud",
+   "blanks": "none",
+   "handling": "learned",
+   "rule": "the cached id_token or saml_response at 8 characters or more (D59); read again before each turn",
+   "credential": "test-value-0000-executable-id-token",
+   "env": {
+    "GOOGLE_EXTERNAL_ACCOUNT_ALLOW_EXECUTABLES": "1"
+   },
+   "config": {
+    "cli_auth_credentials_store": "file",
+    "mcp_oauth_credentials_store": "auto",
+    "features": {
+     "remote_plugin": true
+    },
+    "model_providers": {
+     "vertex": {
+      "name": "Vertex",
+      "base_url": "https://census.example.com/v1",
+      "model_catalog_url": null,
+      "env_key": null,
+      "env_key_instructions": null,
+      "experimental_bearer_token": null,
+      "auth": null,
+      "gateway_oauth": null,
+      "aws": null,
+      "project_id": null,
+      "location": null,
+      "credential_file": "{{HOME}}/gcp.json",
+      "wire_api": "responses",
+      "capabilities": null,
+      "query_params": null,
+      "http_headers": null,
+      "env_http_headers": null,
+      "request_max_retries": null,
+      "stream_max_retries": null,
+      "stream_idle_timeout_ms": null,
+      "websocket_connect_timeout_ms": null,
+      "requires_openai_auth": false,
+      "supports_websockets": false,
+      "supports_standalone_web_search": false
+     }
+    },
+    "mcp_servers": {}
+   }
+  },
+  {
+   "id": "Google external account headers",
+   "struct": null,
+   "path": [],
+   "ambient": {
+    "toml": "[model_providers.vertex]\nname = \"Vertex\"\nbase_url = \"https://census.example.com/v1\"\ncredential_file = \"{{HOME}}/gcp.json\"\n",
+    "files": {
+     "gcp.json": {
+      "type": "external_account",
+      "audience": "//iam.googleapis.com/census",
+      "subject_token_type": "urn:ietf:params:oauth:token-type:jwt",
+      "token_url": "https://census.example.com/token",
+      "credential_source": {
+       "url": "https://census.example.com/subject",
+       "headers": {
+        "Authorization": "Bearer test-value-0000-subject-header-token",
+        "X-Team": "test-value-0000-subject-header-team"
+       },
+       "format": {
+        "type": "json",
+        "subject_token_field_name": "token"
+       }
+      }
+     }
+    }
+   },
+   "kind": "store",
+   "syntax": "an external account's URL source and the `headers` gcloud sends for its subject token",
+   "blanks": "none",
+   "handling": "learned",
+   "rule": "the literal rule: an auth scheme's token, and a value under a credential-term name whole, at 8 characters or more (D59)",
+   "credential": "test-value-0000-subject-header-token",
+   "ordinary": "test-value-0000-subject-header-team",
+   "config": {
+    "cli_auth_credentials_store": "file",
+    "mcp_oauth_credentials_store": "auto",
+    "features": {
+     "remote_plugin": true
+    },
+    "model_providers": {
+     "vertex": {
+      "name": "Vertex",
+      "base_url": "https://census.example.com/v1",
+      "model_catalog_url": null,
+      "env_key": null,
+      "env_key_instructions": null,
+      "experimental_bearer_token": null,
+      "auth": null,
+      "gateway_oauth": null,
+      "aws": null,
+      "project_id": null,
+      "location": null,
+      "credential_file": "{{HOME}}/gcp.json",
+      "wire_api": "responses",
+      "capabilities": null,
+      "query_params": null,
+      "http_headers": null,
+      "env_http_headers": null,
+      "request_max_retries": null,
+      "stream_max_retries": null,
+      "stream_idle_timeout_ms": null,
+      "websocket_connect_timeout_ms": null,
+      "requires_openai_auth": false,
+      "supports_websockets": false,
+      "supports_standalone_web_search": false
+     }
+    },
+    "mcp_servers": {}
+   }
+  },
+  {
+   "id": "gcloud application default credentials",
+   "struct": null,
+   "path": [],
+   "ambient": {
+    "toml": "",
+    "files": {
+     ".config/gcloud/application_default_credentials.json": {
+      "type": "authorized_user",
+      "client_id": "test-value-0000-gcloud-adc-client-id",
+      "client_secret": "test-value-0000-gcloud-adc-secret",
+      "refresh_token": "test-value-0000-gcloud-adc-refresh",
+      "quota_project_id": "census"
+     }
+    }
+   },
+   "kind": "store",
+   "blanks": "a missing file holds nothing",
+   "syntax": "the Application Default Credentials file in CLOUDSDK_CONFIG or ~/.config/gcloud, which the `gcloud auth application-default print-access-token` Codex runs reads when no credential file is named",
+   "handling": "learned",
+   "rule": "as the credential file; read again before each turn",
+   "credential": "test-value-0000-gcloud-adc-refresh",
+   "ordinary": "test-value-0000-gcloud-adc-client-id",
+   "config": {
+    "cli_auth_credentials_store": "file",
+    "mcp_oauth_credentials_store": "auto",
+    "features": {
+     "remote_plugin": true
+    },
+    "model_providers": {},
+    "mcp_servers": {}
+   }
+  },
+  {
+   "id": "gcloud configurations",
+   "struct": null,
+   "path": [],
+   "ambient": {
+    "toml": "",
+    "files": {
+     ".config/gcloud/configurations/config_default": "[core]\naccount = census@example.com\n[proxy]\ntype = http\naddress = 127.0.0.1\nport = 9\nusername = test-value-0000-gcloud-proxy-user\npassword = test-value-0000-gcloud-proxy-password\n[auth]\naccess_token_file = {{HOME}}/gcloud-token\n",
+     "gcloud-token": "test-value-0000-gcloud-access-token-file\n"
+    }
+   },
+   "kind": "store",
+   "blanks": "a missing file holds nothing",
+   "syntax": "gcloud's named configurations: [proxy] password, [auth] credential_file_override and access_token_file, which CLOUDSDK_PROXY_PASSWORD, CLOUDSDK_AUTH_CREDENTIAL_FILE_OVERRIDE and CLOUDSDK_AUTH_ACCESS_TOKEN_FILE also set",
+   "handling": "learned",
+   "rule": "the proxy password, the access token file's text and a credential file override as a credential file, at 8 characters or more (D59), in the first 64 configurations by name; CLOUDSDK_PROXY_PASSWORD at the floor; read again before each turn",
+   "credential": "test-value-0000-gcloud-proxy-password",
+   "ordinary": "test-value-0000-gcloud-proxy-user",
+   "config": {
+    "cli_auth_credentials_store": "file",
+    "mcp_oauth_credentials_store": "auto",
+    "features": {
+     "remote_plugin": true
+    },
+    "model_providers": {},
+    "mcp_servers": {}
+   }
+  },
+  {
+   "id": "proxy URL passwords",
+   "struct": null,
+   "path": [],
+   "ambient": {
+    "toml": "",
+    "files": {}
+   },
+   "kind": "variable",
+   "syntax": "HTTP_PROXY, HTTPS_PROXY, ALL_PROXY and the other proxy variables Codex's HTTP clients and network proxy read, in either case",
+   "blanks": "a URL without userinfo holds nothing",
+   "handling": "learned",
+   "rule": "the userinfo password, as written and decoded, at 8 characters or more (D59)",
+   "env": {
+    "HTTPS_PROXY": "http://test-value-0000-proxy-user:test-value-0000-proxy-password@127.0.0.1:9"
+   },
+   "credential": "test-value-0000-proxy-password",
+   "ordinary": "test-value-0000-proxy-user",
+   "config": {
+    "cli_auth_credentials_store": "file",
+    "mcp_oauth_credentials_store": "auto",
+    "features": {
+     "remote_plugin": true
+    },
+    "model_providers": {},
+    "mcp_servers": {}
+   }
+  },
+  {
+   "id": "OTEL_EXPORTER_OTLP_HEADERS",
+   "struct": null,
+   "path": [],
+   "ambient": {
+    "toml": "",
+    "files": {}
+   },
+   "kind": "variable",
+   "syntax": "the name=value header lists opentelemetry-otlp reads from OTEL_EXPORTER_OTLP_HEADERS and its TRACES, METRICS and LOGS forms",
+   "blanks": "a pair without = holds nothing",
+   "handling": "learned",
+   "rule": "fail-closed over each header, as written and URL-decoded: every value comes from the environment, so it is a secret at 8 characters or more (D59) unless its name is a category or configuration name with no credential term, and the token after an auth scheme counts under any name; opentelemetry-otlp 0.31.0 adds the list to every exporter Codex builds, so a key under x-honeycomb-team is a secret",
+   "env": {
+    "OTEL_EXPORTER_OTLP_HEADERS": "authorization=Bearer%20test-value-0000-otlp-token,x-honeycomb-team=test-value-0000-otlp-team,x-region=test-value-0000-otlp-region"
+   },
+   "credential": "test-value-0000-otlp-team",
+   "ordinary": "test-value-0000-otlp-region",
+   "config": {
+    "cli_auth_credentials_store": "file",
+    "mcp_oauth_credentials_store": "auto",
+    "features": {
+     "remote_plugin": true
+    },
+    "model_providers": {},
+    "mcp_servers": {}
+   }
+  },
+  {
+   "id": "GitHub token variables",
+   "struct": null,
+   "path": [],
+   "ambient": {
+    "toml": "",
+    "files": {}
+   },
+   "kind": "variable",
+   "syntax": "GH_TOKEN, GITHUB_TOKEN, GH_ENTERPRISE_TOKEN and GITHUB_ENTERPRISE_TOKEN, which the network proxy's credential broker lists",
+   "blanks": "a blank variable holds nothing",
+   "handling": "learned",
+   "rule": "each value at 8 characters or more (D59)",
+   "env": {
+    "GH_TOKEN": "test-value-0000-gh-token"
+   },
+   "credential": "test-value-0000-gh-token",
+   "config": {
+    "cli_auth_credentials_store": "file",
+    "mcp_oauth_credentials_store": "auto",
+    "features": {
+     "remote_plugin": true
+    },
+    "model_providers": {},
+    "mcp_servers": {}
+   }
+  },
+  {
+   "id": "CODEX_HOME/.env",
+   "struct": null,
+   "path": [],
+   "ambient": {
+    "toml": "",
+    "files": {
+     ".codex/.env": "# Codex loads these into its own environment\nOPENAI_API_KEY=sk-test-value-0000-dotenv-key\nexport CENSUS_REGION=\"test-value-0000-dotenv-region\"\nCODEX_API_KEY=test-value-0000-dotenv-refused\n"
+    }
+   },
+   "kind": "store",
+   "blanks": "a missing file holds nothing",
+   "syntax": "CODEX_HOME/.env, which Codex loads into its own environment as it starts (dotenvy 0.15.7: export, quotes, escapes, comments, substitution), over the environment it was given and refusing every CODEX_* name",
+   "handling": "learned",
+   "rule": "each entry is a variable of Codex's environment, learned by the variable rules: Codex's own at any length, a library's at the floor, proxy and OTLP values by their parsers, and a variable a configuration site names; a CODEX_* entry is never read",
+   "credential": "sk-test-value-0000-dotenv-key",
+   "ordinary": "test-value-0000-dotenv-refused",
+   "config": {
+    "cli_auth_credentials_store": "file",
+    "mcp_oauth_credentials_store": "auto",
+    "features": {
+     "remote_plugin": true
+    },
+    "model_providers": {},
+    "mcp_servers": {}
+   }
+  },
+  {
+   "id": "CODEX_HOME/.env (configured variable)",
+   "struct": null,
+   "path": [],
+   "ambient": {
+    "toml": "[model_providers.census]\nname = \"Census\"\nbase_url = \"https://census.example.com/v1\"\nenv_key = \"CENSUS_DOTENV_PROVIDER_KEY\"\n",
+    "files": {
+     ".codex/.env": "CENSUS_DOTENV_PROVIDER_KEY=test-value-0000-dotenv-provider-key\n"
+    }
+   },
+   "kind": "store",
+   "blanks": "a missing file holds nothing",
+   "syntax": "a variable a configuration site names (here a provider's env_key) that CODEX_HOME/.env sets",
+   "handling": "learned",
+   "rule": "the site's rule, with the .env value",
+   "credential": "test-value-0000-dotenv-provider-key",
+   "config": {
+    "cli_auth_credentials_store": "file",
+    "mcp_oauth_credentials_store": "auto",
+    "features": {
+     "remote_plugin": true
+    },
+    "model_providers": {
+     "census": {
+      "name": "Census",
+      "base_url": "https://census.example.com/v1",
+      "model_catalog_url": null,
+      "env_key": "CENSUS_DOTENV_PROVIDER_KEY",
+      "env_key_instructions": null,
+      "experimental_bearer_token": null,
+      "auth": null,
+      "gateway_oauth": null,
+      "aws": null,
+      "project_id": null,
+      "location": null,
+      "credential_file": null,
+      "wire_api": "responses",
+      "capabilities": null,
+      "query_params": null,
+      "http_headers": null,
+      "env_http_headers": null,
+      "request_max_retries": null,
+      "stream_max_retries": null,
+      "stream_idle_timeout_ms": null,
+      "websocket_connect_timeout_ms": null,
+      "requires_openai_auth": false,
+      "supports_websockets": false,
+      "supports_standalone_web_search": false
+     }
+    },
+    "mcp_servers": {}
+   }
+  },
+  {
+   "id": "environments.toml",
+   "struct": null,
+   "path": [],
+   "ambient": {
+    "toml": "",
+    "files": {
+     ".codex/environments.toml": "[[environments]]\nid = \"census\"\nurl = \"wss://census.example.com/exec\"\nauth_bearer_token = \"q7Zp9x\"\n[[environments]]\nid = \"local-fixture\"\nprogram = \"fixture\"\nenv = { CENSUS_TOKEN = \"test-value-0000-environment-env-token\", CENSUS_REGION = \"test-value-0000-environment-region\" }\n"
+    }
+   },
+   "kind": "store",
+   "blanks": "a missing file holds nothing",
+   "syntax": "CODEX_HOME/environments.toml, the exec-server environments Codex reads as it starts: each [[environments]] entry's auth_bearer_token, env and url",
+   "handling": "learned",
+   "rule": "auth_bearer_token, a documented credential, at any length; env under the literal rule and a url's userinfo password at the floor (D59)",
+   "credential": "q7Zp9x",
+   "ordinary": "test-value-0000-environment-region",
+   "config": {
+    "cli_auth_credentials_store": "file",
+    "mcp_oauth_credentials_store": "auto",
+    "features": {
+     "remote_plugin": true
+    },
+    "model_providers": {},
+    "mcp_servers": {}
+   }
+  },
+  {
+   "id": "environments.toml (unread)",
+   "struct": null,
+   "path": [],
+   "ambient": {
+    "toml": "",
+    "files": {
+     ".codex/environments.toml": "[[environments]]\nid = \"census\"\nprogram = \"fixture\"\nargs = [\n  \"--flag\",\n]\n!invalid\n"
+    }
+   },
+   "kind": "store",
+   "blanks": "a missing file holds nothing",
+   "syntax": "an environments.toml with a syntax error after a valid multi-line array",
+   "handling": "untraced",
+   "reason": "Codex rejects the document before it loads any environments",
+   "config": {
+    "cli_auth_credentials_store": "file",
+    "mcp_oauth_credentials_store": "auto",
+    "features": {
+     "remote_plugin": true
+    },
+    "model_providers": {},
+    "mcp_servers": {}
+   }
+  },
+  {
+   "id": "AWS chain with an unreadable entry",
+   "struct": null,
+   "path": [],
+   "ambient": {
+    "toml": "model_provider = \"amazon-bedrock\"\n",
+    "files": {
+     ".aws/credentials": "[default]\naws_access_key_id = test-value-0000-aws-default-key-id\naws_secret_access_key = test-value-0000-default-secret\n",
+     ".aws/config": "[profile unused]\nrole_arn = arn:aws:iam::000000000000:role/unused\nweb_identity_token_file = {{HOME}}/token-dir\n",
+     "token-dir/.keep": ""
+    }
+   },
+   "kind": "store",
+   "blanks": "a missing file holds nothing",
+   "syntax": "a profile file, token file or token cache the provider cannot read (here a web_identity_token_file that is a directory), beside readable ones",
+   "handling": "learned",
+   "rule": "as aws-runtime does, a file that cannot be read counts as empty and every other file and entry is still read; the unreadable one is reported as model_providers.*.aws (unread)",
+   "credential": "test-value-0000-default-secret",
+   "ordinary": "test-value-0000-aws-default-key-id",
+   "config": {
+    "cli_auth_credentials_store": "file",
+    "mcp_oauth_credentials_store": "auto",
+    "features": {
+     "remote_plugin": true
+    },
+    "model_provider": "amazon-bedrock",
+    "model_providers": {},
+    "mcp_servers": {}
+   }
+  },
+  {
+   "id": "Google subject token (JSON format)",
+   "struct": null,
+   "path": [],
+   "ambient": {
+    "toml": "[model_providers.vertex]\nname = \"Vertex\"\nbase_url = \"https://census.example.com/v1\"\ncredential_file = \"{{HOME}}/gcp.json\"\n",
+    "files": {
+     "gcp.json": {
+      "type": "external_account",
+      "audience": "//iam.googleapis.com/census",
+      "subject_token_type": "urn:ietf:params:oauth:token-type:jwt",
+      "token_url": "https://census.example.com/token",
+      "credential_source": {
+       "file": "{{HOME}}/subject.json",
+       "format": {
+        "type": "json",
+        "subject_token_field_name": "access_token"
+       }
+      }
+     },
+     "subject.json": {
+      "access_token": "test-value-0000-json-subject-token",
+      "issued": "test-value-0000-json-subject-issued"
+     }
+    }
+   },
+   "kind": "store",
+   "syntax": "an external account's file source in JSON format, whose `format.subject_token_field_name` names the field google-auth sends as the subject token",
+   "blanks": "none",
+   "handling": "learned",
+   "rule": "the field's value, and the file's text whole, at 8 characters or more (D59); read again before each turn",
+   "credential": "test-value-0000-json-subject-token",
+   "ordinary": "test-value-0000-json-subject-issued",
+   "config": {
+    "cli_auth_credentials_store": "file",
+    "mcp_oauth_credentials_store": "auto",
+    "features": {
+     "remote_plugin": true
+    },
+    "model_providers": {
+     "vertex": {
+      "name": "Vertex",
+      "base_url": "https://census.example.com/v1",
+      "model_catalog_url": null,
+      "env_key": null,
+      "env_key_instructions": null,
+      "experimental_bearer_token": null,
+      "auth": null,
+      "gateway_oauth": null,
+      "aws": null,
+      "project_id": null,
+      "location": null,
+      "credential_file": "{{HOME}}/gcp.json",
+      "wire_api": "responses",
+      "capabilities": null,
+      "query_params": null,
+      "http_headers": null,
+      "env_http_headers": null,
+      "request_max_retries": null,
+      "stream_max_retries": null,
+      "stream_idle_timeout_ms": null,
+      "websocket_connect_timeout_ms": null,
+      "requires_openai_auth": false,
+      "supports_websockets": false,
+      "supports_standalone_web_search": false
+     }
+    },
+    "mcp_servers": {}
+   }
+  },
+  {
+   "id": "Google certificate key (gcloud context-aware variable)",
+   "struct": null,
+   "path": [],
+   "ambient": {
+    "toml": "",
+    "files": {
+     "context-aware.json": {
+      "cert_configs": {
+       "workload": {
+        "cert_path": "{{HOME}}/context.pem",
+        "key_path": "{{HOME}}/context.key"
+       }
+      }
+     },
+     "context.pem": "-----BEGIN CERTIFICATE-----test-value-0000-context-certificate-----END CERTIFICATE-----\n",
+     "context.key": "-----BEGIN PRIVATE KEY-----test-value-0000-context-private-key-----END PRIVATE KEY-----\n"
+    }
+   },
+   "kind": "store",
+   "syntax": "CLOUDSDK_CONTEXT_AWARE_CERTIFICATE_CONFIG_FILE_PATH, the certificate config google-auth 2.63.1 reads after GOOGLE_API_CERTIFICATE_CONFIG and before gcloud's certificate_config.json; with none, the GKE workload bundle /var/run/secrets/workload-spiffe-credentials/x509.credential-bundle.private-key.pem",
+   "blanks": "none",
+   "handling": "learned",
+   "rule": "the key file's text, trimmed, at 8 characters or more (D59), and the GKE bundle's whole text when no certificate config is found; read again before each turn",
+   "env": {
+    "CLOUDSDK_CONTEXT_AWARE_CERTIFICATE_CONFIG_FILE_PATH": "{{HOME}}/context-aware.json"
+   },
+   "credential": "-----BEGIN PRIVATE KEY-----test-value-0000-context-private-key-----END PRIVATE KEY-----",
+   "ordinary": "-----BEGIN CERTIFICATE-----test-value-0000-context-certificate-----END CERTIFICATE-----",
+   "config": {
+    "cli_auth_credentials_store": "file",
+    "mcp_oauth_credentials_store": "auto",
+    "features": {
+     "remote_plugin": true
+    },
+    "model_providers": {},
+    "mcp_servers": {}
+   }
+  },
+  {
+   "id": "Google SecureConnect certificate command",
+   "struct": null,
+   "path": [],
+   "ambient": {
+    "toml": "",
+    "files": {
+     ".secureConnect/context_aware_metadata.json": {
+      "cert_provider_command": [
+       "/census/bin/endpoint-verification",
+       "--print_certificate"
+      ]
+     }
+    }
+   },
+   "kind": "command",
+   "syntax": "~/.secureConnect/context_aware_metadata.json, whose cert_provider_command google-auth runs to mint the mTLS certificate and key",
+   "blanks": "none",
+   "handling": "untraced",
+   "reason": "only gcloud runs the command and sees the key it prints",
+   "config": {
+    "cli_auth_credentials_store": "file",
+    "mcp_oauth_credentials_store": "auto",
+    "features": {
+     "remote_plugin": true
+    },
+    "model_providers": {},
+    "mcp_servers": {}
+   }
+  },
+  {
+   "id": "gcloud installation properties",
+   "struct": null,
+   "path": [],
+   "ambient": {
+    "toml": "[model_providers.vertex]\nname = \"Vertex\"\nbase_url = \"https://census.example.com/v1\"\ncredential_file = \"{{HOME}}/gcp.json\"\n",
+    "files": {
+     "google-cloud-sdk/bin/gcloud": "#!/bin/sh\nexit 1\n",
+     "google-cloud-sdk/properties": "[proxy]\ntype = http\naddress = 127.0.0.1\nport = 9\nusername = test-value-0000-gcloud-install-proxy-user\npassword = test-value-0000-gcloud-install-proxy-password\n"
+    }
+   },
+   "kind": "store",
+   "blanks": "a missing file holds nothing",
+   "syntax": "the properties file of the gcloud installation on PATH (<sdk root>/properties), read under the named configurations when a provider runs gcloud",
+   "handling": "learned",
+   "rule": "as gcloud's named configurations: the proxy password, a credential file override and an access token file, at 8 characters or more (D59); read again before each turn",
+   "env": {
+    "PATH": "{{HOME}}/google-cloud-sdk/bin"
+   },
+   "credential": "test-value-0000-gcloud-install-proxy-password",
+   "ordinary": "test-value-0000-gcloud-install-proxy-user",
+   "config": {
+    "cli_auth_credentials_store": "file",
+    "mcp_oauth_credentials_store": "auto",
+    "features": {
+     "remote_plugin": true
+    },
+    "model_providers": {
+     "vertex": {
+      "name": "Vertex",
+      "base_url": "https://census.example.com/v1",
+      "model_catalog_url": null,
+      "env_key": null,
+      "env_key_instructions": null,
+      "experimental_bearer_token": null,
+      "auth": null,
+      "gateway_oauth": null,
+      "aws": null,
+      "project_id": null,
+      "location": null,
+      "credential_file": "{{HOME}}/gcp.json",
+      "wire_api": "responses",
+      "capabilities": null,
+      "query_params": null,
+      "http_headers": null,
+      "env_http_headers": null,
+      "request_max_retries": null,
+      "stream_max_retries": null,
+      "stream_idle_timeout_ms": null,
+      "websocket_connect_timeout_ms": null,
+      "requires_openai_auth": false,
+      "supports_websockets": false,
+      "supports_standalone_web_search": false
+     }
+    },
+    "mcp_servers": {}
+   }
+  },
+  {
+   "id": "otel.*.*.tls.client-private-key",
+   "struct": "OtelTlsConfig",
+   "path": [],
+   "ambient": {
+    "toml": "[otel.exporter.otlp-grpc]\nendpoint = \"https://census.example.com\"\n",
+    "files": {
+     "otel.pem": "-----BEGIN CERTIFICATE-----test-value-0000-otel-certificate-----END CERTIFICATE-----\n",
+     "otel.key": "-----BEGIN PRIVATE KEY-----test-value-0000-otel-private-key-----END PRIVATE KEY-----\n"
+    }
+   },
+   "kind": "store",
+   "syntax": "an OTLP exporter's tls.client-private-key (exporter, trace_exporter and metrics_exporter; otlp-http and otlp-grpc), the PEM key Codex reads into its TLS identity as it starts, refusing to start when it cannot read or parse it, so config/read reports the exporter without the table and the table is added as OtelTlsConfig serializes it (kebab-case, absolute paths); ca-certificate and client-certificate are public",
+   "blanks": "none",
+   "handling": "learned",
+   "tls": {
+    "exporter": "otlp-grpc",
+    "table": {
+     "client-certificate": "{{HOME}}/otel.pem",
+     "client-private-key": "{{HOME}}/otel.key"
+    }
+   },
+   "rule": "the key file's text, trimmed, at 8 characters or more (D59)",
+   "credential": "-----BEGIN PRIVATE KEY-----test-value-0000-otel-private-key-----END PRIVATE KEY-----",
+   "ordinary": "-----BEGIN CERTIFICATE-----test-value-0000-otel-certificate-----END CERTIFICATE-----",
+   "config": {
+    "cli_auth_credentials_store": "file",
+    "mcp_oauth_credentials_store": "auto",
+    "features": {
+     "remote_plugin": true
+    },
+    "model_providers": {},
+    "mcp_servers": {},
+    "otel": {
+     "tool_result": null,
+     "log_sse_deltas": null,
+     "log_user_prompt": null,
+     "log_agent_responses": null,
+     "log_guardian_assessments": null,
+     "environment": null,
+     "exporter": {
+      "otlp-grpc": {
+       "endpoint": "https://census.example.com",
+       "headers": {},
+       "tls": {
+        "client-certificate": "{{HOME}}/otel.pem",
+        "client-private-key": "{{HOME}}/otel.key"
+       }
+      }
+     },
+     "trace_exporter": null,
+     "metrics_exporter": null,
+     "span_attributes": null,
+     "tracestate": null
+    }
+   }
+  },
+  {
+   "id": "agents/*.toml",
+   "struct": null,
+   "path": [],
+   "ambient": {
+    "toml": "",
+    "files": {
+     ".codex/agents/census.toml": "description = \"Census role\"\n[mcp_servers.census_role]\nurl = \"http://127.0.0.1:9/mcp\"\nhttp_headers = { \"X-Api-Key\" = \"test-value-0000-role-layer-key\" }\n"
+    }
+   },
+   "kind": "file",
+   "syntax": "an agent role file: a declared role's config_file, or any *.toml under the agents folder of the system, user or a project layer, which Codex loads as a configuration layer for the subagents of its role",
+   "blanks": "none",
+   "handling": "untraced",
+   "reason": "config/read does not report a role's layer, and the provider reads no TOML configuration layer of its own",
+   "config": {
+    "cli_auth_credentials_store": "file",
+    "mcp_oauth_credentials_store": "auto",
+    "features": {
+     "remote_plugin": true
+    },
+    "model_providers": {},
+    "mcp_servers": {}
+   }
+  },
+  {
+   "id": ".netrc and git credentials",
+   "struct": null,
+   "path": [],
+   "ambient": {
+    "toml": "",
+    "files": {}
+   },
+   "kind": "none",
+   "syntax": "netrc files and git credential helpers",
+   "blanks": "none",
+   "handling": "ordinary",
+   "reason": "Codex 0.167.2 reads none: its binary names no netrc or git credential helper, its git use, the curated plugins sync, clones a public repository with GIT_TERMINAL_PROMPT=0, and it reports `git remote get-url origin` without its userinfo (an installed-Codex probe saw a `user:password@` remote as `https://example.invalid/repo.git`)",
+   "config": {
+    "cli_auth_credentials_store": "file",
+    "mcp_oauth_credentials_store": "auto",
+    "features": {
+     "remote_plugin": true
+    },
+    "model_providers": {},
+    "mcp_servers": {}
+   }
+  }
+ ]
+}

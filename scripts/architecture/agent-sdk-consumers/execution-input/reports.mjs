@@ -41,7 +41,7 @@ export function assertExecutionInputExample(report) {
 export function assertAcpExecutionInputUnsupported(report) {
   assert.deepEqual(report, {
     proof: 'packed-acp-execution-input-unsupported', evidence: 'synthetic-peer',
-    scenarios: ['generic-acp', 'grok-labels-and-adverts', 'grok-1.0.62-structured-output'].flatMap((profile) =>
+    scenarios: ['generic-acp', 'grok-labels-and-adverts'].flatMap((profile) =>
       ['borrowed', 'owned'].map((ownership) => ({
         profile, ownership, input: ['unsupported', 'unsupported', 'unsupported'],
         readers: 1, turns: 1, nativePrompts: 1, nativeInputRequests: 0, unknownInputReply: -32601,

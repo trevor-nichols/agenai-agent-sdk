@@ -1,0 +1,54 @@
+{
+ "scenario": "bad-cwd",
+ "recorded": {
+  "sdk": "0.3.328"
+ },
+ "events": [
+  {
+   "t": 0,
+   "kind": "options",
+   "options": {
+    "cwd": "/workspace/does-not-exist",
+    "tools": {
+     "type": "preset",
+     "preset": "claude_code"
+    },
+    "systemPrompt": {
+     "type": "preset",
+     "preset": "claude_code"
+    },
+    "permissionMode": "default",
+    "model": "haiku",
+    "forwardSubagentText": true,
+    "includePartialMessages": true,
+    "includeHookEvents": true,
+    "maxBudgetUsd": 0.75
+   },
+   "envNames": [
+    "ANTHROPIC_API_KEY",
+    "CLAUDE_AGENT_SDK_VERSION",
+    "HOME",
+    "LANG",
+    "NODE_DISABLE_COMPILE_CACHE",
+    "NODE_PATH",
+    "PATH",
+    "SHELL",
+    "TERM",
+    "TMPDIR",
+    "USER"
+   ]
+  },
+  {
+   "t": 6,
+   "kind": "error",
+   "phase": "start",
+   "name": "ReferenceError",
+   "message": "Synthetic launch failure: the stand-in binary at /opt/claude-spike/claude could not start. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic......."
+  },
+  {
+   "t": 6,
+   "kind": "client",
+   "action": "close"
+  }
+ ]
+}

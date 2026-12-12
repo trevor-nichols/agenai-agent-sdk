@@ -29,7 +29,6 @@ interface ObservedItem {
 export interface MappedPermission {
   readonly request: AgentApprovalRequest;
   readonly nativeOptions: ReadonlyMap<string, string>;
-  readonly warning?: Readonly<{ code: string; message: string }>;
 }
 
 export class TurnMapping {
@@ -212,7 +211,7 @@ export class TurnMapping {
   permission(params: AcpJsonObject, itemId: AgentItemId): MappedPermission {
     const tool = nativeObject(params.toolCall, 'permission tool');
     const title = displayText(tool.title, 'Agent tool');
-    const { options, nativeOptions, warning } = mapAcpPermissionOptions(this.context.permissionMapping, params);
+    const { options, nativeOptions } = mapAcpPermissionOptions(this.context.permissionMapping, params);
     return {
       request: parseAgentApprovalRequest({
         requestKind: 'approval',
@@ -222,7 +221,6 @@ export class TurnMapping {
         options,
       }),
       nativeOptions,
-      ...(warning ? { warning } : {}),
     };
   }
 

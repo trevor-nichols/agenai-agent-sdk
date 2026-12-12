@@ -1,0 +1,5612 @@
+{
+ "scenario": "config",
+ "recorded": {
+  "sdk": "0.3.328"
+ },
+ "events": [
+  {
+   "t": 0,
+   "kind": "options",
+   "options": {
+    "cwd": "/workspace/project",
+    "tools": {
+     "type": "preset",
+     "preset": "claude_code"
+    },
+    "systemPrompt": {
+     "type": "preset",
+     "preset": "claude_code"
+    },
+    "model": "haiku",
+    "forwardSubagentText": true,
+    "includePartialMessages": true,
+    "includeHookEvents": true,
+    "maxBudgetUsd": 0.75
+   },
+   "envNames": [
+    "ANTHROPIC_API_KEY",
+    "CLAUDE_AGENT_SDK_VERSION",
+    "HOME",
+    "LANG",
+    "NODE_DISABLE_COMPILE_CACHE",
+    "NODE_PATH",
+    "PATH",
+    "SHELL",
+    "TERM",
+    "TMPDIR",
+    "USER"
+   ]
+  },
+  {
+   "t": 338,
+   "kind": "client",
+   "action": "startup",
+   "ms": 338
+  },
+  {
+   "t": 338,
+   "kind": "client",
+   "action": "initializationResult"
+  },
+  {
+   "t": 338,
+   "kind": "client_result",
+   "action": "initializationResult",
+   "ms": 0,
+   "result": {
+    "commands": [
+     {
+      "name": "fixture-7e51e8f3",
+      "description": "Synthetic description of the fixture-7e51e8f3 command. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text..........",
+      "argumentHint": "",
+      "builtin": true
+     },
+     {
+      "name": "fixture-a77de8a6",
+      "description": "Synthetic description of the fixture-a77de8a6 command......",
+      "argumentHint": "<synthetic......",
+      "builtin": true
+     },
+     {
+      "name": "fixture-4f7db886",
+      "description": "Synthetic description of the fixture-4f7db886 command. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture...",
+      "argumentHint": "<synthetic argument> Synthetic..",
+      "builtin": true
+     },
+     {
+      "name": "fixture-ca837db8",
+      "description": "Synthetic description of the fixture-ca837db8 command. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic....",
+      "argumentHint": "",
+      "builtin": true
+     },
+     {
+      "name": "fixture-8af245ed",
+      "description": "Synthetic description of the fixture-8af245ed command. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic..",
+      "argumentHint": "",
+      "builtin": true
+     },
+     {
+      "name": "fixture-a12dd3a7",
+      "description": "Synthetic description of the fixture-a12dd3a7 command. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic....",
+      "argumentHint": "",
+      "builtin": true
+     },
+     {
+      "name": "fixture-0b8e9e99",
+      "description": "Synthetic description of the fixture-0b8e9e99 command.........",
+      "argumentHint": "<synthetic.........",
+      "builtin": true
+     },
+     {
+      "name": "fixture-717d32bb",
+      "description": "Synthetic description of the fixture-717d32bb command. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text.......",
+      "argumentHint": "<synthetic argument> Synthetic fixture text. Synthetic fixture text. Synthetic fixture text.....",
+      "aliases": [
+       "fixture-c97ace4c"
+      ],
+      "builtin": true
+     },
+     {
+      "name": "fixture-e55dea01",
+      "description": "Synthetic description of the fixture-e55dea01 command. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text...",
+      "argumentHint": "<synthetic",
+      "builtin": true
+     },
+     {
+      "name": "fixture-4bb24efc",
+      "description": "Synthetic description of the fixture-4bb24efc command. Synthetic fixture text. Synthetic fixture text. Synthetic fixture.....",
+      "argumentHint": "<synthetic...",
+      "builtin": true
+     },
+     {
+      "name": "fixture-bbb0c082",
+      "description": "Synthetic description of the fixture-bbb0c082 command. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic...",
+      "argumentHint": "",
+      "builtin": true
+     },
+     {
+      "name": "fixture-72f4be89",
+      "description": "Synthetic description of the fixture-72f4be89 command. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text..........",
+      "argumentHint": "<synthetic argument>...",
+      "aliases": [
+       "fixture-8c387883"
+      ],
+      "builtin": true
+     },
+     {
+      "name": "fixture-254637f7",
+      "description": "Synthetic description of the fixture-254637f7 command. Synthetic fixture text. Synthetic fixture text. Synthetic fixture.",
+      "argumentHint": "<synthetic.........",
+      "aliases": [
+       "fixture-1774757a"
+      ],
+      "builtin": true
+     },
+     {
+      "name": "fixture-fa70c7f1",
+      "description": "Synthetic description of the fixture-fa70c7f1 command. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture.....",
+      "argumentHint": "",
+      "builtin": true
+     },
+     {
+      "name": "fixture-f1864d86",
+      "description": "Synthetic description of the fixture-f1864d86 command. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text.........",
+      "argumentHint": "",
+      "builtin": true
+     },
+     {
+      "name": "fixture-acba2551",
+      "description": "Synthetic description of the fixture-acba2551 command. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture.",
+      "argumentHint": "",
+      "builtin": true
+     },
+     {
+      "name": "fixture-de62b253",
+      "description": "Synthetic description of the fixture-de62b253 command. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text....",
+      "argumentHint": "",
+      "builtin": true
+     },
+     {
+      "name": "fixture-7e1197fa",
+      "description": "Synthetic description of the fixture-7e1197fa command. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text..........",
+      "argumentHint": "",
+      "builtin": true
+     },
+     {
+      "name": "fixture-3ec7e611",
+      "description": "Synthetic description of the fixture-3ec7e611.....",
+      "argumentHint": "<synthetic argument>...",
+      "builtin": true
+     },
+     {
+      "name": "fixture-8c70b25c",
+      "description": "Synthetic description of the fixture-8c70b25c command. Synthetic fixture",
+      "argumentHint": "",
+      "builtin": true
+     },
+     {
+      "name": "fixture-0a1b2d01",
+      "description": "Synthetic description of the fixture-0a1b2d01 command. Synthetic.",
+      "argumentHint": "<synthetic argument> Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture.....",
+      "builtin": true
+     },
+     {
+      "name": "fixture-5a99bd65",
+      "description": "Synthetic description of the fixture-5a99bd65........",
+      "argumentHint": "<synthetic.....",
+      "builtin": true
+     },
+     {
+      "name": "fixture-913a4cb9",
+      "description": "Synthetic description of the fixture-913a4cb9 command. Synthetic fixture text. Synthetic.......",
+      "argumentHint": "<synth",
+      "aliases": [
+       "fixture-01be30bb",
+       "fixture-11507a0e"
+      ],
+      "builtin": true
+     },
+     {
+      "name": "fixture-74284d9d",
+      "description": "Synthetic description of the.............",
+      "argumentHint": "<synthetic argument> Synthetic fixture text. Synthetic.",
+      "builtin": true
+     },
+     {
+      "name": "compact",
+      "description": "Synthetic description of the compact command..........",
+      "argumentHint": "<synthetic argument> Synthetic fixture text.",
+      "builtin": true
+     },
+     {
+      "name": "fixture-b79606fb",
+      "description": "Synthetic...........",
+      "argumentHint": "<syntheti",
+      "aliases": [
+       "fixture-cde0fb0d"
+      ],
+      "builtin": true
+     },
+     {
+      "name": "fixture-097539e1",
+      "description": "Synthetic description of the.......",
+      "argumentHint": "<synthe",
+      "builtin": true
+     },
+     {
+      "name": "fixture-ea7792a2",
+      "description": "Synthetic description of..",
+      "argumentHint": "",
+      "builtin": true
+     },
+     {
+      "name": "fixture-a4f12c38",
+      "description": "Synthetic description of the",
+      "argumentHint": "<synthetic argument> Synthetic fixture text........",
+      "builtin": true
+     },
+     {
+      "name": "fixture-115dc360",
+      "description": "Synthetic description of...",
+      "argumentHint": "<synthet",
+      "builtin": true
+     },
+     {
+      "name": "fixture-c51faa14",
+      "description": "Synthetic description of the fixture-c51faa14 command.....",
+      "argumentHint": "<synthet",
+      "builtin": true
+     },
+     {
+      "name": "fixture-c9ff04e5",
+      "description": "Synthetic description of the fixture-c9ff04e5 command. Synthetic fixture text.......",
+      "argumentHint": "",
+      "builtin": true
+     },
+     {
+      "name": "fixture-bb54068a",
+      "description": "Synthetic description of the fixture-bb54068a command......",
+      "argumentHint": "",
+      "builtin": true
+     },
+     {
+      "name": "fixture-10182ab8",
+      "description": "Synthetic.........",
+      "argumentHint": "<synthetic argument> Synthetic fixture...",
+      "builtin": true
+     },
+     {
+      "name": "fixture-d942f648",
+      "description": "Synthetic description of the..............",
+      "argumentHint": "",
+      "builtin": true
+     },
+     {
+      "name": "fixture-9372c470",
+      "description": "Synthetic description of the....",
+      "argumentHint": "<synthe",
+      "builtin": true
+     },
+     {
+      "name": "fixture-abce9328",
+      "description": "Synthetic description of the fixture-abce9328 command. Synthetic fixture text. Synthetic.....",
+      "argumentHint": "",
+      "builtin": true
+     },
+     {
+      "name": "fixture-c94eb2af",
+      "description": "Synthetic description of the fixture-c94eb2af command. Synthetic fixture text...",
+      "argumentHint": "",
+      "builtin": true
+     },
+     {
+      "name": "fixture-4fdb14bd",
+      "description": "Synthetic description of the fixture-4fdb14bd command.",
+      "argumentHint": "<syntheti",
+      "builtin": true
+     },
+     {
+      "name": "fixture-1fc500b9",
+      "description": "Synthetic description of the fixture-1fc500b9 command......",
+      "argumentHint": "",
+      "builtin": true
+     },
+     {
+      "name": "fixture-9e84869d",
+      "description": "Synthetic description of the...",
+      "argumentHint": "<synth",
+      "aliases": [
+       "fixture-82a3537f"
+      ],
+      "builtin": true
+     },
+     {
+      "name": "fixture-078bdee8",
+      "description": "Synthetic description of the fixture-078bdee8 command. Synthetic.......",
+      "argumentHint": "",
+      "builtin": true
+     },
+     {
+      "name": "fixture-0a4e4c29",
+      "description": "Synthetic description of the fixture-0a4e4c29 command. Synthetic.....",
+      "argumentHint": "",
+      "aliases": [
+       "fixture-9f82f7b3",
+       "fixture-4b5af442"
+      ],
+      "builtin": true
+     },
+     {
+      "name": "fixture-7f1fe30e",
+      "description": "Synthetic description of the fixture-7f1fe30e........",
+      "argumentHint": "",
+      "builtin": true
+     },
+     {
+      "name": "fixture-a3a6e0df",
+      "description": "Synthetic description of the.........",
+      "argumentHint": "",
+      "builtin": true
+     },
+     {
+      "name": "fixture-874b3105",
+      "description": "Synthetic description of the fixture-874b3105 command..",
+      "argumentHint": "",
+      "builtin": true
+     },
+     {
+      "name": "fixture-0304523e",
+      "description": "Synthetic description of the fixture-0304523e.......",
+      "argumentHint": "",
+      "builtin": true
+     },
+     {
+      "name": "fixture-906a4faa",
+      "description": "Synthetic description of the fixture-906a4faa....",
+      "argumentHint": "",
+      "builtin": true
+     },
+     {
+      "name": "fixture-173b0c08",
+      "description": "Synthetic description of the fixture-173b0c08.....",
+      "argumentHint": "",
+      "builtin": true
+     },
+     {
+      "name": "fixture-f96e1eaf",
+      "description": "Synthetic description of the fixture-f96e1eaf command. Synthetic....",
+      "argumentHint": "",
+      "aliases": [
+       "fixture-722c57af"
+      ],
+      "builtin": true
+     },
+     {
+      "name": "fixture-e72b49f1",
+      "description": "Synthetic description of the fixture-e72b49f1 command..........",
+      "argumentHint": "",
+      "builtin": true
+     }
+    ],
+    "agents": [
+     {
+      "name": "fixture-c857d09d",
+      "description": "Synthetic description of the fixture-c857d09d agent. Synthetic fixture text. Synthetic fixture text. Synthetic."
+     },
+     {
+      "name": "fixture-3b73900b",
+      "description": "Synthetic description of the fixture-3b73900b agent. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text..",
+      "model": "inherit"
+     },
+     {
+      "name": "general-purpose",
+      "description": "Synthetic description of the general-purpose agent. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic.."
+     },
+     {
+      "name": "fixture-fa8ed0bd",
+      "description": "Synthetic description of the fixture-fa8ed0bd agent. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text.......",
+      "model": "inherit"
+     },
+     {
+      "name": "reviewer",
+      "description": "Reviews one file and reports a single sentence. Use when asked to review a file.",
+      "model": "haiku"
+     },
+     {
+      "name": "fixture-7150d1ed",
+      "description": "Synthetic description of the fixture-7150d1ed agent. Synthetic fixture.",
+      "model": "sonnet"
+     }
+    ],
+    "output_style": "default",
+    "available_output_styles": [
+     "default",
+     "Proactive",
+     "Concise",
+     "Explanatory",
+     "Learning"
+    ],
+    "user_output_styles_dir": "/home/user/.claude/output-styles",
+    "models": [
+     {
+      "value": "default",
+      "resolvedModel": "claude-opus-5-5",
+      "displayName": "Default (recommended)",
+      "description": "Synthetic description of the default model. Synthetic.......",
+      "supportsEffort": true,
+      "supportedEffortLevels": [
+       "low",
+       "medium",
+       "high",
+       "xhigh",
+       "max"
+      ],
+      "supportsAdaptiveThinking": true,
+      "supportsFastMode": true,
+      "supportsAutoMode": true,
+      "supportsThinkingOff": false
+     },
+     {
+      "value": "opus",
+      "resolvedModel": "claude-opus-5-5",
+      "displayName": "Opus",
+      "description": "Synthetic description of the opus model. Synthetic fixture...",
+      "supportsEffort": true,
+      "supportedEffortLevels": [
+       "low",
+       "medium",
+       "high",
+       "xhigh",
+       "max"
+      ],
+      "supportsAdaptiveThinking": true,
+      "supportsFastMode": true,
+      "supportsAutoMode": true,
+      "supportsThinkingOff": false
+     },
+     {
+      "value": "claude-fable-5-2[1m]",
+      "resolvedModel": "claude-fable-5-2",
+      "displayName": "Fable",
+      "description": "Synthetic description of the claude-fable-5-2[1m] model. Synthetic fixture text......",
+      "supportsEffort": true,
+      "supportedEffortLevels": [
+       "low",
+       "medium",
+       "high",
+       "xhigh",
+       "max"
+      ],
+      "supportsAdaptiveThinking": true,
+      "supportsFastMode": true,
+      "supportsAutoMode": true,
+      "supportsThinkingOff": false
+     },
+     {
+      "value": "sonnet",
+      "resolvedModel": "claude-sonnet-5-5",
+      "displayName": "Sonnet",
+      "description": "Synthetic description of the sonnet model. Synthetic......",
+      "supportsEffort": true,
+      "supportedEffortLevels": [
+       "low",
+       "medium",
+       "high",
+       "xhigh",
+       "max"
+      ],
+      "supportsAdaptiveThinking": true,
+      "supportsAutoMode": true,
+      "supportsThinkingOff": false
+     },
+     {
+      "value": "haiku",
+      "resolvedModel": "claude-haiku-5-5",
+      "displayName": "Haiku",
+      "description": "Synthetic description of the haiku model. Synthetic fixture text. Synthetic fixture text........",
+      "supportsEffort": true,
+      "supportedEffortLevels": [
+       "low",
+       "medium",
+       "high",
+       "xhigh",
+       "max"
+      ],
+      "supportsAdaptiveThinking": true,
+      "supportsAutoMode": true,
+      "supportsThinkingOff": false
+     }
+    ],
+    "account": {
+     "tokenSource": "none",
+     "apiKeySource": "ANTHROPIC_API_KEY",
+     "apiProvider": "firstParty"
+    },
+    "pid": 22375,
+    "claude_code_version": "2.1.328",
+    "current_permission_mode": "default",
+    "hook_on_failure_supported": true,
+    "hooks_when_unanswered_kept": 0,
+    "other_hook_ask_outranks_host": true,
+    "feedback_mode": {
+     "kind": "post"
+    },
+    "analytics_disabled": false,
+    "remote_control_auto_enable": false,
+    "remote_control_auto_connect_default": false,
+    "remote_control_available": true,
+    "remote_control_auto_on_by_default": false,
+    "ide_rc_auto_enable_gate": true,
+    "fast_mode_state": "off",
+    "fast_mode_disabled_reason": "sdk_opt_in_required",
+    "session_state": "idle",
+    "capabilities": [
+     "ui_surface_v1",
+     "mcp_call_result_not_for_model_v1",
+     "mcp_call_check_permissions_v1",
+     "voice_call_talk_line_v1",
+     "ui_pane_widget_v1",
+     "reload_plugins_refuse_if_busy_v1"
+    ]
+   }
+  },
+  {
+   "t": 338,
+   "kind": "message",
+   "message": {
+    "type": "system",
+    "subtype": "hook_started",
+    "hook_id": "00000000-0000-4000-8000-000000000001",
+    "hook_name": "SessionStart:startup",
+    "hook_event": "SessionStart",
+    "uuid": "00000000-0000-4000-8000-000000000002",
+    "session_id": "00000000-0000-4000-8000-000000000003"
+   }
+  },
+  {
+   "t": 338,
+   "kind": "client",
+   "action": "supportedModels"
+  },
+  {
+   "t": 338,
+   "kind": "client_result",
+   "action": "supportedModels",
+   "ms": 0,
+   "result": [
+    {
+     "value": "default",
+     "resolvedModel": "claude-opus-5-5",
+     "displayName": "Default (recommended)",
+     "description": "Synthetic description of the default model. Synthetic.......",
+     "supportsEffort": true,
+     "supportedEffortLevels": [
+      "low",
+      "medium",
+      "high",
+      "xhigh",
+      "max"
+     ],
+     "supportsAdaptiveThinking": true,
+     "supportsFastMode": true,
+     "supportsAutoMode": true,
+     "supportsThinkingOff": false
+    },
+    {
+     "value": "opus",
+     "resolvedModel": "claude-opus-5-5",
+     "displayName": "Opus",
+     "description": "Synthetic description of the opus model. Synthetic fixture...",
+     "supportsEffort": true,
+     "supportedEffortLevels": [
+      "low",
+      "medium",
+      "high",
+      "xhigh",
+      "max"
+     ],
+     "supportsAdaptiveThinking": true,
+     "supportsFastMode": true,
+     "supportsAutoMode": true,
+     "supportsThinkingOff": false
+    },
+    {
+     "value": "claude-fable-5-2[1m]",
+     "resolvedModel": "claude-fable-5-2",
+     "displayName": "Fable",
+     "description": "Synthetic description of the claude-fable-5-2[1m] model. Synthetic fixture text......",
+     "supportsEffort": true,
+     "supportedEffortLevels": [
+      "low",
+      "medium",
+      "high",
+      "xhigh",
+      "max"
+     ],
+     "supportsAdaptiveThinking": true,
+     "supportsFastMode": true,
+     "supportsAutoMode": true,
+     "supportsThinkingOff": false
+    },
+    {
+     "value": "sonnet",
+     "resolvedModel": "claude-sonnet-5-5",
+     "displayName": "Sonnet",
+     "description": "Synthetic description of the sonnet model. Synthetic......",
+     "supportsEffort": true,
+     "supportedEffortLevels": [
+      "low",
+      "medium",
+      "high",
+      "xhigh",
+      "max"
+     ],
+     "supportsAdaptiveThinking": true,
+     "supportsAutoMode": true,
+     "supportsThinkingOff": false
+    },
+    {
+     "value": "haiku",
+     "resolvedModel": "claude-haiku-5-5",
+     "displayName": "Haiku",
+     "description": "Synthetic description of the haiku model. Synthetic fixture text. Synthetic fixture text........",
+     "supportsEffort": true,
+     "supportedEffortLevels": [
+      "low",
+      "medium",
+      "high",
+      "xhigh",
+      "max"
+     ],
+     "supportsAdaptiveThinking": true,
+     "supportsAutoMode": true,
+     "supportsThinkingOff": false
+    }
+   ]
+  },
+  {
+   "t": 338,
+   "kind": "message",
+   "message": {
+    "type": "system",
+    "subtype": "hook_response",
+    "hook_id": "00000000-0000-4000-8000-000000000001",
+    "hook_name": "SessionStart:startup",
+    "hook_event": "SessionStart",
+    "output": "session-start-hook\n",
+    "stdout": "session-start-hook\n",
+    "stderr": "",
+    "exit_code": 0,
+    "outcome": "success",
+    "uuid": "00000000-0000-4000-8000-000000000004",
+    "session_id": "00000000-0000-4000-8000-000000000003"
+   }
+  },
+  {
+   "t": 338,
+   "kind": "client",
+   "action": "supportedAgents"
+  },
+  {
+   "t": 338,
+   "kind": "client_result",
+   "action": "supportedAgents",
+   "ms": 0,
+   "result": [
+    {
+     "name": "fixture-c857d09d",
+     "description": "Synthetic description of the fixture-c857d09d agent. Synthetic fixture text. Synthetic fixture text. Synthetic."
+    },
+    {
+     "name": "fixture-3b73900b",
+     "description": "Synthetic description of the fixture-3b73900b agent. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text..",
+     "model": "inherit"
+    },
+    {
+     "name": "general-purpose",
+     "description": "Synthetic description of the general-purpose agent. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic.."
+    },
+    {
+     "name": "fixture-fa8ed0bd",
+     "description": "Synthetic description of the fixture-fa8ed0bd agent. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text.......",
+     "model": "inherit"
+    },
+    {
+     "name": "reviewer",
+     "description": "Reviews one file and reports a single sentence. Use when asked to review a file.",
+     "model": "haiku"
+    },
+    {
+     "name": "fixture-7150d1ed",
+     "description": "Synthetic description of the fixture-7150d1ed agent. Synthetic fixture.",
+     "model": "sonnet"
+    }
+   ]
+  },
+  {
+   "t": 338,
+   "kind": "client",
+   "action": "supportedCommands"
+  },
+  {
+   "t": 338,
+   "kind": "client_result",
+   "action": "supportedCommands",
+   "ms": 0,
+   "result": [
+    {
+     "name": "fixture-7e51e8f3",
+     "description": "Synthetic description of the fixture-7e51e8f3 command. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text..........",
+     "argumentHint": "",
+     "builtin": true
+    },
+    {
+     "name": "fixture-a77de8a6",
+     "description": "Synthetic description of the fixture-a77de8a6 command......",
+     "argumentHint": "<synthetic......",
+     "builtin": true
+    },
+    {
+     "name": "fixture-4f7db886",
+     "description": "Synthetic description of the fixture-4f7db886 command. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture...",
+     "argumentHint": "<synthetic argument> Synthetic..",
+     "builtin": true
+    },
+    {
+     "name": "fixture-ca837db8",
+     "description": "Synthetic description of the fixture-ca837db8 command. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic....",
+     "argumentHint": "",
+     "builtin": true
+    },
+    {
+     "name": "fixture-8af245ed",
+     "description": "Synthetic description of the fixture-8af245ed command. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic..",
+     "argumentHint": "",
+     "builtin": true
+    },
+    {
+     "name": "fixture-a12dd3a7",
+     "description": "Synthetic description of the fixture-a12dd3a7 command. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic....",
+     "argumentHint": "",
+     "builtin": true
+    },
+    {
+     "name": "fixture-0b8e9e99",
+     "description": "Synthetic description of the fixture-0b8e9e99 command.........",
+     "argumentHint": "<synthetic.........",
+     "builtin": true
+    },
+    {
+     "name": "fixture-717d32bb",
+     "description": "Synthetic description of the fixture-717d32bb command. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text.......",
+     "argumentHint": "<synthetic argument> Synthetic fixture text. Synthetic fixture text. Synthetic fixture text.....",
+     "aliases": [
+      "fixture-c97ace4c"
+     ],
+     "builtin": true
+    },
+    {
+     "name": "fixture-e55dea01",
+     "description": "Synthetic description of the fixture-e55dea01 command. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text...",
+     "argumentHint": "<synthetic",
+     "builtin": true
+    },
+    {
+     "name": "fixture-4bb24efc",
+     "description": "Synthetic description of the fixture-4bb24efc command. Synthetic fixture text. Synthetic fixture text. Synthetic fixture.....",
+     "argumentHint": "<synthetic...",
+     "builtin": true
+    },
+    {
+     "name": "fixture-bbb0c082",
+     "description": "Synthetic description of the fixture-bbb0c082 command. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic...",
+     "argumentHint": "",
+     "builtin": true
+    },
+    {
+     "name": "fixture-72f4be89",
+     "description": "Synthetic description of the fixture-72f4be89 command. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text..........",
+     "argumentHint": "<synthetic argument>...",
+     "aliases": [
+      "fixture-8c387883"
+     ],
+     "builtin": true
+    },
+    {
+     "name": "fixture-254637f7",
+     "description": "Synthetic description of the fixture-254637f7 command. Synthetic fixture text. Synthetic fixture text. Synthetic fixture.",
+     "argumentHint": "<synthetic.........",
+     "aliases": [
+      "fixture-1774757a"
+     ],
+     "builtin": true
+    },
+    {
+     "name": "fixture-fa70c7f1",
+     "description": "Synthetic description of the fixture-fa70c7f1 command. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture.....",
+     "argumentHint": "",
+     "builtin": true
+    },
+    {
+     "name": "fixture-f1864d86",
+     "description": "Synthetic description of the fixture-f1864d86 command. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text.........",
+     "argumentHint": "",
+     "builtin": true
+    },
+    {
+     "name": "fixture-acba2551",
+     "description": "Synthetic description of the fixture-acba2551 command. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture.",
+     "argumentHint": "",
+     "builtin": true
+    },
+    {
+     "name": "fixture-de62b253",
+     "description": "Synthetic description of the fixture-de62b253 command. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text....",
+     "argumentHint": "",
+     "builtin": true
+    },
+    {
+     "name": "fixture-7e1197fa",
+     "description": "Synthetic description of the fixture-7e1197fa command. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture text..........",
+     "argumentHint": "",
+     "builtin": true
+    },
+    {
+     "name": "fixture-3ec7e611",
+     "description": "Synthetic description of the fixture-3ec7e611.....",
+     "argumentHint": "<synthetic argument>...",
+     "builtin": true
+    },
+    {
+     "name": "fixture-8c70b25c",
+     "description": "Synthetic description of the fixture-8c70b25c command. Synthetic fixture",
+     "argumentHint": "",
+     "builtin": true
+    },
+    {
+     "name": "fixture-0a1b2d01",
+     "description": "Synthetic description of the fixture-0a1b2d01 command. Synthetic.",
+     "argumentHint": "<synthetic argument> Synthetic fixture text. Synthetic fixture text. Synthetic fixture text. Synthetic fixture.....",
+     "builtin": true
+    },
+    {
+     "name": "fixture-5a99bd65",
+     "description": "Synthetic description of the fixture-5a99bd65........",
+     "argumentHint": "<synthetic.....",
+     "builtin": true
+    },
+    {
+     "name": "fixture-913a4cb9",
+     "description": "Synthetic description of the fixture-913a4cb9 command. Synthetic fixture text. Synthetic.......",
+     "argumentHint": "<synth",
+     "aliases": [
+      "fixture-01be30bb",
+      "fixture-11507a0e"
+     ],
+     "builtin": true
+    },
+    {
+     "name": "fixture-74284d9d",
+     "description": "Synthetic description of the.............",
+     "argumentHint": "<synthetic argument> Synthetic fixture text. Synthetic.",
+     "builtin": true
+    },
+    {
+     "name": "compact",
+     "description": "Synthetic description of the compact command..........",
+     "argumentHint": "<synthetic argument> Synthetic fixture text.",
+     "builtin": true
+    },
+    {
+     "name": "fixture-b79606fb",
+     "description": "Synthetic...........",
+     "argumentHint": "<syntheti",
+     "aliases": [
+      "fixture-cde0fb0d"
+     ],
+     "builtin": true
+    },
+    {
+     "name": "fixture-097539e1",
+     "description": "Synthetic description of the.......",
+     "argumentHint": "<synthe",
+     "builtin": true
+    },
+    {
+     "name": "fixture-ea7792a2",
+     "description": "Synthetic description of..",
+     "argumentHint": "",
+     "builtin": true
+    },
+    {
+     "name": "fixture-a4f12c38",
+     "description": "Synthetic description of the",
+     "argumentHint": "<synthetic argument> Synthetic fixture text........",
+     "builtin": true
+    },
+    {
+     "name": "fixture-115dc360",
+     "description": "Synthetic description of...",
+     "argumentHint": "<synthet",
+     "builtin": true
+    },
+    {
+     "name": "fixture-c51faa14",
+     "description": "Synthetic description of the fixture-c51faa14 command.....",
+     "argumentHint": "<synthet",
+     "builtin": true
+    },
+    {
+     "name": "fixture-c9ff04e5",
+     "description": "Synthetic description of the fixture-c9ff04e5 command. Synthetic fixture text.......",
+     "argumentHint": "",
+     "builtin": true
+    },
+    {
+     "name": "fixture-bb54068a",
+     "description": "Synthetic description of the fixture-bb54068a command......",
+     "argumentHint": "",
+     "builtin": true
+    },
+    {
+     "name": "fixture-10182ab8",
+     "description": "Synthetic.........",
+     "argumentHint": "<synthetic argument> Synthetic fixture...",
+     "builtin": true
+    },
+    {
+     "name": "fixture-d942f648",
+     "description": "Synthetic description of the..............",
+     "argumentHint": "",
+     "builtin": true
+    },
+    {
+     "name": "fixture-9372c470",
+     "description": "Synthetic description of the....",
+     "argumentHint": "<synthe",
+     "builtin": true
+    },
+    {
+     "name": "fixture-abce9328",
+     "description": "Synthetic description of the fixture-abce9328 command. Synthetic fixture text. Synthetic.....",
+     "argumentHint": "",
+     "builtin": true
+    },
+    {
+     "name": "fixture-c94eb2af",
+     "description": "Synthetic description of the fixture-c94eb2af command. Synthetic fixture text...",
+     "argumentHint": "",
+     "builtin": true
+    },
+    {
+     "name": "fixture-4fdb14bd",
+     "description": "Synthetic description of the fixture-4fdb14bd command.",
+     "argumentHint": "<syntheti",
+     "builtin": true
+    },
+    {
+     "name": "fixture-1fc500b9",
+     "description": "Synthetic description of the fixture-1fc500b9 command......",
+     "argumentHint": "",
+     "builtin": true
+    },
+    {
+     "name": "fixture-9e84869d",
+     "description": "Synthetic description of the...",
+     "argumentHint": "<synth",
+     "aliases": [
+      "fixture-82a3537f"
+     ],
+     "builtin": true
+    },
+    {
+     "name": "fixture-078bdee8",
+     "description": "Synthetic description of the fixture-078bdee8 command. Synthetic.......",
+     "argumentHint": "",
+     "builtin": true
+    },
+    {
+     "name": "fixture-0a4e4c29",
+     "description": "Synthetic description of the fixture-0a4e4c29 command. Synthetic.....",
+     "argumentHint": "",
+     "aliases": [
+      "fixture-9f82f7b3",
+      "fixture-4b5af442"
+     ],
+     "builtin": true
+    },
+    {
+     "name": "fixture-7f1fe30e",
+     "description": "Synthetic description of the fixture-7f1fe30e........",
+     "argumentHint": "",
+     "builtin": true
+    },
+    {
+     "name": "fixture-a3a6e0df",
+     "description": "Synthetic description of the.........",
+     "argumentHint": "",
+     "builtin": true
+    },
+    {
+     "name": "fixture-874b3105",
+     "description": "Synthetic description of the fixture-874b3105 command..",
+     "argumentHint": "",
+     "builtin": true
+    },
+    {
+     "name": "fixture-0304523e",
+     "description": "Synthetic description of the fixture-0304523e.......",
+     "argumentHint": "",
+     "builtin": true
+    },
+    {
+     "name": "fixture-906a4faa",
+     "description": "Synthetic description of the fixture-906a4faa....",
+     "argumentHint": "",
+     "builtin": true
+    },
+    {
+     "name": "fixture-173b0c08",
+     "description": "Synthetic description of the fixture-173b0c08.....",
+     "argumentHint": "",
+     "builtin": true
+    },
+    {
+     "name": "fixture-f96e1eaf",
+     "description": "Synthetic description of the fixture-f96e1eaf command. Synthetic....",
+     "argumentHint": "",
+     "aliases": [
+      "fixture-722c57af"
+     ],
+     "builtin": true
+    },
+    {
+     "name": "fixture-e72b49f1",
+     "description": "Synthetic description of the fixture-e72b49f1 command..........",
+     "argumentHint": "",
+     "builtin": true
+    }
+   ]
+  },
+  {
+   "t": 338,
+   "kind": "client",
+   "action": "mcpServerStatus"
+  },
+  {
+   "t": 341,
+   "kind": "client_result",
+   "action": "mcpServerStatus",
+   "ms": 3,
+   "result": [
+    {
+     "name": "spike-echo",
+     "status": "pending",
+     "config": {
+      "type": "stdio",
+      "command": "/usr/local/bin/node",
+      "args": [
+       "/opt/claude-spike/scripts/spike-mcp-server.mjs"
+      ]
+     },
+     "transport": "stdio",
+     "scope": "project",
+     "source": "project"
+    }
+   ]
+  },
+  {
+   "t": 341,
+   "kind": "client",
+   "action": "accountInfo"
+  },
+  {
+   "t": 341,
+   "kind": "client_result",
+   "action": "accountInfo",
+   "ms": 0,
+   "result": {
+    "tokenSource": "none",
+    "apiKeySource": "ANTHROPIC_API_KEY",
+    "apiProvider": "firstParty"
+   }
+  },
+  {
+   "t": 341,
+   "kind": "client",
+   "action": "usage"
+  },
+  {
+   "t": 342,
+   "kind": "client_result",
+   "action": "usage",
+   "ms": 1,
+   "result": {
+    "session": {
+     "total_cost_usd": 0,
+     "total_api_duration_ms": 0,
+     "total_duration_ms": 326,
+     "total_lines_added": 0,
+     "total_lines_removed": 0,
+     "model_usage": {}
+    },
+    "subscription_type": null,
+    "rate_limits_available": false,
+    "rate_limits": null,
+    "behaviors": null
+   }
+  },
+  {
+   "t": 342,
+   "kind": "client",
+   "action": "contextUsage"
+  },
+  {
+   "t": 659,
+   "kind": "client_result",
+   "action": "contextUsage",
+   "ms": 317,
+   "result": {
+    "categories": [
+     {
+      "id": "system_prompt",
+      "name": "Synthetic category 1",
+      "tokens": 3119,
+      "color": "promptBorder",
+      "kind": "used"
+     },
+     {
+      "id": "system_tools",
+      "name": "Synthetic category 2",
+      "tokens": 10592,
+      "color": "inactive",
+      "kind": "used"
+     },
+     {
+      "id": "system_tools_deferred",
+      "name": "Synthetic category 3",
+      "tokens": 15036,
+      "color": "inactive",
+      "isDeferred": true,
+      "kind": "deferred"
+     },
+     {
+      "id": "custom_agents",
+      "name": "Synthetic category 4",
+      "tokens": 37,
+      "color": "permission",
+      "kind": "used"
+     },
+     {
+      "id": "memory_files",
+      "name": "Synthetic category 5",
+      "tokens": 25,
+      "color": "claude",
+      "kind": "used"
+     },
+     {
+      "id": "skills",
+      "name": "Synthetic category 6",
+      "tokens": 2067,
+      "color": "warning",
+      "kind": "used"
+     },
+     {
+      "id": "messages",
+      "name": "Synthetic category 7",
+      "tokens": 42,
+      "color": "purple_FOR_SUBAGENTS_ONLY",
+      "kind": "used"
+     },
+     {
+      "id": "autocompact_buffer",
+      "name": "Synthetic category 8",
+      "tokens": 33000,
+      "color": "inactive",
+      "kind": "buffer"
+     },
+     {
+      "id": "free_space",
+      "name": "Synthetic category 9",
+      "tokens": 951118,
+      "color": "promptBorder",
+      "kind": "free"
+     }
+    ],
+    "totalTokens": 15882,
+    "maxTokens": 1000000,
+    "rawMaxTokens": 1000000,
+    "autocompactSource": "model-default",
+    "percentage": 2,
+    "gridRows": [
+     [
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 1",
+       "tokens": 3119,
+       "percentage": 0,
+       "squareFullness": 0.6237999999999999
+      },
+      {
+       "color": "inactive",
+       "isFilled": true,
+       "categoryName": "Synthetic category 2",
+       "tokens": 10592,
+       "percentage": 1,
+       "squareFullness": 1
+      },
+      {
+       "color": "inactive",
+       "isFilled": true,
+       "categoryName": "Synthetic category 2",
+       "tokens": 10592,
+       "percentage": 1,
+       "squareFullness": 1
+      },
+      {
+       "color": "permission",
+       "isFilled": true,
+       "categoryName": "Synthetic category 4",
+       "tokens": 37,
+       "percentage": 0,
+       "squareFullness": 0.0073999999999999995
+      },
+      {
+       "color": "claude",
+       "isFilled": true,
+       "categoryName": "Synthetic category 5",
+       "tokens": 25,
+       "percentage": 0,
+       "squareFullness": 0.005
+      },
+      {
+       "color": "warning",
+       "isFilled": true,
+       "categoryName": "Synthetic category 6",
+       "tokens": 2067,
+       "percentage": 0,
+       "squareFullness": 0.4134
+      },
+      {
+       "color": "purple_FOR_SUBAGENTS_ONLY",
+       "isFilled": true,
+       "categoryName": "Synthetic category 7",
+       "tokens": 42,
+       "percentage": 0,
+       "squareFullness": 0.0084
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 951118,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 951118,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 951118,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 951118,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 951118,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 951118,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 951118,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 951118,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 951118,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 951118,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 951118,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 951118,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 951118,
+       "percentage": 95,
+       "squareFullness": 1
+      }
+     ],
+     [
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 951118,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 951118,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 951118,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 951118,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 951118,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 951118,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 951118,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 951118,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 951118,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 951118,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 951118,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 951118,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 951118,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 951118,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 951118,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 951118,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 951118,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 951118,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 951118,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 951118,
+       "percentage": 95,
+       "squareFullness": 1
+      }
+     ],
+     [
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 951118,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 951118,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 951118,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 951118,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 951118,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 951118,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 951118,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 951118,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 951118,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 951118,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 951118,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 951118,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 951118,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 951118,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 951118,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 951118,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 951118,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 951118,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 951118,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 951118,
+       "percentage": 95,
+       "squareFullness": 1
+      }
+     ],
+     [
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 951118,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 951118,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 951118,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 951118,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 951118,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 951118,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 951118,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 951118,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 951118,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 951118,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 951118,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 951118,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 951118,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 951118,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 951118,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 951118,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 951118,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 951118,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 951118,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 951118,
+       "percentage": 95,
+       "squareFullness": 1
+      }
+     ],
+     [
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 951118,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 951118,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 951118,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 951118,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 951118,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 951118,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 951118,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 951118,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 951118,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 951118,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 951118,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 951118,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 951118,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 951118,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 951118,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 951118,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 951118,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 951118,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 951118,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 951118,
+       "percentage": 95,
+       "squareFullness": 1
+      }
+     ],
+     [
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 951118,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 951118,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 951118,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 951118,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 951118,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 951118,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 951118,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 951118,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 951118,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 951118,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 951118,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 951118,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 951118,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 951118,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 951118,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 951118,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 951118,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 951118,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 951118,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 951118,
+       "percentage": 95,
+       "squareFullness": 1
+      }
+     ],
+     [
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 951118,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 951118,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 951118,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 951118,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 951118,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 951118,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 951118,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 951118,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 951118,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 951118,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 951118,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 951118,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 951118,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 951118,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 951118,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 951118,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 951118,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 951118,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 951118,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 951118,
+       "percentage": 95,
+       "squareFullness": 1
+      }
+     ],
+     [
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 951118,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 951118,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 951118,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 951118,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 951118,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 951118,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 951118,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 951118,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 951118,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 951118,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 951118,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 951118,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 951118,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 951118,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 951118,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 951118,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 951118,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 951118,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 951118,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 951118,
+       "percentage": 95,
+       "squareFullness": 1
+      }
+     ],
+     [
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 951118,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 951118,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 951118,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 951118,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 951118,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 951118,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 951118,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 951118,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 951118,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 951118,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 951118,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 951118,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 951118,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 951118,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 951118,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 951118,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 951118,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 951118,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 951118,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 951118,
+       "percentage": 95,
+       "squareFullness": 1
+      }
+     ],
+     [
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 951118,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 951118,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 951118,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 951118,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 951118,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 951118,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 951118,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 951118,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 951118,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 951118,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 951118,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 951118,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 951118,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "inactive",
+       "isFilled": true,
+       "categoryName": "Synthetic category 8",
+       "tokens": 33000,
+       "percentage": 3,
+       "squareFullness": 1
+      },
+      {
+       "color": "inactive",
+       "isFilled": true,
+       "categoryName": "Synthetic category 8",
+       "tokens": 33000,
+       "percentage": 3,
+       "squareFullness": 1
+      },
+      {
+       "color": "inactive",
+       "isFilled": true,
+       "categoryName": "Synthetic category 8",
+       "tokens": 33000,
+       "percentage": 3,
+       "squareFullness": 1
+      },
+      {
+       "color": "inactive",
+       "isFilled": true,
+       "categoryName": "Synthetic category 8",
+       "tokens": 33000,
+       "percentage": 3,
+       "squareFullness": 1
+      },
+      {
+       "color": "inactive",
+       "isFilled": true,
+       "categoryName": "Synthetic category 8",
+       "tokens": 33000,
+       "percentage": 3,
+       "squareFullness": 1
+      },
+      {
+       "color": "inactive",
+       "isFilled": true,
+       "categoryName": "Synthetic category 8",
+       "tokens": 33000,
+       "percentage": 3,
+       "squareFullness": 1
+      },
+      {
+       "color": "inactive",
+       "isFilled": true,
+       "categoryName": "Synthetic category 8",
+       "tokens": 33000,
+       "percentage": 3,
+       "squareFullness": 0.6000000000000005
+      }
+     ]
+    ],
+    "model": "claude-haiku-5-5",
+    "memoryFiles": [
+     {
+      "path": "/workspace/project/CLAUDE.md",
+      "type": "Project",
+      "tokens": 25
+     }
+    ],
+    "mcpTools": [],
+    "mcpInstructions": [],
+    "agents": [
+     {
+      "agentType": "reviewer",
+      "source": "projectSettings",
+      "path": "/workspace/project/.claude/agents/reviewer.md",
+      "tokens": 37
+     }
+    ],
+    "slashCommands": {
+     "totalCommands": 13,
+     "includedCommands": 13,
+     "tokens": 917
+    },
+    "skills": {
+     "totalSkills": 13,
+     "includedSkills": 13,
+     "tokens": 2067,
+     "skillFrontmatter": [
+      {
+       "name": "fixture-ca837db8",
+       "source": "built-in",
+       "tokens": 482
+      },
+      {
+       "name": "fixture-8af245ed",
+       "source": "built-in",
+       "tokens": 236
+      },
+      {
+       "name": "fixture-d6408924",
+       "source": "built-in",
+       "tokens": 83
+      },
+      {
+       "name": "fixture-717d32bb",
+       "source": "built-in",
+       "tokens": 283
+      },
+      {
+       "name": "fixture-e55dea01",
+       "source": "built-in",
+       "tokens": 63
+      },
+      {
+       "name": "fixture-bbb0c082",
+       "source": "built-in",
+       "tokens": 64
+      },
+      {
+       "name": "fixture-254637f7",
+       "source": "built-in",
+       "tokens": 115
+      },
+      {
+       "name": "fixture-fa70c7f1",
+       "source": "built-in",
+       "tokens": 390
+      },
+      {
+       "name": "fixture-f1864d86",
+       "source": "built-in",
+       "tokens": 84
+      },
+      {
+       "name": "fixture-acba2551",
+       "source": "built-in",
+       "tokens": 123
+      },
+      {
+       "name": "fixture-7e1197fa",
+       "source": "built-in",
+       "tokens": 92
+      },
+      {
+       "name": "fixture-bb54068a",
+       "source": "built-in",
+       "tokens": 22
+      },
+      {
+       "name": "fixture-078bdee8",
+       "source": "built-in",
+       "tokens": 30
+      }
+     ]
+    },
+    "autoCompactThreshold": 967000,
+    "isAutoCompactEnabled": true,
+    "messageBreakdown": {
+     "toolCallTokens": 0,
+     "toolResultTokens": 0,
+     "attachmentTokens": 69,
+     "assistantMessageTokens": 0,
+     "userMessageTokens": 0,
+     "redirectedContextTokens": 0,
+     "unattributedTokens": 0,
+     "toolCallsByType": [],
+     "attachmentsByType": [
+      {
+       "name": "hook_success",
+       "tokens": 69
+      }
+     ]
+    },
+    "apiUsage": null
+   }
+  },
+  {
+   "t": 659,
+   "kind": "client",
+   "action": "setPermissionMode:auto"
+  },
+  {
+   "t": 660,
+   "kind": "client_result",
+   "action": "setPermissionMode:auto",
+   "ms": 1,
+   "result": null
+  },
+  {
+   "t": 660,
+   "kind": "client",
+   "action": "setPermissionMode:acceptEdits"
+  },
+  {
+   "t": 660,
+   "kind": "message",
+   "message": {
+    "type": "system",
+    "subtype": "status",
+    "status": null,
+    "permissionMode": "auto",
+    "uuid": "00000000-0000-4000-8000-000000000005",
+    "session_id": "00000000-0000-4000-8000-000000000003"
+   }
+  },
+  {
+   "t": 660,
+   "kind": "client_result",
+   "action": "setPermissionMode:acceptEdits",
+   "ms": 0,
+   "result": null
+  },
+  {
+   "t": 660,
+   "kind": "client",
+   "action": "setModel:sonnet"
+  },
+  {
+   "t": 660,
+   "kind": "message",
+   "message": {
+    "type": "system",
+    "subtype": "status",
+    "status": null,
+    "permissionMode": "acceptEdits",
+    "uuid": "00000000-0000-4000-8000-000000000006",
+    "session_id": "00000000-0000-4000-8000-000000000003"
+   }
+  },
+  {
+   "t": 662,
+   "kind": "client_result",
+   "action": "setModel:sonnet",
+   "ms": 2,
+   "result": null
+  },
+  {
+   "t": 662,
+   "kind": "client",
+   "action": "applyFlagSettings:low"
+  },
+  {
+   "t": 674,
+   "kind": "client_result",
+   "action": "applyFlagSettings:low",
+   "ms": 12,
+   "result": null
+  },
+  {
+   "t": 674,
+   "kind": "client",
+   "action": "setModel:undefined"
+  },
+  {
+   "t": 675,
+   "kind": "client_result",
+   "action": "setModel:undefined",
+   "ms": 1,
+   "result": null
+  },
+  {
+   "t": 675,
+   "kind": "client",
+   "action": "applyFlagSettings:null"
+  },
+  {
+   "t": 687,
+   "kind": "client_result",
+   "action": "applyFlagSettings:null",
+   "ms": 12,
+   "result": null
+  },
+  {
+   "t": 687,
+   "kind": "client",
+   "action": "setModel:haiku"
+  },
+  {
+   "t": 688,
+   "kind": "client_result",
+   "action": "setModel:haiku",
+   "ms": 1,
+   "result": null
+  },
+  {
+   "t": 688,
+   "kind": "client",
+   "action": "push_user",
+   "message": {
+    "type": "user",
+    "uuid": "00000000-0000-4000-8000-000000000007",
+    "session_id": "",
+    "parent_tool_use_id": null,
+    "message": {
+     "role": "user",
+     "content": [
+      {
+       "type": "text",
+       "text": "Reply with the word configured."
+      }
+     ]
+    }
+   }
+  },
+  {
+   "t": 692,
+   "kind": "message",
+   "message": {
+    "type": "command_lifecycle",
+    "command_uuid": "00000000-0000-4000-8000-000000000007",
+    "state": "queued",
+    "uuid": "00000000-0000-4000-8000-000000000008",
+    "session_id": "00000000-0000-4000-8000-000000000003"
+   }
+  },
+  {
+   "t": 694,
+   "kind": "message",
+   "message": {
+    "type": "command_lifecycle",
+    "command_uuid": "00000000-0000-4000-8000-000000000007",
+    "state": "started",
+    "uuid": "00000000-0000-4000-8000-000000000009",
+    "session_id": "00000000-0000-4000-8000-000000000003"
+   }
+  },
+  {
+   "t": 708,
+   "kind": "message",
+   "message": {
+    "type": "system",
+    "subtype": "init",
+    "cwd": "/workspace/project",
+    "session_id": "00000000-0000-4000-8000-000000000003",
+    "tools": [
+     "Task",
+     "AskUserQuestion",
+     "Bash",
+     "CronCreate",
+     "CronDelete",
+     "CronList",
+     "DesignSync",
+     "Edit",
+     "EnterPlanMode",
+     "EnterWorktree",
+     "ExitPlanMode",
+     "ExitWorktree",
+     "ListAgents",
+     "Monitor",
+     "NotebookEdit",
+     "PushNotification",
+     "Read",
+     "ReportFindings",
+     "ScheduleWakeup",
+     "SendMessage",
+     "Skill",
+     "TaskStop",
+     "ToolSearch",
+     "WebFetch",
+     "WebSearch",
+     "Workflow",
+     "Write",
+     "mcp__spike-echo__ask_name",
+     "mcp__spike-echo__echo"
+    ],
+    "mcp_servers": [
+     {
+      "name": "spike-echo",
+      "status": "connected",
+      "source": "project"
+     }
+    ],
+    "model": "claude-haiku-5-5",
+    "permissionMode": "acceptEdits",
+    "slash_commands": [
+     "fixture-7e51e8f3",
+     "fixture-a77de8a6",
+     "fixture-4f7db886",
+     "fixture-ca837db8",
+     "fixture-8af245ed",
+     "fixture-a12dd3a7",
+     "fixture-0b8e9e99",
+     "fixture-717d32bb",
+     "fixture-e55dea01",
+     "fixture-4bb24efc",
+     "fixture-bbb0c082",
+     "fixture-72f4be89",
+     "fixture-254637f7",
+     "fixture-fa70c7f1",
+     "fixture-f1864d86",
+     "fixture-acba2551",
+     "fixture-de62b253",
+     "fixture-7e1197fa",
+     "fixture-3ec7e611",
+     "fixture-8c70b25c",
+     "fixture-0a1b2d01",
+     "fixture-5a99bd65",
+     "fixture-913a4cb9",
+     "fixture-74284d9d",
+     "compact",
+     "fixture-b79606fb",
+     "fixture-097539e1",
+     "fixture-ea7792a2",
+     "fixture-a4f12c38",
+     "fixture-115dc360",
+     "fixture-c51faa14",
+     "fixture-c9ff04e5",
+     "fixture-bb54068a",
+     "fixture-10182ab8",
+     "fixture-d942f648",
+     "fixture-9372c470",
+     "fixture-abce9328",
+     "fixture-c94eb2af",
+     "fixture-4fdb14bd",
+     "fixture-1fc500b9",
+     "fixture-9e84869d",
+     "fixture-078bdee8",
+     "fixture-0a4e4c29",
+     "fixture-7f1fe30e",
+     "fixture-a3a6e0df",
+     "fixture-874b3105",
+     "fixture-0304523e",
+     "fixture-906a4faa",
+     "fixture-173b0c08",
+     "fixture-f96e1eaf",
+     "fixture-e72b49f1"
+    ],
+    "terminal_slash_commands": [
+     "fixture-72f4be89",
+     "fixture-74284d9d",
+     "fixture-c51faa14",
+     "fixture-4fdb14bd"
+    ],
+    "apiKeySource": "ANTHROPIC_API_KEY",
+    "claude_code_version": "2.1.328",
+    "output_style": "default",
+    "agents": [
+     "fixture-c857d09d",
+     "fixture-3b73900b",
+     "general-purpose",
+     "fixture-fa8ed0bd",
+     "reviewer",
+     "fixture-7150d1ed"
+    ],
+    "skills": [
+     "fixture-7e51e8f3",
+     "fixture-a77de8a6",
+     "fixture-4f7db886",
+     "fixture-ca837db8",
+     "fixture-8af245ed",
+     "fixture-a12dd3a7",
+     "fixture-0b8e9e99",
+     "fixture-717d32bb",
+     "fixture-e55dea01",
+     "fixture-4bb24efc",
+     "fixture-bbb0c082",
+     "fixture-72f4be89",
+     "fixture-254637f7",
+     "fixture-fa70c7f1",
+     "fixture-f1864d86",
+     "fixture-acba2551",
+     "fixture-de62b253",
+     "fixture-7e1197fa"
+    ],
+    "plugins": [
+     {
+      "name": "fixture-61d33d4d",
+      "path": "builtin",
+      "source": "fixture-61d33d4d@builtin"
+     },
+     {
+      "name": "fixture-c3be2a6c",
+      "path": "builtin",
+      "source": "fixture-c3be2a6c@builtin"
+     },
+     {
+      "name": "fixture-a72cc1f1",
+      "path": "builtin",
+      "source": "fixture-a72cc1f1@builtin"
+     },
+     {
+      "name": "fixture-804ebd68",
+      "path": "builtin",
+      "source": "fixture-804ebd68@builtin"
+     }
+    ],
+    "capabilities": [
+     "interrupt_receipt_v1",
+     "interrupt_cancel_queued_v1",
+     "interrupt_send_now_v1",
+     "interrupt_requeue_taken_v1",
+     "msg_lifecycle_v1",
+     "request_marker_lists_v1",
+     "ask_user_question_unanswered_v1",
+     "lifecycle_wakeup_source_v1",
+     "sdk_mcp_tools_list_changed",
+     "sdk_mcp_manifests",
+     "mcp_read_resource_v1",
+     "mcp_tool_ui_meta_v1",
+     "ui_surface_v1",
+     "mcp_call_result_not_for_model_v1",
+     "mcp_call_check_permissions_v1",
+     "voice_call_talk_line_v1",
+     "withdrawn_files_note_v2",
+     "ui_pane_widget_v1",
+     "reload_plugins_refuse_if_busy_v1",
+     "silent_resend_files_v1"
+    ],
+    "analytics_disabled": false,
+    "product_feedback_disabled": false,
+    "uuid": "00000000-0000-4000-8000-000000000010",
+    "memory_paths": {
+     "auto": "/home/user/.claude/projects/-workspace-project/memory/"
+    },
+    "original_cwd": "/workspace/project",
+    "additional_directories": [],
+    "messaging_socket_path": "/tmp/cc-socks/1000.sock",
+    "fast_mode_state": "off",
+    "fast_mode_disabled_reason": "sdk_opt_in_required",
+    "per_turn_effort_active": true,
+    "ultrathink_available": false,
+    "ultrathink_typed_raises": false,
+    "view_mode": "default",
+    "user_message_uuids": [
+     "00000000-0000-4000-8000-000000000007"
+    ]
+   }
+  },
+  {
+   "t": 711,
+   "kind": "message",
+   "message": {
+    "type": "system",
+    "subtype": "status",
+    "status": "requesting",
+    "session_id": "00000000-0000-4000-8000-000000000003",
+    "uuid": "00000000-0000-4000-8000-000000000011",
+    "user_message_uuids": [
+     "00000000-0000-4000-8000-000000000007"
+    ]
+   }
+  },
+  {
+   "t": 1480,
+   "kind": "message",
+   "message": {
+    "type": "stream_event",
+    "event": {
+     "type": "message_start",
+     "message": {
+      "model": "claude-haiku-5-5",
+      "id": "msg_fake0001",
+      "type": "message",
+      "role": "assistant",
+      "content": [],
+      "container": null,
+      "stop_reason": null,
+      "stop_sequence": null,
+      "stop_details": null,
+      "usage": {
+       "input_tokens": 2,
+       "cache_creation_input_tokens": 6310,
+       "cache_read_input_tokens": 13517,
+       "cache_creation": {
+        "ephemeral_5m_input_tokens": 6310,
+        "ephemeral_1h_input_tokens": 0
+       },
+       "output_tokens": 4,
+       "service_tier": "standard",
+       "inference_geo": "global",
+       "speed": "standard"
+      },
+      "input_transformations": [],
+      "diagnostics": null,
+      "context_management": null
+     }
+    },
+    "session_id": "00000000-0000-4000-8000-000000000003",
+    "parent_tool_use_id": null,
+    "uuid": "00000000-0000-4000-8000-000000000012",
+    "ttft_ms": 762,
+    "thinking_display": "updates",
+    "api_message_id": "msg_fake0001",
+    "user_message_uuid": "00000000-0000-4000-8000-000000000007",
+    "user_message_uuids": [
+     "00000000-0000-4000-8000-000000000007"
+    ],
+    "owed_rows": []
+   }
+  },
+  {
+   "t": 1480,
+   "kind": "message",
+   "message": {
+    "type": "stream_event",
+    "event": {
+     "type": "content_block_start",
+     "index": 0,
+     "content_block": {
+      "type": "text",
+      "text": ""
+     }
+    },
+    "session_id": "00000000-0000-4000-8000-000000000003",
+    "parent_tool_use_id": null,
+    "uuid": "00000000-0000-4000-8000-000000000013",
+    "api_message_id": "msg_fake0001"
+   }
+  },
+  {
+   "t": 1480,
+   "kind": "message",
+   "message": {
+    "type": "stream_event",
+    "event": {
+     "type": "content_block_delta",
+     "index": 0,
+     "delta": {
+      "type": "text_delta",
+      "text": "configured"
+     }
+    },
+    "session_id": "00000000-0000-4000-8000-000000000003",
+    "parent_tool_use_id": null,
+    "uuid": "00000000-0000-4000-8000-000000000014",
+    "api_message_id": "msg_fake0001"
+   }
+  },
+  {
+   "t": 1481,
+   "kind": "message",
+   "message": {
+    "type": "assistant",
+    "message": {
+     "model": "claude-haiku-5-5",
+     "id": "msg_fake0001",
+     "type": "message",
+     "role": "assistant",
+     "content": [
+      {
+       "type": "text",
+       "text": "configured"
+      }
+     ],
+     "container": null,
+     "stop_reason": null,
+     "stop_sequence": null,
+     "stop_details": null,
+     "usage": {
+      "input_tokens": 2,
+      "cache_creation_input_tokens": 6310,
+      "cache_read_input_tokens": 13517,
+      "cache_creation": {
+       "ephemeral_5m_input_tokens": 6310,
+       "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 4,
+      "service_tier": "standard",
+      "inference_geo": "global",
+      "speed": "standard"
+     },
+     "input_transformations": [],
+     "diagnostics": null,
+     "context_management": null
+    },
+    "parent_tool_use_id": null,
+    "session_id": "00000000-0000-4000-8000-000000000003",
+    "uuid": "00000000-0000-4000-8000-000000000015",
+    "timestamp": "2026-11-20T11:37:51.418Z",
+    "request_id": "msg_fake0002",
+    "user_message_uuid": "00000000-0000-4000-8000-000000000007",
+    "user_message_uuids": [
+     "00000000-0000-4000-8000-000000000007"
+    ]
+   }
+  },
+  {
+   "t": 1481,
+   "kind": "message",
+   "message": {
+    "type": "stream_event",
+    "event": {
+     "type": "content_block_stop",
+     "index": 0
+    },
+    "session_id": "00000000-0000-4000-8000-000000000003",
+    "parent_tool_use_id": null,
+    "uuid": "00000000-0000-4000-8000-000000000016",
+    "api_message_id": "msg_fake0001"
+   }
+  },
+  {
+   "t": 1493,
+   "kind": "message",
+   "message": {
+    "type": "stream_event",
+    "event": {
+     "type": "message_delta",
+     "delta": {
+      "stop_reason": "end_turn",
+      "stop_sequence": null,
+      "stop_details": null,
+      "container": null
+     },
+     "usage": {
+      "input_tokens": 2,
+      "cache_creation_input_tokens": 6310,
+      "cache_read_input_tokens": 13517,
+      "output_tokens": 4,
+      "output_tokens_details": {
+       "thinking_tokens": 0
+      },
+      "iterations": [
+       {
+        "input_tokens": 2,
+        "output_tokens": 4,
+        "cache_read_input_tokens": 13517,
+        "cache_creation_input_tokens": 6310,
+        "cache_creation": {
+         "ephemeral_5m_input_tokens": 6310,
+         "ephemeral_1h_input_tokens": 0
+        },
+        "type": "message"
+       }
+      ]
+     },
+     "context_management": {
+      "applied_edits": []
+     }
+    },
+    "session_id": "00000000-0000-4000-8000-000000000003",
+    "parent_tool_use_id": null,
+    "uuid": "00000000-0000-4000-8000-000000000017",
+    "api_message_id": "msg_fake0001"
+   }
+  },
+  {
+   "t": 1494,
+   "kind": "message",
+   "message": {
+    "type": "stream_event",
+    "event": {
+     "type": "message_stop"
+    },
+    "session_id": "00000000-0000-4000-8000-000000000003",
+    "parent_tool_use_id": null,
+    "uuid": "00000000-0000-4000-8000-000000000018",
+    "api_message_id": "msg_fake0001"
+   }
+  },
+  {
+   "t": 1499,
+   "kind": "message",
+   "message": {
+    "duration_api_ms": 778,
+    "stop_reason": "end_turn",
+    "session_id": "00000000-0000-4000-8000-000000000003",
+    "total_cost_usd": 0.0009261199999999999,
+    "usage": {
+     "input_tokens": 2,
+     "cache_creation_input_tokens": 6310,
+     "cache_read_input_tokens": 13517,
+     "output_tokens": 4,
+     "output_tokens_details": {
+      "thinking_tokens": 0
+     },
+     "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+     },
+     "service_tier": "standard",
+     "cache_creation": {
+      "ephemeral_1h_input_tokens": 0,
+      "ephemeral_5m_input_tokens": 6310
+     },
+     "inference_geo": "global",
+     "iterations": [
+      {
+       "input_tokens": 2,
+       "output_tokens": 4,
+       "cache_read_input_tokens": 13517,
+       "cache_creation_input_tokens": 6310,
+       "cache_creation": {
+        "ephemeral_5m_input_tokens": 6310,
+        "ephemeral_1h_input_tokens": 0
+       },
+       "type": "message"
+      }
+     ],
+     "speed": "standard",
+     "fallback_credit": null
+    },
+    "modelUsage": {
+     "claude-haiku-5-5": {
+      "inputTokens": 2,
+      "outputTokens": 4,
+      "cacheReadInputTokens": 13517,
+      "cacheCreationInputTokens": 6310,
+      "webSearchRequests": 0,
+      "costUSD": 0.0009261199999999999,
+      "contextWindow": 1000000,
+      "maxOutputTokens": 128000,
+      "thinkingTokens": 0,
+      "cacheCreationEphemeral5mInputTokens": 6310,
+      "cacheCreationEphemeral1hInputTokens": 0,
+      "canonicalModel": "claude-haiku-5-5",
+      "provider": "firstParty",
+      "costBasis": "list"
+     }
+    },
+    "permission_denials": [],
+    "terminal_reason": "completed",
+    "fast_mode_state": "off",
+    "fast_mode_disabled_reason": "sdk_opt_in_required",
+    "subagent_stats": {
+     "spawned": 0,
+     "requested": {
+      "background": 0,
+      "foreground": 0,
+      "unset": 0
+     },
+     "started_in_background": 0,
+     "max_depth": 0,
+     "spawned_by_subagents": 0,
+     "completed": 0,
+     "failed": 0,
+     "killed": {
+      "parent": 0,
+      "user": 0,
+      "system": 0
+     },
+     "refused": {
+      "depth_limit": 0,
+      "concurrency_limit": 0,
+      "budget": 0
+     },
+     "by_type": {}
+    },
+    "safety_stops": 0,
+    "is_error": false,
+    "num_turns": 1,
+    "subtype": "success",
+    "api_error_status": null,
+    "result": "configured",
+    "ttft_ms": 786,
+    "type": "result",
+    "duration_ms": 802,
+    "uuid": "00000000-0000-4000-8000-000000000019",
+    "ttft_stream_ms": 785,
+    "time_to_request_ms": 23,
+    "first_content_frame_ms": 785,
+    "user_message_uuid": "00000000-0000-4000-8000-000000000007",
+    "user_message_uuids": [
+     "00000000-0000-4000-8000-000000000007"
+    ],
+    "request_sent_wall_ms": 1795174670656,
+    "first_request_input_tokens": 19829,
+    "first_request_cache_read_input_tokens": 13517,
+    "queued_turn_count": 0,
+    "result_index": 0,
+    "model_usage_since_last_result": {
+     "claude-haiku-5-5": {
+      "inputTokens": 2,
+      "outputTokens": 4,
+      "cacheReadInputTokens": 13517,
+      "cacheCreationInputTokens": 6310,
+      "webSearchRequests": 0,
+      "costUSD": 0.0009261199999999999,
+      "contextWindow": 1000000,
+      "maxOutputTokens": 128000,
+      "thinkingTokens": 0,
+      "cacheCreationEphemeral5mInputTokens": 6310,
+      "cacheCreationEphemeral1hInputTokens": 0,
+      "canonicalModel": "claude-haiku-5-5",
+      "provider": "firstParty",
+      "costBasis": "list"
+     }
+    }
+   }
+  },
+  {
+   "t": 1499,
+   "kind": "client",
+   "action": "contextUsage:after"
+  },
+  {
+   "t": 1500,
+   "kind": "message",
+   "message": {
+    "type": "command_lifecycle",
+    "command_uuid": "00000000-0000-4000-8000-000000000007",
+    "state": "completed",
+    "uuid": "00000000-0000-4000-8000-000000000020",
+    "session_id": "00000000-0000-4000-8000-000000000003"
+   }
+  },
+  {
+   "t": 1613,
+   "kind": "client_result",
+   "action": "contextUsage:after",
+   "ms": 114,
+   "result": {
+    "categories": [
+     {
+      "id": "system_prompt",
+      "name": "Synthetic category 1",
+      "tokens": 3119,
+      "color": "promptBorder",
+      "kind": "used"
+     },
+     {
+      "id": "system_tools",
+      "name": "Synthetic category 2",
+      "tokens": 10788,
+      "color": "inactive",
+      "kind": "used"
+     },
+     {
+      "id": "system_tools_deferred",
+      "name": "Synthetic category 3",
+      "tokens": 15036,
+      "color": "inactive",
+      "isDeferred": true,
+      "kind": "deferred"
+     },
+     {
+      "id": "custom_agents",
+      "name": "Synthetic category 4",
+      "tokens": 37,
+      "color": "permission",
+      "kind": "used"
+     },
+     {
+      "id": "memory_files",
+      "name": "Synthetic category 5",
+      "tokens": 25,
+      "color": "claude",
+      "kind": "used"
+     },
+     {
+      "id": "skills",
+      "name": "Synthetic category 6",
+      "tokens": 2067,
+      "color": "warning",
+      "kind": "used"
+     },
+     {
+      "id": "messages",
+      "name": "Synthetic category 7",
+      "tokens": 3793,
+      "color": "purple_FOR_SUBAGENTS_ONLY",
+      "kind": "used"
+     },
+     {
+      "id": "autocompact_buffer",
+      "name": "Synthetic category 8",
+      "tokens": 33000,
+      "color": "inactive",
+      "kind": "buffer"
+     },
+     {
+      "id": "free_space",
+      "name": "Synthetic category 9",
+      "tokens": 947171,
+      "color": "promptBorder",
+      "kind": "free"
+     }
+    ],
+    "totalTokens": 19829,
+    "maxTokens": 1000000,
+    "rawMaxTokens": 1000000,
+    "autocompactSource": "model-default",
+    "percentage": 2,
+    "gridRows": [
+     [
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 1",
+       "tokens": 3119,
+       "percentage": 0,
+       "squareFullness": 0.6237999999999999
+      },
+      {
+       "color": "inactive",
+       "isFilled": true,
+       "categoryName": "Synthetic category 2",
+       "tokens": 10788,
+       "percentage": 1,
+       "squareFullness": 1
+      },
+      {
+       "color": "inactive",
+       "isFilled": true,
+       "categoryName": "Synthetic category 2",
+       "tokens": 10788,
+       "percentage": 1,
+       "squareFullness": 1
+      },
+      {
+       "color": "permission",
+       "isFilled": true,
+       "categoryName": "Synthetic category 4",
+       "tokens": 37,
+       "percentage": 0,
+       "squareFullness": 0.0073999999999999995
+      },
+      {
+       "color": "claude",
+       "isFilled": true,
+       "categoryName": "Synthetic category 5",
+       "tokens": 25,
+       "percentage": 0,
+       "squareFullness": 0.005
+      },
+      {
+       "color": "warning",
+       "isFilled": true,
+       "categoryName": "Synthetic category 6",
+       "tokens": 2067,
+       "percentage": 0,
+       "squareFullness": 0.4134
+      },
+      {
+       "color": "purple_FOR_SUBAGENTS_ONLY",
+       "isFilled": true,
+       "categoryName": "Synthetic category 7",
+       "tokens": 3793,
+       "percentage": 0,
+       "squareFullness": 0.7585999999999999
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 947171,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 947171,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 947171,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 947171,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 947171,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 947171,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 947171,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 947171,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 947171,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 947171,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 947171,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 947171,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 947171,
+       "percentage": 95,
+       "squareFullness": 1
+      }
+     ],
+     [
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 947171,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 947171,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 947171,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 947171,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 947171,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 947171,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 947171,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 947171,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 947171,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 947171,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 947171,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 947171,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 947171,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 947171,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 947171,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 947171,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 947171,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 947171,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 947171,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 947171,
+       "percentage": 95,
+       "squareFullness": 1
+      }
+     ],
+     [
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 947171,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 947171,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 947171,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 947171,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 947171,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 947171,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 947171,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 947171,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 947171,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 947171,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 947171,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 947171,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 947171,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 947171,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 947171,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 947171,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 947171,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 947171,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 947171,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 947171,
+       "percentage": 95,
+       "squareFullness": 1
+      }
+     ],
+     [
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 947171,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 947171,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 947171,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 947171,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 947171,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 947171,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 947171,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 947171,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 947171,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 947171,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 947171,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 947171,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 947171,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 947171,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 947171,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 947171,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 947171,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 947171,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 947171,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 947171,
+       "percentage": 95,
+       "squareFullness": 1
+      }
+     ],
+     [
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 947171,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 947171,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 947171,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 947171,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 947171,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 947171,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 947171,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 947171,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 947171,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 947171,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 947171,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 947171,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 947171,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 947171,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 947171,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 947171,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 947171,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 947171,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 947171,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 947171,
+       "percentage": 95,
+       "squareFullness": 1
+      }
+     ],
+     [
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 947171,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 947171,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 947171,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 947171,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 947171,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 947171,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 947171,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 947171,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 947171,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 947171,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 947171,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 947171,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 947171,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 947171,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 947171,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 947171,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 947171,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 947171,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 947171,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 947171,
+       "percentage": 95,
+       "squareFullness": 1
+      }
+     ],
+     [
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 947171,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 947171,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 947171,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 947171,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 947171,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 947171,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 947171,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 947171,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 947171,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 947171,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 947171,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 947171,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 947171,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 947171,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 947171,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 947171,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 947171,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 947171,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 947171,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 947171,
+       "percentage": 95,
+       "squareFullness": 1
+      }
+     ],
+     [
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 947171,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 947171,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 947171,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 947171,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 947171,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 947171,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 947171,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 947171,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 947171,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 947171,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 947171,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 947171,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 947171,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 947171,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 947171,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 947171,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 947171,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 947171,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 947171,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 947171,
+       "percentage": 95,
+       "squareFullness": 1
+      }
+     ],
+     [
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 947171,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 947171,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 947171,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 947171,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 947171,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 947171,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 947171,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 947171,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 947171,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 947171,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 947171,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 947171,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 947171,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 947171,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 947171,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 947171,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 947171,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 947171,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 947171,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 947171,
+       "percentage": 95,
+       "squareFullness": 1
+      }
+     ],
+     [
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 947171,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 947171,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 947171,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 947171,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 947171,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 947171,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 947171,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 947171,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 947171,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 947171,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 947171,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 947171,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "promptBorder",
+       "isFilled": true,
+       "categoryName": "Synthetic category 9",
+       "tokens": 947171,
+       "percentage": 95,
+       "squareFullness": 1
+      },
+      {
+       "color": "inactive",
+       "isFilled": true,
+       "categoryName": "Synthetic category 8",
+       "tokens": 33000,
+       "percentage": 3,
+       "squareFullness": 1
+      },
+      {
+       "color": "inactive",
+       "isFilled": true,
+       "categoryName": "Synthetic category 8",
+       "tokens": 33000,
+       "percentage": 3,
+       "squareFullness": 1
+      },
+      {
+       "color": "inactive",
+       "isFilled": true,
+       "categoryName": "Synthetic category 8",
+       "tokens": 33000,
+       "percentage": 3,
+       "squareFullness": 1
+      },
+      {
+       "color": "inactive",
+       "isFilled": true,
+       "categoryName": "Synthetic category 8",
+       "tokens": 33000,
+       "percentage": 3,
+       "squareFullness": 1
+      },
+      {
+       "color": "inactive",
+       "isFilled": true,
+       "categoryName": "Synthetic category 8",
+       "tokens": 33000,
+       "percentage": 3,
+       "squareFullness": 1
+      },
+      {
+       "color": "inactive",
+       "isFilled": true,
+       "categoryName": "Synthetic category 8",
+       "tokens": 33000,
+       "percentage": 3,
+       "squareFullness": 1
+      },
+      {
+       "color": "inactive",
+       "isFilled": true,
+       "categoryName": "Synthetic category 8",
+       "tokens": 33000,
+       "percentage": 3,
+       "squareFullness": 0.6000000000000005
+      }
+     ]
+    ],
+    "model": "claude-haiku-5-5",
+    "memoryFiles": [
+     {
+      "path": "/workspace/project/CLAUDE.md",
+      "type": "Project",
+      "tokens": 25
+     }
+    ],
+    "mcpTools": [
+     {
+      "name": "mcp__spike-echo__ask_name",
+      "serverName": "spike-echo",
+      "tokens": 0,
+      "isLoaded": false
+     },
+     {
+      "name": "mcp__spike-echo__echo",
+      "serverName": "spike-echo",
+      "tokens": 0,
+      "isLoaded": false
+     }
+    ],
+    "mcpInstructions": [],
+    "agents": [
+     {
+      "agentType": "reviewer",
+      "source": "projectSettings",
+      "path": "/workspace/project/.claude/agents/reviewer.md",
+      "tokens": 37
+     }
+    ],
+    "slashCommands": {
+     "totalCommands": 13,
+     "includedCommands": 13,
+     "tokens": 917
+    },
+    "skills": {
+     "totalSkills": 13,
+     "includedSkills": 13,
+     "tokens": 2067,
+     "skillFrontmatter": [
+      {
+       "name": "fixture-ca837db8",
+       "source": "built-in",
+       "tokens": 482
+      },
+      {
+       "name": "fixture-8af245ed",
+       "source": "built-in",
+       "tokens": 236
+      },
+      {
+       "name": "fixture-d6408924",
+       "source": "built-in",
+       "tokens": 83
+      },
+      {
+       "name": "fixture-717d32bb",
+       "source": "built-in",
+       "tokens": 283
+      },
+      {
+       "name": "fixture-e55dea01",
+       "source": "built-in",
+       "tokens": 63
+      },
+      {
+       "name": "fixture-bbb0c082",
+       "source": "built-in",
+       "tokens": 64
+      },
+      {
+       "name": "fixture-254637f7",
+       "source": "built-in",
+       "tokens": 115
+      },
+      {
+       "name": "fixture-fa70c7f1",
+       "source": "built-in",
+       "tokens": 390
+      },
+      {
+       "name": "fixture-f1864d86",
+       "source": "built-in",
+       "tokens": 84
+      },
+      {
+       "name": "fixture-acba2551",
+       "source": "built-in",
+       "tokens": 123
+      },
+      {
+       "name": "fixture-7e1197fa",
+       "source": "built-in",
+       "tokens": 92
+      },
+      {
+       "name": "fixture-bb54068a",
+       "source": "built-in",
+       "tokens": 22
+      },
+      {
+       "name": "fixture-078bdee8",
+       "source": "built-in",
+       "tokens": 30
+      }
+     ]
+    },
+    "autoCompactThreshold": 967000,
+    "isAutoCompactEnabled": true,
+    "messageBreakdown": {
+     "toolCallTokens": 0,
+     "toolResultTokens": 0,
+     "attachmentTokens": 21728,
+     "assistantMessageTokens": 9,
+     "userMessageTokens": 14,
+     "redirectedContextTokens": 0,
+     "unattributedTokens": 0,
+     "toolCallsByType": [],
+     "attachmentsByType": [
+      {
+       "name": "prompt_snapshot",
+       "tokens": 19015
+      },
+      {
+       "name": "skill_listing",
+       "tokens": 1707
+      },
+      {
+       "name": "agent_listing_delta",
+       "tokens": 474
+      },
+      {
+       "name": "deferred_tools_delta",
+       "tokens": 175
+      },
+      {
+       "name": "hook_success",
+       "tokens": 69
+      },
+      {
+       "name": "model",
+       "tokens": 63
+      },
+      {
+       "name": "remote_session_change",
+       "tokens": 62
+      },
+      {
+       "name": "environment",
+       "tokens": 59
+      },
+      {
+       "name": "instructions",
+       "tokens": 47
+      },
+      {
+       "name": "total_tokens_reminder",
+       "tokens": 23
+      },
+      {
+       "name": "budget_usd",
+       "tokens": 15
+      },
+      {
+       "name": "session_context",
+       "tokens": 10
+      },
+      {
+       "name": "date",
+       "tokens": 9
+      }
+     ]
+    },
+    "apiUsage": {
+     "input_tokens": 2,
+     "output_tokens": 4,
+     "cache_creation_input_tokens": 6310,
+     "cache_read_input_tokens": 13517
+    }
+   }
+  },
+  {
+   "t": 1613,
+   "kind": "client",
+   "action": "usage:after"
+  },
+  {
+   "t": 1614,
+   "kind": "client_result",
+   "action": "usage:after",
+   "ms": 1,
+   "result": {
+    "session": {
+     "total_cost_usd": 0.0009261199999999999,
+     "total_api_duration_ms": 778,
+     "total_duration_ms": 1598,
+     "total_lines_added": 0,
+     "total_lines_removed": 0,
+     "model_usage": {
+      "claude-haiku-5-5": {
+       "inputTokens": 2,
+       "outputTokens": 4,
+       "cacheReadInputTokens": 13517,
+       "cacheCreationInputTokens": 6310,
+       "webSearchRequests": 0,
+       "costUSD": 0.0009261199999999999,
+       "contextWindow": 1000000,
+       "maxOutputTokens": 128000,
+       "thinkingTokens": 0,
+       "cacheCreationEphemeral5mInputTokens": 6310,
+       "cacheCreationEphemeral1hInputTokens": 0,
+       "canonicalModel": "claude-haiku-5-5",
+       "provider": "firstParty",
+       "costBasis": "list"
+      }
+     }
+    },
+    "subscription_type": null,
+    "rate_limits_available": false,
+    "rate_limits": null,
+    "behaviors": null
+   }
+  },
+  {
+   "t": 1614,
+   "kind": "client",
+   "action": "close"
+  },
+  {
+   "t": 2221,
+   "kind": "end"
+  }
+ ]
+}

@@ -1,18 +1,19 @@
 import assert from 'node:assert/strict';
 import { readFile, readdir } from 'node:fs/promises';
+import { createRequire } from 'node:module';
 import { basename, join } from 'node:path';
 import test from 'node:test';
 import { parseAgentProviderConversationId } from '@agen-ai/agent-protocol';
 import { createCodexHistoryProcess } from '../dist/codex.js';
 import type { AgentHistory, AgentHistoryConversationRef, AgentHistoryRecord, AgentHistorySearchPage, AgentHistoryTranscriptPage } from '../src/index.js';
 import {
-  CODEX_LINUX_X64_SHA256, codexFileSha256, createCodexFixture, resolveCodexFixtureExecutable,
+  codexFileSha256, createCodexFixture, resolveCodexFixtureExecutable,
   seedCodexRollouts, type CodexNativeFixture,
 } from './helpers/codex-fixture.js';
 import { inspectCodexFixture, prepareCodexIndexedFixture, prepareCodexMetadataFixture } from './helpers/codex-fixture-server.js';
 
 const nativeOptions = { timeout: 30000,
-  skip: process.platform === 'linux' && process.arch === 'x64' ? false : 'Codex native fixtures require the qualified Linux x86_64 prlimit/Bubblewrap tuple.' };
+  skip: process.platform === 'linux' && process.arch === 'x64' ? false : 'Codex native fixtures require Linux x86_64 with prlimit and Bubblewrap.' };
 
 async function options(fixture: CodexNativeFixture) {
   return { sourceId: basename(fixture.root), generation: 'fixture-generation',
@@ -69,7 +70,12 @@ test('Codex native title search preserves case-sensitive literal semantics and n
   assert.deepEqual(found, [fixture.ids.cli, fixture.ids.vscode, fixture.ids.exec, fixture.ids.appServer, fixture.ids.child]);
 });
 
-test('Codex native management confirms rename and cross-project archive/delete cascades while restore affects only the parent', nativeOptions, async (t) => {
+test('Codex native management confirms rename, cross-project archive/delete cascades and version-specific restore', nativeOptions, async (t) => {
+  const manifest: unknown = createRequire(import.meta.url)('@openai/codex/package.json');
+  assert(manifest && typeof manifest === 'object' && 'version' in manifest && typeof manifest.version === 'string');
+  const version = /^(\d+)\.(\d+)\.\d+(?:[-+].+)?$/u.exec(manifest.version);
+  assert(version, `Expected a Codex release version, got ${manifest.version}.`);
+  const restoresDescendants = Number(version[1]) > 0 || Number(version[2]) >= 167;
   const fixture = await createCodexFixture();
   t.after(() => fixture.cleanup());
   const config = await options(fixture);
@@ -82,8 +88,8 @@ test('Codex native management confirms rename and cross-project archive/delete c
   if (rename.status !== 'supported' || archive.status !== 'supported' || restore.status !== 'supported' || remove.status !== 'supported') assert.fail('Explicit management selection must be available.');
   const target = ref(history, fixture.ids.cli);
   await assert.rejects(lookup(history)({ conversation: ref(history, fixture.ids.child) }), code('unsupported_scope'));
-  const archivedIds = () => inspectCodexFixture(fixture, config.executable, async (request) => {
-    const value = await request('thread/list', { limit: 100, archived: true, modelProviders: [],
+  const threadIds = (archived: boolean) => inspectCodexFixture(fixture, config.executable, async (request) => {
+    const value = await request('thread/list', { limit: 100, archived, modelProviders: [],
       sourceKinds: ['cli', 'vscode', 'exec', 'appServer', 'subAgent'], useStateDbOnly: true });
     assert(value && typeof value === 'object' && 'data' in value && Array.isArray(value.data));
     return value.data.map((row: unknown) => { assert(row && typeof row === 'object' && 'id' in row && typeof row.id === 'string'); return row.id; }).sort();
@@ -96,11 +102,17 @@ test('Codex native management confirms rename and cross-project archive/delete c
   });
   assert.deepEqual(archive.descriptor.effects, { scope: 'local', descendants: 'descendants', active: 'requires_quiescent', atomicity: 'unknown' });
   assert.equal((await archive.apply({ conversation: target, acceptEffects: { ...archive.descriptor.effects, descendants: 'none' } })).status, 'not_applied');
-  assert.deepEqual(await archivedIds(), []);
+  assert.deepEqual(await threadIds(true), []);
   assert.equal((await archive.apply({ conversation: target, acceptEffects: archive.descriptor.effects })).status, 'applied');
-  assert.deepEqual(await archivedIds(), [fixture.ids.cli, fixture.ids.child].sort());
+  assert.deepEqual(await threadIds(true), [fixture.ids.cli, fixture.ids.child].sort());
   assert.equal((await restore.apply({ conversation: target, acceptEffects: restore.descriptor.effects })).status, 'applied');
-  assert.deepEqual(await archivedIds(), [fixture.ids.child]);
+  const isManagedThread = (id: string) => id === fixture.ids.cli || id === fixture.ids.child;
+  const activeManagedIds = (await threadIds(false)).filter(isManagedThread);
+  const archivedIds = await threadIds(true);
+  t.diagnostic(`Codex ${manifest.version} active parent/child IDs = ${JSON.stringify(activeManagedIds)}`);
+  t.diagnostic(`Codex ${manifest.version} archived IDs = ${JSON.stringify(archivedIds)}`);
+  assert.deepEqual(activeManagedIds, (restoresDescendants ? [fixture.ids.cli, fixture.ids.child] : [fixture.ids.cli]).sort());
+  assert.deepEqual(archivedIds, restoresDescendants ? [] : [fixture.ids.child]);
   assert.equal((await remove.apply({ conversation: target, acceptEffects: remove.descriptor.effects })).status, 'applied');
   await inspectCodexFixture(fixture, config.executable, async (request) => {
     for (const threadId of [fixture.ids.cli, fixture.ids.child]) await assert.rejects(request('thread/read', { threadId, includeTurns: false }), code(-32600), `Deleted native thread ${threadId} must be absent.`);
@@ -155,7 +167,6 @@ test('Codex metadata-indexed legacy fixtures preserve ordered pages and explicit
   const fixture = await createCodexFixture();
   t.after(() => fixture.cleanup());
   const config = await options(fixture);
-  assert.equal(await codexFileSha256(config.executable), CODEX_LINUX_X64_SHA256);
   const history = await createCodexHistoryProcess(config);
   t.after(() => history.close());
   assert.deepEqual((await catalog(history)({ limit: 1 })).items, []);

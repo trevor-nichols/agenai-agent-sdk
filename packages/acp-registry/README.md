@@ -1,13 +1,13 @@
 # @agen-ai/acp-registry
 
 Optional ACP catalog validation, search, immutable planning and verified installation for Node.js 22 or newer.
-The coordinated release is `0.4.3`; published `0.4.1` retains its original
+The coordinated release is `0.5.0`; earlier published releases, including `0.4.1`, retain their original
 archives and qualification. The package is ESM, MIT licensed and side-effect-free on import.
 The metadata graph depends only on `@agen-ai/validation` and exact `zod@4.4.3`. Explicit Node
 installation uses pinned tar, ZIP and bzip2 readers. Public contracts are plain TypeScript values
 and AgenAI validation issues, with no exposed Zod schemas or Agent Runtime dependency.
 
-Keep the installed seven-package SDK family at one version. The [0.4.2 migration
+Keep every installed SDK package at one coordinated version. The [0.4.2 migration
 guide](../../MIGRATING-TO-0.4.2.md) covers the V12 request lifecycle. Registry installation does not
 qualify a provider mapping or restore a live callback from retained state. An installation reference
 and its host resources remain owned until dependent SDK sessions finish actual native cleanup.
@@ -267,14 +267,10 @@ and through session close and callback/native cleanup. An `answered`, `expired`,
 `session_closed` or uncertain terminal does not release the reference. An uncertain
 choice must never be replayed as part of installation or process recovery.
 
-The optional Node `grok-folder-trust-v1` mapping requires an explicitly supplied
-`executionBoundary` before materialization. The registry verifies installation
-identity and returns a launch recipe; it supplies no process containment or
-session-interaction policy. Use the provider's
-[execution ownership guidance](../provider-acp/README.md#reserved-execution-ownership)
-and the maintained [Linux reference](../../examples/execution/linux/README.md)
-when composing that selected profile. Its exact local native qualification does
-not qualify all registry-installed agents or other platforms.
+The registry verifies installation identity and returns a launch recipe. For host-owned process
+containment, compose the provider’s
+[execution ownership port](../provider-acp/README.md#reserved-execution-ownership) with an
+explicit owner such as the maintained [Linux reference](../../examples/execution/linux/README.md).
 
 If registry construction fails before returning a registry, preserve the original
 `AgentProviderRegistryError.cause`. A retained `NodeAcpExecutionCleanupError` there
@@ -288,7 +284,9 @@ the callable owner.
 
 Installation and launch require the current OS/architecture to match the plan. The caller supplies
 an absent store directory under an existing owned parent, or reopens a valid owned store. Foreign
-and substituted roots fail closed. The library creates a private stage, verifies every retained file,
+and substituted roots fail closed. A root whose path is not canonical, such as one through a symbolic
+link like macOS's `/tmp` or default `os.tmpdir()`, fails with `store_invalid`, so build the root from its
+parent's canonical path (`fs.realpath`). The library creates a private stage, verifies every retained file,
 directory and contained symlink, writes a receipt, synchronizes supported filesystems and publishes
 with one same-filesystem rename. POSIX receipts record `synced-rename`; platforms without directory
 synchronization record only `atomic-rename`. Native Windows/macOS qualification is separate from

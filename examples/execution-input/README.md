@@ -5,12 +5,11 @@ This hermetic example teaches the optional provider-neutral runtime contract usi
 It uses no native process, model, credentials, network, tools, or storage. Its JSON
 evidence is explicitly `synthetic`; success qualifies no native provider mapping.
 
-The published fourteen-package 0.4.14 release ships **no public native provider with
-execution-input support**.
-All public ACP/Grok compositions remain unsupported. The separately controlled
+The published fourteen-package 0.4.14 release shipped without native execution-input support.
+The current five native providers and generic ACP also lack an execution-input implementation.
+The separately controlled
 private Claude SDK 0.3.309 / Code 2.1.309 diagnostic mapping has exact Linux x86_64 /
-Node 24.18.0 qualification. The unreleased owned Claude and OpenCode constructors
-also leave execution input unsupported. The diagnostic evidence does not qualify subscription login,
+Node 24.18.0 qualification. The diagnostic evidence does not qualify subscription login,
 production deployment or billing. The optional input domain adds no package or
 Agent Protocol V13 / Host Protocol V26 change. See the
 [0.4.4 upgrade guide](../../UPGRADING-TO-0.4.4.md#optional-input-on-an-owned-execution) for the original introduction.
@@ -78,9 +77,8 @@ five-second orchestration bounds detect a stalled example; elapsed time never pr
 native completion or producer quiescence.
 
 The installed public-package check separately exercises actual packed ACP constructors
-against a synthetic serialized peer. Its six cases cover generic ACP, Grok input
-advertisements and the selected Grok 1.0.62 structured-output mapping, each with owned
-and borrowed connections. All six preserve one original turn/reader, dispatch zero
-native input requests and join cleanup. Stable ACP negotiation or a native extension
+against a synthetic serialized peer. Four cases cover generic ACP and vendor input
+advertisements, each with owned and borrowed connections. Every case preserves one original
+turn and reader, dispatches zero native input requests and joins cleanup. Stable ACP negotiation or a native extension
 name grants no execution-input support. These unsupported cases are separate from
 the five neutral teaching scenarios and private Claude's native qualification.

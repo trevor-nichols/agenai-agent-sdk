@@ -1,13 +1,13 @@
 // ------------------------------------------------------------------------------------------------
 //                validation.ts - Parse neutral session ownership at producer and host boundaries
 // ------------------------------------------------------------------------------------------------
-import path from "node:path";
 import {
   parseAgentError, parseAgentIsoDateTime, parseAgentSessionRequest, parseAgentSessionResponse,
   parseAgentSessionFormChoiceId, parseAgentSessionPlanReviewChoiceId,
   parseAgentSessionPlanId, parseAgentSessionPlanRevision,
   type AgentCapabilities, type AgentProviderKey, type AgentSessionId, type AgentSessionAcceptedResponse,
 } from "@agen-ai/agent-protocol";
+import { isCanonicalAbsolutePath } from "../internal/canonicalPath.js";
 import { AgentProviderContractError } from "../contractErrors.js";
 import { hasExactOwnKeys } from "../internal/objectShape.js";
 import type { AgentProviderAdapter } from "../sessions.js";
@@ -142,7 +142,7 @@ export function captureSessionInteractionCandidate(input: AgentProviderSessionIn
 export type ValidatedSessionInteractionCandidate = CapturedSessionInteractionCandidate & Readonly<{ deadline: AgentSessionInteractionDeadline; deadlineAt?: number }>;
 export function validateSessionInteractionCandidate(input: CapturedSessionInteractionCandidate, sessionId: AgentSessionId, context: ValidatedSessionInteractionContext): ValidatedSessionInteractionCandidate {
   const request = parseAgentSessionRequest(input.request);
-  if (request.sessionId !== sessionId || (request.kind === "decision" && (!path.isAbsolute(request.target.path) || path.normalize(request.target.path) !== request.target.path))) throw new TypeError("Interaction does not match its exact session or canonical workspace target.");
+  if (request.sessionId !== sessionId || (request.kind === "decision" && !isCanonicalAbsolutePath(request.target.path))) throw new TypeError("Interaction does not match its exact session or canonical workspace target.");
   const provider = request.expiresAt === undefined ? undefined : Date.parse(request.expiresAt);
   const host = context.humanWait === "bounded" ? Date.now() + context.limits.requestTimeoutMs : undefined;
   const source = provider !== undefined && (host === undefined || provider <= host) ? "provider" : "host_policy";

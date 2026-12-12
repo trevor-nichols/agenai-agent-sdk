@@ -55,7 +55,7 @@ export async function runExampleSession(
     }
     try { await registry.dispose(); }
     catch (cleanupError) {
-      throw new ExampleSessionCleanupError([error, cleanupError], () => registry.dispose());
+      throw new ExampleSessionCleanupError([error, cleanupError], async () => { await registry.dispose(); });
     }
     throw error;
   }

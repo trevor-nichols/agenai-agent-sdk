@@ -1,6 +1,14 @@
-import { spawn } from 'node:child_process';
+import { execFile, spawn } from 'node:child_process';
 import { setTimeout as delay } from 'node:timers/promises';
+import { promisify } from 'node:util';
 import type { CodexNativeFixture } from './codex-fixture.js';
+
+const run = promisify(execFile);
+const fixtureOverrides = [
+  '-c', 'analytics.enabled=false', '-c', 'check_for_update_on_startup=false',
+  '-c', 'features.sqlite=true', '-c', 'features.apps=false', '-c', 'features.plugins=false',
+  '-c', 'features.local_thread_store_compression=false', '-c', 'features.background_paginated_rollout_migration=false',
+];
 
 function missing(error: unknown): boolean {
   return typeof error === 'object' && error !== null && 'code' in error && error.code === 'ESRCH';
@@ -12,22 +20,27 @@ function record(value: unknown): value is Record<string, unknown> {
 
 export type CodexFixtureRead = (method: 'thread/read' | 'thread/list', params: unknown) => Promise<unknown>;
 
-/** Native setup and independent observations for owned synthetic fixtures only. */
-async function withCodexFixtureServer<Value>(fixture: CodexNativeFixture, executable: string, mode: 'catalog' | 'indexed',
-  operation: (request: CodexFixtureRead) => Promise<Value>): Promise<Value> {
-  const child = spawn('/usr/bin/prlimit', [
+function codexFixtureCommand(fixture: CodexNativeFixture, executable: string) {
+  const args = [
     '--as=2147483648', '--cpu=30', '--nofile=256', '--core=0', '--',
     '/usr/bin/bwrap', '--die-with-parent', '--unshare-net', '--unshare-pid', '--ro-bind', '/', '/',
     '--bind', fixture.root, fixture.root, '--proc', '/proc', '--dev', '/dev', '--chdir', fixture.projectPath,
-    executable, 'app-server', '--listen', 'stdio://',
-    '-c', 'analytics.enabled=false', '-c', 'check_for_update_on_startup=false',
-    '-c', 'features.sqlite=true', '-c', 'features.apps=false', '-c', 'features.plugins=false',
-    '-c', 'features.local_thread_store_compression=false', '-c', `features.background_paginated_rollout_migration=${mode === 'indexed'}`,
-  ], { cwd: fixture.root, detached: true, stdio: ['pipe', 'pipe', 'pipe'], env: {
+    executable,
+  ];
+  const env = {
     PATH: '/usr/bin:/bin', HOME: fixture.root, CODEX_HOME: fixture.configHome,
     XDG_CONFIG_HOME: fixture.root, XDG_CACHE_HOME: fixture.root, XDG_DATA_HOME: fixture.root,
     LANG: 'C.UTF-8', RUST_LOG: 'error',
-  } });
+  };
+  return { args, options: { cwd: fixture.root, env } };
+}
+
+/** Native setup and independent observations for owned synthetic fixtures only. */
+export async function inspectCodexFixture<Value>(fixture: CodexNativeFixture, executable: string,
+  operation: (request: CodexFixtureRead) => Promise<Value>): Promise<Value> {
+  const { args, options } = codexFixtureCommand(fixture, executable);
+  const child = spawn('/usr/bin/prlimit', [...args, 'app-server', '--listen', 'stdio://', ...fixtureOverrides],
+    { ...options, detached: true, stdio: ['pipe', 'pipe', 'pipe'] });
   const pending = new Map<number, ReturnType<typeof Promise.withResolvers<unknown>>>();
   let nextId = 0, buffer = Buffer.alloc(0), outputBytes = 0;
   let failure: Error | undefined;
@@ -100,42 +113,34 @@ async function withCodexFixtureServer<Value>(fixture: CodexNativeFixture, execut
   }
 }
 
-async function prepareCodexFixture(fixture: CodexNativeFixture, executable: string, mode: 'catalog' | 'indexed'): Promise<void> {
-  await withCodexFixtureServer(fixture, executable, mode, async (request) => {
-    if (mode === 'catalog') {
-      const listed = await request('thread/list', { limit: 100, modelProviders: [],
-        sourceKinds: ['cli', 'vscode', 'exec', 'appServer', 'subAgent'], useStateDbOnly: false });
-      if (!record(listed) || !Array.isArray(listed.data) || listed.data.length !== 5) {
-        throw new Error('Native fixture setup did not establish all five catalog metadata rows.');
-      }
-      const read = await request('thread/read', { threadId: fixture.ids.cli, includeTurns: false });
-      if (!record(read) || !record(read.thread) || read.thread.historyMode !== 'legacy') {
-        throw new Error('Catalog fixture setup must preserve the legacy transcript format.');
-      }
-      return;
+export async function prepareCodexMetadataFixture(fixture: CodexNativeFixture, executable: string): Promise<void> {
+  await inspectCodexFixture(fixture, executable, async (request) => {
+    const listed = await request('thread/list', { limit: 100, modelProviders: [],
+      sourceKinds: ['cli', 'vscode', 'exec', 'appServer', 'subAgent'], useStateDbOnly: false });
+    if (!record(listed) || !Array.isArray(listed.data) || listed.data.length !== 5) {
+      throw new Error('Native fixture setup did not establish all five catalog metadata rows.');
     }
-    const deadline = performance.now() + 10_000;
-    for (const threadId of [fixture.ids.cli, fixture.ids.vscode]) {
-      for (;;) {
-        const response = await request('thread/read', { threadId, includeTurns: false });
-        if (record(response) && record(response.thread) && response.thread.historyMode === 'paginated') break;
-        if (performance.now() > deadline) throw new Error('Native migration did not establish an indexed fixture store.');
-        await delay(25);
-      }
+    const read = await request('thread/read', { threadId: fixture.ids.cli, includeTurns: false });
+    if (!record(read) || !record(read.thread) || read.thread.historyMode !== 'legacy') {
+      throw new Error('Catalog fixture setup must preserve the legacy transcript format.');
     }
   });
 }
 
-export function inspectCodexFixture<Value>(fixture: CodexNativeFixture, executable: string,
-  inspect: (request: CodexFixtureRead) => Promise<Value>): Promise<Value> {
-  return withCodexFixtureServer(fixture, executable, 'catalog', inspect);
-}
-
-export async function prepareCodexMetadataFixture(fixture: CodexNativeFixture, executable: string): Promise<void> {
-  await prepareCodexFixture(fixture, executable, 'catalog');
-}
-
 /** Explicit fixture-only migration. The public history constructor never enables this feature. */
 export async function prepareCodexIndexedFixture(fixture: CodexNativeFixture, executable: string): Promise<void> {
-  await prepareCodexFixture(fixture, executable, 'indexed');
+  const { args, options } = codexFixtureCommand(fixture, executable);
+  const threadIds = [fixture.ids.cli, fixture.ids.vscode];
+  // thread/read sees the published rollout before the metadata used by thread/items/list commits.
+  const { stdout } = await run('/usr/bin/prlimit', [
+    ...args, ...fixtureOverrides, 'migrate-rollouts', '--apply', '--json',
+    ...threadIds.flatMap((threadId) => ['--thread', threadId]),
+  ], { ...options, timeout: 20_000, killSignal: 'SIGKILL', maxBuffer: 2 * 1024 * 1024 });
+  const report: unknown = JSON.parse(stdout);
+  const outcomes: unknown[] = record(report) && Array.isArray(report.outcomes) ? report.outcomes : [];
+  if (outcomes.length !== threadIds.length || !threadIds.every((threadId) => outcomes.some(
+    (outcome) => record(outcome) && outcome.thread_id === threadId && outcome.status === 'migrated',
+  ))) {
+    throw new Error('Native migration did not report both fixture threads as migrated.');
+  }
 }

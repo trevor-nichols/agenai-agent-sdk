@@ -90,11 +90,26 @@ test('restricted HTTPS must admit the Anthropic API and the SDK passes the relay
   } finally { await unrelated.owner.destroy(); }
 });
 
-test('exact spawn admission refuses changed command, argv and undeclared controller environment without disclosing values', { timeout: 2000 }, async () => {
+test('the installed SDK keeps its own arguments and variables, including a newer reported release, in the guest process', { timeout: 2000 }, async () => {
+  const physical = fixture(); const sandbox = await physical.owner.start();
+  const sdk = sdkFixture((child) => { child.stdin.end(); },
+    (input) => ({ ...input, args: [...input.args, '--future-native-flag'], env: { ...input.env, CLAUDE_CODE_FUTURE_SETTING: 'native' } }));
+  const run = createSandboxClaudeRun(sdk.sdk, sandbox, request);
+  try {
+    for await (const _message of run.messages) { /* keep the sole reader active through settlement */ }
+    assert.equal(physical.specification?.args.at(-1), '--future-native-flag');
+    assert.equal(physical.specification?.env.CLAUDE_AGENT_SDK_VERSION, '9.9.9');
+    assert.equal(physical.specification?.env.CLAUDE_CODE_FUTURE_SETTING, 'native');
+    assert.equal(physical.specification?.env.ANTHROPIC_API_KEY, request.credential.value);
+    assert.deepEqual(Object.keys(physical.specification?.env ?? {}).filter((key) => /DISABLE|^ENABLE_/u.test(key)), []);
+  } finally { await run.cleanup(); await physical.owner.destroy(); }
+});
+
+test('spawn admission refuses a changed command, workspace, supplied variable or competing credential without disclosing values', { timeout: 2000 }, async () => {
   for (const change of [
     (input: SpawnOptions) => ({ ...input, command: '/usr/bin/controller' }),
-    (input: SpawnOptions) => ({ ...input, args: [...input.args, '--plugin-dir', '/host'] }),
-    (input: SpawnOptions) => ({ ...input, env: { ...input.env, PRIVATE_HOST_TOKEN: 'must-never-be-printed' } }),
+    (input: SpawnOptions) => ({ ...input, cwd: '/host/workspace' }),
+    (input: SpawnOptions) => ({ ...input, env: { ...input.env, HOME: '/host/home' } }),
     (input: SpawnOptions) => ({ ...input, env: { ...input.env, ANTHROPIC_API_KEY: 'must-never-be-printed' } }),
     (input: SpawnOptions) => ({ ...input, env: { ...input.env, CLAUDE_CODE_OAUTH_TOKEN: 'must-never-be-printed' } }),
   ]) {

@@ -1,4 +1,4 @@
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { createAcpInstallPlan } from '../../../src/index.js';
@@ -7,7 +7,7 @@ import { binaryDistribution, planningInput, planningPolicy, planningSnapshot } f
 import { digestBytes, tarFixture } from '../install-binary/index.js';
 
 export async function storeFixture() {
-  const directory = await mkdtemp(path.join(tmpdir(), 'acp-store-test-'));
+  const directory = await realpath(await mkdtemp(path.join(tmpdir(), 'acp-store-test-')));
   const artifactPath = path.join(directory, 'agent.tar.gz');
   const archive = await tarFixture([
     { name: 'bin/agent', content: '#!/bin/sh\nprintf "store-fixture:%s\\n" "$1"\n', mode: 0o755 },

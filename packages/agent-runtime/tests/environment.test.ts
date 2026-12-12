@@ -119,6 +119,28 @@ test("read validation invokes the runtime receipt and strips it from the provide
   assert.equal(received?.environmentId, environmentId);
 });
 
+test("a read's execution-start observer that returns a rejected promise fails nothing, and its rejection is observed", async (t) => {
+  const unhandled: unknown[] = [];
+  const collect = (reason: unknown) => { unhandled.push(reason); };
+  process.on("unhandledRejection", collect);
+  t.after(() => { process.off("unhandledRejection", collect); });
+  const validated = validateAgentEnvironmentDiscoveryPort({
+    providerKey,
+    capability: { kind: "read", domains: ["content"] },
+    port: { kind: "read", domains: ["content"], readEnvironment: async (input: AgentEnvironmentDiscoveryInput) => snapshot(input.environmentId) },
+    signal: new AbortController().signal,
+  });
+  assert.equal(validated.kind, "read");
+  if (validated.kind !== "read") return;
+  const result = await validated.readEnvironment({
+    signal: new AbortController().signal, environmentId, workingDirectory: "/workspace/environment-test", configuration,
+    onProviderExecutionStarted: () => Promise.reject(new Error("The application's start observer rejected.")),
+  });
+  // A rejection nothing handled is reported once the turn that made it ends.
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.deepEqual({ environmentId: result.environmentId, unhandled }, { environmentId, unhandled: [] });
+});
+
 test("instance discovery cannot promote workspace evidence to session evidence", async () => {
   const sessionSnapshot = snapshotWithAvailableCommands(environmentId);
   const discovery = validateAgentEnvironmentDiscoveryPort({

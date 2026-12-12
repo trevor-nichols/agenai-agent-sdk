@@ -97,10 +97,9 @@ export function sdkFixture(enter?: (child: SpawnedProcess, options: Options) => 
     calls++;
     if (!options.spawnClaudeCodeProcess || !options.pathToClaudeCodeExecutable) throw new Error('Expected a configured custom spawn.');
     const child = options.spawnClaudeCodeProcess(transform({ command: options.pathToClaudeCodeExecutable, ...(options.cwd === undefined ? {} : { cwd: options.cwd }),
-      env: { ...options.env, CLAUDE_CODE_ENTRYPOINT: 'sdk-ts', CLAUDE_AGENT_SDK_VERSION: '0.3.273' },
-      args: ['--output-format', 'stream-json', '--verbose', '--input-format', 'stream-json', '--thinking', 'disabled',
-        '--max-turns', '8', '--model', 'claude-sonnet-4-6', '--permission-prompts', 'none', '--allowedTools', 'Read,Write,Bash',
-        '--tools', 'Read,Write,Bash', '--setting-sources=', '--strict-mcp-config', '--permission-mode', 'dontAsk', '--no-session-persistence'],
+      env: { ...options.env, CLAUDE_CODE_ENTRYPOINT: 'sdk-ts', CLAUDE_AGENT_SDK_VERSION: '9.9.9' },
+      args: ['--output-format', 'stream-json', '--verbose', '--input-format', 'stream-json', '--max-turns', String(options.maxTurns),
+        '--model', String(options.model), '--allowedTools', (options.allowedTools ?? []).join(',')],
       signal: new AbortController().signal }));
     process = child;
     child.on('error', (error) => { events.push({ kind: 'error', error }); });

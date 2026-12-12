@@ -1,7 +1,5 @@
-import { z } from 'zod/v4';
 import type { AgentHistory, AgentHistoryUnsupportedReason } from '../../contracts/index.js';
 import { createAgentHistory } from '../../lifecycle/create.js';
-import { AgentHistoryError } from '../../lifecycle/errors.js';
 import { parseAgentHistorySource } from '../../validation/parse.js';
 import { createOpenCodeClient } from './client.js';
 import type { CreateOpenCodeHistoryOptions } from './contracts.js';
@@ -17,9 +15,6 @@ export async function createOpenCodeHistory(input: CreateOpenCodeHistoryOptions)
     kind: 'opencode-v2-server', scope: options.scope, resourceOwnership: 'borrowed',
     storageEffects: { kind: 'unknown', reason: 'The supplied server owns native storage, replication and auxiliary request effects; enabled management invokes only the selected native session operation.' } });
   const client = await createOpenCodeClient(options);
-  const info = z.object({ version: z.string().min(1).max(128) }).safeParse(await client.info(AbortSignal.timeout(options.limits.deadlineMs)));
-  if (!info.success) throw new AgentHistoryError('native_failure', 'OpenCode returned invalid server identity data.');
-  if (info.data.version !== options.server.runtimeVersion) throw new AgentHistoryError('unsupported_scope', 'OpenCode history requires a compatible 2.1.2 server.');
   const unsupported = (code: AgentHistoryUnsupportedReason['code'], message: string) => ({ status: 'unsupported' as const,
     reason: { code, message } satisfies AgentHistoryUnsupportedReason });
   return createAgentHistory({ source, limits: options.limits, management: options.management, driver: {

@@ -1,0 +1,129 @@
+// ------------------------------------------------------------------------------------------------
+//                options.ts - Cursor SDK ports and native session options
+// ------------------------------------------------------------------------------------------------
+
+import { z } from 'zod/v4';
+import type { AgentOptions, LocalAgentOptions, LocalAgentStore, McpServerConfig, ModelSelection, Run, SDKAgent, SDKUserMessage, SendOptions, SettingSource } from '@cursor/sdk';
+import type { ProviderDiagnostic, ProviderDisplayPolicy, ProviderLimits } from '@agen-ai/provider-kit';
+import { cursorKeyEnvironment, type CursorKeyEnvironment } from './apiKeys.js';
+import { awaitCursorApplication } from './rejections.js';
+import { CURSOR_CONFIGURATION_FIELDS, CURSOR_DEFAULT_OPTION, CURSOR_DEFAULT_SETTING_SOURCES } from '../index.js';
+
+export type CursorSettingSource = SettingSource;
+export type CursorMcpServerConfig = McpServerConfig;
+export type CursorLocalAgentStore = LocalAgentStore;
+export type CursorProviderDiagnostic = ProviderDiagnostic & { readonly fieldPath?: string };
+export type CursorRun = Pick<Run, 'stream' | 'wait' | 'cancel' | 'steer'> & Partial<Pick<Run, 'supports'>>;
+export type CursorAgent = Pick<SDKAgent, 'agentId' | 'model' | 'close' | typeof Symbol.asyncDispose> & {
+  readonly send: (message: string | SDKUserMessage, options?: SendOptions) => Promise<CursorRun>;
+  readonly summarize?: () => Promise<CursorRun>;
+  readonly reload?: SDKAgent['reload'];
+};
+type Native = typeof import('@cursor/sdk');
+export interface CursorSdkModule {
+  readonly Agent: {
+    readonly create: (options: AgentOptions) => Promise<CursorAgent>;
+    readonly listRuns?: Native['Agent']['listRuns'];
+    readonly archive?: Native['Agent']['archive'];
+    readonly unarchive?: Native['Agent']['unarchive'];
+    readonly delete?: Native['Agent']['delete'];
+    readonly resume?: (agentId: string, options?: Partial<AgentOptions>) => Promise<CursorAgent>;
+  };
+  readonly Cursor: {
+    readonly auth?: Native['Cursor']['auth'];
+    readonly models: Native['Cursor']['models'];
+  };
+  readonly getDefaultSdkAuthPath?: Native['getDefaultSdkAuthPath'];
+  readonly version?: string;
+}
+
+export interface CursorProviderOptions {
+  readonly credentials?: Readonly<{ apiKey: string }> | 'harness-login';
+  readonly loginKeyName?: string;
+  readonly settingSources?: readonly CursorSettingSource[];
+  readonly mcpServers?: Readonly<Record<string, CursorMcpServerConfig>>;
+  readonly agentStore?: CursorLocalAgentStore;
+  readonly onMcpAuthRequest?: LocalAgentOptions['onMcpAuthRequest'];
+  readonly sdk?: () => Promise<CursorSdkModule>;
+  readonly displayPolicy?: ProviderDisplayPolicy;
+  /** Additional exact credential values in caller-supplied native MCP configuration. */
+  readonly extraSecretValues?: readonly string[];
+  readonly onDiagnostic?: (diagnostic: CursorProviderDiagnostic) => void;
+  /**
+   * `closeTimeoutMs` and `disposeTimeoutMs` (default 30,000 each) bound how long a session's `close` and
+   * the instance's `dispose` may take before they return `{ cleanup: 'owed' }`, owing what goes on past
+   * them; each is a whole number of milliseconds up to 2,147,483,647.
+   */
+  readonly limits?: ProviderLimits & Readonly<{ maximumQueuedBytes?: number; maximumQueuedItems?: number;
+    closeTimeoutMs?: number; disposeTimeoutMs?: number }>;
+}
+
+const instanceConfiguration = z.strictObject({});
+export function parseCursorConfiguration(input: unknown): Record<string, never> {
+  return instanceConfiguration.parse(input ?? {});
+}
+
+// `inheritedApiKey` is the environment key Cursor would use, `inheritedSource` its variable, and
+// `inheritedKeys` every environment value Cursor can resolve as its key.
+export type CursorCredentialRoute = Readonly<{
+  inheritedApiKey: string | undefined; inheritedSource?: string; inheritedKeys?: readonly string[]; keyEnvironment?: CursorKeyEnvironment;
+}> & (
+  | Readonly<{ kind: 'api_key_option'; apiKey: string }>
+  | Readonly<{ kind: 'environment'; apiKey: string }>
+  | Readonly<{ kind: 'stored_login' }>
+);
+
+// Before the SDK's release is known, the route reads CURSOR_API_KEY exactly, as every release does.
+export function credentialRoute(options: CursorProviderOptions,
+  environment: CursorKeyEnvironment = cursorKeyEnvironment('exact')): CursorCredentialRoute {
+  const { selected } = environment;
+  const inherited = { inheritedApiKey: selected?.value, inheritedKeys: environment.values, keyEnvironment: environment,
+    ...(selected ? { inheritedSource: selected.name } : {}) };
+  if (options.credentials && options.credentials !== 'harness-login') {
+    return { kind: 'api_key_option', apiKey: options.credentials.apiKey, ...inherited };
+  }
+  return selected === undefined ? { kind: 'stored_login', ...inherited } : { kind: 'environment', apiKey: selected.value, ...inherited };
+}
+
+export function credentialOptions(route: CursorCredentialRoute): { apiKey?: string } {
+  return route.kind === 'api_key_option' ? { apiKey: route.apiKey } : {};
+}
+
+export function cursorModel(selections: ReadonlyMap<string, string>): ModelSelection {
+  const model = selections.get(CURSOR_CONFIGURATION_FIELDS.model) ?? CURSOR_DEFAULT_OPTION;
+  const prefix = CURSOR_CONFIGURATION_FIELDS.parameterPrefix;
+  const params = [...selections].flatMap(([key, value]) => key.startsWith(prefix) && value !== CURSOR_DEFAULT_OPTION
+    ? [{ id: key.slice(prefix.length), value }]
+    : []);
+  return { id: model === CURSOR_DEFAULT_OPTION ? 'auto' : model,
+    ...(params.length ? { params } : {}) };
+}
+
+export function cursorAgentOptions(input: {
+  route: CursorCredentialRoute;
+  options: CursorProviderOptions;
+  cwd: string;
+  selections: ReadonlyMap<string, string>;
+  onConnectionStateChange: (value: unknown) => void;
+  onMcpAuthFailure: () => void;
+}): AgentOptions {
+  const { route, options, cwd, selections } = input;
+  const mcpAuth = options.onMcpAuthRequest;
+  const review = selections.get(CURSOR_CONFIGURATION_FIELDS.autoReview);
+  return {
+    ...credentialOptions(route),
+    model: cursorModel(selections),
+    ...(options.mcpServers && Object.keys(options.mcpServers).length ? { mcpServers: { ...options.mcpServers } } : {}),
+    local: {
+      cwd,
+      settingSources: [...(options.settingSources ?? CURSOR_DEFAULT_SETTING_SOURCES)],
+      onConnectionStateChange: input.onConnectionStateChange,
+      ...(review === 'enabled' || review === 'disabled' ? { autoReview: review === 'enabled' } : {}),
+      ...(options.agentStore ? { store: options.agentStore } : {}),
+      ...(mcpAuth ? { async onMcpAuthRequest({ serverName, toolCallId }) {
+        const result = await awaitCursorApplication(() => mcpAuth({ serverName, toolCallId }), input.onMcpAuthFailure);
+        return result.kind === 'returned' ? result.value : undefined;
+      } } : {}),
+    },
+  };
+}

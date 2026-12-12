@@ -54,6 +54,34 @@ test("quota failures do not change readiness and disposal cancels retained quota
   assert.equal(calls, 2);
 });
 
+test("disposal aborts pending instance configuration and authentication-state reads", async (t) => {
+  for (const port of ["configuration", "authenticationState"] as const) {
+    await t.test(port, async () => {
+      const fake = createFakeAgentProvider();
+      let providerSignal: AbortSignal | undefined;
+      const pending = ({ signal }: { signal?: AbortSignal } = {}) => {
+        providerSignal = signal;
+        return new Promise<never>(() => undefined);
+      };
+      const driver: AgentProviderDriver = { ...fake.driver, async materialize(definition) {
+        const instance = await fake.driver.materialize(definition);
+        return port === "configuration"
+          ? { ...instance, configuration: { listConfiguration: pending } }
+          : { ...instance, authenticationState: { read: pending } };
+      } };
+      const registry = await createAgentProviderRegistry({ drivers: [driver], definitions: [fake.definition] });
+      const instance = registry.requireInstance(fake.definition.instanceId);
+      const read = Promise.resolve(port === "configuration"
+        ? instance.configuration!.listConfiguration()
+        : instance.authenticationState!.read());
+      const aborted = assert.rejects(read, { name: "AbortError" });
+      await registry.dispose();
+      await aborted;
+      assert.equal(providerSignal?.aborted, true);
+    });
+  }
+});
+
 test("registry exposes deterministic catalogs, readiness, lookup, and idempotent cleanup", async () => {
   const first = createFakeAgentProvider({
     providerKey: "z-provider",
