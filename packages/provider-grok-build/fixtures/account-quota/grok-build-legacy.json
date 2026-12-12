@@ -1,0 +1,18 @@
+{
+  "provider": "grok-build",
+  "provenance": "xAI billing_config_response_roundtrips_through_json in 2bdd1d6a6369de0e8c68132ea4539e9abd9e14a8",
+  "queryMethod": "_x.ai/billing",
+  "examples": {
+    "exactNativeOutput": {
+      "config": {
+        "monthlyLimit": { "val": 5000 },
+        "used": { "val": 123 },
+        "onDemandCap": {},
+        "onDemandUsed": { "val": 50 },
+        "prepaidBalance": { "val": 750 },
+        "billingPeriodStart": "2025-04-01T00:00:00Z",
+        "billingPeriodEnd": "2025-05-01T00:00:00Z"
+      }
+    }
+  }
+}

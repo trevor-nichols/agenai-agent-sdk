@@ -18,6 +18,39 @@ async function reason(client: ReturnType<typeof createAcpClient>): Promise<strin
   return closed.error instanceof AcpClientError ? closed.error.reasonCode : undefined;
 }
 
+for (const profile of ['v0.11.4', 'schema-v1.23.0'] as const) {
+  test(`additive session updates preserve strict validation of known kinds in ${profile}`, async (t) => {
+    const handled: unknown[] = [];
+    const notices: unknown[][] = [];
+    const extensions: unknown[][] = [];
+    const harness = createAcpTestHarness({
+      schemaProfile: profile, schemaChannel: 'stable', unknownExtensionPolicy: 'standard', unknownSessionUpdates: 'ignore',
+      onUnknownSessionUpdate: (...input) => { notices.push(input); },
+      onUnknownExtensionNotification: (...input) => { extensions.push(input); },
+      notificationHandlers: { 'session/update': ({ params }) => { handled.push(params); } },
+    });
+    t.after(() => harness.client.dispose());
+    const update = (update: Record<string, string>) => ({ jsonrpc: '2.0', method: 'session/update',
+      params: { sessionId: 'native-session', update } });
+    harness.send({ jsonrpc: '2.0', method: '_x.ai/additive', params: { privateValue: 'test-secret' } });
+    harness.send(update({ sessionUpdate: 'future_case', privateValue: 'test-secret' }));
+    harness.send(update({ sessionUpdate: 'agent_message_chunk' }));
+    assert.equal(await reason(harness.client), 'acp_method_payload_invalid');
+    assert.deepEqual(notices, [[]]);
+    assert.deepEqual(extensions, [[]]);
+    assert.deepEqual(handled, []);
+  });
+}
+
+test('additive standard updates remain fatal by default', async (t) => {
+  const harness = createAcpTestHarness();
+  t.after(() => harness.client.dispose());
+  harness.send({ jsonrpc: '2.0', method: 'session/update', params: {
+    sessionId: 'native-session', update: { sessionUpdate: 'future_case' },
+  } });
+  assert.equal(await reason(harness.client), 'acp_method_payload_invalid');
+});
+
 for (const profile of [
   { schemaProfile: 'v0.11.4', schemaChannel: 'stable' },
   { schemaProfile: 'v0.11.4', schemaChannel: 'unstable' },
@@ -269,4 +302,19 @@ test('standard policy leaves unknown outbound methods denied', async (t) => {
       && error.reasonCode === 'acp_outbound_method_not_registered');
   }
   await harness.client.notify('session/cancel', { sessionId: 'still-open' });
+});
+
+test('additive session notification methods are opt-in and do not relax known method direction', async (t) => {
+  const missing = { jsonrpc: '2.0', method: 'session/future_telemetry', params: { privateValue: 'fixture-only' } };
+  const strict = createAcpTestHarness();
+  t.after(() => strict.client.dispose());
+  strict.send(missing);
+  assert.equal(await reason(strict.client), 'acp_unsolicited_notification');
+  const evidence: unknown[][] = [];
+  const opted = createAcpTestHarness({ additiveNotificationMethods: { onIgnored: (...args) => evidence.push(args) } });
+  t.after(() => opted.client.dispose());
+  opted.send(missing);
+  opted.send({ jsonrpc: '2.0', method: 'session/new', params: missing.params });
+  assert.equal(await reason(opted.client), 'acp_unsolicited_notification');
+  assert.deepEqual(evidence, [[]]);
 });

@@ -4,6 +4,7 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import { setImmediate } from "node:timers/promises";
 import { parseAgentConfigurationRevisionId, parseAgentProviderConversationId, parseAgentProviderHistoryAnchor, parseAgentSessionId, parseAgentTurnId } from "@agen-ai/agent-protocol";
 import {
   AgentProviderSessionCleanupError,
@@ -12,6 +13,68 @@ import {
   type AgentProviderSession,
 } from "../src/index.js";
 import { createHarness, deferred, makeBinding } from "./fixtures/hostBindings/harness.js";
+
+test("joined session closes release only departed waits and report an unobserved native receipt once", async (t) => {
+  const orders = [
+    ["first", "second"],
+    ["second", "first"],
+    ["both"],
+    ["first"],
+    ["second"],
+  ] as const;
+  for (const order of orders) {
+    await t.test(order.join(" then "), async () => {
+      const entered = deferred<void>();
+      const release = deferred<void>();
+      const seen: Array<Parameters<AgentProviderSession["close"]>[0]["reason"]> = [];
+      const lateReceipts: string[] = [];
+      const harness = await createHarness({ transformSession(session) {
+        return { ...session, async close(input) {
+          seen.push(input.reason);
+          entered.resolve();
+          await release.promise;
+          const { signal, ...close } = input;
+          await session.close(close);
+          if (signal?.aborted) lateReceipts.push("native close completed");
+        } };
+      } });
+      const session = await harness.open("create");
+      const callers = ["first", "second"] as const;
+      const controllers = { first: new AbortController(), second: new AbortController() };
+      const reasons = { first: "idle", second: "shutdown" } as const;
+      const results: Partial<Record<(typeof callers)[number], unknown>> = {};
+      const close = (caller: (typeof callers)[number]) => Promise.resolve(session.close({
+        reason: reasons[caller],
+        signal: controllers[caller].signal,
+      })).then(() => { results[caller] = "closed"; }, (error: unknown) => {
+        results[caller] = error;
+      });
+      const first = close("first");
+      await entered.promise;
+      const second = close("second");
+      const departed: typeof results = {};
+      try {
+        for (const step of order) {
+          for (const caller of step === "both" ? callers : [step]) {
+            controllers[caller].abort();
+            departed[caller] = controllers[caller].signal.reason;
+          }
+          await setImmediate();
+          assert.deepEqual(results, departed);
+          assert.deepEqual(seen, ["idle"]);
+          assert.deepEqual(lateReceipts, []);
+        }
+      } finally {
+        release.resolve();
+        await Promise.all([first, second]);
+        await harness.registry.dispose();
+      }
+      assert.deepEqual(results, { first: "closed", second: "closed", ...departed });
+      assert.deepEqual(seen, ["idle"]);
+      assert.deepEqual(lateReceipts, departed.first && departed.second ? ["native close completed"] : []);
+    });
+  }
+});
 
 test("failed candidate cleanup retains its exact opening owner with and without a host binding", async (t) => {
   for (const kind of ["create", "resume", "branch"] as const) for (const withBinding of [false, true]) for (const withInteractions of [false, true]) {

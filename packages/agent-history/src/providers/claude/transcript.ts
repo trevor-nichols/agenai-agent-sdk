@@ -6,6 +6,7 @@ import type {
 } from '../../contracts/index.js';
 import { AgentHistoryError } from '../../lifecycle/errors.js';
 import { parseAgentHistoryRecord, parseAgentHistoryTranscriptPage } from '../../validation/parse.js';
+import { parseUrl } from '../../validation/url.js';
 import { claudeTranscriptContinuation, parseClaudeTranscriptContinuation } from './continuation.js';
 import {
   captureClaudeNative, claudePageBudget, claudeProjectOptions, fitsClaudePage,
@@ -47,8 +48,8 @@ function attachment(value: unknown): AgentHistoryContent {
     return { kind: 'attachment', attachmentKind: block.type, reference: { kind: 'native', id: source.file_id }, name: block.title };
   }
   const uri = source.type === 'url' ? source.url : `data:${source.media_type};base64,${source.data}`;
-  if (uri.length > 8192 || !URL.canParse(uri)) return omission('This inline attachment exceeds the bounded inert-reference representation.');
-  const url = new URL(uri);
+  const url = uri.length > 8192 ? undefined : parseUrl(uri);
+  if (!url) return omission('This inline attachment exceeds the bounded inert-reference representation.');
   if (url.username || url.password) return omission('This attachment reference contains credentials and is omitted.');
   return { kind: 'attachment', attachmentKind: block.type, reference: { kind: 'uri', uri },
     name: block.title, mediaType: source.media_type };

@@ -5,6 +5,7 @@ import { parseAgentHistoryLimits, type AgentHistoryLimits } from '../../lifecycl
 import { captureHistoryData } from '../../validation/bounds.js';
 import { HistoryIdSchema, HistoryNativeIdSchema, HistoryPathSchema } from '../../validation/records.js';
 import { HistoryManagementSelectionSchema } from '../../validation/operations.js';
+import { HarnessVersionSchema } from '../version.js';
 import type { CreateOpenCodeHistoryOptions } from './contracts.js';
 
 const directory = HistoryPathSchema.refine((value) => posix.isAbsolute(value)
@@ -15,7 +16,7 @@ const schema = z.strictObject({
   sourceId: HistoryIdSchema, generation: HistoryIdSchema,
   scope: z.strictObject({ kind: z.literal('project'), projectPath: directory, worktrees: z.literal('excluded') }),
   projectID: HistoryNativeIdSchema.optional(),
-  server: z.strictObject({ baseUrl: z.string().min(1).max(8192), runtimeVersion: z.literal('2.1.2'),
+  server: z.strictObject({ baseUrl: z.string().min(1).max(8192), runtimeVersion: HarnessVersionSchema,
     headers: z.record(z.string().min(1).max(256), z.string().max(8192)).optional() }),
   resources: z.strictObject({ kind: z.literal('caller_owned') }),
   messageType: messageType.optional(), limits: z.unknown().optional(),

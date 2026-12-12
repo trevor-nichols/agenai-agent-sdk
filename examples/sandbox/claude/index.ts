@@ -1,5 +1,5 @@
 // ------------------------------------------------------------------------------------------------
-//                index.ts - Inert exact Claude .273 consumer composition over public sandbox ports
+//                index.ts - Inert Claude Agent SDK consumer composition over public sandbox ports
 // ------------------------------------------------------------------------------------------------
 
 export { createSandboxClaudeRun } from './query.js';

@@ -157,8 +157,9 @@ export async function scenario(options: {
           events.push("native_close_started");
           nativeCloseEntered.resolve();
           await Promise.all(offers.filter((candidate) => candidate.context === context).map((candidate) => candidate.stop()));
-          await transformed.close(input);
+          const outcome = await transformed.close(input);
           events.push("native_closed");
+          return outcome;
         } };
     },
   });

@@ -5,7 +5,7 @@ This optional AgenAI Agent SDK package connects a host to streams supplied by th
 host. It validates messages against packaged, hash-pinned ACP schemas and owns
 framing, correlation, reverse requests, deadlines and connection cleanup.
 
-The coordinated release is `0.4.3`; published `0.4.1` keeps its original
+The coordinated release is `0.5.0`; earlier published releases, including `0.4.1`, keep their original
 archives and qualification. The package is ESM, MIT
 licensed and side-effect-free on import, with exact Ajv `8.17.1` as its sole runtime
 dependency. It is independent of the provider-neutral `@agen-ai/agent-protocol`
@@ -92,6 +92,9 @@ and retain cleanup ownership when that fails.
 A reverse-request handler fulfills before its validated JSON-RPC response is serialized and written.
 Successful local writing does not establish peer receipt: the transport tracks no acknowledgment
 of a reverse response. A provider's canonical answer receipt must state its own acceptance boundary.
+`context.onResponseWritten` registers an observer for the successful stream write callback of the
+handler's validated result or explicit `AcpRpcHandlerError` response. Failed writes, transport
+fallback errors, and writes completed after connection disposal do not invoke that observer.
 
 Each reverse handler receives `context.settled`, a nonrejecting promise that fulfills after that
 handler and its actual response-write obligation settle. Register reservation release against it
@@ -152,6 +155,45 @@ bounds prevent unbounded accumulation. Handlers must preserve their own semantic
 and output backpressure. Notification delivery alone does not provide a durable
 event journal or a provider-neutral turn state machine.
 
+A response must answer a pending request. By default (`unmatchedResponses: 'fatal'`) a response
+whose ID matches no pending request, whether the client never sent that ID or the request already
+timed out or was aborted, closes the connection with `acp_orphan_or_late_response`. A host whose
+peer is known to write such responses can select `unmatchedResponses: 'ignore'`. The response is
+then dropped without validation or callbacks, counts toward the notification rate limit, and adds
+one note to `diagnostics()` after the redacted stderr lines:
+`acp_unmatched_response_ignored total=<n> id=<string|number> outcome=<result|error>`, where `total`
+counts every response this client has ignored. A note carries no ID value, result or error
+content; the client keeps the latest 16 notes and clears them with the stderr lines when it
+closes. Ignoring settles, retries or cancels no request. A response whose ID collides with a
+reserved inbound request ID still fails with `acp_request_id_direction_collision` in both modes.
+
+`unknownSessionUpdates: 'ignore'` admits additive `session/update` kinds for the selected
+schema profile. The transport validates the notification envelope, drops the unrecognized
+update and calls `onUnknownSessionUpdate` without arguments. Recognized kinds still use their
+full schema. The default is `'fatal'` for unknown kinds.
+`additiveSessionUpdateVariants: { onAccepted }` admits new string enum values and nested
+discriminator tags in otherwise valid standard session updates. The original update reaches
+the handler, and the observer receives no native values. The default validates all nested
+variants against the selected schema.
+With `unknownExtensionPolicy: 'standard'`, `onUnknownExtensionNotification` can likewise observe
+an ignored extension notification without receiving its method name or payload.
+`additiveNotificationMethods: { onIgnored }` admits well-formed notifications for methods
+absent from every direction in the selected schema. The callback receives no name or payload.
+Known methods keep their direction and payload validation. Reserved `$/` methods and `_`
+extensions keep their existing rules. The default rejects unknown standard methods.
+`additivePromptStopReasons: { onAccepted }` accepts a new nonempty string in
+`session/prompt`'s `stopReason` when the rest of the response validates. The caller
+receives the original result, and the observer receives no arguments. The default
+requires a stop reason known to the selected schema.
+
+`additiveInboundMessages: { onAccepted }` enables this tolerance across inbound ACP
+notifications, results, errors and reverse requests. Additional envelope fields are
+ignored. Unknown notifications are dropped and unknown reverse methods receive
+JSON-RPC method-not-found, including unknown methods with the `$/` prefix. The
+observer receives a fixed category for the admission. Known message shapes and the
+negotiated protocol version still validate. Registered extensions continue to use their
+own schemas, and the default without these options is strict.
+
 Request cancellation or timeout does not prove that the peer stopped execution.
 Requests default to bounded waiting, using the configured finite timeout and the
 earlier optional `deadlineAt`. Existing numeric `timeoutMs` and `deadlineAt` calls
@@ -167,11 +209,12 @@ disposal. The caller must own cancellation, output consumption and cleanup. For 
 long native operation, request abort alone does not establish native cancellation;
 retain the RPC while performing the protocol's cancellation-confirmation flow.
 
-`onRequestDispatch` receives the exact allocated `requestId` at the boundary immediately
-before the first write, allowing request-scoped reverse traffic to be correlated before
-the peer can respond. A callback that aborts or rejects admission prevents the request
-write. This local dispatch callback
-does not acknowledge native execution or durable completion. Hosts decide when an
+`onRequestDispatch` receives the exact allocated `requestId` before enqueueing the request,
+allowing request-scoped reverse traffic to be correlated before the peer can respond.
+`onBeforeWrite` is an opt-in synchronous check at the head of the write queue. Throwing
+there rejects the request locally and the connection remains usable. Opted-in requests
+that expire or abort while queued are skipped. Both callbacks concern local admission.
+Hosts decide when an
 uncertain operation makes their session unusable. Outbound extension methods and
 supported inbound extension handlers require explicit registration with
 parameter/result validation.
@@ -208,7 +251,8 @@ An exact registration for the incoming message kind takes precedence and must
 validate its parameters and any result. A registration for the opposite direction
 or message kind does not authorize an incoming handler. Core methods,
 `$/cancel_request`, malformed messages and unexpected responses retain their
-profile-specific validation and failure behavior. Standard mode does not enable
+profile-specific validation and failure behavior; only the separate `unmatchedResponses`
+option tolerates unexpected responses. Standard mode does not enable
 outbound extension calls, change the selected schema, or certify a peer's optional
 features. Required extensions still need explicit host support and semantic
 mapping. Discarded notifications produce no provider-neutral events and grant

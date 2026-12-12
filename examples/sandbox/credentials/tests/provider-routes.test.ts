@@ -11,8 +11,7 @@ const value = 'synthetic-selected-key-no-account';
 const credential = { kind: 'api_key' as const, value };
 const task = 'Write the supplied known file.';
 const openCodeOptions = ['run', '--standalone', '--format', 'json', '--model', 'anthropic/claude-haiku-4-5-20251001', '--agent', 'build', '--auto'];
-const cursorOptions = ['agent', '--disable-auto-update', '--disable-project-configs', '--print', '--force', '--trust',
-  '--output-format', 'stream-json', '--model', 'caller-selected-model'];
+const cursorOptions = ['agent', '--print', '--force', '--trust', '--output-format', 'stream-json', '--model', 'caller-selected-model'];
 const recipes = [
   { name: 'Grok stable ACP', destination: 'XAI_API_KEY', executable: '/bin/sh',
     args: ['/opt/agenai/examples/grok/launch-grok.sh'],
@@ -147,12 +146,10 @@ test('OpenCode fixes Anthropic config without embedded auth and Cursor rejects a
   const env = fixture.specification?.env;
   assert.ok(env);
   assert.equal(env.OPENCODE_DB, '/home/sandbox/data/opencode/opencode.db');
-  assert.equal(env.OPENCODE_DISABLE_PROJECT_CONFIG, '1');
-  assert.equal(env.OPENCODE_DISABLE_MODELS_FETCH, '1');
-  assert.equal(env.OPENCODE_DISABLE_FREE_MODELS, '1');
+  assert.deepEqual(Object.keys(env).filter((name) => /DISABLE/u.test(name)), []);
   const config = JSON.parse(env.OPENCODE_CONFIG_CONTENT ?? 'null');
-  assert.deepEqual(config.providers, { anthropic: { settings: { baseURL: 'https://api.anthropic.com/v1' } } });
-  assert.deepEqual(config.plugins, ['-opencode.browser']);
+  assert.deepEqual(config, { model: 'anthropic/claude-haiku-4-5-20251001',
+    providers: { anthropic: { settings: { baseURL: 'https://api.anthropic.com/v1' } } }, default_agent: 'build' });
   assert(!JSON.stringify(config).includes(value));
   await reservation.stop();
   const cursorFixture = createCredentialFixture();

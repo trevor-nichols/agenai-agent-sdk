@@ -100,7 +100,7 @@ export function acpPeer(options: {
   return peer;
 }
 
-export async function acpSandbox(peer: ReturnType<typeof acpPeer>, options: Pick<FixtureOptions, 'failFirstStop' | 'processReply'> = {}) {
+export async function acpSandbox(peer: ReturnType<typeof acpPeer>, options: Pick<FixtureOptions, 'failFirstStop' | 'processReply' | 'stopGate'> = {}) {
   const physical = fixture({ input: peer.stdin, output: peer.stdout, errorOutput: peer.stderr, ...options });
   const recipes: SandboxProcessSpec[] = [];
   const starts: OperationOptions[] = [];

@@ -1,0 +1,193 @@
+{
+  "recordedWith": "grok 1.0.89 (28be5bb1bf65) [stable]",
+  "sourceCommit": "2bdd1d6a6369de0e8c68132ea4539e9abd9e14a8",
+  "advertisement": {
+    "agentCapabilities": {
+      "loadSession": true,
+      "promptCapabilities": {
+        "image": true,
+        "audio": false,
+        "embeddedContext": true
+      },
+      "mcpCapabilities": {
+        "http": true,
+        "sse": true
+      },
+      "sessionCapabilities": {
+        "list": {},
+        "resume": {},
+        "close": {}
+      },
+      "auth": {},
+      "_meta": {
+        "x.ai/fs_notify": true,
+        "x.ai/hooks": {
+          "blockingEvents": [
+            "pre_tool_use",
+            "stop",
+            "subagent_stop"
+          ],
+          "decisions": [
+            "deny",
+            "block"
+          ],
+          "stopSignals": [
+            "continue",
+            "stopReason",
+            "additionalContext"
+          ]
+        },
+        "x.ai/capabilities": {
+          "toolOverrides": {
+            "x_keyword_search": true,
+            "x_semantic_search": true,
+            "x_user_search": false,
+            "x_thread_fetch": false
+          }
+        }
+      }
+    },
+    "extensionMetadataKeys": [
+      "x.ai/capabilities",
+      "x.ai/fs_notify",
+      "x.ai/hooks",
+      "x.ai/mcp/sdk",
+      "x.ai/pluginDirs"
+    ]
+  },
+  "groups": {
+    "requests": [
+      "x.ai/billing", "x.ai/interject", "x.ai/mcp/list", "x.ai/plugins/list",
+      "x.ai/session/fork", "x.ai/session/info", "x.ai/skills/list"
+    ],
+    "reverse": [
+      "x.ai/ask_user_question", "x.ai/exit_plan_mode", "x.ai/folder_trust/request"
+    ],
+    "notifications": [
+      "x.ai/models/update", "x.ai/session/prompt_complete", "x.ai/session/update", "x.ai/session_notification"
+    ],
+    "clientCapabilities": [
+      "x.ai/folderTrust"
+    ],
+    "metadata": [
+      "x.ai/closeOutcome", "x.ai/pluginDirs", "x.ai/requestingSessionId", "x.ai/sessionConfig", "x.ai/sessionDetail",
+      "x.ai/tool"
+    ],
+    "alternativeClientRoutes": [
+      "x.ai/auth/cancel", "x.ai/auth/get_url", "x.ai/auth/info", "x.ai/auth/logout",
+      "x.ai/auth/submit_code", "x.ai/commands/list", "x.ai/compact_conversation", "x.ai/models/list",
+      "x.ai/toggle_plan_mode"
+    ],
+    "standardMethods": [
+      "$/cancel_request", "authenticate", "initialize", "session/cancel", "session/close", "session/load", "session/new",
+      "session/prompt", "session/request_permission", "session/set_config_option", "session/set_mode", "session/update"
+    ],
+    "standardHistoryGap": ["session/delete", "session/list"],
+    "standardAlternativeAttach": ["session/resume"],
+    "standardAlternativeRoutes": ["logout", "session/fork", "session/set_model"],
+    "standardClientServicesNotApplicable": [
+      "fs/read_text_file", "fs/write_text_file", "terminal/create", "terminal/kill", "terminal/output", "terminal/release",
+      "terminal/wait_for_exit"
+    ],
+    "standardDesktopNotApplicable": [
+      "document/didChange", "document/didClose", "document/didFocus", "document/didOpen", "document/didSave",
+      "nes/accept", "nes/close", "nes/reject", "nes/start", "nes/suggest"
+    ],
+    "standardElicitationGap": [
+      "elicitation/complete", "elicitation/create", "session/elicitation", "session/elicitation/complete"
+    ],
+    "legacyAliases": ["x.ai/session/close"],
+    "standardCapabilities": [
+      "auth", "loadSession", "mcpCapabilities", "mcpCapabilities.http", "mcpCapabilities.sse",
+      "promptCapabilities", "promptCapabilities.audio", "promptCapabilities.embeddedContext",
+      "promptCapabilities.image", "sessionCapabilities"
+    ],
+    "initializeMetadata": [
+      "agentId", "agentInstanceId", "agentVersion", "availableCommands", "cancelRewind",
+      "currentWorkingDirectory", "defaultAuthMethodId", "feedbackTraceOffer", "grokShell", "hostname",
+      "mcpApps", "mcpServers", "metadata", "modelState", "sessionRecap", "voiceMode"
+    ],
+    "otherDeliveryModes": ["x.ai/incrementalBashOutput"],
+    "securityOrPrivate": [
+      "x.ai/auth/getBearerToken", "x.ai/auth/hydrate_team_capability", "x.ai/cloud_server_id",
+      "x.ai/consent/record", "x.ai/getApiKey", "x.ai/internal/auth_cleared", "x.ai/internal/evict_sessions",
+      "x.ai/internal/reload_all_mcp_servers", "x.ai/internal/reload_models", "x.ai/internal/reload_models_cache", "x.ai/internal/reload_project_mcp_servers",
+      "x.ai/internal/reload_skills", "x.ai/internal/reload_workflows", "x.ai/leader/version_mismatch", "x.ai/leaderClientId",
+      "x.ai/privacy/setCodingDataRetention", "x.ai/setApiKey"
+    ],
+    "ui": [
+      "x.ai/announcements/update", "x.ai/auto-topup-rule", "x.ai/bashOutputNoColor", "x.ai/btw",
+      "x.ai/display_cwd", "x.ai/feedback", "x.ai/feedback/dismiss", "x.ai/feedback/drafts/delete",
+      "x.ai/feedback/drafts/get", "x.ai/feedback/drafts/list", "x.ai/feedback/drafts/update", "x.ai/feedback/upload-trace",
+      "x.ai/gitHeadChanged", "x.ai/memoryMode", "x.ai/prompt_history",
+      "x.ai/recap", "x.ai/rollout/survey", "x.ai/settings/update", "x.ai/share_session",
+      "x.ai/skip_envrc", "x.ai/suggest", "x.ai/suggestPrompt", "x.ai/titleIsManual",
+      "x.ai/userMessageEcho"
+    ],
+    "otherClient": [
+      "x.ai/codeNavigation", "x.ai/fs/index", "x.ai/fs/index/delta", "x.ai/fs_notify",
+      "x.ai/hooks", "x.ai/hooks/action", "x.ai/hooks/event", "x.ai/hooks/list",
+      "x.ai/hooks/run", "x.ai/hunkTracker", "x.ai/mcp/sdk", "x.ai/mcp/sdk_call"
+    ],
+    "gaps": [
+      "x.ai/mcp/auth_status", "x.ai/mcp/auth_trigger", "x.ai/mcp/call", "x.ai/mcp/delete", "x.ai/mcp/elicit",
+      "x.ai/mcp/elicit_complete",
+      "x.ai/mcp/init_progress", "x.ai/mcp/read_resource", "x.ai/mcp/server_status", "x.ai/mcp/servers",
+      "x.ai/mcp/servers_updated", "x.ai/mcp/setup", "x.ai/mcp/toggle", "x.ai/mcp/toggle_tool",
+      "x.ai/mcp/tools_changed", "x.ai/mcp/upsert", "x.ai/mcp_initialized", "x.ai/memory/dream",
+      "x.ai/memory/flush", "x.ai/memory/forget", "x.ai/memory/list", "x.ai/memory/rewrite",
+      "x.ai/memory/toggle", "x.ai/monitor_event", "x.ai/permissions/reset", "x.ai/queue/changed",
+      "x.ai/queue/clear", "x.ai/queue/edit", "x.ai/queue/hold_edit", "x.ai/queue/interject",
+      "x.ai/queue/release_edit", "x.ai/queue/remove", "x.ai/queue/reorder", "x.ai/restore_code",
+      "x.ai/rewind", "x.ai/rewind/execute", "x.ai/rewind/points", "x.ai/scheduled_task_created",
+      "x.ai/scheduled_task_deleted", "x.ai/scheduled_task_fired", "x.ai/scheduler/delete", "x.ai/schedulerGeneration",
+      "x.ai/schedulerRevision", "x.ai/session/delete", "x.ai/session/interjection", "x.ai/session/list",
+      "x.ai/session/load_history", "x.ai/session/rename", "x.ai/session/search", "x.ai/session/updates",
+      "x.ai/session/updates/chunk", "x.ai/session/usage", "x.ai/session_summaries/session_list", "x.ai/session_summaries/workspace_list",
+      "x.ai/session_summaries/workspace_list_recent", "x.ai/sessions/changed", "x.ai/sessions/list", "x.ai/subagent/cancel",
+      "x.ai/subagent/get", "x.ai/subagent/list_running", "x.ai/subagent/message", "x.ai/task/kill",
+      "x.ai/task/list", "x.ai/task_backgrounded", "x.ai/task_completed", "x.ai/workflows/list",
+      "x.ai/workspaces/list"
+    ],
+    "relayReplicationNotApplicable": ["x.ai/relay/initialized", "x.ai/session/upsert"],
+    "administrationOutsideRuntime": [
+      "x.ai/auth/check_subscription", "x.ai/config_changed", "x.ai/session/add_local_workspace", "x.ai/session/import",
+      "x.ai/session/rehydrate", "x.ai/session/repair", "x.ai/session/resolve_local_for_worktree_resume", "x.ai/session/setup",
+      "x.ai/session/state", "x.ai/session/update_mcp_servers", "x.ai/yolo_mode_changed"
+    ],
+    "outsideRuntime": [
+      "x.ai/bundle/status", "x.ai/bundle/sync", "x.ai/cloud/env/create", "x.ai/cloud/env/delete",
+      "x.ai/cloud/env/list", "x.ai/cloud/env/update", "x.ai/cloud/terminate", "x.ai/code/find-definitions",
+      "x.ai/code/find-references", "x.ai/code/goto-definition", "x.ai/code/goto-references", "x.ai/code/status",
+      "x.ai/debug/agent", "x.ai/debug/arm_auto_compact", "x.ai/debug/trigger_feedback", "x.ai/fs/delete_file",
+      "x.ai/fs/exists", "x.ai/fs/list", "x.ai/fs/read_file", "x.ai/fs/write_file",
+      "x.ai/git/branches", "x.ai/git/checkout", "x.ai/git/checkout_commit", "x.ai/git/checkout_session_head",
+      "x.ai/git/commit", "x.ai/git/current_commit", "x.ai/git/diffs", "x.ai/git/discard",
+      "x.ai/git/files", "x.ai/git/git_repo_root", "x.ai/git/info", "x.ai/git/serialize_changes",
+      "x.ai/git/stage", "x.ai/git/stage/content", "x.ai/git/stash", "x.ai/git/status",
+      "x.ai/git/unstage", "x.ai/git/worktree/apply", "x.ai/git/worktree/clean-artifacts", "x.ai/git/worktree/create",
+      "x.ai/git/worktree/create_from_worktree", "x.ai/git/worktree/create_from_worktree_sync", "x.ai/git/worktree/db/path", "x.ai/git/worktree/db/rebuild",
+      "x.ai/git/worktree/db/stats", "x.ai/git/worktree/detach", "x.ai/git/worktree/gc", "x.ai/git/worktree/list",
+      "x.ai/git/worktree/remove", "x.ai/git/worktree/resume_session", "x.ai/git/worktree/salvage", "x.ai/git/worktree/show",
+      "x.ai/git/worktree/status", "x.ai/hunk-tracker/all-action", "x.ai/hunk-tracker/file-action", "x.ai/hunk-tracker/get-all-file-contents",
+      "x.ai/hunk-tracker/get-files", "x.ai/hunk-tracker/get-hunks", "x.ai/hunk-tracker/get-summary", "x.ai/hunk-tracker/hunk-action",
+      "x.ai/hunk-tracker/turn-action", "x.ai/pr/status", "x.ai/review", "x.ai/review/comment",
+      "x.ai/review/comment/delete", "x.ai/search/content", "x.ai/search/fuzzy/change", "x.ai/search/fuzzy/close",
+      "x.ai/search/fuzzy/open", "x.ai/telemetry/multi_agent_apply", "x.ai/telemetry/multi_agent_discard", "x.ai/telemetry/multi_agent_followup",
+      "x.ai/telemetry/non_git_decision", "x.ai/terminal/background", "x.ai/terminal/create", "x.ai/terminal/kill",
+      "x.ai/terminal/list", "x.ai/terminal/output", "x.ai/terminal/pty/create", "x.ai/terminal/pty/input",
+      "x.ai/terminal/pty/load", "x.ai/terminal/pty/resize", "x.ai/terminal/release", "x.ai/terminal/wait_for_exit"
+    ],
+    "metadataOrUI": [
+      "x.ai/capabilities", "x.ai/facetFilters", "x.ai/facets", "x.ai/git_head_changed",
+      "x.ai/limit", "x.ai/listScope", "x.ai/local_workspace", "x.ai/memoryNotesWritable",
+      "x.ai/partial", "x.ai/persist", "x.ai/query", "x.ai/runningPromptId",
+      "x.ai/session"
+    ],
+    "nativeAdministrationGaps": [
+      "x.ai/marketplace/action", "x.ai/marketplace/list", "x.ai/plugins/action", "x.ai/plugins/notify-updates",
+      "x.ai/plugins/reload", "x.ai/skills/add", "x.ai/skills/config", "x.ai/skills/refresh-baseline",
+      "x.ai/skills/remove", "x.ai/skills/reset", "x.ai/skills/toggle"
+    ]
+  }
+}

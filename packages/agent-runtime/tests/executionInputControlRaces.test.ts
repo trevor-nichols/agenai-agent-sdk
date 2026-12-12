@@ -181,11 +181,11 @@ test("reader abandonment retains input and an entered host callback until native
       accepted = acceptedInputReceipt(await sending);
     }
     const pendingOutput = turn.iterator.next();
-    const canceledOutput = assert.rejects(pendingOutput, (error: unknown) => error instanceof DOMException && error.name === "AbortError");
-    let returned = false;
-    const returning = turn.iterator.return!().then((value) => { returned = true; return value; });
+    const returning = turn.iterator.return!();
+    let closed = false;
+    const closing = Promise.resolve(session.close({ reason: "shutdown" })).then(() => { closed = true; });
     await closeEntered.promise;
-    await canceledOutput;
+    assert.deepEqual(await pendingOutput, { done: true, value: undefined });
     assert.deepEqual([host.invocations[0]!.signal?.aborted, turn.native.sends[0]!.input.signal?.aborted], [true, true]);
     await assert.rejects(turn.input.sendMessage(inputMessage("after-reader-return")), hasContractCode("session_unusable"));
     await assert.rejects(invoke(facade, { invocationId: "late-callback" }), hasContractCode("host_binding_closed"));
@@ -202,12 +202,13 @@ test("reader abandonment retains input and an entered host callback until native
     turn.native.sends[0]!.consume("owned_native_continuation");
     releaseClose.resolve();
     await setImmediate();
-    assert.deepEqual([returned, host.releaseCount()], [false, 0], "Reader return must keep the entered callback's binding leased.");
+    assert.deepEqual(await Promise.race([returning, setImmediate("pending")]), { done: true, value: undefined });
+    assert.deepEqual([closed, host.releaseCount()], [false, 0], "The session keeps the entered callback's binding leased.");
     releaseCallback.resolve();
     assert.deepEqual(await callback, { kind: "success", value: "host inspection completed" });
     assert.deepEqual(await returning, { done: true, value: undefined });
     assert.deepEqual(await turn.iterator.return!(), { done: true, value: undefined });
-    await session.close({ reason: "shutdown" });
+    await closing;
     assert.deepEqual({ nativeCloses: fixture.closes(), hostReleases: host.releaseCount(), nativeTurns: fixture.turns.length },
       { nativeCloses: 1, hostReleases: 1, nativeTurns: 1 });
     if (accepted) assert.deepEqual(await accepted.settled, { status: "unconfirmed", messageId: "during-host-callback", reason: "closed" });

@@ -1,41 +1,42 @@
 // ------------------------------------------------------------------------------------------------
-//                index.ts - Inert OpenCode provider contracts - Dependencies: provider-tools root types
+//                index.ts - OpenCode provider identity, options and capabilities - Dependencies: Agent Protocol
 // ------------------------------------------------------------------------------------------------
 
-import type { NodeProviderApiCredential, NodeProviderToolOptions } from '@agen-ai/provider-tools';
+import type { ProviderDescription } from '@agen-ai/provider-kit';
 
-export const OPENCODE_PROVIDER_KEY = 'opencode';
-/** The exact OpenCode V2 client and native runtime version this package drives. */
-export const OPENCODE_VERSION = '2.2.7';
+import { createOpenCodeCapabilities, OPENCODE_PROVIDER_KEY } from './capabilities.js';
+import { OPENCODE_RECORDED_EVENT_RELEASE } from './recordedRelease.js';
 
-/** The model backends this package routes through OpenCode's bundled providers. */
-export type NodeOpenCodeModelProvider = 'anthropic' | 'openai';
+export const OPENCODE_PROVIDER_DESCRIPTION: ProviderDescription & { readonly platforms: readonly ['darwin', 'linux'] } = Object.freeze({
+  providerKey: OPENCODE_PROVIDER_KEY,
+  displayName: 'OpenCode',
+  harness: Object.freeze({
+    kind: 'cli',
+    command: 'opencode',
+    installation: "Install OpenCode with its own installer. The provider speaks OpenCode's 2.x HTTP API. It starts opencode serve "
+      + "from binaryPath or the first executable opencode on the child's PATH, or attaches to a server you run. It reads the version "
+      + 'from opencode --version and GET /api/info.',
+  }),
+  platforms: Object.freeze(['darwin', 'linux'] as const),
+  authentication: Object.freeze({
+    apiKey: Object.freeze([
+      'ANTHROPIC_API_KEY', 'OPENAI_API_KEY', 'OPENROUTER_API_KEY', 'GOOGLE_GENERATIVE_AI_API_KEY', 'OPENCODE_API_KEY',
+      'any provider variable OpenCode reads',
+    ]),
+    harnessLogin: Object.freeze([
+      Object.freeze({ flow: 'device_code', label: "A model provider's device-code OAuth" }),
+      Object.freeze({ flow: 'browser', label: "A model provider's browser OAuth" }),
+    ]),
+    external: Object.freeze(["A model provider's configured env list", 'AWS default credential chain for Amazon Bedrock']),
+  }),
+  recordedRelease: OPENCODE_RECORDED_EVENT_RELEASE,
+  capabilities: createOpenCodeCapabilities(),
+});
 
-/** Native usage controls OpenCode enforces itself. Neither bounds cost, and neither is an invoice cap. */
-export interface NodeOpenCodeUsageLimits {
-  /** Bounds the output tokens of every model request: turn steps, compaction, generation and titles. */
-  readonly maxOutputTokensPerRequest?: number;
-  /** The native agent's step bound for one turn. */
-  readonly maxModelStepsPerTurn?: number;
-}
-
-export interface NodeOpenCodeProviderOptions {
-  /** An OpenCode 2.2.7 executable whose bytes match this package's pin for the running platform. */
-  readonly executablePath: string;
-  readonly provider: NodeOpenCodeModelProvider;
-  /** The selected provider's API key; no other credential source is read. */
-  readonly credential: NodeProviderApiCredential;
-  readonly tools: NodeProviderToolOptions;
-  /** Defaults to the selected provider's API origin. HTTPS, or HTTP on a loopback address, without credentials. */
-  readonly apiBaseUrl?: string;
-  readonly usageLimits?: NodeOpenCodeUsageLimits;
-}
-
-export type {
-  NodeNativeProviderConfiguration,
-  NodeProviderApiCredential,
-  NodeProviderFileRestrictions,
-  NodeProviderToolLimits,
-  NodeProviderToolOptions,
-  NodeProviderWorkspace,
-} from '@agen-ai/provider-tools';
+export {
+  createOpenCodeCapabilities,
+  OPENCODE_PROVIDER_KEY,
+  OPENCODE_RUN_INPUT_CAPABILITY,
+  OPENCODE_TOKEN_USAGE_CAPABILITY,
+} from './capabilities.js';
+export type { OpenCodeCredentials, OpenCodeInstanceConfiguration, OpenCodeServerMode } from './options.js';

@@ -1,0 +1,212 @@
+{
+  "opencode": "2.2.5",
+  "source": "Every regular expression literal in OpenCode 2.2.5's binary that matches `{env:`, `{file:`, `${`, `${?`, `$env:` or `HOME|PWD`, every literal string template `replace(\"${NAME}\", \u2026)`, and the managed-preferences load, which expands through `plutil`. Each signature is the binary's text as 2.2.5's darwin-arm64 build has it, found in any build whatever local names its minifier chose (tests/support/minifiedText.ts), once for each signature of its shape; tests/expansionSites.test.ts finds every such literal in the installed binary and fails on one no entry here accounts for.",
+  "environment": "OpenCode 2.2.5 blanks no variable before any expansion: each reads the environment the server received (`process.env`), which for a server the provider launched is the exact environment it passed.",
+  "handlings": {
+    "evaluated": "the provider computes what OpenCode expands, as OpenCode does, and protects what it classifies as a credential",
+    "untraced": "the provider cannot compute it; `reason` says why, and whether readiness counts it"
+  },
+  "sites": {
+    "configuration-env": {
+      "syntax": "{env:NAME}",
+      "where": "ConfigVariable.substitute: the text of every configuration document (files, OPENCODE_CONFIG_CONTENT, well-known and integration documents, managed preferences), from the document's own variables (a well-known integration's stored key) then the environment, empty when unset; again with each value JSON-escaped when the text does not parse",
+      "handling": "evaluated",
+      "provider": "configurationEvaluation.ts evaluates each file and the inline configuration of a server the provider launched as this does, both passes; for an attached server, values are read off the report at the position written (configurationWalk.ts). A document whose text the provider cannot know (well-known, integration, managed preferences) is counted untraced, and its credential positions are learned as reported.",
+      "signatures": [
+        "e.text.replace(/\\{env:([^}]+)\\}/g,(d,f)=>{let y=(e.env?.[f]??process.env[f])||\"\";return a?JSON.stringify(y).slice(1,-1):y})"
+      ]
+    },
+    "configuration-file": {
+      "syntax": "{file:path}",
+      "where": "ConfigVariable.substitute: outside `//` lines, the file's text, trimmed and JSON-escaped; `~/` from the home directory",
+      "handling": "evaluated",
+      "provider": "configurationEvaluation.ts, as for `{env:NAME}`; a file it could not read in time, or `~/` without HOME, is untraced.",
+      "signatures": [
+        "n.matchAll(/\\{file:[^}]+\\}/g)"
+      ]
+    },
+    "base-url": {
+      "syntax": "${NAME}",
+      "where": "ModelResolver: a model's `baseURL` in its merged settings (provider, model, variant) when its package loads; `AWS_REGION` from the settings' `region` when a string, else the environment; an unset variable stays as written and OpenCode refuses the model, naming the variable (the second signature)",
+      "handling": "evaluated",
+      "provider": "variableExpansions.ts: for a server the provider launched, the value its environment holds for each variable a `baseURL` names, a credential as the variable's name says (`openCodeSecretVariable`) at eight characters; for an attached server, whose environment is unknown, each secret-named variable is counted untraced.",
+      "signatures": [
+        "n.replace(/\\$\\{([^}]+)\\}/g,(d,f)=>(f===\"AWS_REGION\"&&typeof o.region===\"string\"?o.region:process.env[f])??d)",
+        "Array.from(n.matchAll(/\\$\\{([^}]+)\\}/g),(s)=>s[1])"
+      ]
+    },
+    "well-known-remote-config": {
+      "syntax": "{env:NAME}",
+      "where": "WellKnown.resolve: a well-known integration's `remote_config.url` and `headers`, from the stored key then the environment, empty when unset",
+      "handling": "untraced",
+      "reason": "OpenCode sends the expanded URL and headers only to fetch the integration's remote configuration from its origin, and names the URL only in its own log when the fetch fails (`Failed to load wellknown remote config from \u2026`), which reaches no event, report or response; the configuration fetched arrives as a document with no known text, counted untraced under configuration-env.",
+      "provider": "Not counted: the expansion reaches nothing the instance publishes.",
+      "signatures": [
+        "E.replace(/\\{env:([^}]+)\\}/g,(b,T)=>n[T]??process.env[T]??\"\")"
+      ]
+    },
+    "managed-preferences": {
+      "syntax": "a plist",
+      "where": "Config.loadPreferences: macOS managed preferences, converted with `plutil -convert json`, then substituted as configuration-env",
+      "handling": "untraced",
+      "reason": "The provider never runs `plutil`, so it cannot know the document as written.",
+      "provider": "Counted untraced: OpenCode reports the document with the plist's path, whose text is not JSONC, so the document has no known text, and its credential positions are learned as reported.",
+      "signatures": [
+        "Ys(\"plutil\",[\"-convert\",\"json\",\"-o\",\"-\",Ie]"
+      ]
+    },
+    "shell-directories": {
+      "syntax": "${env:NAME}, $env:NAME, $HOME, $PWD, $PSHOME",
+      "where": "the external-directory check of a PowerShell command's directory arguments (cd, Set-Location, Push-Location): the directories an `external_directory` approval asks for. Only a shell named `pwsh` or `powershell` expands; a bash, zsh or sh word holding `$` yields no directory",
+      "handling": "untraced",
+      "reason": "A command chooses which variable it names, so no configuration says which value an approval will carry.",
+      "provider": "Counted untraced (variableExpansions.ts) when the shell is PowerShell: named by the launched environment's SHELL, or by a configuration's `shell`. An attached server's own SHELL is not visible.",
+      "signatures": [
+        "b.replace(/\\$\\{env:([^}]+)\\}/gi,(d,x)=>S2(x)??\"\").replace(/\\$env:([A-Za-z_][A-Za-z0-9_]*)/gi,(d,x)=>S2(x)??\"\").replace(/\\$(?:\\{(HOME|PWD|PSHOME)\\}|(HOME|PWD|PSHOME)(?=$|[\\\\/]))/gi"
+      ]
+    },
+    "npm-configuration": {
+      "syntax": "${NAME}",
+      "where": "@npmcli/config, as OpenCode 2.2.5's package installs load it: the `npm_config_*` variables, the user `.npmrc`, each package folder's project `.npmrc` and global `etc/npmrc` under OpenCode's cache, every value env-replaced",
+      "handling": "evaluated",
+      "provider": "ambient/npmChain.ts and ambient/npm.ts: for a server the provider launched, the bundled @npmcli/config's chain per package folder, each file decoded as the bundled ini decodes it and every key and value expanded as npm expands it; then what the bundled npm-registry-fetch selects, a registry entry on the host of a registry OpenCode installs from: its `_authToken`, `_auth`, `_password`, the `Basic` token of its `username` and `_password`, and the TLS key its `keyfile` names with a `certfile`, secrets at any length; `key` at any length and `otp` at eight characters; for an attached server, untraced and counted always (ambient_credentials_untraced).",
+      "signatures": [
+        "var at=/(?<!\\\\)(\\\\*)\\$\\{([^${}?]+)(\\?)?\\}/g;W.exports=(e,t)=>e.replace(at,"
+      ]
+    },
+    "resource-urls": {
+      "syntax": "${AWS_REGION}, ${AZURE_RESOURCE_NAME}, ${AZURE_COGNITIVE_SERVICES_RESOURCE_NAME}, ${DATABRICKS_HOST}, ${GOOGLE_VERTEX_PROJECT}, ${GOOGLE_VERTEX_LOCATION}, ${GOOGLE_VERTEX_ENDPOINT}, ${SNOWFLAKE_ACCOUNT}",
+      "where": "provider endpoints as literal string templates: Amazon Bedrock's region, Azure's resource name, Databricks' host, Google Vertex's project, location and endpoint, Snowflake's account, each from the provider's settings or its documented variable",
+      "handling": "evaluated",
+      "provider": "Nothing to protect: each fills a URL with configuration (a region, resource name, host, project, location, endpoint or account), never a credential.",
+      "signatures": [
+        "a.replaceAll(\"${AWS_REGION}\",o)",
+        "e.replaceAll(\"${AZURE_RESOURCE_NAME}\",a).replaceAll(\"${AZURE_COGNITIVE_SERVICES_RESOURCE_NAME}\",a)",
+        "n.replaceAll(\"${DATABRICKS_HOST}\",o)",
+        "e.replaceAll(\"${GOOGLE_VERTEX_PROJECT}\",a??\"${GOOGLE_VERTEX_PROJECT}\").replaceAll(\"${GOOGLE_VERTEX_LOCATION}\",o).replaceAll(\"${GOOGLE_VERTEX_ENDPOINT}\",LV(o))",
+        "o.replaceAll(\"${SNOWFLAKE_ACCOUNT}\",a)"
+      ]
+    },
+    "dotenv": {
+      "syntax": "$NAME, ${NAME}",
+      "where": "Effect's dotenv expander, bundled",
+      "handling": "untraced",
+      "reason": "Unreachable: OpenCode 2.2.5 loads no workspace `.env`, so this expands nothing.",
+      "provider": "Not counted.",
+      "signatures": [
+        "let o=/\\${?(\\w+)/g"
+      ]
+    }
+  },
+  "notExpansions": {
+    "jsesc-escape": {
+      "reason": "jsesc escaping `${` in a template literal; expands nothing",
+      "signatures": [
+        "l==\"`\")C=C.replace(/\\$\\{/g,\"\\\\${\")"
+      ]
+    },
+    "babel-escape": {
+      "reason": "Babel escaping `${` in a template literal; expands nothing",
+      "signatures": [
+        ".replace(/`/g,\"\\\\`\").replace(/\\$\\{/g,\"\\\\${\")"
+      ]
+    },
+    "cmd-shim-syntax": {
+      "reason": "cmd-shim rewriting `$NAME` as `%NAME%` for a Windows shim; reads no value",
+      "signatures": [
+        "var r=/\\$\\{?([^$@#?\\- \\t{}:]+)\\}?/g"
+      ]
+    },
+    "bash-tokenizer": {
+      "reason": "the bash parser recognizing `${`; reads no value",
+      "signatures": [
+        "o2=/\\$\\{(?:\\\\\\n)*(?:[ \\t\\n]|\\|)/y"
+      ]
+    },
+    "goal-templates": {
+      "reason": "the goal plugin filling its prompt templates from the goal's objective and feedback; reads no environment",
+      "signatures": [
+        "function hm(e,a){return e.replace(/\\$\\{(\\w+)\\}/g,(o,n)=>a[n]??o)}"
+      ]
+    },
+    "bun-trace-file": {
+      "reason": "Bun naming its own trace file from its process id; reads no environment",
+      "signatures": [
+        "fileName.replaceAll(\"${pid}\", @String(process.pid)).replaceAll(\"${rotation}\", \"1\")"
+      ]
+    },
+    "tool-guidance": {
+      "reason": "a tool description template filled with OpenCode's own guidance; reads no environment",
+      "signatures": [
+        "e.replace(\"${OPENCODE_TOOL_GUIDANCE}\",o.join("
+      ]
+    },
+    "command-templates": {
+      "reason": "the init and review commands' prompts filled with the project's directory; reads no environment",
+      "signatures": [
+        "R3.replace(\"${path}\",a.project.directory)",
+        "F3.replace(\"${path}\",a.project.directory)"
+      ]
+    }
+  },
+  "differential": {
+    "base-url": {
+      "source": "POST /api/session/{id}/prompt to the installed OpenCode 2.2.5 (`opencode serve`, a throwaway HOME) with OPENCODE_CONFIG_CONTENT naming a provider `acme` (`@ai-sdk/openai-compatible`, `options.baseURL` as below with PORT a local server's port, `settings` added to `options`) as the default model, and `env` added; `sent` is the request that server received, `refused` the error OpenCode published instead. Every value is fake.",
+      "cases": [
+        {
+          "baseURL": "http://127.0.0.1:PORT/${ACME_TOKEN}/v1",
+          "settings": {},
+          "env": {
+            "ACME_TOKEN": "acme-token-value-0000"
+          },
+          "sent": "POST /acme-token-value-0000/v1/chat/completions"
+        },
+        {
+          "baseURL": "http://127.0.0.1:PORT/${AWS_REGION}/v1",
+          "settings": {
+            "region": "eu-west-9"
+          },
+          "env": {
+            "AWS_REGION": "us-east-1"
+          },
+          "sent": "POST /eu-west-9/v1/chat/completions"
+        },
+        {
+          "baseURL": "http://127.0.0.1:PORT/${AWS_REGION}/v1",
+          "settings": {},
+          "env": {
+            "AWS_REGION": "us-east-1"
+          },
+          "sent": "POST /us-east-1/v1/chat/completions"
+        },
+        {
+          "baseURL": "http://127.0.0.1:PORT/${ACME_UNSET_TOKEN}/v1",
+          "settings": {},
+          "env": {},
+          "refused": "Cannot initialize acme/m: ACME_UNSET_TOKEN is required to resolve the provider endpoint"
+        },
+        {
+          "baseURL": "http://127.0.0.1:PORT/x${ACME_EMPTY}/v1",
+          "settings": {},
+          "env": {
+            "ACME_EMPTY": ""
+          },
+          "sent": "POST /x/v1/chat/completions"
+        }
+      ]
+    }
+  },
+  "later": {
+    "2.4.2": {
+      "source": "OpenCode 2.4.2, npm's `latest` on 2026-11-26 (linux-x64, its sha512 checked against the registry), swept and traced by round 34's installed-binary lane and read for evidence without being run: each item its drift checks found that the 2.2.5 record lacks, classified with its reason, its count in that build and its first occurrence; the drift checks accept an item from here only for a binary that reports 2.4.2",
+      "notExpansions": {
+        "zsh-parameter-flags": {
+          "reason": "the shell command parser recognizing zsh's parameter flags (`${(\u2026)name}`), so a command using indirect expansion (the `P` flag) is opaque to its analysis; reads no value",
+          "signatures": [
+            "yf=/\\$\\{\\((?:[@AaBbCcDEfFikLMmNnOopPqStUuVvWwXZz0-]|q[+]|[js]([^({[<\\\\])(?:(?!\\1)[^)])*\\1)*\\)/y"
+          ]
+        }
+      }
+    }
+  }
+}

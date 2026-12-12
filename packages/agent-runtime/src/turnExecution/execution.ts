@@ -10,6 +10,7 @@ import {
 import { AgentProviderContractError, AgentProviderDelegatedOperationError, throwAgentProviderContractError } from "../contractErrors.js";
 import { throwIfAgentOperationAborted } from "../foundation.js";
 import { hasExactOwnKeys } from "../internal/objectShape.js";
+import { inspectProviderValue } from "../providerValues.js";
 import type { AgentExecutionInputSupport } from "../executionInput/types.js";
 import { validateAgentExecutionInputPort } from "../executionInput/validation.js";
 import { createExecutionInputOwner, type createExecutionInputCensus } from "../executionInput/lifetime.js";
@@ -22,6 +23,8 @@ import type {
 import { validateAgentRequestResolutionResult } from "./receipts.js";
 import { createAgentTurnRequestAdmission, type AgentTurnRequestAdmission, type PendingAgentRequest, type SuspendedAgentTurnRequests } from "./requests.js";
 import { createAgentTurnTerminalBuffer } from "./terminalBuffer.js";
+import { observeAgentAcknowledgement, type ApplicationCallbackReporter } from "../internal/acknowledgementObserver.js";
+import { callerAbortReason, callerSignalBeside } from "../sessionCloseReason.js";
 
 type ExecutionState =
   | Readonly<{ kind: "reserved" }>
@@ -31,18 +34,29 @@ type ExecutionState =
   | Readonly<{ kind: "settled" }>
   | Readonly<{ kind: "stopped"; reason: Error }>;
 
+const nativeOutputEnds = new WeakMap<AgentProviderTurnExecution, Promise<void>>();
+
+/** Native iterator settlement for a runtime-validated execution. Aborting a consumer read does not settle it. */
+export function getAgentProviderNativeTurnOutputEnd(execution: AgentProviderTurnExecution): Promise<void> | undefined {
+  return nativeOutputEnds.get(execution);
+}
+
 export interface ValidatedAgentTurnExecution {
   readonly execution: AgentProviderTurnExecution;
   readonly hasEntered: () => boolean;
   readonly stop: (reason: Error, inputReason?: "closed" | "interrupted" | "native_failed") => void;
   readonly closeInputAdmission: () => void;
   readonly join: () => Promise<void>;
+  readonly confirmSessionClosed: () => void;
   readonly suspendRequests: () => SuspendedAgentTurnRequests;
   readonly completed: Promise<void>;
 }
 
 type ExecutionOptions = Readonly<{
   providerKey: AgentProviderKey;
+  reportApplicationCallbackFailure?: ApplicationCallbackReporter | undefined;
+  /** The session's lifetime signal, which issues its close reasons. */
+  closeIssuer: object;
   executionInputSupport?: AgentExecutionInputSupport;
   executionInputCensus: ReturnType<typeof createExecutionInputCensus>;
   ownsExecution: () => boolean;
@@ -124,7 +138,12 @@ function createExecution(input: ExecutionOptions, origin:
   let resolveDisposition!: (kind: "started" | "not_started") => void;
   const disposition = new Promise<"started" | "not_started">((resolve) => { resolveDisposition = resolve; });
   let source: AsyncIterator<AgentProviderOutput> | undefined;
-  let sourceExhausted = false;
+  const nativeOutputEnd = Promise.withResolvers<void>();
+  let sourceState: "open" | "read_failed" | "ended" = "open";
+  const endSource = (): void => {
+    sourceState = "ended";
+    nativeOutputEnd.resolve();
+  };
   let terminalTail: ReturnType<typeof createAgentTurnTerminalBuffer> | undefined;
   const requests = createAgentTurnRequestAdmission({ providerKey: input.providerKey,
     sessionAdmission: input.sessionAdmission, pendingRequests: input.pendingRequests,
@@ -152,7 +171,8 @@ function createExecution(input: ExecutionOptions, origin:
   }
   let acquired = false;
   let pulling = false;
-  let returnPromise: Promise<IteratorResult<AgentProviderOutput>> | undefined;
+  const readerDone = { done: true, value: undefined } as const;
+  let readerReleased = false;
   const nativeOperations = new Set<Promise<unknown>>();
   const fail = (code: "concurrent_turn" | "request_resolution_mismatch" | "invalid_operation_result", message: string): never =>
     throwAgentProviderContractError(input.providerKey, code, message);
@@ -182,7 +202,7 @@ function createExecution(input: ExecutionOptions, origin:
     try { throwIfAgentOperationAborted(callerSignal); } catch (error) {
       if (error instanceof Error) reason = error;
     }
-    stop(reason, "interrupted");
+    stop(callerAbortReason(reason, input.closeIssuer), "interrupted");
   };
   callerSignal?.addEventListener("abort", abort, { once: true });
 
@@ -191,10 +211,22 @@ function createExecution(input: ExecutionOptions, origin:
     void operation.then(() => nativeOperations.delete(operation), () => nativeOperations.delete(operation));
     return operation;
   };
-  const pullNative = () => track(Promise.resolve().then(() => state.kind === "entered"
-    ? sourceExhausted ? { done: true as const, value: undefined } : state.iterator.next()
-    : origin.kind === "native" && state.kind === "settled"
-      ? { done: true as const, value: undefined } : Promise.reject(abortError())));
+  const pullNative = () => track(Promise.resolve().then(async () => {
+    if (state.kind !== "entered") {
+      if (origin.kind === "native" && state.kind === "settled") return { done: true as const, value: undefined };
+      throw abortError();
+    }
+    if (sourceState === "ended") return { done: true as const, value: undefined };
+    try {
+      const result = await state.iterator.next();
+      if (result.done && sourceState === "open") endSource();
+      return result;
+    } catch (error) {
+      // A failed pull says nothing about whether the provider's native cleanup finished.
+      sourceState = "read_failed";
+      throw error;
+    }
+  }));
   let joinPromise: Promise<void> | undefined;
   const join = (): Promise<void> => {
     if (joinPromise) return joinPromise;
@@ -202,7 +234,10 @@ function createExecution(input: ExecutionOptions, origin:
     while (nativeOperations.size > 0 || input.inFlightOperations.size > 0) {
       await Promise.allSettled([...nativeOperations, ...input.inFlightOperations]);
     }
-    if (source?.return) await source.return();
+    if (source?.return) {
+      const returned = await source.return();
+      if (returned?.done && sourceState === "open") endSource();
+    }
     await inputOwner?.join();
     })();
     joinPromise = attempt;
@@ -239,7 +274,8 @@ function createExecution(input: ExecutionOptions, origin:
     resolvingRequests += 1;
     try {
       try {
-        requestInput.onProviderExecutionStarted?.();
+        observeAgentAcknowledgement(() => requestInput.onProviderExecutionStarted?.(), input.providerKey,
+          "onProviderExecutionStarted", input.reportApplicationCallbackFailure);
         throwIfAgentOperationAborted(requestInput.signal);
         throwIfAgentOperationAborted(lifetime.signal);
         requireAnswerable();
@@ -247,8 +283,10 @@ function createExecution(input: ExecutionOptions, origin:
       let result: AgentRequestResolutionResult;
       try {
         const signal = requestInput.signal === undefined ? lifetime.signal
-          : AbortSignal.any([lifetime.signal, requestInput.signal]);
-        result = validateAgentRequestResolutionResult(await candidate.resolveRequest({ resolution, signal }), input.providerKey);
+          : callerSignalBeside(requestInput.signal, [lifetime.signal], input.closeIssuer);
+        result = validateAgentRequestResolutionResult(await candidate.resolveRequest({
+          resolution, signal, callerSignal: requestInput.signal ?? null,
+        }), input.providerKey);
       } catch (error) {
         attempt.retire();
         input.retire();
@@ -266,6 +304,7 @@ function createExecution(input: ExecutionOptions, origin:
   };
 
   const next = async (): Promise<IteratorResult<AgentProviderOutput>> => {
+    if (readerReleased) return readerDone;
     if (state.kind === "stopped") throw state.reason;
     if (state.kind === "settled") return { done: true, value: undefined };
     if (pulling) return fail("concurrent_turn", "Turn output permits only one outstanding pull.");
@@ -293,7 +332,10 @@ function createExecution(input: ExecutionOptions, origin:
       if (state.kind === "reserved") {
         try {
           input.requireEntry();
-          if (origin.kind === "caller") origin.input.onProviderExecutionStarted?.();
+          if (origin.kind === "caller") {
+            observeAgentAcknowledgement(() => origin.input.onProviderExecutionStarted?.(), input.providerKey,
+              "onProviderExecutionStarted", input.reportApplicationCallbackFailure);
+          }
         } catch (error) {
           state = { kind: "settled" };
           detachAbort();
@@ -313,7 +355,8 @@ function createExecution(input: ExecutionOptions, origin:
           throwIfAgentOperationAborted(lifetime.signal);
           state = { kind: "entered", candidate, iterator: source };
         } catch (error) {
-          stop(error instanceof Error ? error : new Error("Provider turn entry failed.", { cause: error }));
+          stop(inspectProviderValue(() => error instanceof Error ? error : undefined, undefined)
+            ?? new Error("Provider turn entry failed.", { cause: error }));
           throw error;
         }
       }
@@ -338,7 +381,7 @@ function createExecution(input: ExecutionOptions, origin:
             for (;;) {
               const trailing = await Promise.race([pullNative(), stopped]);
               throwIfAgentOperationAborted(lifetime.signal);
-              if (trailing.done) { sourceExhausted = true; return; }
+              if (trailing.done) return;
               buffer.append(input.observe(trailing.value, requests));
             }
           })();
@@ -361,28 +404,35 @@ function createExecution(input: ExecutionOptions, origin:
       complete();
       return { done: true, value: undefined };
     } catch (error) {
-      if (state.kind === "entered" || state.kind === "entering") stop(error instanceof Error ? error : new Error("Provider output failed.", { cause: error }));
-      if (error instanceof AgentProviderContractError
-        && (error.code === "request_identity_limit_exceeded" || error.code === "usage_capacity_exceeded")) {
+      // A parked continuation still needs its pre-dispatch cancellation signal.
+      if (readerReleased && (origin.kind === "caller" || source !== undefined)) return readerDone;
+      const failure = inspectProviderValue(() => error instanceof Error ? error : undefined, undefined);
+      if (state.kind === "entered" || state.kind === "entering") stop(failure ?? new Error("Provider output failed.", { cause: error }));
+      const contractCode = inspectProviderValue(() => error instanceof AgentProviderContractError ? error.code : undefined, undefined);
+      if (contractCode === "request_identity_limit_exceeded" || contractCode === "usage_capacity_exceeded") {
         void input.abandon().catch(() => {});
       }
       if (inputOwner?.failed) void input.abandon().catch(() => {});
       throw error;
     } finally { removeAbort(); pulling = false; }
   };
+  const releaseReader = () => {
+    if (readerReleased || state.kind === "settled") return;
+    readerReleased = true;
+    const entered = dispatched || state.kind === "entered" || source !== undefined;
+    stop(new DOMException("The turn output consumer left.", "AbortError"), "closed");
+    // The session keeps its cleanup owner after the reader leaves.
+    if (entered) void input.abandon().catch(() => {});
+  };
   const iterator: AsyncIterator<AgentProviderOutput> = {
     next,
-    return() {
-      if (returnPromise) return returnPromise;
-      if (state.kind === "settled") return Promise.resolve({ done: true, value: undefined });
-      const entered = dispatched || state.kind === "entered" || source !== undefined;
-      stop(new DOMException("The turn output consumer returned.", "AbortError"), "closed");
-      if (entered && origin.kind === "native") {
-        // The host callback may await return(). Its own completion is joined by close.
-        void input.abandon().catch(() => {});
-        returnPromise = Promise.resolve({ done: true, value: undefined });
-      } else returnPromise = (entered ? input.abandon() : Promise.resolve()).then(() => ({ done: true, value: undefined }));
-      return returnPromise;
+    async return() {
+      releaseReader();
+      return readerDone;
+    },
+    async throw(cause: unknown) {
+      releaseReader();
+      throw cause;
     },
   };
   const outputs: AsyncIterable<AgentProviderOutput> = Object.freeze({
@@ -392,12 +442,15 @@ function createExecution(input: ExecutionOptions, origin:
       return iterator;
     },
   });
-  return {
-    execution: Object.freeze({ turnId: turnId, outputs, resolveRequest,
+  const execution = Object.freeze({ turnId, outputs, resolveRequest,
       ...(inputOwner === undefined ? (origin.kind === "native" && input.executionInputSupport?.kind === "supported"
-        ? { input: Object.freeze({ kind: "unsupported" as const }) } : {}) : { input: inputOwner.port }) }),
+        ? { input: Object.freeze({ kind: "unsupported" as const }) } : {}) : { input: inputOwner.port }) });
+  nativeOutputEnds.set(execution, nativeOutputEnd.promise);
+  return {
+    execution,
     hasEntered: () => (dispatched && state.kind === "parked") || state.kind === "entering" || state.kind === "entered",
-    stop, join, closeInputAdmission: () => inputOwner?.closeAdmission(),
+    stop, join, confirmSessionClosed: () => { if (source) endSource(); },
+    closeInputAdmission: () => inputOwner?.closeAdmission(),
     suspendRequests: requests.suspend, completed, readerReady,
     admitDispatch() {
       if (state.kind !== "parked") throwAgentProviderContractError(input.providerKey, "invalid_native_continuation", "Prepared execution is no longer dispatchable.");

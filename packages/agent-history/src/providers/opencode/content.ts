@@ -3,6 +3,7 @@ import { parseAgentJsonValue } from '@agen-ai/agent-protocol';
 import type { AgentHistoryContent, AgentHistoryRecord } from '../../contracts/index.js';
 import { AgentHistoryError } from '../../lifecycle/errors.js';
 import { parseAgentHistoryRecord } from '../../validation/parse.js';
+import { parseUrl } from '../../validation/url.js';
 import { openCodeID, parseOpenCodeNative, type OpenCodeMessage } from './native.js';
 
 const array = z.array(z.unknown()).max(1000);
@@ -18,8 +19,8 @@ function omission(detail: string): AgentHistoryContent {
 }
 
 function attachment(uri: string, mime?: string, name?: string): AgentHistoryContent {
-  if (uri.length > 8192 || !URL.canParse(uri)) return omission('The native attachment has no bounded inert URI representation.');
-  const url = new URL(uri);
+  const url = uri.length > 8192 ? undefined : parseUrl(uri);
+  if (!url) return omission('The native attachment has no bounded inert URI representation.');
   if (url.username || url.password) return omission('The native attachment URI contains credentials and is omitted.');
   if ((mime !== undefined && (mime.length === 0 || mime.length > 128)) || (name !== undefined && name.length > 512)) {
     return omission('The native attachment metadata exceeds its portable bounds.');

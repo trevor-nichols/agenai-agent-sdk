@@ -45,7 +45,6 @@ export class PendingSessionRequests {
     readonly fail: (error: Error) => void;
     readonly unavailable: (request: PendingSessionRequest, requestId: AgentRequestId) => void;
     readonly settled: (request: PendingSessionRequest) => void;
-    readonly admitted?: (request: PendingSessionRequest) => void;
   }) {}
 
   get size(): number { return this.pending.size; }
@@ -90,7 +89,6 @@ export class PendingSessionRequests {
         this.input.settled(request);
       });
       context.signal.addEventListener('abort', request.onAbort, { once: true });
-      this.input.admitted?.(request);
       if (context.signal.aborted) request.onAbort();
       return response.promise;
     } catch (error) {
@@ -103,13 +101,18 @@ export class PendingSessionRequests {
     return this.pending.has(request) && !request.answered && !request.unavailable && !request.signal.aborted;
   }
 
-  withdraw(request: PendingSessionRequest, error: Error): void {
-    if (request.unavailable) return;
+  private withdraw(request: PendingSessionRequest, error: Error): void {
+    if (!this.markUnavailable(request)) return;
+    if (!request.answered) this.reject(request, error);
+  }
+
+  private markUnavailable(request: PendingSessionRequest): boolean {
+    if (request.unavailable) return false;
     request.unavailable = true;
     if (request.publishedRequestId !== undefined && request.publishedRequestId === request.mapped?.request.requestId) {
       this.input.unavailable(request, request.publishedRequestId);
     }
-    if (!request.answered) this.reject(request, error);
+    return true;
   }
 
   invokeHost(request: PendingSessionRequest): Promise<AcpJsonValue> {
@@ -153,7 +156,16 @@ export class PendingSessionRequests {
     for (const request of [...this.pending]) this.cancel(request);
   }
 
-  private cancel(request: PendingSessionRequest): void {
-    if (this.release(request)) request.response.resolve(canceledRequestReply(request.kind));
+  /** A canceled turn's native `cancelled` answer settles each approval it held, so a published one becomes unavailable. */
+  cancelTurn(): void {
+    for (const request of [...this.pending]) {
+      if (this.cancel(request) && request.kind === 'permission') this.markUnavailable(request);
+    }
+  }
+
+  private cancel(request: PendingSessionRequest): boolean {
+    if (!this.release(request)) return false;
+    request.response.resolve(canceledRequestReply(request.kind));
+    return true;
   }
 }

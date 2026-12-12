@@ -2,11 +2,8 @@
 //                adapterValidation.ts - Adapter capability and open-operation enforcement - Dependencies: protocol, runtime validators
 // ------------------------------------------------------------------------------------------------
 
-import path from "node:path";
-
 import {
   parseAgentCapabilities,
-  parseAgentIsoDateTime,
   parseAgentSessionOpenInput,
   type AgentCapabilities,
 } from "@agen-ai/agent-protocol";
@@ -15,10 +12,8 @@ import {
   assertAgentSessionConfigurationSupported,
 } from "./configurationValidation.js";
 import { throwAgentProviderContractError } from "./contractErrors.js";
-import {
-  parseAgentProviderTechnicalId,
-  throwIfAgentOperationAborted,
-} from "./foundation.js";
+import { throwIfAgentOperationAborted } from "./foundation.js";
+import { isCanonicalAbsolutePath } from "./internal/canonicalPath.js";
 import { containsAgentControlCharacter } from "./internal/controlCharacters.js";
 import { withAgentSessionHostBinding } from "./hostBindings/lifetime.js";
 import { invokeAgentSessionOpening } from "./hostBindings/opening.js";
@@ -28,10 +23,7 @@ import { createSessionInteractionOwner } from "./sessionInteractions/lifetime.js
 import { validateSessionInteractionSupport, validateNativeContinuationSupport } from "./sessionInteractions/validation.js";
 import { admitAgentStructuredOutputOpening } from "./structuredOutput/admission.js";
 import { admitAgentApprovalPolicy, validateAgentApprovalPolicySupport } from "./approvalPolicy/validation.js";
-import {
-  validateAgentProviderOperationResult,
-  validateAgentProviderOutputForContext,
-} from "./outputValidation.js";
+import { validateAgentProviderAuthentication } from "./authentication/adapter.js";
 import {
   closeRejectedAgentProviderSession,
   openIdentityCreatingAgentProviderSession,
@@ -49,7 +41,11 @@ import type {
 //                Adapter Validation
 // ------------------------------------------------------------------------------------------------
 
-const validatedAdapters = new WeakMap<object, AgentProviderAdapter>();
+type ApplicationCallbackReporter = import("./internal/acknowledgementObserver.js").ApplicationCallbackReporter;
+const validatedAdapters = new WeakMap<object, {
+  adapter: AgentProviderAdapter;
+  reportApplicationCallbackFailure: ApplicationCallbackReporter | undefined;
+}>();
 function isCandidateAdapter(adapter: AgentProviderAdapter | AgentValidatedProviderAdapter): adapter is AgentProviderAdapter {
   return !validatedAdapters.has(adapter);
 }
@@ -58,8 +54,7 @@ function parseWorkingDirectory(value: string): string {
   if (
     value.length < 1 ||
     value.length > 4_096 ||
-    !path.isAbsolute(value) ||
-    path.normalize(value) !== value ||
+    !isCanonicalAbsolutePath(value) ||
     containsAgentControlCharacter(value)
   ) {
     throw new TypeError(
@@ -69,29 +64,23 @@ function parseWorkingDirectory(value: string): string {
   return value;
 }
 
-function assertAuthenticationOutputKind(
-  providerKey: AgentCapabilities["providerKey"],
-  output: ReturnType<typeof validateAgentProviderOutputForContext>,
-): void {
-  if (["authentication", "lifecycle", "evidence"].includes(output.kind)) {
-    return;
-  }
-  throwAgentProviderContractError(
-    providerKey,
-    "output_capability_mismatch",
-    "Authentication may emit only authentication, lifecycle, or evidence output.",
-  );
-}
-
-export function validateAgentProviderAdapter(capabilities: AgentCapabilities, candidate: AgentProviderAdapter): AgentValidatedProviderAdapter;
-export function validateAgentProviderAdapter(capabilities: AgentCapabilities, candidate: AgentValidatedProviderAdapter): AgentValidatedProviderAdapter;
-export function validateAgentProviderAdapter(capabilities: AgentCapabilities, candidate: AgentProviderAdapter | AgentValidatedProviderAdapter): AgentValidatedProviderAdapter;
+export function validateAgentProviderAdapter(capabilities: AgentCapabilities, candidate: AgentProviderAdapter,
+  reportApplicationCallbackFailure?: ApplicationCallbackReporter): AgentValidatedProviderAdapter;
+export function validateAgentProviderAdapter(capabilities: AgentCapabilities, candidate: AgentValidatedProviderAdapter,
+  reportApplicationCallbackFailure?: ApplicationCallbackReporter): AgentValidatedProviderAdapter;
+export function validateAgentProviderAdapter(capabilities: AgentCapabilities, candidate: AgentProviderAdapter | AgentValidatedProviderAdapter,
+  reportApplicationCallbackFailure?: ApplicationCallbackReporter): AgentValidatedProviderAdapter;
 export function validateAgentProviderAdapter(
   capabilityInput: AgentCapabilities,
   adapterInput: AgentProviderAdapter | AgentValidatedProviderAdapter,
+  reportApplicationCallbackFailure?: ApplicationCallbackReporter,
 ): AgentValidatedProviderAdapter {
   const capabilities = parseAgentCapabilities(capabilityInput);
-  if (!isCandidateAdapter(adapterInput)) return validateAgentProviderAdapter(capabilities, validatedAdapters.get(adapterInput)!);
+  if (!isCandidateAdapter(adapterInput)) {
+    const previous = validatedAdapters.get(adapterInput)!;
+    return validateAgentProviderAdapter(capabilities, previous.adapter,
+      reportApplicationCallbackFailure ?? previous.reportApplicationCallbackFailure);
+  }
   const adapter = adapterInput;
   type OpeningInvocation = { owner?: import("./sessionInteractions/lifetime.js").SessionInteractionOwner };
   const returnedOpening = (promise: Promise<import("./sessions.js").AgentProviderSession>, opening: OpeningInvocation) => {
@@ -117,7 +106,10 @@ export function validateAgentProviderAdapter(
     !["supported", "unsupported"].includes(adapter.authentication.kind) ||
     (adapter.authentication.kind === "supported" &&
       (typeof adapter.authentication.start !== "function" ||
-        typeof adapter.authentication.cancel !== "function"))
+        typeof adapter.authentication.cancel !== "function" ||
+        (adapter.authentication.respond !== undefined && typeof adapter.authentication.respond !== "function") ||
+        (adapter.authentication.signOut !== undefined && typeof adapter.authentication.signOut !== "function") ||
+        (adapter.authentication.listMethods !== undefined && typeof adapter.authentication.listMethods !== "function")))
   ) {
     throwAgentProviderContractError(
       capabilities.providerKey,
@@ -210,7 +202,7 @@ export function validateAgentProviderAdapter(
                   resumeInput.workingDirectory,
                 );
                 const binding = parsed.binding;
-                const validationOwner = createAgentSessionValidationOwner(capabilities, parsed.sessionId, undefined, executionInput);
+                const validationOwner = createAgentSessionValidationOwner(capabilities, parsed.sessionId, undefined, executionInput, reportApplicationCallbackFailure);
                 const interactions = createSessionInteractionOwner({ providerKey: capabilities.providerKey,
                   sessionId: parsed.sessionId, operation: "resume", support: sessionInteractions, nativeSupport: nativeContinuations, validationOwner,
                   ...(resumeInput.nativeContinuations === undefined ? {} : { continuations: resumeInput.nativeContinuations }),
@@ -300,7 +292,7 @@ export function validateAgentProviderAdapter(
                   branchInput.workingDirectory,
                 );
                 const sourceBinding = parsed.source.binding;
-                const validationOwner = createAgentSessionValidationOwner(capabilities, parsed.sessionId, undefined, executionInput);
+                const validationOwner = createAgentSessionValidationOwner(capabilities, parsed.sessionId, undefined, executionInput, reportApplicationCallbackFailure);
                 const interactions = createSessionInteractionOwner({ providerKey: capabilities.providerKey,
                   sessionId: parsed.sessionId, operation: "branch", support: sessionInteractions, nativeSupport: nativeContinuations, validationOwner,
                   ...(branchInput.nativeContinuations === undefined ? {} : { continuations: branchInput.nativeContinuations }),
@@ -342,101 +334,7 @@ export function validateAgentProviderAdapter(
           },
         });
 
-  const declaredAuthentication = adapter.authentication;
-  const authenticationFlows = capabilities.authentication.kind === "supported"
-    ? capabilities.authentication.flows
-    : [];
-  const authentication =
-    declaredAuthentication.kind === "unsupported"
-      ? Object.freeze({ kind: "unsupported" as const })
-      : Object.freeze({
-          kind: "supported" as const,
-          start: async function* (
-            authInput: Parameters<typeof declaredAuthentication.start>[0],
-          ) {
-            throwIfAgentOperationAborted(authInput.signal);
-            const attemptId = parseAgentProviderTechnicalId(
-              authInput.attemptId,
-              "authentication attemptId",
-            );
-            if (
-              !authenticationFlows.includes(authInput.flow)
-            ) {
-              throwAgentProviderContractError(
-                capabilities.providerKey,
-                "input_capability_mismatch",
-                "Agent authentication flow is not declared by provider capabilities.",
-              );
-            }
-            const deadlineAt =
-              authInput.deadlineAt === undefined
-                ? undefined
-                : parseAgentIsoDateTime(authInput.deadlineAt);
-            for await (const candidate of declaredAuthentication.start({
-              attemptId,
-              flow: authInput.flow,
-              ...(deadlineAt === undefined ? {} : { deadlineAt }),
-              ...(authInput.signal === undefined
-                ? {}
-                : { signal: authInput.signal }),
-            })) {
-              const output = validateAgentProviderOutputForContext(candidate, {
-                capabilities,
-                providerKey: capabilities.providerKey,
-                authenticationAttemptId: attemptId,
-              });
-              assertAuthenticationOutputKind(capabilities.providerKey, output);
-              yield output;
-            }
-          },
-          cancel: async (
-            authInput: Parameters<typeof declaredAuthentication.cancel>[0],
-          ) => {
-            throwIfAgentOperationAborted(authInput.signal);
-            const attemptId = parseAgentProviderTechnicalId(
-              authInput.attemptId,
-              "authentication attemptId",
-            );
-            const providerLoginId =
-              authInput.providerLoginId === undefined
-                ? undefined
-                : parseAgentProviderTechnicalId(
-                    authInput.providerLoginId,
-                    "providerLoginId",
-                  );
-            if (
-              authInput.reason !== undefined &&
-              !["user_requested", "timeout", "shutdown", "other"].includes(
-                authInput.reason,
-              )
-            ) {
-              throw new TypeError(
-                "Agent authentication cancel reason is unsupported.",
-              );
-            }
-            const result = validateAgentProviderOperationResult(
-              await declaredAuthentication.cancel({
-                attemptId,
-                ...(providerLoginId === undefined ? {} : { providerLoginId }),
-                ...(authInput.reason === undefined
-                  ? {}
-                  : { reason: authInput.reason }),
-                ...(authInput.signal === undefined
-                  ? {}
-                  : { signal: authInput.signal }),
-              }),
-              {
-                capabilities,
-                providerKey: capabilities.providerKey,
-                authenticationAttemptId: attemptId,
-              },
-            );
-            for (const output of result.outputs ?? []) {
-              assertAuthenticationOutputKind(capabilities.providerKey, output);
-            }
-            return result;
-          },
-        });
+  const authentication = validateAgentProviderAuthentication(capabilities, adapter.authentication);
 
   const createSession = async (createInput: AgentCreateSessionInput, invocation: OpeningInvocation = {}) => {
     const selectedApprovalPolicy = admitAgentApprovalPolicy({
@@ -468,7 +366,7 @@ export function validateAgentProviderAdapter(
           operation: "create",
           output: parsed.operation === "create" ? parsed.output : undefined,
         });
-        const validationOwner = createAgentSessionValidationOwner(capabilities, parsed.sessionId, structuredOutputBinding, executionInput);
+        const validationOwner = createAgentSessionValidationOwner(capabilities, parsed.sessionId, structuredOutputBinding, executionInput, reportApplicationCallbackFailure);
               const interactions = createSessionInteractionOwner({ providerKey: capabilities.providerKey,
           sessionId: parsed.sessionId, operation: "create", support: sessionInteractions, nativeSupport: nativeContinuations, validationOwner,
                 ...(createInput.nativeContinuations === undefined ? {} : { continuations: createInput.nativeContinuations }),
@@ -524,6 +422,6 @@ export function validateAgentProviderAdapter(
     resumption: resumption.kind === "unsupported" ? resumption : Object.freeze({ kind: "supported", resumeSession: (input: AgentResumeSessionInput) => { const invocation: OpeningInvocation = {}; return returnedOpening(resumption.resumeSession(input, invocation), invocation); } }),
     branching: branching.kind === "unsupported" ? branching : Object.freeze({ kind: "through_turn", branchSession: (input: AgentBranchSessionInput) => { const invocation: OpeningInvocation = {}; return returnedOpening(branching.branchSession(input, invocation), invocation); } }),
   });
-  validatedAdapters.set(validated, adapter);
+  validatedAdapters.set(validated, { adapter, reportApplicationCallbackFailure });
   return validated;
 }

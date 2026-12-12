@@ -3,7 +3,7 @@ import test from 'node:test';
 import { parseAgentSessionId } from '@agen-ai/agent-protocol';
 import { createAgentProviderRegistry, parseAgentExecutionInputMessageId, type AgentProviderTurnExecution } from '@agen-ai/agent-runtime';
 import type { AcpJsonObject } from '@agen-ai/acp-transport';
-import { createAcpProviderDriver, type AcpStructuredOutputMappingSelection } from '../src/index.js';
+import { createAcpProviderDriver } from '../src/index.js';
 import { collectRemaining, createSessionPeer } from './fixtures/session-peer.js';
 import { configuration, definition, events, providerKey, turnInput } from './fixtures/session-runtime.js';
 
@@ -18,7 +18,6 @@ async function tryInput(execution: AgentProviderTurnExecution) {
 const profiles: readonly Readonly<{
   name: string;
   initializeResult?: AcpJsonObject;
-  structuredOutputMapping?: AcpStructuredOutputMappingSelection;
 }>[] = [
   { name: 'generic ACP' },
   { name: 'Grok labels and advertised input extensions', initializeResult: {
@@ -26,9 +25,6 @@ const profiles: readonly Readonly<{
     agentInfo: { name: 'grok', version: '1.0.67' },
     _meta: { grokShell: true, agentVersion: '1.0.67', extensions: ['_x.ai/interject', '_x.ai/session/interjection', '_x.ai/queue/changed'] },
   } },
-  { name: 'selected Grok 1.0.62 structured output', structuredOutputMapping: { mapping: 'grok-build-1.0.62-structured-output-v1' },
-    initializeResult: { protocolVersion: 1, agentCapabilities: {}, authMethods: [],
-      agentInfo: { name: 'grok', version: '1.0.62' }, _meta: { grokShell: true, agentVersion: '1.0.62' } } },
 ];
 
 for (const profile of profiles) for (const ownership of ['borrowed', 'owned'] as const) {
@@ -51,8 +47,7 @@ for (const profile of profiles) for (const ownership of ['borrowed', 'owned'] as
       onResolution(_peer, frame) { if (frame.id === 'unregistered:input') unknownRequestAnswered.resolve(); },
     });
     t.after(() => peer.dispose());
-    const driver = createAcpProviderDriver({ providerKey, createConnection: () => peer.lease,
-      ...(profile.structuredOutputMapping ? { structuredOutputMapping: profile.structuredOutputMapping } : {}) });
+    const driver = createAcpProviderDriver({ providerKey, createConnection: () => peer.lease });
     const registry = await createAgentProviderRegistry({ drivers: [driver], definitions: [definition] });
     t.after(() => registry.dispose());
     const instance = registry.requireInstance(definition.instanceId);

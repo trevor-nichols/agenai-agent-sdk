@@ -8,6 +8,9 @@ import { createRequire } from "node:module";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { parse as parseYaml } from "yaml";
+import { findBrokenMarkdownLinks, isMarkdownFile } from "./check-markdown-links.mjs";
+import { checkPlan } from "./ci/check-plan.mjs";
+import { assertNativeHistoryEnvironment, assertParallelWorkflow } from "./ci/workflow-contract.mjs";
 import { inspectReleaseSet } from "./release/verify-release-set.mjs";
 
 // ------------------------------------------------------------------------------------------------
@@ -33,58 +36,35 @@ const PRIVATE_DOCUMENT_PATTERNS = [
   "packages/ai/agent-history",
   "packages/ai/sandbox",
   "packages/ai/sandbox-docker",
-  "packages/ai/provider-grok",
-  "packages/ai/provider-tools",
-  "packages/ai/provider-claude",
+  "packages/ai/provider-kit",
+  "packages/ai/agent-host",
+  "packages/ai/provider-codex",
+  "packages/ai/provider-grok-build",
   "packages/ai/provider-opencode",
+  "packages/ai/provider-cursor",
+  "packages/ai/provider-claude-code",
 ];
 
 async function readJson(relativePath) {
   return JSON.parse(await readFile(path.join(REPOSITORY_ROOT, relativePath), "utf8"));
 }
 
-function assertNativeHistoryEnvironment(workflow, jobName) {
-  const job = workflow.jobs?.[jobName];
-  assert.equal(job?.["runs-on"], "ubuntu-24.04");
-  const steps = job.steps;
-  const setupIndex = steps.findIndex((step) => step.name === "Provision Linux native history sandbox");
-  const checkIndex = steps.findIndex((step) => step.name === "Check SDK");
-  const restoreIndex = steps.findIndex((step) => step.name === "Restore Ubuntu native history namespace restriction");
-  assert(setupIndex >= 0 && setupIndex < checkIndex && checkIndex < restoreIndex);
-  const setup = steps[setupIndex], restore = steps[restoreIndex];
-  assert.equal(restore.if, "always()");
-  for (const step of [setup, restore]) {
-    assert.equal(step.shell, "bash");
-    assert.equal(step.env.NATIVE_HISTORY_RUNNER_ENVIRONMENT, "${{ runner.environment }}");
-    assert.equal(step.env.NATIVE_HISTORY_RUNNER_OS, "${{ runner.os }}");
-    assert.match(step.run, /NATIVE_HISTORY_RUNNER_ENVIRONMENT:-.*github-hosted/u);
-    assert.match(step.run, /NATIVE_HISTORY_RUNNER_OS:-.*Linux/u);
-    assert.match(step.run, /ImageOS:-.*ubuntu24/u);
-  }
-  assert.match(setup.run, /apt-get install --yes --no-install-recommends bubblewrap/u);
-  assert.match(setup.run, /read -r apparmor_userns_original/u);
-  assert.match(setup.run, /NATIVE_HISTORY_APPARMOR_USERNS_ORIGINAL=%s/u);
-  assert.match(setup.run, /sysctl --write kernel\.apparmor_restrict_unprivileged_userns=0/u);
-  for (const flag of ["--unshare-user", "--uid 0", "--gid 0", "--unshare-net", "--unshare-pid", "--ro-bind / /", "--clearenv", "-- /usr/bin/true"]) {
-    assert(setup.run.includes(flag), `Native history namespace smoke is missing ${flag}`);
-  }
-  assert.match(restore.run, /sysctl --write "kernel\.apparmor_restrict_unprivileged_userns=\$\{NATIVE_HISTORY_APPARMOR_USERNS_ORIGINAL\}"/u);
-}
-
-async function collectMarkdownFiles(directory = REPOSITORY_ROOT, relativeDirectory = "") {
+async function collectMarkdownFiles(entriesByPath, directory = REPOSITORY_ROOT, relativeDirectory = "") {
   const files = [];
   const entries = await readdir(directory, { withFileTypes: true });
   for (const entry of entries.sort((left, right) => left.name.localeCompare(right.name))) {
     const absolutePath = path.join(directory, entry.name);
-    const relativePath = path.join(relativeDirectory, entry.name);
+    const relativePath = path.posix.join(relativeDirectory, entry.name);
     if (entry.isSymbolicLink()) {
       throw new Error(`Public repository contains a symbolic link: ${relativePath}`);
     }
     if (entry.isDirectory()) {
       if (IGNORED_DIRECTORIES.has(entry.name)) continue;
-      files.push(...(await collectMarkdownFiles(absolutePath, relativePath)));
-    } else if (entry.isFile() && entry.name.endsWith(".md")) {
-      files.push(relativePath);
+      entriesByPath.set(relativePath, "directory");
+      files.push(...(await collectMarkdownFiles(entriesByPath, absolutePath, relativePath)));
+    } else if (entry.isFile()) {
+      entriesByPath.set(relativePath, "file");
+      if (isMarkdownFile(entry.name)) files.push(relativePath);
     }
   }
   return files;
@@ -96,11 +76,12 @@ async function collectMarkdownFiles(directory = REPOSITORY_ROOT, relativeDirecto
 
 const rootManifest = await readJson("package.json");
 assert.equal(rootManifest.name, "agenai-agent-sdk");
-assert.equal(rootManifest.version, "0.4.14");
+assert.equal(rootManifest.version, "0.5.0");
 assert.equal(rootManifest.private, true);
 assert.equal(rootManifest.license, "MIT");
 assert.equal(rootManifest.packageManager, "pnpm@11.7.0");
 assert.equal(rootManifest.engines?.node, ">=22.0.0");
+assert.equal(rootManifest.scripts?.["check:shard"], "exec node scripts/ci/check-shards.mjs --run");
 assert.equal(rootManifest.scripts?.["test:release"], "node --test scripts/release/*.test.mjs");
 assert.match(rootManifest.scripts?.check, /pnpm test:release/u);
 
@@ -131,7 +112,10 @@ const releaseWorkflow = await readFile(
   path.join(REPOSITORY_ROOT, ".github/workflows/release.yml"),
   "utf8",
 );
-assertNativeHistoryEnvironment(parseYaml(await readFile(path.join(REPOSITORY_ROOT, ".github/workflows/ci.yml"), "utf8")), "check");
+const [ciWorkflow, shardWorkflow] = await Promise.all(["ci", "ci-shard"].map(async (name) =>
+  parseYaml(await readFile(path.join(REPOSITORY_ROOT, `.github/workflows/${name}.yml`), "utf8"))));
+assertParallelWorkflow(ciWorkflow, shardWorkflow);
+checkPlan();
 assertNativeHistoryEnvironment(parseYaml(releaseWorkflow), "publish");
 const validationInspection = releaseWorkflow.indexOf("Inspect validation publication");
 const validationPublish = releaseWorkflow.indexOf("Publish validation");
@@ -153,14 +137,6 @@ const sandboxInspection = releaseWorkflow.indexOf("Inspect sandbox publication")
 const sandboxPublish = releaseWorkflow.indexOf("Publish sandbox");
 const sandboxDockerInspection = releaseWorkflow.indexOf("Inspect Docker sandbox publication");
 const sandboxDockerPublish = releaseWorkflow.indexOf("Publish Docker sandbox");
-const grokInspection = releaseWorkflow.indexOf("Inspect Grok provider publication");
-const grokPublish = releaseWorkflow.indexOf("Publish Grok provider");
-const toolsInspection = releaseWorkflow.indexOf("Inspect owned provider tools publication");
-const toolsPublish = releaseWorkflow.indexOf("Publish owned provider tools");
-const claudeInspection = releaseWorkflow.indexOf("Inspect Claude provider publication");
-const claudePublish = releaseWorkflow.indexOf("Publish Claude provider");
-const openCodeInspection = releaseWorkflow.indexOf("Inspect OpenCode provider publication");
-const openCodePublish = releaseWorkflow.indexOf("Publish OpenCode provider");
 const releaseSetVerification = releaseWorkflow.indexOf("Verify complete release artifact set");
 assert.ok(releaseSetVerification >= 0 && releaseSetVerification < validationInspection);
 const archiveRetention = releaseWorkflow.indexOf("Retain exact pre-publication artifacts");
@@ -178,22 +154,35 @@ assert.ok(registryPublish < historyInspection && historyInspection < historyPubl
 assert.ok(historyPublish < sandboxInspection && sandboxInspection < sandboxPublish);
 assert.ok(sandboxPublish < sandboxDockerInspection && sandboxDockerInspection < sandboxDockerPublish);
 const completePublicationVerification = releaseWorkflow.indexOf("Verify all package publications");
-assert.ok(sandboxDockerPublish < grokInspection && grokInspection < grokPublish);
-assert.ok(grokPublish < toolsInspection && toolsInspection < toolsPublish);
-assert.ok(toolsPublish < claudeInspection && claudeInspection < claudePublish);
-assert.ok(claudePublish < openCodeInspection && openCodeInspection < openCodePublish);
-assert.ok(openCodePublish < completePublicationVerification);
+let previousPublish = sandboxDockerPublish;
+for (const [slug, label] of [
+  ["provider-kit", "provider kit"],
+  ["agent-host", "agent host"],
+  ["provider-codex", "Codex provider"],
+  ["provider-grok-build", "Grok Build provider"],
+  ["provider-opencode", "OpenCode provider"],
+  ["provider-cursor", "Cursor provider"],
+  ["provider-claude-code", "Claude Code provider"],
+]) {
+  const inspection = releaseWorkflow.indexOf(`Inspect ${label} publication`);
+  const publish = releaseWorkflow.indexOf(`Publish ${label}`);
+  assert.ok(previousPublish < inspection && inspection < publish, `${slug} publication is out of order`);
+  assert.ok(releaseWorkflow.includes(`packages/${slug} \\`), `${slug} must be covered by the recovery diff`);
+  assert.ok(releaseWorkflow.includes(`pnpm --filter @agen-ai/${slug} pack `), `${slug} must be packed`);
+  previousPublish = publish;
+}
+assert.ok(previousPublish < completePublicationVerification);
 assert.ok(completePublicationVerification < releaseWorkflow.indexOf("Verify registry signatures and provenance"));
 assert.match(releaseWorkflow, /verify-package-publication\.mjs/u);
 assert.match(releaseWorkflow, /--require-present --attempts 90 --delay-ms 10000/u);
 assert.match(releaseWorkflow, /release_ref:/u);
 assert.match(releaseWorkflow, /release_commit="\$\(git rev-parse "\$RELEASE_REF\^\{commit\}"\)"/u);
 assert.match(releaseWorkflow, /RELEASE_SHA=\$release_commit/u);
-assert.equal(releaseWorkflow.match(/--release-sha "\$RELEASE_SHA"/gu)?.length, 15);
+assert.equal(releaseWorkflow.match(/--release-sha "\$RELEASE_SHA"/gu)?.length, 18);
 assert.match(releaseWorkflow, /git diff --exit-code/u);
 assert.match(releaseWorkflow, /scripts\/architecture\/agent-sdk-consumers/u);
 assert.match(releaseWorkflow, /scripts\/development\/agent-sandbox-qualification/u);
-assert.equal(releaseWorkflow.match(/npm publish \.\/release\//gu)?.length, 14);
+assert.equal(releaseWorkflow.match(/npm publish \.\/release\//gu)?.length, 17);
 assert.match(releaseWorkflow, /packages\/agent-orchestration/u);
 assert.match(releaseWorkflow, /pnpm --filter @agen-ai\/agent-orchestration pack/u);
 assert.match(releaseWorkflow, /packages\/acp-transport/u);
@@ -208,14 +197,6 @@ assert.match(releaseWorkflow, /packages\/sandbox/u);
 assert.match(releaseWorkflow, /pnpm --filter @agen-ai\/sandbox pack/u);
 assert.match(releaseWorkflow, /packages\/sandbox-docker/u);
 assert.match(releaseWorkflow, /pnpm --filter @agen-ai\/sandbox-docker pack/u);
-assert.match(releaseWorkflow, /packages\/provider-grok/u);
-assert.match(releaseWorkflow, /pnpm --filter @agen-ai\/provider-grok pack/u);
-assert.match(releaseWorkflow, /packages\/provider-tools/u);
-assert.match(releaseWorkflow, /pnpm --filter @agen-ai\/provider-tools pack/u);
-assert.match(releaseWorkflow, /packages\/provider-claude/u);
-assert.match(releaseWorkflow, /pnpm --filter @agen-ai\/provider-claude pack/u);
-assert.match(releaseWorkflow, /packages\/provider-opencode/u);
-assert.match(releaseWorkflow, /pnpm --filter @agen-ai\/provider-opencode pack/u);
 assert.match(releaseWorkflow, /npm audit signatures/u);
 assert.doesNotMatch(
   releaseWorkflow,
@@ -269,15 +250,15 @@ for (const { policy, manifest } of releaseSet.packages) {
     assert.deepEqual(manifest.peerDependencies ?? {}, {});
   }
   if (policy.name === "@agen-ai/agent-history") {
-    assert.deepEqual(manifest.peerDependencies, { "@agen-ai/acp-transport": "workspace:^", "@anthropic-ai/claude-agent-sdk": "0.3.306", "@cursor/sdk": "1.0.40", "@opencode/client": "2.1.2" });
+    assert.deepEqual(manifest.peerDependencies, { "@agen-ai/acp-transport": "workspace:^", "@anthropic-ai/claude-agent-sdk": ">=0.3.306", "@cursor/sdk": ">=1.0.40", "@opencode/client": ">=2.1.2" });
     assert.deepEqual(manifest.peerDependenciesMeta, { "@agen-ai/acp-transport": { optional: true }, "@anthropic-ai/claude-agent-sdk": { optional: true }, "@cursor/sdk": { optional: true }, "@opencode/client": { optional: true } });
-    assert.equal(manifest.devDependencies?.["@anthropic-ai/claude-agent-sdk"], "0.3.306");
-    assert.equal(manifest.devDependencies?.["@openai/codex"], "0.163.0");
-    assert.equal(manifest.devDependencies?.["@cursor/sdk"], "1.0.40");
-    assert.equal(manifest.devDependencies?.["@opencode/client"], "2.1.2");
-    assert.equal(manifest.devDependencies?.["@opencode/cli"], "2.1.2");
+    assert.equal(manifest.devDependencies?.["@anthropic-ai/claude-agent-sdk"], ">=0.3.306");
+    assert.equal(manifest.devDependencies?.["@openai/codex"], ">=0.163.0");
+    assert.equal(manifest.devDependencies?.["@cursor/sdk"], ">=1.0.40");
+    assert.equal(manifest.devDependencies?.["@opencode/client"], ">=2.1.2");
+    assert.equal(manifest.devDependencies?.["@opencode/cli"], ">=2.1.2");
     assert.equal(manifest.devDependencies?.["@agen-ai/acp-transport"], "workspace:^");
-    assert.equal(manifest.devDependencies?.["@xai-official/grok"], "1.0.62");
+    assert.equal(manifest.devDependencies?.["@xai-official/grok"], ">=1.0.62");
     assert.deepEqual(manifest.exports?.["./claude"], { types: "./dist/claude.d.ts", import: "./dist/claude.js" });
     assert.deepEqual(manifest.exports?.["./codex"], { types: "./dist/codex.d.ts", import: "./dist/codex.js" });
     assert.deepEqual(manifest.exports?.["./opencode"], { types: "./dist/opencode.d.ts", import: "./dist/opencode.js" });
@@ -297,8 +278,11 @@ for (const ownedFile of exportManifest.ownedFiles) {
   assert.equal(state.isSymbolicLink(), false, `Export-owned path cannot be a symlink: ${ownedFile}`);
 }
 
-for (const markdownFile of await collectMarkdownFiles()) {
+const entriesByPath = new Map([[".", "directory"]]);
+const markdownByPath = new Map();
+for (const markdownFile of await collectMarkdownFiles(entriesByPath)) {
   const contents = await readFile(path.join(REPOSITORY_ROOT, markdownFile), "utf8");
+  markdownByPath.set(markdownFile, contents);
   assert.doesNotMatch(contents, /\u2014/u, `${markdownFile} contains an em dash`);
   assert.doesNotMatch(contents, PRIVATE_HOST_HOME_PATH, `${markdownFile} exposes a private host home path`);
   for (const privatePattern of PRIVATE_DOCUMENT_PATTERNS) {
@@ -310,4 +294,10 @@ for (const markdownFile of await collectMarkdownFiles()) {
   }
 }
 
-process.stdout.write("Public Agent SDK repository contract passed.\n");
+const brokenLinks = findBrokenMarkdownLinks(markdownByPath, entriesByPath);
+if (brokenLinks.length > 0) {
+  process.stderr.write(`${brokenLinks.join("\n")}\n`);
+  process.exitCode = 1;
+} else {
+  process.stdout.write("Public Agent SDK repository contract passed.\n");
+}

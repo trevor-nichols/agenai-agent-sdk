@@ -1,7 +1,11 @@
 // ------------------------------------------------------------------------------------------------
-//                node/index.ts - Node entrypoint for the owned OpenCode provider driver
+//                index.ts - The OpenCode provider driver for Node.js - Dependencies: provider kit
 // ------------------------------------------------------------------------------------------------
 
-export { createNodeOpenCodeProviderDriver } from './driver.js';
-export { NodeOpenCodeProviderError, NativeFailure as NodeOpenCodeNativeFailure } from './errors.js';
-export { NodeOpenCodeProviderOptionsError } from './options.js';
+export { createOpenCodeProviderDriver } from './driver.js';
+export { OpenCodeConfigurationError } from './instanceConfiguration.js';
+export { OPENCODE_RECORDED_EVENT_RELEASE } from '../recordedRelease.js';
+export type { OpenCodeProviderLimits, OpenCodeProviderOptions } from './options.js';
+export type { OpenCodeDiagnostic, OpenCodeDiagnosticSink } from './diagnostics.js';
+export type { OpenCodeSessionMarker } from './materializationRuntime.js';
+export type { OpenCodeProcessSpawner } from './nativeServer.js';

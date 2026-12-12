@@ -2,7 +2,7 @@
 
 Portable native conversation discovery, transcript reading, search and explicitly enabled saved-session management. History is separate from agent execution: browsing does not create a session, generate a prompt, resume a turn or answer a pending request.
 
-This package joined the coordinated release family in **0.4.4**. Coordinated **0.4.14** uses Agent Protocol V14 across fourteen packages. Install every selected SDK package at the same coordinated version; see the [0.4.14 upgrade guide](../../UPGRADING-TO-0.4.14.md). Original native qualification retains its recorded source and archive identities.
+This package joined the coordinated release family in **0.4.4**. The published **0.4.14** release introduced Agent Protocol V14 across fourteen packages. History is part of the seventeen-package `0.5.0` release, which includes the five native execution providers. Install every selected SDK package at the same coordinated version. See the [0.4.14 upgrade guide](../../UPGRADING-TO-0.4.14.md) for the V14 transition and the [0.5.0 upgrade guide](../../UPGRADING-TO-0.5.0.md) for the native providers. Original native qualification retains its recorded source and archive identities.
 
 The root exports plain contracts, bounded parsers and `createAgentHistory` for custom adapter composition. The explicit `/zod` entrypoint exposes schemas. Root imports do not open a store, inspect a home, start a process, authenticate or access the network. No native vendor SDK is required to install or import this root.
 
@@ -10,7 +10,7 @@ The root exports plain contracts, bounded parsers and `createAgentHistory` for c
 
 Choose a provider entrypoint and construct a source with explicit native roots or a caller-owned connection. Imports remain inert, including when optional peers are absent. Native setup, identity checks and resource acquisition occur only at construction or operation boundaries.
 
-| Entrypoint and constructor | Qualified native version | Source and main coverage |
+| Entrypoint and constructor | Recorded against (newer releases run) | Source and main coverage |
 | --- | --- | --- |
 | `/claude`: `createClaudeHistory` | Claude Agent SDK 0.3.306; Code 2.1.306 baseline | Explicit configuration home; project/worktree policy or all projects; `retained_chain`. |
 | `/codex`: `createCodexHistoryProcess` or borrowed `createCodexHistory` | Codex app-server 0.163.0 | Explicit home/initialized connection, project or all projects, selected catalog policy/source kinds; `retained_chain`. |
@@ -19,7 +19,7 @@ Choose a provider entrypoint and construct a source with explicit native roots o
 | `/grok`: `createGrokHistoryProcess` or borrowed `createGrokHistory` | Grok Build 1.0.62 | Exact selected native project; surviving-branch `stored_updates`. |
 | `/acp`: `createAcpHistory` | ACP `schema-v1.23.0` | Already initialized caller-owned transport, project or all projects; negotiated catalog only. |
 
-Exact-native qualification used Linux x86_64 and Node 24.18.0. The portable root requires Node >=22; Cursor construction requires Node >=22.13. Version checks and retained executable/module digests identify the qualified inputs rather than authenticating a publisher. These source kinds do not establish general platform, account or store compatibility. Cursor IDE and legacy CLI stores are unqualified; Cursor cloud transcript replay is also unqualified and has no shipped constructor. The cloud observation reached metadata but the sampled retained run stream returned HTTP 410.
+Native qualification used Linux x86_64 and Node 24.18.0. The portable root requires Node >=22; Cursor construction requires Node >=22.13. Readers admit any installed harness or harness SDK release. Each reports the release that the harness, its SDK manifest or the caller states, checks no executable or module digest, and refuses only a saved format or native interface it cannot read, with `unsupported_scope` naming the detected release. Optional peers and development dependencies are `>=` ranges. These source kinds do not establish general platform, account or store compatibility. Cursor IDE and legacy CLI stores are unqualified; Cursor cloud transcript replay is also unqualified and has no shipped constructor. The cloud observation reached metadata but the sampled retained run stream returned HTTP 410.
 
 ## Reading history
 
@@ -71,7 +71,7 @@ The qualified operations differ by source:
 | Source | Metadata search | Content search | Opt-in management |
 | --- | --- | --- | --- |
 | Claude local | Unavailable | Unavailable | Rename, delete with subagents |
-| Codex app-server | Case-sensitive literal title | Unavailable | Rename, archive descendants, restore selected thread, delete descendants |
+| Codex app-server | Case-sensitive literal title | Unavailable | Rename, archive and delete descendants, restore with possible descendant effects |
 | OpenCode V2 server | Case-insensitive SQL-LIKE title | Unavailable | Rename, archive, restore, delete descendants |
 | Cursor local SDK | Unavailable | Unavailable | Archive, restore, delete selected agent and its stored run data |
 | Grok Build | Case-insensitive native metadata | Native ranked title/user-prompt search | Owned, caller-quiescent local rename/delete |
@@ -98,9 +98,9 @@ Read-only describes the exposed operations. Native reads may initialize storage,
 
 ## Public browsing examples
 
-The standalone candidate checkout includes `examples/history/README.md` and the reusable `browseHistory(history, options)` helper. After building that checkout, `pnpm examples:history` runs its synthetic source without native SDKs, credentials or execution. `pnpm examples:history:claude` is a separate explicitly configured native reader; follow its documented root/project/resource arguments and install the exact optional peer first. The helper narrows each port, preserves pages and coverage, bounds traversal, and closes its supplied source in `finally`. Its default summary excludes IDs, titles, text, paths and cursors; the reusable result retains actual records for its caller.
+The standalone candidate checkout includes `examples/history/README.md` and the reusable `browseHistory(history, options)` helper. After building that checkout, `pnpm examples:history` runs its synthetic source without native SDKs, credentials or execution. `pnpm examples:history:claude` is a separate explicitly configured native reader; follow its documented root/project/resource arguments and install the optional peer first. The helper narrows each port, preserves pages and coverage, bounds traversal, and closes its supplied source in `finally`. Its default summary excludes IDs, titles, text, paths and cursors; the reusable result retains actual records for its caller.
 
-MS009 compiled and executed the unchanged examples from eight packed development archives across the core-only, vendor-absent history/borrowed Codex, Claude, Codex, OpenCode, Cursor, ACP/Grok and complete-SDK compositions. Those archives retained the temporary 0.4.3 development version and were not a publication. A newly packed 0.4.4 candidate requires its own assembly checks; it does not inherit the old archive identities or broaden native qualification.
+The installed native-history qualification compiled and executed the unchanged examples from eight packed development archives across the core-only, vendor-absent history/borrowed Codex, Claude, Codex, OpenCode, Cursor, ACP/Grok and complete-SDK compositions. The archives carried the temporary 0.4.3 development version. Each new archive set requires its own assembly checks and retains its own native qualification scope.
 
 ## Implementing a custom driver
 
@@ -114,7 +114,7 @@ The root's portable validation does not replace native transport response limits
 
 ## Claude native history
 
-The explicit `/claude` entrypoint uses the official `@anthropic-ai/claude-agent-sdk@0.3.306` history helpers. Install that exact optional peer only when using Claude. Importing `/claude` works without the peer and performs no native I/O; construction checks the installed package version and qualified SDK entry digest. History helpers do not require launching the Claude Code executable. The qualification baseline records Code 2.1.306 separately.
+The explicit `/claude` entrypoint uses the official `@anthropic-ai/claude-agent-sdk` history helpers, recorded against 0.3.306; newer releases run. Install the optional peer (`>=0.3.306`) only when using Claude. Importing `/claude` works without the peer and performs no native I/O; construction reads the installed SDK release from its manifest. A release whose session helpers are missing fails with `unsupported_scope` naming that release. History helpers do not require launching the Claude Code executable. The qualification baseline records Code 2.1.306 separately.
 
 ```ts
 import { createClaudeHistory } from '@agen-ai/agent-history/claude';
@@ -158,9 +158,9 @@ Native helpers may load an entire file or enumerate a catalog before slicing; th
 
 ## Codex native history
 
-The explicit `/codex` entrypoint supports the qualified local app-server **0.163.0**. It exposes catalog, metadata lookup, main-transcript reading and literal, case-sensitive title search. `management` can independently enable rename, archive, restore and delete. Content search is unavailable. Importing the entrypoint does not find a home, start a process or require installation of the Codex npm package.
+The explicit `/codex` entrypoint reads the local app-server, recorded against **0.163.0**; newer releases run. It exposes catalog, metadata lookup, main-transcript reading and literal, case-sensitive title search. `management` can independently enable rename, archive, restore and delete. Content search is unavailable. Importing the entrypoint does not find a home, start a process or require installation of the Codex npm package.
 
-For an owned process, supply the exact qualified Linux x86_64 executable and explicit existing directories and launchers:
+For an owned process, supply the installed Codex executable on Linux x86_64 and explicit existing directories and launchers:
 
 ```ts
 import { createCodexHistoryProcess } from '@agen-ai/agent-history/codex';
@@ -189,25 +189,27 @@ try {
 }
 ```
 
-This constructor checks the native executable SHA-256 `399ff69c431c066e40de318fba45c2b07f45a76b19939d247ee4828fc70c4215` at construction and before every operation. Pass the native binary, not an npm launcher script. The package's exact Codex development dependency supplies qualification fixtures; consumers explicitly provide their executable. The host must support the configured Bubblewrap namespace policy. Unsupported hosts fail instead of silently running without containment.
+Each operation reads the release from the app-server `initialize` user agent and names it in `unsupported_scope` errors when the native store lacks an operation; a handshake that names no release is refused. No executable digest is checked, so a natively updated Codex keeps working. Pass the native binary, not an npm launcher script. The package's Codex development dependency (`>=0.163.0`) supplies qualification fixtures; consumers explicitly provide their executable. The host must support the configured Bubblewrap namespace policy. Unsupported hosts fail instead of silently running without containment.
 
-`createCodexHistory` accepts a borrowed, already initialized `CodexHistoryConnection`, explicit `{ kind: 'caller_owned' }` resources, and the same source/scope/catalog configuration. That plain public connection port admits only the closed qualified history request shapes, including the four named mutation methods and returns bounded UTF-8 JSON-RPC response envelopes as `Uint8Array`. The host owns correlation, authentication, endpoint identity, startup policy and native resource containment; it must enforce the requested response-byte ceiling before allocating a complete response and honor cancellation. The adapter validates bytes before normalization, but cannot bound allocations or work that already occurred inside a supplied connection. Closing the history source never closes that connection. Its runtime assertion must identify exact `0.163.0`; this is a host assertion, not executable attestation.
+`createCodexHistory` accepts a borrowed, already initialized `CodexHistoryConnection`, explicit `{ kind: 'caller_owned' }` resources, and the same source/scope/catalog configuration. That plain public connection port admits only the closed qualified history request shapes, including the four named mutation methods and returns bounded UTF-8 JSON-RPC response envelopes as `Uint8Array`. The host owns correlation, authentication, endpoint identity, startup policy and native resource containment; it must enforce the requested response-byte ceiling before allocating a complete response and honor cancellation. The adapter validates bytes before normalization, but cannot bound allocations or work that already occurred inside a supplied connection. Closing the history source never closes that connection. Its `runtimeVersion` is the Codex release the host detected, a bounded single-line string; the reader reports it and never compares it.
 
-Choose `catalogPolicy` deliberately. `state_db_only` omits threads that native metadata has not indexed and avoids list-time rollout scanning/repair. `scan_and_repair` uses native list repair and can add those threads to the index. On exact 0.163.0, a cold repair scan can return only a prefix and no continuation because the native index contains only that newly repaired prefix. The reader reports `provider_omission` and preserves the native cursor; it does not silently warm the whole store or invent a cursor. Complete catalog traversal is qualified for an already populated native metadata index. Neither policy promises an immutable store: native startup can initialize or migrate its SQL schema and update auxiliary files. The owned reader explicitly disables background rollout-to-indexed-store migration. Existing indexed stores are supported without enabling that migration; the qualification suite creates indexed fixtures separately.
+Choose `catalogPolicy` deliberately. `state_db_only` omits threads that native metadata has not indexed and avoids list-time rollout scanning/repair. `scan_and_repair` uses native list repair and can add those threads to the index. On the recorded 0.163.0, a cold repair scan can return only a prefix and no continuation because the native index contains only that newly repaired prefix. The reader reports `provider_omission` and preserves the native cursor; it does not silently warm the whole store or invent a cursor. Complete catalog traversal is qualified for an already populated native metadata index. Neither policy promises an immutable store: native startup can initialize or migrate its SQL schema and update auxiliary files. The owned reader explicitly disables background rollout-to-indexed-store migration. Existing indexed stores are supported without enabling that migration; the qualification suite creates indexed fixtures separately.
 
 Catalog defaults select all ten qualified native source kinds, including CLI, VS Code, app-server, programmatic and subagent categories. An explicit `sourceKinds` constructor selection limits catalog discovery, and per-call filters can only narrow it. Source-kind filters do not restrict a known-ID lookup within the configured project. The model-provider filter is unrestricted. Project matching is an exact native working-directory match, with no automatic linked-worktree traversal. Catalog supports separate active (`exclude`, the default) or archived (`only`) traversals; `include` and parent queries are unsupported. Parent references use the native subagent parent field, with the qualified stored thread-spawn source as a fallback when that field is absent. A separate native fork origin is not relabeled as a subagent parent. Native ordering means creation time descending; explicit creation/update ascending/descending orders are available. Empty saved threads can be retrieved by ID even when the catalog omits them. The qualified native file lookup can fall back to fuzzy search when an exact saved ID is missing. The adapter rejects a returned different ID with `native_failure`; it never relabels that other thread as the requested one.
 
 Transcripts use metadata-only `thread/read`, then ascending `thread/turns/list` for legacy stores or ascending `thread/items/list` for already indexed stores. They never request a resumed execution session or a prompt. Legacy turn pagination may replay the entire native rollout internally before returning a turn; a returned page limit is not a native input-work limit. Each public read performs at most eight native requests, including metadata checks around transcript traversal. A page can be short or empty with a continuation; keep following `nextCursor`. Intra-item continuations retain genuine native turn/item anchors and reject observed changes or store-mode changes. Records preserve native order, tool call/result pairs and explicit compaction items. Unsupported native content becomes an omission or notice. The main view reports the retained chain and excludes subagent transcripts; it does not recover content removed by native compaction.
 
-The owned reader starts a fresh stdio app-server for each operation in a clean environment. Bubblewrap provides a networkless PID namespace, a read-only host mount and writable access to the explicitly supplied native home and owned scratch directory. Remote-control startup, automatic gateway login, apps, plugins, analytics and update checks are disabled on the qualified tuple. Startup does not resume persisted threads or dispatch their queued/goal work. The reader's closed protocol surface contains no execution methods or approval replies.
+The owned reader starts a fresh stdio app-server for each operation in a clean environment. Bubblewrap provides a networkless PID namespace, a read-only host mount and writable access to the explicitly supplied native home and owned scratch directory. Remote-control startup, automatic gateway login, apps, plugins, analytics and update checks are disabled for this read-only process. Startup does not resume persisted threads or dispatch their queued/goal work. The reader's closed protocol surface contains no execution methods or approval replies.
 
-Metadata search uses native `searchTerm` with the same catalog filters, ordering and continuation rules. It searches titles, not transcript contents. Rename affects the selected thread; archive and delete cascade to native descendants, including descendants in other projects and already archived descendants where the native operation includes them. Restore unarchives the selected thread only. Management reports local effects and unknown atomicity. Preflight requires the root's observed state to be idle or not loaded; callers must independently quiesce the full affected subtree, including other app-server processes.
+Metadata search uses native `searchTerm` with the same catalog filters, ordering and continuation rules. It searches titles, not transcript contents. Rename affects the selected thread; archive and delete cascade to native descendants, including descendants in other projects and already archived descendants where the native operation includes them. Management reports local effects and unknown atomicity. Preflight requires the root's observed state to be idle or not loaded; callers must independently quiesce the full affected subtree, including other app-server processes.
+
+Codex 0.163.0 restores only the selected thread. Starting with 0.167.0, Codex restores the selected thread and then attempts to restore its spawned descendants, including those in other projects. Codex restore now declares `descendants: 'descendants'` for every release. Existing callers must accept that effect, for example by passing `history.restore.descriptor.effects` after checking its scope. Parent-only acceptance returns `not_applied` with `effects_not_accepted` before native dispatch.
 
 The process verifies kernel ceilings of 2 GiB address space, 30 CPU seconds, 256 descriptors and zero core bytes. Framing limits are 2 MiB per response, 16 MiB combined output, 256 frames and one outstanding native request; each request has a 10-second ceiling and each process a 30-second ceiling. Normalized pages default to 192 KiB, with bounded continuation overhead; individual parsed envelopes also pass the shared 1 MiB/depth-16 data boundary. Native ascending catalog listing can enumerate the filesystem before returning a small page. These are per-process and per-operation bounds, not an aggregate RSS guarantee or a promise that arbitrary native stores fit. Cancellation and close terminate and join the owned process group before removing scratch data. Claude and Codex share this resource-ownership implementation; native homes are never cleanup targets.
 
 ## OpenCode V2 native history
 
-The explicit `/opencode` entrypoint uses `@opencode/client/promise` from the exact optional peer **`@opencode/client@2.1.2`** against a supplied **OpenCode 2.1.2** server. It exposes catalog, metadata lookup and the main retained transcript. It does not start or stop the server. Importing the entrypoint works without the optional peer and makes no network request; asynchronous construction verifies the installed client version and calls the bounded native server-info route to check its reported runtime version. These checks establish compatibility, not executable or publisher attestation.
+The explicit `/opencode` entrypoint uses `@opencode/client/promise` from the optional peer **`@opencode/client`** (`>=2.1.2`) against a supplied OpenCode server, recorded against **2.1.2**; newer releases run. It exposes catalog, metadata lookup and the main retained transcript. It does not start or stop the server. Importing the entrypoint works without the optional peer and makes no network request; asynchronous construction resolves the installed client and calls the bounded native server-info route, which must report a release. `server.runtimeVersion` is the release the caller started; neither value is compared.
 
 ```ts
 import { createOpenCodeHistory } from '@agen-ai/agent-history/opencode';
@@ -217,7 +219,7 @@ const history = await createOpenCodeHistory({
   generation: 'server-project-v1',
   server: {
     baseUrl: 'http://127.0.0.1:4096/',
-    runtimeVersion: '2.1.2',
+    runtimeVersion: '2.1.2', // The release you started; reported, never compared.
     // Supply this server's authentication headers here when required.
   },
   scope: { kind: 'project', projectPath: '/absolute/server/project', worktrees: 'excluded' },
@@ -247,7 +249,7 @@ Opt-in rename, archive and restore affect the selected session. Delete cascades 
 
 ## Cursor local SDK history
 
-The explicit `/cursor` entrypoint reads existing **`@cursor/sdk@1.0.40`** JSONL or SQLite local stores through the official SDK. Install that exact optional peer when using this provider. Construction requires Linux, Node **22.13 or later**, explicit existing store/project directories and an executable resource launcher. The ordinary package root retains Node >=22 compatibility. Importing `/cursor` remains inert without the optional peer; construction and each isolated worker verify the qualified SDK entry bytes. Executor platform binaries are unnecessary for these history reads.
+The explicit `/cursor` entrypoint reads existing **`@cursor/sdk`** JSONL or SQLite local stores through the official SDK, recorded against **1.0.40**; newer releases run. Install the optional peer (`>=1.0.40`) when using this provider. Construction requires Linux, Node **22.13 or later**, explicit existing store/project directories and an executable resource launcher. The ordinary package root retains Node >=22 compatibility. Importing `/cursor` remains inert without the optional peer; construction and each isolated worker read the installed SDK release from its manifest. A release missing the local history interface, or the SQLite entry for a SQLite store, fails with `unsupported_scope` naming that release. Executor platform binaries are unnecessary for these history reads.
 
 ```ts
 import { createCursorHistory } from '@agen-ai/agent-history/cursor';
@@ -345,7 +347,7 @@ The pinned standard list request has no page-size control. The adapter reads at 
 
 ## Grok Build stored history
 
-The explicit `/grok` entrypoint reads the qualified **Grok Build 1.0.62** saved-session store through the existing ACP transport. It supports catalog, metadata lookup and surviving stored updates for one exact project. The owned-process constructor requires the exact executable, an existing native home containing its `sessions` directory, and Linux resource launchers:
+The explicit `/grok` entrypoint reads the Grok Build saved-session store through the existing ACP transport, recorded against **Grok Build 1.0.62**; newer releases run. It supports catalog, metadata lookup and surviving stored updates for one exact project. The owned-process constructor requires the installed executable, an existing native home containing its `sessions` directory, and Linux resource launchers:
 
 ```ts
 import { createGrokHistoryProcess } from '@agen-ai/agent-history/grok';
@@ -353,7 +355,7 @@ import { createGrokHistoryProcess } from '@agen-ai/agent-history/grok';
 const history = await createGrokHistoryProcess({
   sourceId: 'local-grok-build',
   generation: 'home-project-v1',
-  executable: '/absolute/qualified/grok',
+  executable: '/absolute/path/to/grok',
   nativeHome: '/absolute/existing/grok-home',
   scope: { kind: 'project', projectPath: '/absolute/project', worktrees: 'excluded' },
   resources: {
@@ -373,11 +375,11 @@ try {
 }
 ```
 
-Catalog, lookup and transcript operations start a fresh native home and mount the selected `sessions` directory read-only. A held directory descriptor and identity checks preserve the selected store across launch; Bubblewrap must support `--ro-bind-fd`. Home, XDG and launch directories live beneath a fixed sandbox path in a fresh `/tmp`, preventing configuration discovery through the host scratch directory's ancestors. The explicit host scratch root must be outside the original native home and selected project. Original account credentials, home/project configuration and machine configuration are excluded, and networking is disabled. Search indexes and read-time auxiliary caches belong to scratch storage; explicit management has the separate writable policy below. The original store is never a cleanup target. This exact storage-layout mapping is version-qualified; it is not a generic parser for Grok files.
+Catalog, lookup and transcript operations start a fresh native home and mount the selected `sessions` directory read-only. A held directory descriptor and identity checks preserve the selected store across launch; Bubblewrap must support `--ro-bind-fd`. Home, XDG and launch directories live beneath a fixed sandbox path in a fresh `/tmp`, preventing configuration discovery through the host scratch directory's ancestors. The explicit host scratch root must be outside the original native home and selected project. Original account credentials, home/project configuration and machine configuration are excluded, and networking is disabled. Search indexes and read-time auxiliary caches belong to scratch storage; explicit management has the separate writable policy below. The original store is never a cleanup target. This storage-layout mapping was recorded against 1.0.62; it is not a generic parser for Grok files.
 
-The constructor verifies the executable SHA-256 `2a46d9e4d7ebd7a9cff7f95716714b19dad5f21dd2a497822400b1fb128969aa` and observed native version. This identifies the qualified bytes, not publisher authenticity. The official exact npm distribution contains the same executable; the history package does not install or launch it at import. Install the coordinated optional `@agen-ai/acp-transport` peer when constructing an owned reader.
+The reader identifies Grok by `_meta.grokShell: true` in its initialization and treats `_meta.agentVersion` as the reported release, never as an admission rule. The owned reader requires that release to be reported and names it when session listing is not negotiated. No executable digest is checked; the history package does not install or launch Grok at import. Install the coordinated optional `@agen-ai/acp-transport` peer when constructing an owned reader.
 
-For an already initialized host-owned process, synchronous `createGrokHistory` accepts the actual initialization result, exact runtime/profile identity and three required named methods: `listSessions`, `sessionState` and `sessionUpdates`. Optional `sessionSearch` enables native content search. The connection's `resources` declares its actual ingress bound. `grokHistoryExtensions()` supplies the exact outbound history/search extension definitions; an explicit management selection additionally registers only the chosen admin definitions for the host's existing ACP registry. Borrowed history does not initialize or dispose that connection, and cannot promise the owned constructor's source isolation or native resource limits. Its storage effects are unknown.
+For an already initialized host-owned process, synchronous `createGrokHistory` accepts the actual initialization result, the profile identity, the `runtimeVersion` the host detected (reported, never compared) and three required named methods: `listSessions`, `sessionState` and `sessionUpdates`. Optional `sessionSearch` enables native content search. The connection's `resources` declares its actual ingress bound. `grokHistoryExtensions()` supplies the exact outbound history/search extension definitions; an explicit management selection additionally registers only the chosen admin definitions for the host's existing ACP registry. Borrowed history does not initialize or dispose that connection, and cannot promise the owned constructor's source isolation or native resource limits. Its storage effects are unknown.
 
 Catalog selects native Build sessions and excludes child sessions. Direct metadata and transcript reads check the returned native project, including when Grok looks up an ID outside the requested directory. Missing state is distinguished from an empty stored update list. Transcripts use `_x.ai/session/updates`, with `_x.ai/session/state` providing metadata and revision observations. Neither `session/load`, the unsupported `load_history` route, nor a prompt is used.
 

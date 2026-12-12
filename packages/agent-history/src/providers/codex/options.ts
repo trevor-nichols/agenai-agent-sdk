@@ -4,6 +4,7 @@ import { AgentHistoryError } from '../../lifecycle/errors.js';
 import { parseAgentHistoryLimits, type AgentHistoryLimits } from '../../lifecycle/limits.js';
 import { captureHistoryData } from '../../validation/bounds.js';
 import { HistoryManagementSelectionSchema } from '../../validation/operations.js';
+import { HarnessVersionSchema } from '../version.js';
 import type { CodexHistoryConnection, CodexHistoryOptions, CodexHistoryRequest, CodexHistoryRequestContext, CodexHistorySourceKind, CreateCodexHistoryProcessOptions } from './contracts.js';
 
 const sourceKinds = ['cli', 'vscode', 'exec', 'appServer', 'subAgent', 'subAgentReview',
@@ -59,13 +60,14 @@ export function parseBorrowedCodexOptions(value: unknown): Readonly<{
   if (!descriptor || !('value' in descriptor)) throw new AgentHistoryError('invalid_input', 'An initialized Codex history connection is required.');
   const connection: unknown = descriptor.value;
   const parsed = borrowedSchema.safeParse(captureHistoryData(Object.defineProperties({}, data)));
-  if (!parsed.success || connection === null || typeof connection !== 'object'
-    || !('runtimeVersion' in connection) || connection.runtimeVersion !== '0.163.0'
+  const runtimeVersion = connection !== null && typeof connection === 'object' && 'runtimeVersion' in connection
+    ? HarnessVersionSchema.safeParse(connection.runtimeVersion) : undefined;
+  if (!parsed.success || connection === null || typeof connection !== 'object' || !runtimeVersion?.success
     || !('request' in connection) || typeof connection.request !== 'function') {
-    throw new AgentHistoryError('invalid_input', 'Codex history requires the qualified initialized local connection and explicit resource ownership.');
+    throw new AgentHistoryError('invalid_input', 'Codex history requires an initialized local connection reporting its Codex release and explicit resource ownership.');
   }
   const request = connection.request;
-  const captured: CodexHistoryConnection = Object.freeze({ runtimeVersion: '0.163.0',
+  const captured: CodexHistoryConnection = Object.freeze({ runtimeVersion: runtimeVersion.data,
     request: async (input: CodexHistoryRequest, context: CodexHistoryRequestContext) => {
       const response: unknown = await Reflect.apply(request, connection, [input, context]);
       if (!(response instanceof Uint8Array)) throw new AgentHistoryError('native_failure', 'Codex history requires a bounded UTF-8 response envelope.');

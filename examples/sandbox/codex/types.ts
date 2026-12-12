@@ -22,7 +22,6 @@ export interface SandboxCodexRequest {
 
 export interface SandboxCodexPreflight {
   readonly provider: 'codex';
-  readonly version: '0.163.0';
   readonly transport: 'native_cli_exec';
   readonly credentialRoute: 'api_key' | 'auth_json';
   readonly sourceKind: 'explicit_api_key' | 'explicit_native_auth_file';
@@ -31,7 +30,7 @@ export interface SandboxCodexPreflight {
   readonly reasoning: 'low';
   readonly httpsDestinations: readonly string[];
   readonly refresh: 'not_applicable' | 'native_owned' | 'disabled';
-  readonly endpointEvidence: 'observed_in_ms005_native_campaign' | 'pinned_native_source';
+  readonly endpointEvidence: 'observed_in_native_qualification' | 'pinned_native_source';
   readonly nativeQualification: 'recorded_linux_x64_and_desktop_native_arm64' | 'see_handoff_for_exact_route_and_platform_evidence';
   readonly preparation: 'caller_must_verify_image_binary_platform_and_empty_configuration';
 }

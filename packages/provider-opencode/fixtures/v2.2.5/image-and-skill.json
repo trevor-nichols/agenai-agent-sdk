@@ -1,0 +1,1075 @@
+{
+ "recordedWith": "opencode 2.2.5",
+ "scenario": "image-and-skill",
+ "events": [
+  {
+   "event": {
+    "id": "evt_1eeb73589001xVPydoB8n4n6zc",
+    "created": 1795006346633,
+    "type": "project.updated",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "id": "b2b557d38eb22b0f1383cb73f67e688c0c46c65b",
+     "canonical": "/srv/agenai/workspace",
+     "vcs": "git",
+     "time": {
+      "created": 1795005792689,
+      "updated": 1795005792689,
+      "active": 1795006346632
+     },
+     "sandboxes": []
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb7363f001tniNFxUXop1bEo",
+    "created": 1795006346815,
+    "type": "mcp.status.changed",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "server": "spike"
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb7363f002tMAnOKWsDKyF4N",
+    "created": 1795006346815,
+    "type": "integration.updated",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {}
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb736410018SsFwEe7hONEIu",
+    "created": 1795006346817,
+    "type": "provider.updated",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {}
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb73646001EeA3C1q1mXl1QN",
+    "created": 1795006346822,
+    "type": "model.updated",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {}
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb7365e001N4QFwTofzHa36C",
+    "created": 1795006346846,
+    "type": "vcs.branch.updated",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "branch": "main"
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb7365e0024BpzztEDaC5eWi",
+    "created": 1795006346846,
+    "type": "agent.updated",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {}
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb7365e003v3Vn6H59q6C2d7",
+    "created": 1795006346846,
+    "type": "command.updated",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {}
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb7365e004tLLivi8svQnwen",
+    "created": 1795006346846,
+    "type": "skill.updated",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {}
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb736600018rI9wiqIZWpMxN",
+    "created": 1795006346848,
+    "type": "websearch.updated",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {}
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb73667002CsjmnNv40XsS7I",
+    "created": 1795006346855,
+    "type": "reference.updated",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {}
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb7366d001eFFRGQMOwJ8lEy",
+    "created": 1795006346861,
+    "type": "plugin.updated",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {}
+   }
+  },
+  {
+   "gate": "prompt",
+   "event": {
+    "id": "evt_1eeb73676001cobFc01J7ltaov",
+    "created": 1795006346870,
+    "type": "session.inbox.enqueued",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "inboxID": "msg_1eeb735980013HJBTmO1s2AFkD",
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "item": {
+      "type": "user",
+      "payload": {
+       "text": "What single color is this image? One word.",
+       "files": [
+        {
+         "data": "iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAIAAABLbSncAAAAEklEQVR4nGP4z8CAFWEXHbQSACj/P8Fu7N9hAAAAAElFTkSuQmCC",
+         "mime": "image/png",
+         "source": {
+          "type": "inline"
+         },
+         "name": "swatch.png"
+        }
+       ]
+      },
+      "delivery": "steer"
+     }
+    },
+    "durable": {
+     "aggregateID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "seq": 209,
+     "version": 1
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb73677001iAEB54ylOPqtQt",
+    "created": 1795006346871,
+    "type": "session.execution.started",
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK"
+    },
+    "durable": {
+     "aggregateID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "seq": 210,
+     "version": 1
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb7367c0017uYweTnE4iMtnN",
+    "created": 1795006346876,
+    "type": "session.inbox.delivered",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "inboxID": "msg_1eeb735980013HJBTmO1s2AFkD"
+    },
+    "durable": {
+     "aggregateID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "seq": 211,
+     "version": 1
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb736af0025aeWSy3hyuw2fL",
+    "created": 1795006346927,
+    "type": "mcp.resources.changed",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "server": "spike"
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb736af003HxY7KGkfsRoQW0",
+    "created": 1795006346927,
+    "type": "mcp.status.changed",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "server": "spike"
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb73c2f001RHGWdnjhJsbsYk",
+    "created": 1795006348335,
+    "type": "session.step.started",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "agent": "build",
+     "model": {
+      "id": "gpt-6.2-sol",
+      "providerID": "openai",
+      "variant": "default"
+     },
+     "assistantMessageID": "msg_1eeb73681001xaF23oE55gJfaU",
+     "started": 1795006346883
+    },
+    "durable": {
+     "aggregateID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "seq": 212,
+     "version": 1
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb73c330014oC2bvIs3VwdeQ",
+    "created": 1795006348339,
+    "type": "session.text.started",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "assistantMessageID": "msg_1eeb73681001xaF23oE55gJfaU",
+     "ordinal": 0
+    },
+    "durable": {
+     "aggregateID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "seq": 213,
+     "version": 1
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb73c79001ErDZ6U46K6a5yf",
+    "created": 1795006348409,
+    "type": "session.text.delta",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "assistantMessageID": "msg_1eeb73681001xaF23oE55gJfaU",
+     "ordinal": 0,
+     "delta": "Red"
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb73c7a001wj0X5geAOhrcGG",
+    "created": 1795006348410,
+    "type": "session.text.ended",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "assistantMessageID": "msg_1eeb73681001xaF23oE55gJfaU",
+     "ordinal": 0,
+     "text": "Red",
+     "native": {
+      "itemId": "msg_0032b7a7fe08cd6423626c49569ce1a904e9cbd6135d0e88b",
+      "phase": "final_answer"
+     }
+    },
+    "durable": {
+     "aggregateID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "seq": 214,
+     "version": 1
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb73c7f001Kv8HafSkFSPA8t",
+    "created": 1795006348415,
+    "type": "session.step.streamed",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "assistantMessageID": "msg_1eeb73681001xaF23oE55gJfaU"
+    },
+    "durable": {
+     "aggregateID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "seq": 215,
+     "version": 1
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb73c81001XcA8OCNqwwjgdW",
+    "created": 1795006348417,
+    "type": "session.step.ended",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "assistantMessageID": "msg_1eeb73681001xaF23oE55gJfaU",
+     "finish": "stop",
+     "native": {
+      "responseId": "resp_939f54843f6b3b0ebc9d0fbb12fd217e97eb605e1f338741",
+      "serviceTier": "default"
+     },
+     "tokens": {
+      "input": 2251,
+      "output": 5,
+      "reasoning": 0,
+      "cache": {
+       "read": 0,
+       "write": 3394
+      }
+     },
+     "cost": 0.013037
+    },
+    "durable": {
+     "aggregateID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "seq": 216,
+     "version": 1
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb73c83001zIEP7sQEdXdCn1",
+    "created": 1795006348419,
+    "type": "session.usage.updated",
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "cost": 0.1786577,
+     "tokens": {
+      "input": 52297,
+      "output": 1546,
+      "reasoning": 0,
+      "cache": {
+       "read": 71768,
+       "write": 21007
+      }
+     }
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb73c84001pdfYYOpP9pQQEj",
+    "created": 1795006348420,
+    "type": "session.execution.succeeded",
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK"
+    },
+    "durable": {
+     "aggregateID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "seq": 217,
+     "version": 1
+    }
+   }
+  },
+  {
+   "gate": "prompt",
+   "event": {
+    "id": "evt_1eeb78452002zuwWrk76R0bX0A",
+    "created": 1795006366802,
+    "type": "session.inbox.enqueued",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "inboxID": "msg_1eeb78452001nWLNDz0Mi2AyMc",
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "item": {
+      "type": "user",
+      "payload": {
+       "text": "Load the opencode skill with your skill tool, then answer in one short sentence: what is the V2 permission action name for shell commands?"
+      },
+      "delivery": "steer"
+     }
+    },
+    "durable": {
+     "aggregateID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "seq": 218,
+     "version": 1
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb78453001khOx4lG3G7dzUy",
+    "created": 1795006366803,
+    "type": "session.execution.started",
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK"
+    },
+    "durable": {
+     "aggregateID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "seq": 219,
+     "version": 1
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb78456001FG5eZYrRdxpfFI",
+    "created": 1795006366806,
+    "type": "session.inbox.delivered",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "inboxID": "msg_1eeb78452001nWLNDz0Mi2AyMc"
+    },
+    "durable": {
+     "aggregateID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "seq": 220,
+     "version": 1
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb7891b001HpFCPOBwm5dZ4M",
+    "created": 1795006368027,
+    "type": "session.step.started",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "agent": "build",
+     "model": {
+      "id": "gpt-6.2-sol",
+      "providerID": "openai",
+      "variant": "default"
+     },
+     "assistantMessageID": "msg_1eeb78458001qIiBs19zpF66GL",
+     "started": 1795006366810
+    },
+    "durable": {
+     "aggregateID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "seq": 221,
+     "version": 1
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb7891f001ObTreEke7ifnVr",
+    "created": 1795006368031,
+    "type": "session.tool.input.started",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "assistantMessageID": "msg_1eeb78458001qIiBs19zpF66GL",
+     "id": "call_MYqXsD9MXz2ltbQrD17pvAFA",
+     "name": "skill"
+    },
+    "durable": {
+     "aggregateID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "seq": 222,
+     "version": 1
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb78923001dxMdVAA9zlj0cI",
+    "created": 1795006368036,
+    "type": "session.tool.input.ended",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "assistantMessageID": "msg_1eeb78458001qIiBs19zpF66GL",
+     "id": "call_MYqXsD9MXz2ltbQrD17pvAFA",
+     "text": "{\"id\":\"opencode\"}"
+    },
+    "durable": {
+     "aggregateID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "seq": 223,
+     "version": 1
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb78926001axp1q4uRdXdbO6",
+    "created": 1795006368038,
+    "type": "session.tool.called",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "assistantMessageID": "msg_1eeb78458001qIiBs19zpF66GL",
+     "id": "call_MYqXsD9MXz2ltbQrD17pvAFA",
+     "input": {
+      "id": "opencode"
+     },
+     "executed": false,
+     "native": {
+      "itemId": "fc_81ea2b302774a45fc5bb14ae8500e777b6b5f599a24d65d1"
+     }
+    },
+    "durable": {
+     "aggregateID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "seq": 224,
+     "version": 1
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb78929001DXWGAPlOzDxSCu",
+    "created": 1795006368041,
+    "type": "session.tool.success",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "assistantMessageID": "msg_1eeb78458001qIiBs19zpF66GL",
+     "id": "call_MYqXsD9MXz2ltbQrD17pvAFA",
+     "content": [
+      {
+       "type": "text",
+       "text": "<skill_content name=\"OpenCode\">\n# Skill: OpenCode\n\n# OpenCode\n\nUse this guide as the starting point for work involving OpenCode itself. It\ncovers the core concepts needed to configure and customize OpenCode, extend it\nwith plugins, and build integrations with the OpenCode SDK, clients, and API.\n\nFull documentation is available at <https://opencode.ai/v2/docs/>. This overview is\nonly an index of core concepts. Before answering a question about a topic below,\nfetch the URL named in that section and use the full page as the source of\ntruth. Follow links from that page when the question needs more detail. Fetch\n<https://opencode.ai/v2/docs/> first when you need to discover the relevant\ndocumentation page.\n\nA machine-readable documentation index is available at\n<https://opencode.ai/v2/llms.txt>.\n\n## Version policy\n\nAlways answer for OpenCode V2 unless the user explicitly asks about V1,\nlegacy OpenCode, or migrating from V1.\n\nUse only <https://opencode.ai/v2/docs/> documentation as the source of truth for V2.\nDo not use <https://opencode.ai/docs/>, which documents V1, and do not use\ngeneral web search to resolve a V2 documentation question when the V2 docs or\nlinked pages cover it. The schema served from\n<https://opencode.ai/config.json> accepts both V2 fields and deprecated V1\nfields. Never recommend a field it marks deprecated. If V2 documentation is\nmissing or contradictory, state the uncertainty or ask for clarification instead of falling back to V1.\n\nV1 documentation and syntax may be consulted only when the user explicitly\nasks about V1 or when needed as migration input. Outputs and recommendations\nmust still use V2 unless the user specifically requests a V1 result.\n\n## [CLI](https://opencode.ai/v2/docs/cli)\n\nFor questions about the terminal interface, command-line invocation, `run`,\n`mini`, terminal providers, or other CLI behavior, fetch the\n[CLI guide](https://opencode.ai/v2/docs/cli) and the relevant page linked from\nthat section.\n\nCLI and TUI preferences are separate from OpenCode's server and project\nconfiguration. They live in the global `~/.config/opencode/cli.json`, or\n`$XDG_CONFIG_HOME/opencode/cli.json` when `XDG_CONFIG_HOME` is set. There is no\nproject-local CLI configuration. Set `OPENCODE_CLI_CONFIG_CONTENT` to merge\ninline JSON over the global settings. Most preferences can also be changed from\nthe TUI by pressing `Ctrl+P` and selecting **Open settings**.\n\n### [Settings](https://opencode.ai/v2/docs/cli/config)\n\nFetch the full [CLI settings reference](https://opencode.ai/v2/docs/cli/config)\nbefore editing `cli.json`. It documents every terminal-only setting, accepted\nvalues, and examples, including themes, input, sessions, tabs, diffs, alerts,\nMini, keybindings, terminal plugins, and debugging. Do not put these settings\nin `opencode.json(c)`.\n\n### [Keybinds](https://opencode.ai/v2/docs/cli/keybinds)\n\nConfigure keybindings under `keybinds` in `cli.json`. The leader key is the\n`keybinds.leader` entry; leader timing is configured separately under\n`leader.timeout`. Bindings can use a string, an array of strings, or an object\nwhen event behavior such as `preventDefault` is required. Disable a binding\nwith `\"none\"` or `false`.\n\nNever guess a command ID, default binding, or accepted key syntax. Fetch the\nfull [keybind reference](https://opencode.ai/v2/docs/cli/keybinds), which lists\nthe current IDs and defaults, before answering or editing a binding.\n\n## [OpenCode configuration](https://opencode.ai/v2/docs/config)\n\nOpenCode's server and project configuration uses JSON or JSONC. Include the\npublished schema so the user's editor can validate fields and provide\nautocomplete:\n\n```jsonc\n{\n  \"$schema\": \"https://opencode.ai/config.json\",\n}\n```\n\nGlobal configuration lives at `~/.config/opencode/opencode.json(c)` and applies\nto every project for that user. Project configuration can live in any directory\nas `opencode.json(c)` or `.opencode/opencode.json(c)`, including nested packages\nin a monorepo.\n\nDuring ordinary project discovery, OpenCode searches the current Location\ndirectory and every ancestor through the filesystem root, including directories\nabove the detected project or repository root. It merges direct\n`opencode.json(c)` files from the farthest ancestor to the current directory,\nthen does the same for `.opencode/opencode.json(c)` files. This means every\ndiscovered `.opencode` config overrides every discovered direct config. Global\nfilesystem configuration has lower precedence than these discovered documents.\n\nCommon configuration fields include `model`, `default_agent`, `permissions`,\n`agents`, `commands`, `plugins`, `providers`, `mcp`, `skills`, `instructions`,\n`references`, `formatter`, and `lsp`.\n\nThis configuration is distinct from `cli.json`. Use the\n[CLI settings reference](https://opencode.ai/v2/docs/cli/config) for terminal\npreferences, especially themes and keybindings.\n\nConfig changes apply without a restart. OpenCode watches config files and\nreloads agents, commands, skills, MCP servers, and plugins after a save. The TUI\ndoes the same for `cli.json`. To force a full reload, use `/reload`. Don't tell\nthe user to restart OpenCode after editing config.\n\nDo not guess field names or shapes. Fetch the V2 configuration guide and its\nlinked topic guide as the source of truth, and preserve unrelated settings when\nediting an existing file. Keep the published `$schema` URL in configuration\nexamples, but do not fetch it to determine the V2 configuration shape.\n\nSee the [full configuration guide](https://opencode.ai/v2/docs/config) for\nevery field, examples, config locations, and links to dedicated feature guides.\n\n## [MCP servers](https://opencode.ai/v2/docs/mcp-servers)\n\nConfigure MCP servers under `mcp.servers`. Prefer the CLI because it preserves\nunrelated configuration. Use `--global` when the user asks to set up a service\nfor themselves without limiting it to the current project; omit it when they\nexplicitly want project-local configuration.\n\n```sh\nopencode mcp add <name> --global --url <remote-url>\nopencode mcp list\n```\n\nRemote servers use OAuth by default. If `mcp list` reports that a server needs\nauthentication, tell the user to run `/mcps`, select the server, and sign in.\nDo not run `opencode mcp auth` through the shell tool: it starts an interactive\nflow whose authorization link can be hidden in background process output.\nUse the user-facing MCP interface instead.\n\nReport the server as configured but awaiting sign-in until its connection\nstatus confirms it is connected.\n\nOAuth credentials are stored outside the OpenCode configuration. Do not ask for or\nstore an API key when the server supports OAuth. Use header-based credentials\nonly when OAuth is unavailable or the user explicitly requires them, and use an\nenvironment substitution such as `{env:MCP_API_KEY}` instead of writing a\nsecret into configuration.\n\n## [V1 to V2 migration](https://opencode.ai/v2/docs/migrate-v1)\n\nFor any request to migrate OpenCode configuration, agents, commands, skills,\nplugins, integrations, or other behavior from V1 to V2, read the full\n[migration guide](https://opencode.ai/v2/docs/migrate-v1) before acting. In\nthe repository, its source is `services/www/src/docs/content/migrate-v1.mdx`.\n\nV1 config files and `.opencode/` definitions are intended to remain compatible.\nThe only intentional breaking changes are the server API and plugin API. Native\nV2 config uses more ergonomic shapes, but conversion is optional. When the user\nrequests conversion, inspect the complete configuration, preserve behavior and\nunrelated settings, and apply only the relevant migrations from the guide. For\nplugin migrations, fetch and follow both the migration guide and the full\n[plugins guide](https://opencode.ai/v2/docs/build/plugins). If non-API V1\nfunctionality fails in V2, use the `report` skill to file it as a compatibility\nbug.\n\n## [Plugins](https://opencode.ai/v2/docs/build/plugins)\n\nFor questions about creating, configuring, loading, publishing, or migrating\nplugins, fetch the full [plugins guide](https://opencode.ai/v2/docs/build/plugins)\nbefore answering. Refer to this guide when the user wants to build a plugin. It\ncovers hooks, transforms, tools, plugin context capabilities, and package\nentrypoints. Plugins can also extend the TUI; for those, fetch the\n[CLI plugin guide](https://opencode.ai/v2/docs/build/plugins/cli).\nFor custom methods and events shared with other plugins or clients, fetch the\n[RPC guide](https://opencode.ai/v2/docs/build/plugins/rpc).\n\n## [Service](https://opencode.ai/v2/docs/troubleshooting#check-the-background-service)\n\nOpenCode uses a client-server architecture. Interfaces such as the TUI connect\nto a background OpenCode service, which owns sessions, configuration, plugins,\npermissions, and tool execution.\n\nOpenCode normally discovers or starts the shared background service\nautomatically. Restart it only if it is stuck or unhealthy, not to apply\nconfiguration changes:\n\n```sh\nopencode service restart\n```\n\nCheck its status after restarting:\n\n```sh\nopencode service status\n```\n\n## [API](https://opencode.ai/v2/docs/api)\n\nOpenCode exposes an HTTP API from its server. The API is described by an\nOpenAPI document available from the running server at `/openapi.json`.\n\nUse OpenCode's built-in `api` command for local requests. It uses the same\ndiscovery and authentication flow as the TUI and may start the background\nservice when no compatible healthy service is available. It accepts either an\nHTTP method and path or an OpenAPI operation ID.\n\nCall an endpoint with an HTTP method and path:\n\n```sh\nopencode api get /api/info\n```\n\nPass a request body with `--data` or `-d`, and additional headers with\n`--header` or `-H`:\n\n```sh\nopencode api post /api/example --data '{\"key\":\"value\"}'\nopencode api get /api/example --header 'X-Example:value'\n```\n\nRequest bodies default to `Content-Type: application/json`. When OpenCode is\nconnected to an explicit server instead of its managed background service, use\nthe same configured server and authentication context rather than constructing\nan unauthenticated request separately.\n\nSee the [full API reference](https://opencode.ai/v2/docs/api) for available\nendpoints, parameters, request bodies, and response schemas. The\nraw [OpenAPI specification](https://opencode.ai/v2/openapi.json) is also\navailable for code generation and other tooling.\n\n## [Client](https://opencode.ai/v2/docs/build/client)\n\nFor questions about connecting an application to OpenCode over the network,\nfetch the full [client guide](https://opencode.ai/v2/docs/build/client) before\nanswering.\n\n`@opencode/client` is the generated TypeScript client for the OpenCode HTTP\nAPI. Its methods and types come from the same contract as the API reference.\nThe default entrypoint exposes Promise-based resource clients and async\niterables for streaming endpoints. The `@opencode/client/effect` entrypoint\nexposes typed Effects, Streams, and decoded OpenCode schema values. Its\n`Service` API can discover, start, stop, and authenticate with the local\nbackground service from a Node application.\n\n## [SDK](https://opencode.ai/v2/docs/build/sdk)\n\nFor questions about embedding OpenCode directly in an application, fetch the\nfull [SDK guide](https://opencode.ai/v2/docs/build/sdk) before answering. The SDK\nhosts OpenCode in the application without opening an HTTP listener.\n\nUse the [Effect SDK guide](https://opencode.ai/v2/docs/build/sdk/effect) for\nEffect applications. For Cloudflare Durable Objects, use the\n[Cloudflare SDK guide](https://opencode.ai/v2/docs/build/sdk/cloudflare).\n\n## [Troubleshooting](https://opencode.ai/v2/docs/troubleshooting)\n\nOpenCode runs a client and a background server. Start by determining whether a\nproblem belongs to the client, the shared server, or one project.\n\n- Check the service with `opencode service status` and verify the API with\n  `opencode api get /api/info`.\n- Compare with `opencode --standalone`, which runs the TUI with a private\n  server, to isolate shared-service issues.\n- Inspect `~/.local/share/opencode/log/opencode.log`. Filter `role=cli` for\n  client startup and `role=server` for sessions, providers, plugins,\n  permissions, and tools.\n- Run one reproduction with `OPENCODE_LOG_LEVEL=DEBUG` when normal logs are not\n  sufficient.\n- Do not delete or edit the database, service registration, or service config\n  while diagnosing a problem. Back up persistent data before inspecting it\n  with external tools.\n- Redact API keys, authorization headers, prompts, file contents, and other\n  sensitive data before sharing diagnostics.\n\nSee the [full troubleshooting guide](https://opencode.ai/v2/docs/troubleshooting)\nfor service lifecycle commands, API inspection, log locations, explicit server\nconnections, issue-reporting details, and local development paths.\n\nBase directory for this skill: /builtin\nRelative paths in this skill (e.g., scripts/, reference/) are relative to this base directory.\nNote: file list is sampled.\n\n<skill_files>\n</skill_files>\n</skill_content>"
+      }
+     ],
+     "metadata": {
+      "name": "OpenCode",
+      "directory": "/builtin",
+      "truncated": false
+     },
+     "executed": false
+    },
+    "durable": {
+     "aggregateID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "seq": 225,
+     "version": 2
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb78934001JrJaoWQYptuSu0",
+    "created": 1795006368052,
+    "type": "session.step.streamed",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "assistantMessageID": "msg_1eeb78458001qIiBs19zpF66GL"
+    },
+    "durable": {
+     "aggregateID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "seq": 226,
+     "version": 1
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb78935001GogRjAqaHhcTxG",
+    "created": 1795006368053,
+    "type": "session.step.ended",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "assistantMessageID": "msg_1eeb78458001qIiBs19zpF66GL",
+     "finish": "tool-calls",
+     "native": {
+      "responseId": "resp_f474469d14a642976157e52a4a47ea58f1cf3e5d87158bd2",
+      "serviceTier": "default"
+     },
+     "tokens": {
+      "input": 2251,
+      "output": 18,
+      "reasoning": 0,
+      "cache": {
+       "read": 3394,
+       "write": 63
+      }
+     },
+     "cost": 0.005178899999999999
+    },
+    "durable": {
+     "aggregateID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "seq": 227,
+     "version": 1
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb78937001lvDcUcabfKzkAR",
+    "created": 1795006368055,
+    "type": "session.usage.updated",
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "cost": 0.1838366,
+     "tokens": {
+      "input": 54548,
+      "output": 1564,
+      "reasoning": 0,
+      "cache": {
+       "read": 75162,
+       "write": 21070
+      }
+     }
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb78d74001FEIYAnIlwGjs0v",
+    "created": 1795006369140,
+    "type": "session.step.started",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "agent": "build",
+     "model": {
+      "id": "gpt-6.2-sol",
+      "providerID": "openai",
+      "variant": "default"
+     },
+     "assistantMessageID": "msg_1eeb7893b0013VIidx8cAm053B",
+     "started": 1795006368061
+    },
+    "durable": {
+     "aggregateID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "seq": 228,
+     "version": 1
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb78d7800152Onui6OdtK4f5",
+    "created": 1795006369144,
+    "type": "session.tool.input.started",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "assistantMessageID": "msg_1eeb7893b0013VIidx8cAm053B",
+     "id": "call_bcD0MkrCrQAdonat4WtZ06GP",
+     "name": "webfetch"
+    },
+    "durable": {
+     "aggregateID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "seq": 229,
+     "version": 1
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb78df0001cpbwrK7ObnygvX",
+    "created": 1795006369264,
+    "type": "session.tool.input.ended",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "assistantMessageID": "msg_1eeb7893b0013VIidx8cAm053B",
+     "id": "call_bcD0MkrCrQAdonat4WtZ06GP",
+     "text": "{\"url\":\"https://opencode.ai/v2/docs/config\"}"
+    },
+    "durable": {
+     "aggregateID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "seq": 230,
+     "version": 1
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb78df4001mbNPaWWzh2Lhkt",
+    "created": 1795006369268,
+    "type": "session.tool.called",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "assistantMessageID": "msg_1eeb7893b0013VIidx8cAm053B",
+     "id": "call_bcD0MkrCrQAdonat4WtZ06GP",
+     "input": {
+      "url": "https://opencode.ai/v2/docs/config"
+     },
+     "executed": false,
+     "native": {
+      "itemId": "fc_203ed3f5ab7411d2557d12b072401eabc571c35929e87659"
+     }
+    },
+    "durable": {
+     "aggregateID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "seq": 231,
+     "version": 1
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb78e050010feDL78HIfx65p",
+    "created": 1795006369285,
+    "type": "session.step.streamed",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "assistantMessageID": "msg_1eeb7893b0013VIidx8cAm053B"
+    },
+    "durable": {
+     "aggregateID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "seq": 232,
+     "version": 1
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb78e59001rBi8EeHQLf3OXM",
+    "created": 1795006369369,
+    "type": "session.tool.success",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "assistantMessageID": "msg_1eeb7893b0013VIidx8cAm053B",
+     "id": "call_bcD0MkrCrQAdonat4WtZ06GP",
+     "content": [
+      {
+       "type": "text",
+       "text": "# Config\n\nCreate `opencode.jsonc` in your project to configure OpenCode. Add the schema for editor validation, then set only the options you need.\n\n```jsonc title=\"opencode.jsonc\"\n{\n  \"$schema\": \"https://opencode.ai/config.json\",\n  \"model\": \"anthropic/claude-sonnet-5-5\",\n}\n```\n\nYou can also ask OpenCode to update this file for you.\n\n## Format\n\nOpenCode supports JSON and JSONC. Use JSONC when you want comments or trailing commas.\n\n```jsonc title=\"opencode.jsonc\"\n{\n  \"$schema\": \"https://opencode.ai/config.json\",\n  // Use this model by default.\n  \"model\": \"anthropic/claude-sonnet-5-5\",\n}\n```\n\n## Locations\n\nPut managed, machine-wide settings in the system configuration directory:\n\n| Platform | Directory                               |\n| -------- | --------------------------------------- |\n| macOS    | `/Library/Application Support/opencode` |\n| Linux    | `/etc/opencode`                         |\n| Windows  | `%ProgramData%\\opencode`                |\n\nThe system directory works like the global directory. Besides\n`opencode.json(c)`, it loads `agents/`, `commands/`, `skills/`, and `plugins/`\nfor every user on the machine:\n\n```text\n/etc/opencode/\n├── opencode.json\n├── agents/review.md\n├── commands/release.md\n└── skills/deploy/SKILL.md\n```\n\nOn macOS, OpenCode also reads managed preferences that MDM tools deploy for the\n`ai.opencode.managed` domain. A user-specific profile replaces the\nmachine-wide one:\n\n```text\n/Library/Managed Preferences/<user>/ai.opencode.managed.plist\n/Library/Managed Preferences/ai.opencode.managed.plist\n```\n\nManaged settings have the highest precedence, so users and projects cannot\noverride the values they set, and managed preferences override the system\ndirectory. Settings alone cannot stop users from adding providers, MCP servers,\nagents, or plugins; use [policies](/policies#precedence) in managed\nconfiguration to enforce restrictions.\n\nPut user settings for every project in the global configuration:\n\n```text\n~/.config/opencode/opencode.json(c)\n```\n\nPut project settings in either of these files:\n\n```text\n/home/user/projects/my-app/opencode.json(c)\n/home/user/projects/my-app/.opencode/opencode.json(c)\n```\n\nOpenCode searches from the current directory to the filesystem root. It first\nmerges direct `opencode.json(c)` files from the farthest directory to the\nclosest, then merges files inside `.opencode` directories in the same order.\nThis means every discovered `.opencode` config overrides every direct config.\nUse one form throughout a directory tree unless you need that behavior.\n\nFor example, start OpenCode from `/home/user/projects/acme/packages/web`:\n\n```text\n/etc/opencode/opencode.json\n~/.config/opencode/opencode.json\n\n/home/user/projects/acme/\n├── opencode.json\n└── packages/\n    └── web/\n        ├── opencode.json\n        └── src/\n```\n\nOpenCode applies these files from lowest to highest precedence:\n\n1. `~/.config/opencode/opencode.json`\n2. `/home/user/projects/acme/opencode.json`\n3. `/home/user/projects/acme/packages/web/opencode.json`\n4. `/etc/opencode/opencode.json`\n\nThe package config overrides matching settings from the repository config,\nwhich overrides the global config. The system config overrides all of them.\nSettings that do not conflict are preserved. [Policies](/policies#precedence)\nfrom global and project files evaluate in the reverse order, and system\npolicies outrank all of them.\n\n## Schema\n\nThe complete OpenCode configuration schema is available at\n[opencode.ai/config.json](https://opencode.ai/config.json).\n\nAdd the `$schema` field to your configuration file to enable validation and\nautocomplete in editors that support JSON Schema:\n\n```json title=\"opencode.json\"\n{\n  \"$schema\": \"https://opencode.ai/config.json\"\n}\n```\n\nUse the schema as the source of truth for available fields, accepted values,\nand nested configuration shapes.\n\n### Shell\n\nSet the shell used by the terminal and shell tools.\n\n```jsonc\n{\n  \"shell\": \"/bin/bash\",\n}\n```\n\n### Model\n\nSet the default model in `provider/model` format. The root default currently\ndoes not retain a `#variant`; agent and command model references can select one.\n\n```jsonc\n{\n  \"model\": \"anthropic/claude-sonnet-5-5\",\n}\n```\n\nSee the [models guide](/models) for model selection and local models.\n\n### Agent\n\nChoose the primary agent used when a session does not select one explicitly.\n\n```jsonc\n{\n  \"default_agent\": \"build\",\n}\n```\n\nSee the [agents guide](/agents) for built-in and custom\nagents.\n\n### Updates\n\nControl update checks from the global config. Set `update` to `\"disable\"` to\nskip them, `\"notify\"` to show available updates before installing them, or\n`\"auto\"` to install updates automatically. When omitted, `update` defaults to `\"notify\"`.\n\nAutomatic installation does not restart a running server. Restart it manually to activate the installed update.\nProject-level values are ignored.\n\n```jsonc\n{\n  \"update\": \"notify\",\n}\n```\n\n### Username\n\nSet a username. OpenCode accepts this field but does not display it in\nconversations.\n\n```jsonc\n{\n  \"username\": \"alice\",\n}\n```\n\n### Permissions\n\nDefine ordered rules that allow, deny, or ask before an agent uses a tool on a\nmatching resource.\n\n```jsonc\n{\n  \"permissions\": [\n    {\n      \"action\": \"shell\",\n      \"resource\": \"git push *\",\n      \"effect\": \"ask\",\n    },\n  ],\n}\n```\n\nSee the [permissions guide](/permissions) for rule matching and available actions.\n\n### Policies\n\nAllow or deny use of a provider, hard-deny a permission check, or block an MCP\nserver, skill, or plugin, with ordered statements that broader configuration can\noverride.\n\n```jsonc\n{\n  \"policies\": [\n    { \"action\": \"provider.use\", \"resource\": \"*\", \"effect\": \"deny\" },\n    { \"action\": \"provider.use\", \"resource\": \"anthropic\", \"effect\": \"allow\" },\n    { \"action\": \"tool.use\", \"resource\": \"shell:git push *\", \"effect\": \"deny\" },\n  ],\n}\n```\n\nSee the [policies guide](/policies) for matching, precedence across configuration\nfiles, and Console-managed policy.\n\n### Agents\n\nOverride built-in agents or define specialized agents with their own model,\ninstructions, mode, and permissions.\n\n```jsonc\n{\n  \"agents\": {\n    \"reviewer\": {\n      \"description\": \"Review changes without editing files\",\n      \"mode\": \"subagent\",\n      \"system\": \"Focus on correctness, security, and missing tests.\",\n      \"permissions\": [{ \"action\": \"edit\", \"resource\": \"*\", \"effect\": \"deny\" }],\n    },\n  },\n}\n```\n\nSee the [agents guide](/agents) for all agent options and file-based agents.\n\n### Snapshots\n\nEnable or disable filesystem snapshots used by undo and revert behavior.\n\n```jsonc\n{\n  \"snapshots\": false,\n}\n```\n\nSee the [snapshots guide](/snapshots) for undo and redo behavior.\n\n### Watcher\n\nIgnore files and directories that should not trigger filesystem updates.\n\n```jsonc\n{\n  \"watcher\": {\n    \"ignore\": [\"dist/**\", \"coverage/**\"],\n  },\n}\n```\n\n### Formatter\n\nFormat files after the `write`, `edit`, or `patch` tools change them. Set\n`formatter` to `true` to enable available built-in formatters.\n\n```jsonc\n{\n  \"formatter\": true,\n}\n```\n\nSee the [formatters guide](/formatters) for built-ins and custom formatters.\n\n### Media\n\nControl how oversized images loaded by the `read` tool are resized or rejected\nbefore they are sent to a model.\n\n```jsonc\n{\n  \"media\": {\n    \"image\": {\n      \"auto_resize\": true,\n      \"max_width\": 2000,\n      \"max_height\": 2000,\n      \"max_base64_bytes\": 5242880,\n    },\n  },\n}\n```\n\nSee the [attachments guide](/attachments) for image processing and limits.\n\n### Output\n\nSet the maximum number of lines and bytes retained from a tool result.\n\n```jsonc\n{\n  \"tool_output\": {\n    \"max_lines\": 2000,\n    \"max_bytes\": 51200,\n  },\n}\n```\n\n### Search\n\nChoose how OpenCode searches the web. Use `\"random\"` to select an available\nprovider automatically.\n\n```jsonc\n{\n  \"websearch\": {\n    \"provider\": \"random\",\n  },\n}\n```\n\nSee the [web search guide](/websearch) for providers, credentials, selection,\nrate limits, and disabling search.\n\n### MCP\n\nConfigure local and remote Model Context Protocol servers. Global\n`mcp.timeout` values apply to servers defined in configuration files; each\nserver's `timeout` overrides them.\n\n```jsonc\n{\n  \"mcp\": {\n    \"servers\": {\n      \"playwright\": {\n        \"type\": \"local\",\n        \"command\": [\"bunx\", \"@playwright/mcp\"],\n      },\n    },\n  },\n}\n```\n\nSee the [MCP guide](/mcp-servers) for remote servers, OAuth, environment variables, and timeouts.\n\n### Compaction\n\nControl automatic context compaction and how much recent context it preserves.\n\n```jsonc\n{\n  \"compaction\": {\n    \"auto\": true,\n    \"keep\": {\n      \"tokens\": 15000,\n    },\n    \"buffer\": \"15%\",\n  },\n}\n```\n\n`buffer` is the share of the model's context window kept free before automatic compaction starts.\n\nLocal summaries remain the default. Opt into native provider compaction for both\nautomatic and manual requests with a provider or model policy:\n\n```jsonc\n{\n  \"providers\": {\n    \"openai\": {\n      \"settings\": { \"compaction\": { \"type\": \"native\" } },\n      \"models\": {\n        \"gpt-6.1-sol\": { \"settings\": { \"compaction\": { \"type\": \"summary\" } } },\n      },\n    },\n  },\n}\n```\n\nA model setting overrides the provider setting. Automatic compaction uses the\nselected model's usable input budget. Provider checkpoints keep recent user messages within the same\n`compaction.keep.tokens` budget that local summaries use for their retained tail.\nTop-level `compaction.auto: false` disables new automatic compaction without\ndiscarding installed checkpoints. See the [compaction guide](/compaction) for\nbudgeting and overflow recovery.\n\n### Warming\n\nKeep recently active model sessions warm with periodic transient requests.\nWarming is disabled by default; set it to `true` to warm just before each\nmodel's cache expires, for up to 30 minutes.\n\n```jsonc\n{\n  \"warming\": {\n    \"prompt\": \"Do not perform any work. Reply with exactly: OK\",\n    \"interval\": \"auto\",\n    \"duration\": \"30 minutes\",\n  },\n}\n```\n\nA provider's or model's `settings.cache.warming` overrides it, and\n`settings.cache.ttl` sets how long the provider keeps the cache. See the\n[warming guide](/warming) for request behavior, customization, and cost\nconsiderations, and [cache lifetime](/models#cache-lifetime) for `cache.ttl`.\n\n### Skills\n\nAdd directories or URLs that OpenCode should search for agent skills.\n\n```jsonc\n{\n  \"skills\": [\"./team-skills\", \"https://example.com/.well-known/skills/\"],\n}\n```\n\nSee the [skills guide](/skills) for skill structure and automatic discovery under `.opencode/skills/`.\n\n### Commands\n\nDefine reusable slash commands as named prompt templates.\n\n```jsonc\n{\n  \"commands\": {\n    \"review\": {\n      \"description\": \"Review the current changes\",\n      \"template\": \"Review the current diff for correctness and missing tests.\",\n    },\n  },\n}\n```\n\nSee the [commands guide](/commands) for arguments, models, agents, and file-based commands.\n\n### Instructions\n\nDeclare additional instruction files, globs, or HTTP(S) URLs. OpenCode loads\nthem alongside discovered `AGENTS.md` files.\n\n```jsonc\n{\n  \"instructions\": [\"CONTRIBUTING.md\", \"docs/guidelines/*.md\"],\n}\n```\n\nSee the [instructions guide](/instructions) for project instructions and `AGENTS.md`.\n\n### References\n\nMake local directories or Git repositories available as named supporting\ncontext.\n\n```jsonc\n{\n  \"references\": {\n    \"docs\": {\n      \"path\": \"../product-docs\",\n      \"description\": \"Product behavior and terminology\",\n    },\n    \"effect\": {\n      \"repository\": \"Effect-TS/effect\",\n      \"branch\": \"main\",\n    },\n  },\n}\n```\n\nSee the [references guide](/references) for shorthand, visibility, and path resolution.\n\n### Worktrees\n\nSet the parent directory for new local worktrees. OpenCode appends the requested or generated worktree name.\n\n```jsonc\n{\n  \"worktree\": {\n    \"directory\": \"../worktrees\",\n  },\n}\n```\n\nRelative paths resolve against the project's saved canonical checkout. This applies to global and project\nconfiguration alike; absolute paths are used as-is, and `~/` resolves\nagainst the user's home directory.\n\nFor example, this global configuration places new worktrees under each project's own `.lane/trees/` directory:\n\n```jsonc\n{\n  \"worktree\": {\n    \"directory\": \".lane/trees\",\n  },\n}\n```\n\nWithout this setting, creation uses the server's data directory under `worktree/<first-six-project-ID-characters>`.\nWorktree creation and refresh load configuration from the project's saved canonical checkout, including when other\nclones share its project ID. Changing it does not move existing worktrees.\n\nGit is the built-in default. A [plugin](/build/plugins/server#worktrees) that registers a strategy automatically becomes the\ndefault in that plugin runtime. Project operations use the canonical checkout's runtime. Strategy-specific options\nbelong to that plugin, not the `worktree` config object.\n\n### Plugins\n\nLoad plugins from packages or local plugin directories. Use the object form when a plugin\naccepts options.\n\n```jsonc\n{\n  \"plugins\": [\n    \"opencode-example-plugin\",\n    {\n      \"package\": \"./plugins/local\",\n      \"options\": {\n        \"enabled\": true,\n      },\n    },\n  ],\n}\n```\n\nSee the [plugins guide](/plugins) for plugin loading and configuration.\n\n### Providers\n\nConfigure providers and add or override their models, request settings,\nheaders, and model variants.\n\n```jsonc\n{\n  \"providers\": {\n    \"openai\": {\n      \"models\": {\n        \"gpt-6.1-sol-custom\": {\n          \"modelID\": \"gpt-6.1-sol\",\n          \"name\": \"GPT-6.1 Sol Custom\",\n          \"limit\": {\n            \"context\": 200000,\n            \"output\": 32000,\n          },\n        },\n      },\n    },\n  },\n}\n```\n\nProvider `settings.transport: \"websocket\"` selects its session WebSocket.\n\nSee the [providers guide](/providers) for credentials, custom endpoints, provider packages, the WebSocket transport, and model configuration.\n\n## Variables\n\nYou can use variable substitution in your config files to reference environment variables and file contents. Place references inside JSON strings.\n\n### Env vars\n\nUse `{env:VARIABLE_NAME}` to substitute environment variables:\n\n```jsonc title=\"opencode.jsonc\"\n{\n  \"$schema\": \"https://opencode.ai/config.json\",\n  \"model\": \"{env:OPENCODE_MODEL}\",\n  \"providers\": {\n    \"anthropic\": {\n      \"settings\": {\n        \"apiKey\": \"{env:ANTHROPIC_API_KEY}\",\n      },\n    },\n  },\n}\n```\n\nIf the environment variable is not set, it will be replaced with an empty string.\n\n### Files\n\nUse `{file:path/to/file}` to substitute the contents of a file:\n\n```jsonc title=\"opencode.jsonc\"\n{\n  \"$schema\": \"https://opencode.ai/config.json\",\n  \"providers\": {\n    \"openai\": {\n      \"settings\": {\n        \"apiKey\": \"{file:~/.secrets/openai-key}\",\n      },\n    },\n  },\n}\n```\n\nFile paths can be:\n\n- Relative to the config file directory\n- Absolute, or starting with `~/` for your home directory\n\nIf the file does not exist, it will be replaced with an empty string.\n\nThese are useful for:\n\n- Keeping sensitive data like API keys in separate files.\n- Sharing common configuration snippets across multiple config files.\n\n## Experimental\n\n<Callout type=\"warning\">\n  Experimental settings may change, break, or be removed in any release without notice. Don't rely on them for stable\n  workflows.\n</Callout>\n\nAll experimental settings live under the `experimental` key:\n\n```jsonc title=\"opencode.jsonc\"\n{\n  \"$schema\": \"https://opencode.ai/config.json\",\n  \"experimental\": {\n    \"todo\": true,\n    \"subagent_depth\": 2,\n    \"image_generate\": { \"model\": \"openai/gpt-image-2\" },\n    \"location_idle_timeout\": \"4 hours\",\n  },\n}\n```\n\n### Todos\n\nSet `todo` to `true` to give agents a `todowrite` tool for tracking multi-step work. Defaults to `false`.\n\n### Subagent depth\n\n`subagent_depth` sets how deeply subagents can start their own subagents. Defaults to `1`, so a subagent cannot\nstart another subagent.\n\n### Image generation\n\n`image_generate` sets the default model for the [`experimental_image_generate`](/tools#image-generate) tool, as\n`providerID/modelID`, optionally with `#variant`. When that model isn't available or can't handle a request, OpenCode\npicks another image model automatically.\n\n```jsonc\n{\n  \"experimental\": {\n    \"image_generate\": {\n      \"model\": \"openai/gpt-image-2\",\n    },\n  },\n}\n```\n\n### Location idle timeout\n\n`location_idle_timeout` controls how long a project location can go without session activity before OpenCode unloads\nits services. It takes a duration such as `\"2 hours\"` and defaults to `\"60 minutes\"`. Running sessions and background\njobs keep a location loaded. Set it to `false` to never unload idle locations. Project config can override the global\nvalue.\n\n```jsonc\n{\n  \"experimental\": {\n    \"location_idle_timeout\": false,\n  },\n}\n```\n\n### Deprecated policies\n\n`experimental.policies` is deprecated. Use top-level [`policies`](/policies) instead. The old key still works and\nmerges into `policies`."
+      }
+     ],
+     "metadata": {
+      "contentType": "text/markdown; charset=utf-8",
+      "truncated": false
+     },
+     "executed": false
+    },
+    "durable": {
+     "aggregateID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "seq": 233,
+     "version": 2
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb78e5d001R7IYvwR9qbvoAV",
+    "created": 1795006369373,
+    "type": "session.step.ended",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "assistantMessageID": "msg_1eeb7893b0013VIidx8cAm053B",
+     "finish": "tool-calls",
+     "native": {
+      "responseId": "resp_6dae127e41080f7ee28965f58989b863d4e73c3999f310c9",
+      "serviceTier": "default"
+     },
+     "tokens": {
+      "input": 2251,
+      "output": 26,
+      "reasoning": 0,
+      "cache": {
+       "read": 3457,
+       "write": 2962
+      }
+     },
+     "cost": 0.0125127
+    },
+    "durable": {
+     "aggregateID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "seq": 234,
+     "version": 1
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb78e5f0016cXxEEH5TrWSRA",
+    "created": 1795006369375,
+    "type": "session.usage.updated",
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "cost": 0.19634929999999998,
+     "tokens": {
+      "input": 56799,
+      "output": 1590,
+      "reasoning": 0,
+      "cache": {
+       "read": 78619,
+       "write": 24032
+      }
+     }
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb791f20013fQ5J8eNS5cI1w",
+    "created": 1795006370290,
+    "type": "session.step.started",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "agent": "build",
+     "model": {
+      "id": "gpt-6.2-sol",
+      "providerID": "openai",
+      "variant": "default"
+     },
+     "assistantMessageID": "msg_1eeb78e65001XoVq4mZowbnJM7",
+     "started": 1795006369384
+    },
+    "durable": {
+     "aggregateID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "seq": 235,
+     "version": 1
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb791f5001HE9U8hGbgcXVZ0",
+    "created": 1795006370293,
+    "type": "session.text.started",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "assistantMessageID": "msg_1eeb78e65001XoVq4mZowbnJM7",
+     "ordinal": 0
+    },
+    "durable": {
+     "aggregateID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "seq": 236,
+     "version": 1
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb7925c001IT2qCDO0Y2vvD2",
+    "created": 1795006370396,
+    "type": "session.text.delta",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "assistantMessageID": "msg_1eeb78e65001XoVq4mZowbnJM7",
+     "ordinal": 0,
+     "delta": "The OpenCode V2 permission action for"
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb792c4001JYdahhxlOUJiUb",
+    "created": 1795006370500,
+    "type": "session.text.delta",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "assistantMessageID": "msg_1eeb78e65001XoVq4mZowbnJM7",
+     "ordinal": 0,
+     "delta": " shell commands is `shell`."
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb792e7001059Y92O69Yvcuv",
+    "created": 1795006370535,
+    "type": "session.text.ended",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "assistantMessageID": "msg_1eeb78e65001XoVq4mZowbnJM7",
+     "ordinal": 0,
+     "text": "The OpenCode V2 permission action for shell commands is `shell`.",
+     "native": {
+      "itemId": "msg_0fbf925d07ef4b32df49cb6813738d0b8b6b480663c9ef193",
+      "phase": "final_answer"
+     }
+    },
+    "durable": {
+     "aggregateID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "seq": 237,
+     "version": 1
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb792ec001h1PiUNEW0B1sfV",
+    "created": 1795006370540,
+    "type": "session.step.streamed",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "assistantMessageID": "msg_1eeb78e65001XoVq4mZowbnJM7"
+    },
+    "durable": {
+     "aggregateID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "seq": 238,
+     "version": 1
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb792ee001bfY6MJOTyx2NBu",
+    "created": 1795006370542,
+    "type": "session.step.ended",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "assistantMessageID": "msg_1eeb78e65001XoVq4mZowbnJM7",
+     "finish": "stop",
+     "native": {
+      "responseId": "resp_ee94134dd282e99f385ff7849bdf6224f3be122650358a29",
+      "serviceTier": "default"
+     },
+     "tokens": {
+      "input": 2251,
+      "output": 18,
+      "reasoning": 0,
+      "cache": {
+       "read": 6419,
+       "write": 4056
+      }
+     },
+     "cost": 0.0154639
+    },
+    "durable": {
+     "aggregateID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "seq": 239,
+     "version": 1
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb792f0001RbDsWIyAtoQ553",
+    "created": 1795006370544,
+    "type": "session.usage.updated",
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "cost": 0.21181319999999998,
+     "tokens": {
+      "input": 59050,
+      "output": 1608,
+      "reasoning": 0,
+      "cache": {
+       "read": 85038,
+       "write": 28088
+      }
+     }
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb792f1001WzUvPmCxjCvGX2",
+    "created": 1795006370545,
+    "type": "session.execution.succeeded",
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK"
+    },
+    "durable": {
+     "aggregateID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "seq": 240,
+     "version": 1
+    }
+   }
+  }
+ ]
+}

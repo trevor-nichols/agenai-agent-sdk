@@ -4,7 +4,6 @@ import { join } from 'node:path';
 import { HistoryProcessOwner } from '../process/owner.js';
 import { AgentHistoryError } from '../../lifecycle/errors.js';
 import type { CodexHistoryAccess, CodexHistoryConnection } from './contracts.js';
-import { assertCodexExecutable } from './identity.js';
 import type { ResolvedCodexHistoryProcessOptions } from './options.js';
 import { CodexStdioClient } from './transport.js';
 
@@ -17,7 +16,6 @@ export class CodexProcessOwner implements CodexHistoryAccess {
 
   async run<T>(operation: (connection: CodexHistoryConnection) => Promise<T>, signal: AbortSignal): Promise<T> {
     return this.owner.run(async (scope) => {
-      await assertCodexExecutable(this.options.executable, scope.signal);
       scope.signal.throwIfAborted();
       const operationRoot = scope.root;
       const paths = Object.fromEntries(['home', 'config', 'cache', 'data', 'state', 'tmp'].map((name) => [name, join(operationRoot, name)]));
@@ -44,9 +42,9 @@ export class CodexProcessOwner implements CodexHistoryAccess {
       scope.signal.addEventListener('abort', stop, { once: true });
       if (scope.signal.aborted) stop();
       try {
-        await client.initialize(scope.signal);
+        const connection = await client.initialize(scope.signal);
         scope.signal.throwIfAborted();
-        return await operation(client);
+        return await operation(connection);
       } finally { scope.signal.removeEventListener('abort', stop); }
     }, signal);
   }
