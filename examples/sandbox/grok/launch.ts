@@ -56,12 +56,7 @@ function launchGrok(sandbox: Sandbox, credential: SandboxApiKeyCredential | (San
       GROK_HOME: '/home/sandbox/grok',
       ...(credential.kind === 'api_key' ? { XAI_API_KEY: credential.value, GROK_XAI_API_BASE_URL: 'https://api.x.ai/v1' }
         : { GROK_AUTH_PATH: '/home/sandbox/.agenai-credentials/auth.json' }),
-      GROK_DISABLE_AUTOUPDATER: '1', GROK_TELEMETRY_ENABLED: 'false', GROK_TRACE_UPLOAD: 'false', GROK_INSTRUMENTATION: 'disabled',
-      GROK_FOLDER_TRUST: '0', GROK_AUTO_WAKE: '0', GROK_WORKER_THREADS: '1', GROK_SUBAGENT_WORKER_THREADS: '1',
-      GROK_GIX_STATUS_THREADS: '1', RUST_LOG: 'error',
-      GROK_CLAUDE_SKILLS_ENABLED: '0', GROK_CLAUDE_RULES_ENABLED: '0', GROK_CLAUDE_AGENTS_ENABLED: '0',
-      GROK_CLAUDE_MCPS_ENABLED: '0', GROK_CLAUDE_HOOKS_ENABLED: '0', GROK_CURSOR_SKILLS_ENABLED: '0',
-      GROK_CURSOR_RULES_ENABLED: '0', GROK_CURSOR_AGENTS_ENABLED: '0', GROK_CURSOR_MCPS_ENABLED: '0', GROK_CURSOR_HOOKS_ENABLED: '0',
+      GROK_WORKER_THREADS: '1', GROK_SUBAGENT_WORKER_THREADS: '1', GROK_GIX_STATUS_THREADS: '1', RUST_LOG: 'error',
       ...egress,
     } };
   const reservation = credential.kind === 'api_key' ? sandbox.reserveProcess(process) : reserveSandboxCredentialProcess(sandbox, {
@@ -69,11 +64,11 @@ function launchGrok(sandbox: Sandbox, credential: SandboxApiKeyCredential | (San
     process, file: { name: 'auth.json', bytes: credential.bytes },
   });
   return Object.freeze({ reservation, preflight: Object.freeze({
-    provider: 'grok', version: '1.0.62', revision: '1474f9cbdd91', transport: 'acp_schema_v1.23.0', credentialRoute: credential.kind,
+    provider: 'grok', transport: 'acp_schema_v1.23.0', credentialRoute: credential.kind,
     sourceKind: key ? 'explicit_api_key' : 'explicit_native_auth_file',
     refresh: credential.kind === 'api_key' ? 'not_applicable' : credential.lineage === 'access_token_only' ? 'disabled' : 'native_owned',
     nativeDestination: key ? 'XAI_API_KEY' : '/home/sandbox/.agenai-credentials/auth.json', model: 'grok-build-0.1',
-    httpsDestinations: destinations, endpointEvidence: key ? 'observed_in_ms005_native_campaign' : 'pinned_native_synthetic_probe',
+    httpsDestinations: destinations, endpointEvidence: key ? 'observed_in_native_qualification' : 'pinned_native_synthetic_probe',
     nativeQualification: key ? 'recorded_linux_x64_and_desktop_native_arm64' : 'see_handoff_for_exact_route_and_platform_evidence', preparation: 'caller_must_verify_image_binary_platform_and_empty_configuration',
   }) });
 }

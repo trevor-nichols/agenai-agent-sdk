@@ -3,7 +3,876 @@
 All notable changes to the coordinated AgenAI Agent SDK package set are recorded here. Releases
 `0.4.0` through `0.4.3` use the three core packages and four optional packages (orchestration, ACP
 transport, ACP provider and ACP registry). Release `0.4.4` adds optional history, neutral sandbox contracts
-and a local Docker backend, for ten coordinated packages.
+and a local Docker backend, for ten coordinated packages. Release `0.4.14` adds four controlled provider
+packages, for fourteen. Release `0.5.0` replaces the controlled providers with `@agen-ai/provider-kit`,
+`@agen-ai/agent-host` and five native harness providers, for seventeen coordinated packages.
+
+## 0.5.0 - 2026-12-11
+
+- Coordinated release of 17 packages: the ten retained packages, `@agen-ai/provider-kit`,
+  `@agen-ai/agent-host` and five native harness providers (`@agen-ai/provider-codex`,
+  `@agen-ai/provider-grok-build`, `@agen-ai/provider-opencode`, `@agen-ai/provider-cursor` and
+  `@agen-ai/provider-claude-code`). Every manifest declares `0.5.0`. Six of the names are new:
+  `@agen-ai/provider-kit`, `@agen-ai/agent-host`, `@agen-ai/provider-codex`, `@agen-ai/provider-grok-build`,
+  `@agen-ai/provider-cursor` and `@agen-ai/provider-claude-code`. `@agen-ai/provider-opencode` keeps its name with
+  the native design, and the controlled `@agen-ai/provider-claude`, `@agen-ai/provider-grok` and
+  `@agen-ai/provider-tools` are not part of this release. [RELEASING.md](RELEASING.md) lists the publication order,
+  and [UPGRADING-TO-0.5.0.md](UPGRADING-TO-0.5.0.md) tells existing users what to change.
+- New guides: [getting started](docs/getting-started.md) (from an offline run of `examples/run-session.ts` to a
+  real turn, with both sign-in routes), one guide per harness in [docs/harnesses](docs/harnesses/), and
+  [troubleshooting](docs/troubleshooting.md) with every reason code. The
+  [provider capability matrix](docs/provider-capabilities.md) is generated from the `ProviderDescription` each
+  provider's root entry exports: `pnpm docs:capabilities` writes it, and `pnpm check:capabilities`, which runs in
+  `pnpm check` after the build, fails when the matrix is stale or has a gap. Each description is checked against
+  `ProviderDescription` and its exported capabilities against the protocol's own parser, so a field that breaks
+  either contract is a gap even when every row has a value: for example a missing `displayName`, an unknown harness
+  kind or an invented login flow. The capabilities are read once and every capability row shows the parser's own
+  result, so capabilities the parser rejects leave those rows empty. Keys or login flows that disagree, two packages
+  claiming one provider key, and a row that renders no visible value are gaps too. The matrix adds its own policy on
+  top of the types: provider text is well-formed, has a visible character, and has no control or format character,
+  no Unicode noncharacter, no leading or trailing whitespace and no run of whitespace (the blank Braille pattern
+  counts as whitespace), and does not read as the "not exported" placeholder once invisible characters are dropped;
+  a platform or login flow listed twice is an authoring error; and a description field beyond `ProviderDescription`
+  is a gap, since the matrix would silently leave it out. Provider text is written with every character that could
+  mean something to Markdown or HTML as a numeric entity, so each cell shows exactly the text the provider declared.
+  Every `:`, `@` and word-initial `www.` outside a code span is an entity too, so renderers that find links in the
+  Markdown source show a URL as plain text. Renderers that find links after decoding entities may make it clickable;
+  the visible text stays the same.
+- Each native provider's root entry exports a frozen `ProviderDescription`: `CODEX_PROVIDER_DESCRIPTION`,
+  `GROK_BUILD_PROVIDER_DESCRIPTION`, `OPENCODE_PROVIDER_DESCRIPTION`, `CURSOR_PROVIDER_DESCRIPTION` and
+  `CLAUDE_CODE_PROVIDER_DESCRIPTION`. Each names the harness and how to install it, the supported platforms (macOS
+  and Linux), the API-key variables, the harness's own logins and other documented credentials, the release the
+  tests were recorded against (never a requirement) and the capabilities with default options, so an application
+  can read them without starting a harness. Cursor's and Claude Code's root entries also export
+  `createCursorCapabilities` and `createClaudeCodeCapabilities`, which take an optional
+  `{ credentials?: 'harness-login' | 'api-key' }` like `createCodexCapabilities` and default to the harness's own
+  login. Claude Code's root also exports the `ClaudeCodeProviderDescription` and
+  `CreateClaudeCodeCapabilitiesInput` types.
+- Add `@agen-ai/provider-kit`, shared helpers for provider authors. The root entry has cancellation and cleanup
+  scopes, bounded queues and subscriptions, session bindings, the event factory, select configuration fields,
+  version advisories and the `ProviderDescription`, display policy and diagnostic types. `./node` adds harness
+  executable discovery, child environments, POSIX process groups, canonical JSON, local image verification,
+  Markdown plan artifacts, the publication boundary and `createRedactingDisplayPolicy()`, the policy
+  applications pass to a provider's `displayPolicy` before showing harness text to other people. `./testing`
+  has the publication fuzz fixtures and `readLiveSmokeSettings`; without `apiKeyVariables`, it looks for the
+  variable names each provider's description lists for its API-key route. Four helpers no provider used (bounded
+  diagnostics, bounded command probes, approval option mapping and elicitation field projection) were removed
+  before the package's first release.
+- `@agen-ai/agent-history` accepts any installed harness or harness SDK version. Its exact version and
+  executable or SDK hash identities are gone, it reports the version it detects, and its harness SDK peer
+  and development dependencies are open ranges (`@anthropic-ai/claude-agent-sdk >=0.3.306`,
+  `@cursor/sdk >=1.0.40`, `@opencode/client >=2.1.2`).
+- Codex restore in `@agen-ai/agent-history` now declares possible descendant effects because Codex
+  0.167.0 and later also attempt to restore spawned descendants after the selected thread. Existing
+  callers must accept `descendants: 'descendants'` even on older Codex releases. Parent-only acceptance
+  returns `effects_not_accepted` before dispatch.
+- Examples no longer pin a harness version, compare a reported version or hash, or disable a native
+  feature. `examples/agent-host/fake-session.ts` (`pnpm examples:agent-host`) runs the runtime's fake
+  provider through `@agen-ai/agent-host` with both sign-in routes, including a login flow and its cancel. The
+  controlled providers' examples were removed with those packages.
+- `@agen-ai/provider-acp` settles held approvals natively on cancellation. When a turn's cancellation is
+  confirmed, the provider publishes `request.unavailable` for each approval it still holds before it ends the
+  item, matching ACP, whose client answers every pending permission request with its native cancel when it
+  cancels a turn. An answer to an approval or form sent after a confirmed cancellation receives the existing
+  refusal (`rejected`, unavailable) on that canceled turn instead of throwing and fencing the session; a turn
+  that failed still throws.
+- A session's `close()` and the provider registry's `dispose()` in `@agen-ai/agent-runtime` resolve to an
+  `AgentCleanupOutcome`: `undefined` once cleanup completed, or `{ kind: "cleanup_owed", owed }` when they returned
+  by their deadline with native work still owed. That work continues, and a later call of the same close or disposal
+  drives it again. Pass the outcome to `requireAgentCleanupComplete` where cleanup must complete. A callback typed
+  `() => Promise<void>` needs `async () => { await registry.dispose(); }`.
+- Agent Protocol V14 adds `finalContent` to terminal `item.completed` snapshots. Display it as
+  the item's final value when the harness returns a divergent snapshot. Live `content.delta` events
+  remain available as history, and an extending snapshot sends only its suffix. Entries are ordered
+  by stream, native part number and zero-based chunk index. Each entry follows the protocol text
+  chunk limit, and an item can carry up to 1 MiB of UTF-8 final text across 1,024 chunks. Codex
+  marks truncation with an ellipsis and a warning. Older strict validators reject this field.
+  Update your Agent Protocol schema with this release.
+- Exhaustive consumers of `AgentTurnSteeringResult`, `AgentHostSteeringResult` and
+  `DelegationSendReceipt` must handle `accepted`. Dispatch is confirmed and native consumption is
+  pending. Keep reading the turn. Retrying with the same orchestration operation ID retrieves the
+  receipt without replaying the input. An interrupt acknowledgement leaves a live prompt answerable
+  until native withdrawal or turn settlement.
+- Hosts can observe native turn output settlement with `getAgentProviderNativeTurnOutputEnd` from
+  `@agen-ai/agent-runtime`. Pass the exact execution from the same runtime instance. Copies,
+  wrappers and provider-created executions return `undefined`. An abort before entry leaves the
+  promise pending. It resolves on normal exhaustion, a successful `return()` that ends a
+  still-suspended iterator, or confirmed session closure. A rejected read or a return after that
+  rejection supplies no settlement evidence.
+- Add `@agen-ai/provider-claude-code`, which runs Claude Code through Anthropic's Claude Agent SDK
+  (an open `>=0.3.328` peer) as Anthropic ships it: native tools, subagents, skills, hooks, plugins,
+  MCP, settings files, memory and web stay on, and nothing disables them. It maps Claude Code's
+  tools, approvals (with Claude's own remembered rules), `AskUserQuestion`, MCP elicitation, plan
+  approvals with Claude's own rows, user dialogs, subagents with their own attributed items,
+  steering confirmed by Claude's lifecycle frames, resume and native fork, structured output,
+  images, compaction, context usage, account quota, environment reads, a configuration catalog
+  before any session and two-view usage into Agent Protocol V14, with API-key and Claude Code login
+  routes, the terminal login flow and native sign-out. Claude Code runs in its own process group,
+  launched exactly as the SDK asks, so a close ends everything it started. It reads every frame
+  Claude Code writes as soon as the SDK decodes it and publishes only as fast as the application
+  reads the turn (`limits.outputCapacity` and `limits.idleCapacity`), so nothing is dropped, a close
+  publishes every frame already written, a prompt opens on its own tool's item however long the
+  application takes, and every tool's result text reaches the tool's item. The credentials it hands
+  Claude Code, and secrets the application declares in `extraSecretValues` (whole, and each PEM block
+  and private key form derived from one, an encrypted key's decrypted forms when its passphrase is protected
+  too, its passphrase tried in a worker thread once the reads have learned, under its own bound, a turn warning while one is pending),
+  each also as JSON escapes it, are replaced before every public boundary, each bounded field settled whole and then fitted within its bound; a display
+  policy, a protocol bound or a credential never answers, refuses or drops a native prompt, and a
+  credential never ends a turn: machine identifiers (Claude's session and message ids, fork anchors,
+  model and option ids) pass verbatim, and only an optional one equal to a protected value is left
+  out, with a content-free warning. It also learns the credentials in the configuration Claude Code
+  reports it loaded (`getSettings` and `mcpServerStatus`, plus the definitions those reports leave
+  out), evaluated as Claude Code expands it at every site it expands (MCP servers from every source a
+  plugin manifest names, local MCP bundles, HTTP hook headers, plugin LSP servers and monitors), names
+  Claude blanks included, against the environment it hands Claude with the global config's legacy `env`
+  and the settings `env` over it (where Claude Code 2.1.332's expansion registry takes its values), each
+  value judged by the same value rules, in one module every learning path reads (stores' named fields, stored headers and the launch
+  environment included, a nested default, an alternate and a message each a literal of its own), by its variable's name (and a map
+  entry, a URL's query parameters included, by its key),
+  a value that is only reference syntax Claude passes as written (`${NAME}`, its default and shell forms,
+  a bare upper-case `$NAME`, after a genuine scheme word or alone; under `Authorization` and `Proxy-Authorization` a first word is a
+  scheme only when it is a genuine scheme's or shorter than 8 characters, so `SharedKey ${X}` and a long literal before a reference are
+  protected whole, with the long word learned on its own; the floor counts only literal text, never a reference's spelling nor the
+  whitespace beside it, so references and whitespace alone learn nothing), and the `${env.NAME}` it never expands,
+  never learned, while a non-empty default is judged as the literal it is, read
+  before Claude starts and before each prompt under one budget per opening or turn start,
+  `limits.credentialReadMs` (default 3,000) of waiting on those reads, Claude's own start never
+  drawn on; nothing published and no control waits for it. It also
+  reads the ambient stores Claude and its bundled cloud libraries read, found by a sweep of every
+  variable and path the binary reads and checked by a run-time trace of the files it opens (AWS's shared files and sign-in caches, Google's
+  application-default files, Azure's certificate and token files, the Anthropic profile store and
+  its federation token cache, Claude's own session token files and its mTLS key, the OTLP exporters'
+  header maps and client keys, a self-hosted runner's environment keys and the proof a session token
+  makes for its model socket, and Claude's own sign-in stores, `.credentials.json` with 2.1.332's
+  organization sign-in, the device-key file and a host's credentials file), and learns every entry each holds at 8 characters or more,
+  whichever Claude would select, by its credential fields as the writers define them, never its
+  configuration, a field not yet classified, or a configuration value shaped deeper than its kind, learned at the floor (a PEM file as its private-key blocks and their PKCS#8 and PKCS#1 or SEC1 forms, never its certificates;
+  a JSON store's value also as the file writes it, a store or skill also through a symbolic link); a
+  URL variable is judged only when Claude or a bundled library sends its userinfo or query. A value in an MCP server's or an HTTP hook's
+  URL is protected in every text Claude builds from it, each unit it supplies (an escape, a punycode
+  label, an address, a port) masked whole. A plugin's marketplace entry is read as its manifest
+  where it has no `plugin.json`. Readiness reports
+  `outputProtection` incomplete (`claude_code_configuration_untraced`), and the session's first turn
+  warns, when a value it cannot learn reaches Claude: a plugin option Claude Code keeps in the
+  system's secure store in a stdio server's `env`, an LSP server or a plugin's command hooks, a plugin's
+  hooks module (what its `$.env.set` gives Claude's expander), a `headersHelper`'s output, a hook or MCP server a skill or agent declares, an MCP bundle at a URL,
+  a reported server whose definition it cannot read, a credential a program prints or a service
+  mints (an organization's helper token included, wherever the settings Claude reads or reports turn on its
+  organization sign-in), or, on macOS, Claude's keychain, which it never reads, wherever the session may use it (Claude's
+  sign-in, a claude.ai connector or an SSE or HTTP MCP server Claude signs in to, a plugin's sensitive
+  option), or a running IDE Claude may connect to, a process the provider never started. One owner per session makes every native write and its one close: a controller writes Claude's permission mode in order, as the mode
+  Claude applies (`manual` is `default`), and accounts for a mode the member chooses in Claude's own dialog without sending a setter;
+  each write, model and effort included, is handed to the SDK in the step that checks the session may still write. A write is settled
+  by the mode Claude shows (its report, a later write's report first, an init frame, or its answer when Claude already showed that
+  mode): a selection completes only then, returns `accepted` when nothing shows within the interrupt grace, and becomes the intent only
+  once Claude applied it; a refused or overtaken one changes nothing. A plan turn's prompt goes out only while Claude shows plan mode
+  and the turn holds it; its end, cancel or close writes back the member's intent once every selection is decided, counts it restored
+  only once Claude shows it, and a restore still waiting at its grace is revoked, never sent later. Once close begins nothing but close's
+  own restore is written, a plan approval's mode change is refused, a write sent before it is still settled within close's one deadline
+  (whose last quarter the running turn's interrupt leaves to the teardown, the restore and the hand-back; every close and disposal is
+  built on one cleanup owner, which joins before it validates, arms each call's deadline before it publishes the attempt and runs the
+  stop's listeners only after; a request is settled unanswered only at Claude Code's observed exit, its stdout read to the end),
+  and close returns by then while Claude Code's own shutdown goes on with its normal grace, still owned, any group not confirmed ended
+  (or launched after close) reported, and the SDK's query closed only after Claude Code exits, so a request already sent is answered
+  rather than rejected; an opening is joined by the instance's dispose and rejects only once its Claude Code has ended, and dispose closes
+  every session still open and waits for every Claude Code process the instance started until its group is confirmed ended, stopping
+  again one whose stop could not be confirmed. A stop that could not be confirmed stays owed: the session's next close, or a later
+  dispose, stops it again. Dispose starts every stop, join and read at once and returns by its own deadline (the interrupt grace,
+  Claude Code's whole end of 7 s and a second), whatever a read or a callback waits on; stops still running then go on owned, and a
+  group that survives them is reported; dispose also joins every close still running, a session's later close included, treats a
+  failed step as owed work rather than an early end, seals only once nothing is pending, and a dispose called while one runs joins it.
+  Close and dispose publish their attempt before anything that can call them again runs, race their own deadline as their outermost
+  step (dispose's is `limits.disposeTimeoutMs`), and settle on one ledger of owed work per instance, a `claude auth` command's process
+  group included; disposal writes a plan turn's restore before it stops the turn's Claude Code.
+  A call refused because the session stopped reports the session's stop itself (its close, Claude Code's end or the instance's dispose). A mode write
+  is refused only by Claude's own error answer, never by a lost stream or a timed-out request. A plan turn's restore still undecided when
+  close returns keeps its receipt open until Claude answers or Claude Code's exit is observed, never a timer, its settlement reported (`claude_code_mode_restored_after_close`, `claude_code_mode_restore_ended_unconfirmed`). A
+  session's `close` and the instance's `dispose` resolve with `{ cleanup: 'completed' | 'owed' }`. A resume or branch of a conversation
+  whose session is still closing starts its Claude Code once the old one's end is observed, waiting for nothing else. Claude Code 2.1.332
+  runs beside 2.1.328, the census of each release kept apart. A mode Claude names that none of its choices applies is kept as named and reported, never written
+  over, and a plan turn is refused rather than entered from it or from a mode none of Claude's own choices applies. A turn's context-usage sample waits at most `limits.contextUsageReadMs` (default 5,000), and each of
+  Claude's short commands (`--version`, `--help`, `auth help login`, `auth status`) at most
+  `limits.probeTimeoutMs` (default 10,000); every timer limit is at most Node's 2,147,483,647 ms. A member's prompt and steering carry `origin: { kind: 'human' }`.
+  A tool item opens when Claude starts streaming the call, so a turn cut short keeps it, failed, with the input received; a result
+  Claude delivers after the call's item closed (a detached web call's, a background MCP task's resource links) or with changed text
+  publishes under the call as a result of its own; only an identical repeat of a terminal event is dropped, a changed one is published,
+  and a repeated start opens a separate piece. A value Claude continues from inside a protected value and cuts again before it ends is
+  replaced when it holds half of it. Compaction's result carries Claude's own summary. A caller
+  that stops waiting for a call it sent (a setting, an interrupt, steering, compaction, a subagent's stop, a sign-out) is answered at
+  once; the call goes on, owned, and its outcome is reported once. Every control request goes through one primitive that settles it
+  only by Claude's answer or Claude Code's observed exit, never a closed pipe.
+  `./testing` ships the scripted SDK and recorded Claude Code 2.1.328 fixtures.
+  Its scripted `claude` (`writeScriptedClaudeCodeExecutable`), in peer mode, answers an initialize request that carries
+  external MCP servers with `mcp_servers_applied: true`, as 2.1.328 does, so Agent SDK 0.3.333 and later, which send
+  them there by default, start against it; recorded-frame playback keeps its recorded answers.
+- Remove `@agen-ai/provider-grok`, `@agen-ai/provider-claude`, `@agen-ai/provider-opencode`
+  and `@agen-ai/provider-tools` from source, examples, qualification tooling and the release inventory.
+- Remove `protocolDialect` and `NodeAcpProtocolDialectSelection` from `@agen-ai/provider-acp/node`.
+  This breaks callers of the controlled Grok composition; generic ACP mappings are unchanged.
+- Retain approval-policy and usage contracts, sandbox packages and private Hostd adapters.
+  The removed controlled drivers' approval-policy and token-usage mappings are retired; the generic ACP
+  provider reports normalized approval-policy selection and token usage as unsupported.
+- Require native harness fidelity: preserve native tools/features, report unsupported capabilities,
+  and keep custom tools additive and isolation optional.
+- `@agen-ai/agent-runtime` output validation admits `mcp_tool_call` items without the
+  `integrations` capability, which now describes caller-managed integrations only; a harness's own
+  MCP servers report their calls as MCP items.
+- Add the in-process `@agen-ai/provider-cursor` driver for Cursor's local SDK. It
+  supports native browser login and API keys, keeps Cursor's settings and tools,
+  and emits normalized tool, subagent, plan, compaction and token-usage events.
+  It detects the installed SDK at run time and is recorded against SDK 1.4.2 and
+  1.5.2, including 1.5's API-key variables, inline MCP OAuth store and streamed
+  shell-call output.
+- `@agen-ai/agent-runtime` keeps collaboration control snapshots separate from
+  stream validation. Inspecting or stopping a child while the reader is paused
+  preserves unread collaboration updates and the turn's terminal output.
+  Spawn admits the node to the graph while its first stream event sets its
+  stream timestamp and lifecycle. Capacity checks use the native creation
+  and terminal times of control observations when admitting queued events.
+  Stream order decides whether a slot has already freed at equal timestamps.
+- The runtime contains async rejections from `onBindingCreated` and
+  `onProviderExecutionStarted` and reports them on
+  `agen-ai:agent-runtime:acknowledgement-observer`. Synchronous throws retain
+  their binding cleanup and execution admission semantics.
+- `runAgentProviderConformance` exercises only the declared collaboration control actions. A declared
+  `spawn` still requires `collaborationSpawn` and is followed by each declared `inspect`, `steer`,
+  `stop` and `close`; a provider whose harness spawns its own subagents (for example `inspect` only)
+  must report a `collaboration.updated` node in the main turn, which the runner inspects.
+- Add `@agen-ai/provider-grok-build` for native Grok Build execution on macOS and Linux.
+  Its tests are recorded against Grok Build 1.0.89; any installed version runs, and a newer one adds a
+  compatibility advisory to readiness.
+  The provider detects the installed executable and maps its native tools, permissions, questions,
+  plan reviews, subagents, and per-prompt usage. It supports Grok's existing sign-in and native
+  browser/device-code login, xAI API keys, and Grok's external auth-provider command. Optional
+  display policy and diagnostics let an application manage its output. It exposes native
+  through-turn forks, live steering, workspace trust, account quota, and native session close
+  when advertised by Grok.
+  Grok request receipts use completed native writes while the request is still pending, so an
+  approval deadline can clear while the turn continues.
+- Remove the controlled Grok mappings from `@agen-ai/provider-acp`. The removed
+  `sessionInteractions` values are `grok-folder-trust-v1` and `grok-build-1.0.60-session-requests-v1`.
+  This removes `structuredOutputMapping` with its `grok-build-1.0.62-structured-output-v1` value and
+  type export, and the `permissionMapping` value `grok-build-1.0.50-edit-remembrance-v1`.
+  Use `@agen-ai/provider-grok-build` for Grok Build tools and turn-scoped requests.
+  Generic ACP keeps once-only and declared complete permission mappings.
+- `@agen-ai/acp-transport` adds the opt-in `unmatchedResponses: 'fatal' | 'ignore'` client option
+  and its `AcpUnmatchedResponsePolicy` type. The default stays `'fatal'`, so existing clients still
+  close with `acp_orphan_or_late_response`. Under `'ignore'` a response whose ID matches no pending
+  request is dropped, counts toward the notification rate limit and adds a bounded
+  `acp_unmatched_response_ignored total=<n> id=<string|number> outcome=<result|error>` note to
+  `diagnostics()` (latest 16, no ID value or payload). A response colliding with a reserved inbound
+  request ID stays fatal.
+- `@agen-ai/acp-transport` adds an optional reverse-handler `onResponseWritten` observer for a
+  completed write of its exact response. Existing `settled` behavior continues to cover cleanup.
+- `@agen-ai/agent-runtime` adds an optional instance configuration port,
+  `MaterializedAgentProviderInstance.configuration` (`AgentInstanceConfigurationPort`), so a selectable
+  provider publishes its configuration catalog (`listConfiguration`) and narrows its declared
+  `capabilities.input` to the installed harness (`readInputCapability`) before any session. The
+  registry refuses the port on a managed-configuration provider, validates every catalog against the
+  configuration capability, refuses a narrowed input wider than the declared one
+  (`input_capability_mismatch`) and aborts both reads on disposal. A caller that owns a read until the
+  provider's own read settles passes `onProviderSettled` (`AgentInstanceReadInput`), which the registry
+  calls once that read has settled and never passes to the provider; an observer that throws or
+  rejects is ignored and never changes or escapes the read. Drivers without the port are unchanged.
+- `@agen-ai/agent-runtime` adds `AgentProviderRegistryCleanupError`, an
+  `AgentProviderRegistryError` for registry failures that leave instance cleanup unfinished. Registry
+  construction that fails after other instances materialized disposes them all at once, and throws it
+  when one of those disposals failed or still owes work; registry disposal throws it
+  (`instance_cleanup_failed`) when an instance's disposal fails. It names those instances in
+  `cleanupFailureInstanceIds`, reports owed work as `cleanupOutcome`, and its required
+  `retryCleanup()` resolves to the work still owed or rejects with a new
+  `AgentProviderRegistryCleanupError` carrying its own retry. Constructions whose rollback completes
+  throw a plain `AgentProviderRegistryError`. The registry classifies a
+  materialization rejection through guarded reads, so a rejection whose inspection throws is an
+  `instance_materialization_failed` that still carries the rollback's cleanup owner. The turn reader
+  and the opening cleanup predicate (a synchronous `startTurn()` throw included) classify provider
+  rejections through the same guarded reads.
+- `@agen-ai/agent-runtime` adds the authentication parts both harness routes need, all optional: an
+  instance `authenticationState` port (`AgentAuthenticationState`: `authenticated`, `unauthenticated`
+  or `unknown`, the method `api_key`, `harness_login`, `cloud_provider` or `external_command`, and the
+  harness's account and plan labels), read before any session; an `interaction` on
+  `AgentAuthenticationProgress` (`browser`, `device_code`, `terminal` output of at most 16,384
+  characters, or a `command` the user runs); and `respond` (terminal input of at most 4,096
+  characters) and `signOut` on a supported `AgentProviderAuthentication`. The runtime refuses an
+  interaction that does not fit its flow, input for an attempt that is not running or not waiting
+  for terminal input (`input_operation_mismatch`), an authenticated state without a method, and
+  labels on a state that is not signed in. A login or verification URL must parse as HTTPS with no
+  username or password, so `https:///user:secret@host` is refused too. `createAgentAuthenticationState` and
+  `resolveAgentAuthenticationInteraction` are exported. Providers that declare only `start` and
+  `cancel` are unchanged.
+- `runAgentProviderConformance` checks a published instance catalog and opens the primary session at
+  its harness-default values (`instance_configuration`, `instance_input_capability`), parses a declared
+  authentication state (`authentication_state`) and refuses input for an unknown login attempt
+  (`authentication_respond`). The new optional `authenticationFlows` scenario field names declared
+  login flows to start and cancel (`authentication_flow`); flows run only when named, because each
+  starts the harness's own login; a cancel must return `canceled` or `completed`, and the check
+  dispatches the cancel and aborts the attempt in the same tick, draining the attempt beside the
+  cancel and joining both, so a harness whose cancel or cleanup ends only on that abort passes; the
+  login may report one terminal progress after the cancel, `canceled`, or `completed` when its sign-in
+  won the race and the cancel's receipt is `completed`, and output after it is drained and ignored,
+  as a host reads a login past its terminal output. With a named
+  flow, a sign-in read while the login iterator is held at its prompt, and at its terminal progress
+  when it reports one, must settle within `authenticationReadTimeoutMs` (10,000 ms by default;
+  `authentication_read_beside_login`, reported only when such a read ran). The optional
+  `instanceReadAbortTimeoutMs` scenario field adds `instance_read_abort`: each instance read
+  (`checkReadiness`, `listConfiguration`, `authenticationState.read`) whose signal aborts must
+  settle, the provider's own read included, within that time of the moment just before its abort is
+  dispatched (synchronous abort listeners count) and before any disposal. The optional
+  `closeBesideTurn` scenario field adds `close_beside_turn`: beside a held turn with an entered pull
+  and steer or interruption, the provider's own close must settle within `timeoutMs` and what was in
+  flight within `cleanupTimeoutMs`, neither waiting for the raw iterator's `return()`, which the
+  runtime calls only after both; iterator cleanup is joined separately. Both checks decide each
+  deadline from settlement timestamps on the scenario's optional `clock` (`performance.now()` by
+  default), with timers only bounding the wait, and the close check forwards each property read and
+  method call to the provider's own object, so class-based drivers, instances and adapters pass.
+  The check reads the turn until the provider holds a pull, dispatches the scenario's resolution of
+  a request the turn opened in the tick it closes, and fails when nothing is in flight at the close;
+  the report's optional `closeBesideTurn.pendingAtClose` names what was (`pull`, `steering`,
+  `interruption`, `request_resolution`). It observes each operation it enters in the tick it
+  dispatches it, so a provider that refuses one at once raises no unhandled rejection.
+- `isAgentProviderSessionUsable(session)` reports the runtime's own fence on a session it
+  validated: false once an operation it could not settle (an uncertain steering or request
+  resolution, a failure after an interruption's dispatch, a stopped turn) or a close made it unusable.
+- Steering and interruption inputs, and a validated authentication port's `respond` input, take the
+  optional synchronous `onProviderExecutionStarted` observer: the runtime calls it after its own
+  checks, in the tick it hands the call to the provider, and strips it from the provider's input, so a
+  caller can tell a refusal before any native effect (steering while a request is open, interrupting
+  a terminal turn, typed input after the attempt stopped accepting it) from a failure after dispatch.
+- A validated authentication port takes an attempt's latest interaction from its validated progress
+  on input and cancel receipts too, not only from the login iterator, so a receipt's newer prompt that
+  accepts input admits the next `respond`. A terminal prompt older than the highest output offset the
+  attempt has seen changes nothing, across progress with a login command or no interaction, and a
+  terminal outcome keeps input closed while the iterator drains.
+- The `/testing` fake provider publishes its catalog through the instance port (opt out with
+  `instanceConfiguration: false`), offers a real fake-harness sign-in with `authentication: { flows,
+  requireCredentials }`, an `apiKey` driver option, `device_code` and `terminal` flows (terminal
+  input returns `completed` once it settled the attempt) and `fake.authentication.approve(userCode)`, reports one authoritative per-turn usage view with
+  `tokenUsage: true`, and records `sessionConfigurations` and `authentication` in `snapshot()`.
+- The `@agen-ai/agent-runtime` root and `./usage` entries import no Node built-in, so the provider kit
+  and agent host roots load where Node built-ins are unavailable. Working directories and session
+  interaction targets must be canonical absolute POSIX paths on every platform (unchanged on macOS and
+  Linux); artifact digests remain SHA-256.
+- Add `@agen-ai/agent-host`, a standalone application host over the runtime registry: sessions with
+  harness-default configuration, ordered turn output with backpressure, one request at a time with the
+  harness's own cancel for unanswered requests, steering and branching where supported, capacity and
+  idle limits with transparent resume, a session store, usage summaries, retryable
+  `AgentHostCleanupError`, and the harness's own authentication for both routes (state, login flows
+  with their interactions, typed terminal input, cancel, expiry and sign-out). Ownership is separate
+  from the public call: every native operation the host starts on an instance is owned, under a host
+  signal, from the moment it is called until the harness settles it definitively: a turn or login
+  when its output iterator has ended (a login is read past its terminal output, later outputs
+  ignored), never at a terminal output or an `accepted` receipt; a request resolution when its
+  receipt arrives; a read when the provider's own read settles, with the caller's abort and disposal
+  reaching the provider. A failure or recovery that may leave native work live (an opening whose
+  cleanup remains, a login iterator that throws, a cancel without a `canceled` or `completed`
+  receipt, a sign-out without a `completed` one, typed input without a `completed` one, a failed
+  close) keeps its owner as a fence on the
+  instance in the same moment, cleared only by a later definitive recovery; the public call may
+  reject first while the instance keeps that owner (and `startAuthentication()` returns `starting`
+  while the login's reader is still owned). Every effect the host dispatches, to the harness or the
+  session store, is settled, refused (a typed refusal before any effect, including the runtime's
+  refusal before it handed a control to the provider, which its dispatch observer proves) or uncertain (a throw or
+  abort after dispatch, `accepted`, `waiting_for_request`, a lost acknowledgement): a throw never
+  means nothing happened, so an uncertain native effect keeps a fence and an uncertain store write
+  is reconciled by read-back. Only the host's native module calls the provider, and it returns
+  nothing but those outcomes: no receipt leaves it, and every value a provider throws, the host's own
+  `AgentHostError` class included, leaves it as a fresh host error (an abort reason the host issued
+  is rebuilt from the code and message recorded when it aborted); every inspection of a provider
+  value is guarded and falls back to a host-written failure, and the call's owner still moves to its
+  fence. Every teardown (a close, a cancel, a sign-out confirmation, ending a turn natively, a
+  fence's retry, disposal) is dispatched before it joins the work it ends, and one that fails
+  returns its cleanup owner, which dispatches the next attempt before it joins that work again; a
+  session cleanup owner retried after another finished that cleanup never closes a later turn
+  unless a close or disposal was requested.
+  With a provider that keeps its contract, every public call settles within its deadline or once
+  the application's own teardown runs. Requests are routed and their deadlines start
+  when the host reads them, beside event backpressure; the deadline keeps running while a resolution
+  is with the harness: an answer in flight is aborted and gets one more deadline for its receipt and
+  the fallback cancel, while the host's own cancel in flight, or an answer outliving that, is aborted
+  and the turn's native teardown starts in the same tick, joining the resolution only afterwards.
+  Every request is settled natively or its turn is
+  ended natively before `run` settles: an answer the harness refuses while the request stays open
+  falls back to the host's cancel; one it reports unavailable or cannot confirm, and a cancel it
+  refuses, cannot confirm or throws on, end the turn natively (`agent_host_request_unsettled`, chosen
+  after native settlement and outranking an application error); a cancel that found nothing pending
+  waits for the turn to retire the request until the deadline; a refused interruption rejects at
+  once and leaves the open request to the host's cancel, which the turn owns and `run`, `close` and
+  `dispose` join. The host settles a turn it ends natively only on proof (a confirmed
+  interruption, the turn's iterator completing, or a settled close) and closes the session otherwise.
+  `resumeSession` hands a handle out again only when the host owns no native operation or fence for
+  its id and the handle is parked or open on a native session that has not closed; a running turn,
+  a turn being ended and a failed close all refuse it. `interrupt()` resolves only on the same proof,
+  or at once without reaching the harness for a turn whose `turn.completed` the host already read;
+  `limits.interruptTimeoutMs` (default `requestTimeoutMs`, otherwise 30 seconds) counts from the
+  interruption's dispatch, so it also bounds one awaited inside the turn's own callback, and once it
+  passes, or a teardown joins, the host dispatches the close before it joins the interruption. `steer` resolves with an
+  `AgentHostSteeringResult` (`delivered`, `accepted`, `rejected`, also for the runtime's refusal before
+  dispatch, or `delivery_uncertain`, also for a throw after dispatch). A session has one fence, set by
+  every uncertain native effect (steering, a request resolution, an interruption that fails after
+  dispatch) and by the runtime's own fence, so the turn's completion closes the native session and
+  parks the handle before it is used again; and one ending, which every close joins. A failed native
+  close, the runtime's when a turn's iterator returns included, becomes the session's cleanup
+  outcome, and only an owner's retry closes the session again: the host closes a broken turn's
+  session once itself after the runtime's own close failed, unless a close the host dispatched
+  already failed, and the owner's retry dispatches the close before it joins the turn's remaining
+  work; a turn's iterator returns only after a close in flight settles, and after a failed close only
+  once an owner's retry closed the session; a close or disposal requested before a failure appeared
+  rejects with its owner rather than retrying it. Shutdown, interruption and request teardown share
+  that one ending, so an interruption sent beside a close observes its success or its failure's
+  owner. An interruption that comes while a turn is ending joins that ending. A `stream` consumer
+  that stops early still receives a cleanup owner the turn left. Each session is one lifecycle machine: a turn, an idle close, a resume
+  and a close run one at a time on its queue, while interruption, steering and shutdown's native close
+  act on the running turn, which does not settle before them; `close` and `dispose` stop waiting on
+  the application's callbacks and stream consumer, and a shutdown close that fails rejects at once
+  with a cleanup owner whose retry dispatches the next close before joining the turn. Session records carry an `owner`: every
+  acquisition (open, resume, a parked handle reopening) holds the record under a fresh owner, and the
+  store's `save(record, expectedOwner)` and `delete(sessionId, owner)` are compare-and-set, rejecting
+  with `AgentSessionStoreConflictError` when another owner holds the row (an update finding no row
+  rejects too; a delete finding no row resolves, already deleted). Each acquisition reads the record
+  back before resuming natively, and one live host per store is the supported deployment. Only a
+  conflicting write or delete, or a read-back naming another owner, supersedes a handle
+  (`agent_host_session_superseded`, changing nothing in the store); a missing row on read-back is
+  ownership-loss evidence too. A save that throws without a conflict may have committed: a read-back
+  holding the owner it wrote makes it the host's, an unreadable store keeps that candidate owner to
+  reconcile before the next write, and a failed opening's rollback deletes conditionally on its
+  candidate owner. A store error is retryable and leaves the handle owning what it wrote, and each
+  later `close` retries the conditional delete. A successful `close` deletes
+  the record its handle owns; `dispose` alone retains records. An id registry refuses an explicit id
+  already stored (`agent_host_session_exists`) and fences an id while any opening, rollback or cleanup
+  owner for it is unsettled (`agent_host_session_unsettled`). Each instance has one authentication
+  actor over one state machine: every native outcome of its sign-in (the reader's progress and end,
+  input, cancel and sign-out receipts, account reads) is an event, the published state and the work
+  an attempt still owns both derive from it, and every state goes out through one publication path.
+  Every confirmed transition (a completed sign-in, a confirmed sign-out) moves the account generation
+  on, and the account then reads `unknown` until a read begun in the current generation lands. An
+  attempt has one ending: an explicit cancel, expiry, a fence's retry, a refused input and disposal
+  join one native cancel, starting it closes input admission, and it is resolved from the work the
+  attempt owns, never its published phase. Its result is decided once, from the cancel receipt and
+  the reader's first terminal outcome (a sign-in that won beside a `completed` receipt publishes
+  `succeeded`), every definitive path joins the reader, and typed input caught by the ending rejects
+  (`agent_host_authentication_ended`). No terminal phase is published while an ending is unsettled
+  (a cancel that is accepted, refused, waiting or throws publishes only its message and error), and
+  every command answers for the attempt it targets: a cancel returns its attempt's state, and a new
+  login waits until the previous attempt's ending has published. Progress the runtime validated on a
+  receipt decides like the reader's, whatever the receipt's status (a refused cancel that carries the
+  sign-in's completion still rejects and keeps its owner; a terminal prompt older than the latest one,
+  by output offset, changes nothing), an ending after a `completed` receipt
+  decides only once typed input in flight has answered, and a reader that ends cleanly with no
+  outcome decides `failed` only once no typed input in flight or left uncertain can still bring the
+  outcome. A reader that throws before any outcome publishes its error and leaves the attempt
+  undecided, under its deadline, until its ending or a receipt's progress decides it. Typed inputs go out in order,
+  one at a time, and one at a time unsettled: input queued behind an unsettled one rejects with that
+  input's cleanup owner, unsent; input the runtime refused before dispatch rejects and leaves nothing
+  owned; a completed input returns without waiting for the account read. Login, typed input and sign-out run one at a time to native settlement, while cancel,
+  expiry, a fence's retry and disposal send their native cancel or confirmation at once and then
+  join them; a cancel aborts its attempt's reader in the same tick, starting a login or signing out
+  aborts the previous reader before joining it and waits for that attempt's ending in flight, and a
+  login waits for commands still in flight;
+  sessions wait until a login's reader has finished, a login waits for openings in
+  flight (from the native open until the session is installed or its rollback close settles) and is
+  refused while a failed opening owns its native session; a login whose iterator fails is retained
+  until a `canceled` or `completed` cancel confirms it (`agent_host_authentication_unsettled`
+  otherwise; a reader that throws after such a receipt leaves nothing owned), as is a login whose cancel the harness did not finish: a `failed` cancel rejects with
+  `agent_host_authentication_failed`, while `accepted` or a throw rejects with an
+  `AgentHostCleanupError`, either at once without waiting for the reader, and disposal joins or
+  starts every attempt's ending and aborts every reader it holds, rejecting at once with a failed
+  ending's owner before it joins any command. Typed input settles only on `completed`; an uncertain one
+  becomes its attempt's fence at once, whatever the reader does, and rejects with an
+  `AgentHostCleanupError` whose retry cancels and ends the flow; only a definitive cancel of its
+  attempt settles it, and it is never sent again. The login deadline runs while the attempt is
+  relayed or any of its input is in flight, and cancels an attempt whose input still waits even
+  after its reader reported a terminal phase. The account read after
+  `completed` runs beside the reader, which keeps draining. Sign-out settles only on `completed`
+  (`failed` and `canceled` refuse it), and an `accepted` sign-out, or one that throws after dispatch,
+  stays owned until a `completed` one, so an instance whose harness never confirms stays unusable.
+  A sign-out is dispatched past native openings admitted before it; one that finishes while the
+  sign-out runs or stays unsettled rolls back instead of installing, as does a parked handle's
+  resumption (the handle stays parked on its record and the turn rejects before it starts), and the
+  sign-out settles only once each opening and stored resume has installed or rolled back, the record's
+  delete or restoring save included, or handed its rollback to a cleanup owner; a stored resume refused
+  at install hands the record back to its previous owner. Every confirmation source (the command, a fence's retry,
+  disposal) joins the one confirmation in flight. Watchers end only once the host's whole disposal
+  succeeds, sessions and registry included. On a provider without native interruption, `interrupt()`
+  joins an ending the turn already has (a requested close, a close in flight or failed, a turn ending
+  in flight, or a terminal already read) and rejects with a `TypeError` otherwise.
+  Every confirmed sign-out (the command, a later sign-out or cleanup retry confirming an accepted
+  one, disposal) publishes `Signed out.` the same way, with the account the command reads afterwards,
+  or `unknown` when that read fails or a teardown confirmed it. A native read the caller aborts gets
+  an abort reason of the host's own, never the caller's object, which the call rejects with unchanged.
+  The README section "What the host relies on" states the provider and store contract these
+  guarantees assume (for example, a rejected store save never applies later), what the host does when
+  each part is broken, and the conformance check for each, if any. Disposal ends admission
+  in the moment it is called: `work` (reads, a fresh sign-out, login input, request resolutions,
+  interruption and steering) is aborted, including work started later; `admitted` work (openings,
+  turns, login readers) is refused once disposal began and joined otherwise; `teardown` (closes,
+  cleanup retries, login cancels, sign-out confirmations) is always admitted and joined. A failed
+  opening's retry owner exists as soon as its native cleanup does, so the next disposal retries it
+  and joins a save still being acknowledged. Disposal starts every teardown together, rejects at its
+  first failure or fence with a retry owner that keeps the instances, and disposes them only when all
+  native work has settled. A host whose construction leaves a materialized instance's cleanup
+  unfinished rejects with an `AgentHostCleanupError` whose retry follows the registry's cleanup retry
+  and rejects, staying retryable, while a disposal fails or still owes work. The host maps the
+  runtime's owed cleanup outcomes (`cleanup_owed`) to its cleanup owner: an owed close or disposal
+  keeps the session or instance fenced and rejects with an `AgentHostCleanupError` whose retry closes
+  or disposes again. Since the runtime returns a turn's iterator before the close it starts there
+  settles, the host joins that close in the same tick to learn its outcome. Provider
+  failures reach the application only as `AgentHostError` (`agent_host_provider_failed`) or a
+  sanitized receipt; every value a provider or store supplies is read through one guarded
+  inspection that falls back to a host-written failure, and the host recognizes its own errors and
+  cleanup owners by identity it records when creating them, never by `instanceof` on a foreign
+  value. Store errors no longer pass through by identity: every store rejection reaches the
+  application as a data-only `AgentHostError` (`agent_host_store_failed`, or
+  `agent_host_store_conflict` for the store's own `AgentSessionStoreConflictError`, recognized by its
+  brand) whose `store` field holds guarded string copies of the rejection's `name`, `code` and
+  `message` and no reference to the original, its cause chain or any callable; an uninspectable
+  record is `agent_host_store_failed`, and loaded records are host-owned JSON copies. Every opening that ends
+  leaves its id free, installed or held by a cleanup owner that opening itself issued; every owner
+  of one failure observes its one recovery and, once that failure settled, resolves at once unless a
+  close or disposal is running. The host relies on instance reads settling after their abort,
+  independently of native disposal, on a native close settling without waiting for the turn
+  iterator's `return()`, and on native pulls and turn operations pending at that close settling
+  without it too. Provider events pass through unchanged, harness text included. Its own
+  authentication handling never stores, logs or returns a credential.
+- Add `@agen-ai/provider-codex`, the native Codex provider: `createCodexProviderDriver` from `./node`
+  runs the installed `codex app-server --listen stdio://` as OpenAI ships it (found from `binaryPath`
+  or the `PATH`, any version, its version reported with an advisory past the recorded `0.172.0`). It
+  signs in through Codex's two routes: an API key in Codex's in-memory credential store, or the login
+  Codex's home already holds, whose state readiness and `authenticationState` report from Codex's own
+  `account/read`; logged-in instances start, follow and cancel Codex's own browser or device-code
+  login and sign out through `account/logout`. Codex's native items, approvals with its own decisions
+  (remembered ones as provider-managed remembrance), questions, MCP elicitations, subagents,
+  usage including subagents, compaction, images, structured output, configuration catalogs with a
+  `codex-default` option, environment inventories and account quota are mapped. Codex text is
+  published as written unless a `displayPolicy` is given; `onDiagnostic` and `stderr` report process
+  failures without keeping stderr text. A request resolution reports `delivered` once the reply's
+  write to Codex completes while the request is open. `./testing` ships a scripted Codex (in-process
+  `spawn` or a written executable) replaying recorded traffic. macOS and Linux.
+- Add `@agen-ai/provider-opencode`, which runs the installed OpenCode 2.x as shipped through `opencode
+  serve` over its HTTP API: one spawned server per session, or `server: { kind: 'attach' }` to a server
+  the application runs. Credentials reach OpenCode as `providerEnv` variables or through OpenCode's own
+  saved accounts; models OpenCode serves without an account (its free `opencode` models) need neither,
+  and readiness reports them ready. Its OAuth provider logins are listed, started and cancelled through
+  the runtime authentication port, which gains the optional `listMethods` and
+  `AgentProviderAuthenticationStartInput.methodId` in `@agen-ai/agent-runtime`; `signOut` removes,
+  through OpenCode's own credential API, only the accounts saved for the integration of the instance's
+  configured or default model. Credential values that reach OpenCode through its documented routes
+  (`providerEnv`, the variables its integration catalog and configuration name, including those it
+  registers after it starts, its configured credential fields (the settings OpenCode's own provider
+  loaders read as credentials, checked against its binary: `apiKey`, `accessToken`, `authToken`,
+  Bedrock's `bearerToken`, `accessKeyId`, `secretAccessKey` and `sessionToken`, OpenRouter's
+  `api_keys`, a TLS key and passphrase, and an MCP server's OAuth client secret), what the credential
+  stores OpenCode and its bundled libraries read on their own hold, whichever entry a route would
+  select, at 8 characters or more (npm's configuration, followed and decoded as the bundled
+  `@npmcli/config` and `ini` do, every credential of every layer paired across them, a `keyfile`'s
+  TLS key included; every profile's keys in Amazon Bedrock's AWS shared files, and the SSO and login
+  caches and token files; Google Vertex's application default credentials, every place its loader
+  looks, an external account's certificate key, cached executable response and URL headers included,
+  its client secret in either spelling and the `Basic` token sent with it,
+  at every level of an impersonated account's nested `source_credentials`;
+  the credential variables only a bundled library reads, the files they name, Claude Code's
+  background handoff files, header and proxy variables included; OpenCode's own earlier sign-in
+  file (its API key's metadata included), service password and OpenTunnel identities, from 2.4.2
+  its PTY daemon's token and its machine identity's seed (as base64url, base64 and hex), and Claude
+  Code's files the bundled Claude agent SDK copies: its credential stores by their credential fields,
+  never their configuration (`.credentials.json` by the fields Claude Code's own writers give each
+  section, each classified, with a drift check against the installed Claude Code that fails on one it
+  does not classify, a key nested in a configuration field included, and a field it does not classify
+  failing closed until then; its device keys' private keys with their PEM forms; its host credentials hand-off's
+  bearer, its `env` read as the launch environment is), and its global configuration, each
+  OAuth environment's included, and settings by Claude Code's own lists (`primaryApiKey`, an MCP
+  server's headers by the literal header rule OpenCode's own configuration is read by and an `env`
+  map by the name classifier, a settings `env` read as the launch environment is, its credential
+  helpers ordinary commands whose output is untraced once OpenCode can use its Claude agent provider),
+  a PEM file giving only its private-key blocks with the forms a converting tool prints (PKCS#8,
+  PKCS#1, SEC1), never a certificate or public key, and every JSON store's value also as the file
+  writes it; and
+  OpenCode's saved accounts' key material at any length, from its own `GET /api/credential`, at
+  every opening, before each turn and on its credential, integration and provider change events,
+  never kept, logged or reported, a failed read making protection partial), read
+  for a server the provider starts and found by a mechanical sweep of its binary's variables (every
+  `.env` access, whatever its receiver), paths and credential-file fields, in its darwin-arm64 and
+  linux-x64 builds, and by a trace of the linux-x64 build under strace, offline through startup, a
+  session running its tools, an npm plugin install and a Vertex route through a nested Google source,
+  each with a drift check, the credentials such
+  a store derives (once OpenCode reports it can use a Bedrock or Vertex provider, or an Azure one with
+  the Azure CLI on its `PATH`, judged again on `provider.updated`)
+  and any attached server's stores reported as `ambient_credentials_untraced`, a header,
+  query-parameter (`queryParams`) or MCP environment literal under a credential name, and what it substitutes for each `{env:…}` or `{file:…}` reference in the files it loads: for a
+  server the provider starts, evaluated as OpenCode does, both of its substitution passes, against the
+  environment and files it was given, in every form OpenCode makes of a value (as the environment holds
+  it, and as its parser decodes it); for an attached one, read off its report only where the position
+  maps unambiguously; a document it cannot attribute to a file or to `OPENCODE_CONFIG_CONTENT` (an
+  inline configuration OpenCode drops is none), a file it cannot read and anything nested too deep
+  making protection incomplete; what OpenCode expands into a model's `baseURL` (`${NAME}`), evaluated
+  for a server the provider starts; every other place OpenCode 2.2.5 expands a variable is recorded
+  with its handling, and a PowerShell shell makes protection incomplete;
+  classified by one rule over its position and names; server passwords) and the
+  values the application declares with the `extraSecretValues` driver option (each whole, PEM text in
+  it included, and each private key in it alone and in the forms a tool converting it prints) are replaced in every
+  string the instance returns, account quota included, before any application callback sees it; each
+  also as JSON escapes it, whatever its route, and an encrypted private key also decrypted, once a
+  protected value of one line opens it as its passphrase: attempts run once the reads in flight have
+  learned their values, one round at a time, each in a helper process stopped at its own request
+  timeout or the instance's dispose, never keeping the application's process alive, warning when it
+  runs out without cutting a read short; a later background round, after a growing wait while rounds
+  try nothing new, tries what it did not, and a turn that starts, ends or runs while attempts are
+  pending warns (`opencode_credential_keys_pending`); a round cut short keeps every key it opened, a
+  key that outlasted a round goes to the back, and under Electron the helper runs as Node. The token
+  after any genuine authentication scheme (`ApiKey`, `DPoP`, `Negotiate` and the rest of IANA's
+  registry and common use) is a credential under an entry whose name says credential, and in an
+  `Authorization` or `Proxy-Authorization` header the token after any first word; elsewhere only
+  `Bearer`, `Basic`, `Token`, `ApiKey`, `Api-Key`, `Api-Token` and `DPoP`, as registered, lead one.
+  An entry whose name says credential keeps its whole expanded value beside the token, whether or not
+  a scheme matched; a referenced variable supplying the scheme word is not learned unless its own name
+  says credential, and a name that says where (`KEY_PATH`, `X-Token-File`) does not; a value that is
+  exactly a genuine scheme's name (`Bearer`, `Negotiate`, any case), literal or referenced, is never
+  learned unless the application declares it, nor is a value that is only reference syntax OpenCode
+  leaves unexpanded (`${GITHUB_TOKEN}`, an empty default or check such as `${GITHUB_TOKEN:-}`,
+  `${GITHUB_TOKEN-}`, `${GITHUB_TOKEN:=}` or `${GITHUB_TOKEN:?}`, `${env.GITHUB_TOKEN}` and
+  `$GITHUB_TOKEN`, alone, after a genuine scheme's name, or in `Authorization` and
+  `Proxy-Authorization` after a word shorter than 8 characters, outside a model's `baseURL`; a
+  longer first word there may be a raw token, so the whole value, its token and that word stay
+  protected, at every source, OpenTelemetry's and `ANTHROPIC_CUSTOM_HEADERS`'s included); a value
+  mixing a literal with a reference keeps its whole protection, and a non-empty default, alternate
+  or message is a literal protected wherever it is printed, a nested one's included, at every
+  learning source alike. At the end of a stream, only the token in a scheme value counts toward the
+  half-credential masking threshold. The rule follows the source that learned the trimmed value.
+  In `Authorization` and `Proxy-Authorization`, an unrecognized first word of eight or more characters
+  is treated as part of the raw credential. OpenCode's
+  service configuration (`$XDG_CONFIG_HOME/opencode/service.json`) is read: its password, its `env`
+  values, the configuration the service loads in the environment OpenCode gives it (the launch's,
+  that `env` over it but for `XDG_STATE_HOME`), for every directory it serves: for the launch's own,
+  every file the launch loaded there evaluated again in that environment, its inline configuration's
+  `{file:./…}` from that directory; for its home, its global files, inline content, `OPENCODE_CONFIG`
+  and `OPENCODE_CONFIG_DIR`, inherited where `env` leaves them, relative paths from its home, every
+  ancestor's files and `.opencode/`, the project overlays and the system directory; all learned by
+  the configuration routes against that environment, with every variable a provider's `env` list
+  or the integration catalog designates learned from it too, and its undeclared literals reported;
+  a service already running, or a managed preference, making protection partial)
+  and every field but its settings, a
+  malformed one or a configuration it names that cannot be read making protection partial; the PTY
+  restart handoff's ticket is learned, from its file and from `OPENCODE_PTY_HANDOFF`; once OpenCode
+  can use GitHub Copilot, the session token its Auto routing mints makes protection partial
+  (`ambient_credentials_untraced`).
+  Opening a session or a probe waits for its server's configuration, catalog and settings reads (and
+  a resumed session's subagents), all within one request timeout from the first of them, before
+  anything else is sent; the reads the native operation needs (`/api/info`, a resumed session's record,
+  creation and fork) keep their own request timeouts; each caller's probe is its own; an abort,
+  interrupt, close or dispose ends that wait at once, a fork's wait for what OpenCode advertises
+  included, and nothing more reaches OpenCode or is committed; a reply after its request timed out is
+  ignored; a catalog read
+  late, failed or refused warns (`opencode_catalog_read_late`, `opencode_ancestry_read_late`,
+  `opencode_openapi_read_late`), and a choice it leaves unknowable is reported
+  (`opencode_setting_unapplied`), never applied silently; while those reads, or a read after OpenCode reports
+  a change, are in flight, output (stderr, diagnostics, results and stream steps) waits for them and is
+  then released through the guard (`opencode_credential_read_late`, also a turn `runtime.warning`, when
+  a read failed, did not answer or left a file it names unread, or one process's held output reached its own bound,
+  in events or bytes;
+  `opencode_stderr_withheld` when more than 1 MiB of stderr waited, the rest matched but never
+  forwarded, and what is shown on either side of it matched as published too). Sessions and receipts return at once; after a session opens, the provider answers
+  requests, steers, interrupts and cancels during a refresh, and records what OpenCode sends
+  meanwhile, and disposing an instance clears every timer it started. OpenCode's identifiers and digests (generated at build time from OpenCode 2.2.5's OpenAPI
+  document; the installed document, never waited for, only adds to them) pass verbatim and no display
+  policy ever sees one. OpenCode's permission
+  prompts always reach the application with every reply OpenCode offers, marked when the display
+  policy or a protocol bound changed part of them; OpenCode's permission replies
+  (`once`, `always`, `reject`), questions, `plan` agent (a session put back to OpenCode's default
+  keeps following it, a refused switch included; a member's explicit selection is a choice even when
+  it equals that default; one owner per session admits its work, acquires every server and session it
+  needs and authorizes each write as it is handed to the transport, a turn, operation or selection
+  reserved before the application's callback (another asked from it is `opencode_session_busy`); one
+  controller queues every agent and model write, a turn's start, a plan turn's end, a selection and
+  close in order, close's last; close ends admission once (asked again, it joins the attempt), sends
+  nothing after it but its own put-back, withdrawals, interrupts and refusals (a selection it
+  overtakes at any stage before its write is a failed result, `opencode_session_closed`; a
+  compaction, steer, subagent stop or answer it overtakes is never sent), and settles what was sent
+  by OpenCode's answers before letting the connection go (a write on the wire is never aborted and
+  settles by its answer, a refused one owning nothing; an answer OpenCode took is delivered; an
+  accepted prompt is withdrawn); it lets the operation in flight end, a compaction no longer waiting
+  on the application's output callback, settles the turn, then puts values back through OpenCode's
+  fresh catalogs, replacing a server that fails meanwhile, reading the session again before each
+  later setting so another client's value stays theirs and one it cannot read again is reported not
+  restored, starting OpenCode again or reaching it again for any request that finds it gone, and
+  doing any other step (the turn's interrupt, the teardown's reads and writes) again when it fails
+  unless OpenCode refused it, until one deadline from its first call of twice the server start
+  timeout, which bounds close once at its outermost boundary (a failure waits for a credential
+  refresh no later, then leaves with its details withheld): past it the work goes on, observed,
+  starting no write or reach. Nothing aborts a request on the wire and a write has no timeout of its
+  own: OpenCode's answer, a read-back showing its effect or OpenCode's own events showing the work ran
+  answer it, and only the verified exit of the process it reached, its output read to its end,
+  leaves it unanswered (an attached server's exit is never observed, so its write stays owed and a
+  close's or disposal's deadline failure names it in `owed`), a lost event stream or a read's timeout
+  settling nothing, and a stop asked while a prompt's answer is on its way reaches its entry once
+  OpenCode holds it. A spawned OpenCode's own shutdown keeps its normal grace to stop the
+  tools it started, and one instance registry owns every server from its spawn or attachment until
+  its exit, held for whoever launched it until that owner's stop, the instance's disposal waiting
+  for each, waking for every registration and stop, ending only once no close, opening, probe, login
+  or quota read can still start one, and sealing then, in that one step, only if every one of them
+  ended without failing (a server after the seal is refused, `opencode_instance_disposed`, and
+  stopped by its starter; a failed stop or an owed close leaves admission open for its retry),
+  retrying each failed stop on its own, and stopping a server a
+  put-back's receipt keeps (neither its owner nor the drain) only once that receipt settled, an attached
+  connection released only once the interrupt it owes settled, and a stop that fails after close
+  returned owed to the next close or disposal; close and disposal resolve only once their cleanup
+  completed, failing retryably while work is owed, and a restore unanswered at close's deadline is
+  reported unconfirmed once, its receipt still settling and reported once as what OpenCode then
+  holds says (`opencode_settings_restored_late`, `opencode_settings_not_restored` for a refusal, or
+  `opencode_default_not_restored` for a value close could not put back); work the session's stop
+  refuses or cuts short reaches the application as that one stop, wherever it is raised: a call
+  fails with `OpenCodeProviderSessionError` (`opencode_provider_session_closed`, what it cut short
+  its cause), a turn stopped before its prompt ends canceled with that reason, and a selection is a
+  failed result with that code (formerly `opencode_session_closed`); a text part's deltas and the
+  text OpenCode ends it with publish each piece once: an ended text its deltas carry whole adds
+  nothing, one past them only the rest, and a rewrite is published whole as the next item, as is a
+  shorter one ending past the first mebibyte the part keeps to compare it, with a warning
+  (`opencode_ended_text_unverified`); a tool result OpenCode sends again publishes only what it adds
+  to the one before, an older or shorter one no text, its native details (a command's exit) still
+  reaching the item; every public call that sends a write answers its caller at its abort, the write
+  the instance's until OpenCode's answer, a read-back or its server's observed end settles it (never
+  a transport error, a refused connection included), close and disposal owing it meanwhile, an
+  attached OpenCode's exit observed by the process `/api/info` reports and only once its output was
+  read to its end, and one whose caller stopped waiting or whose exchange reset is reported once as
+  it settles (`opencode_write_settled_unawaited`); every close, disposal, stop and cleanup retry is
+  built on one cleanup owner; an event repeating a native ID is dropped only when identical, a
+  repeated start opening a separate piece; a native value that is all a run from inside a credential,
+  cut before its end, is replaced from half of the credential on;
+  disposal starts every owed stop, join and receipt at once and returns by its own deadline (close's,
+  and a spawned OpenCode's grace and kill for each stop it tries), its cleanup going on past it,
+  observed; a reader returning early
+  from a running turn has it settled first; puts back at a plan turn's end only what the provider still owns,
+  sends no pending selection from a plan turn's end, and puts nothing back while
+  OpenCode may still run a turn (close and a canceled plan turn interrupt it and wait for OpenCode to
+  end it first, and a plan turn whose prompt was sent but never answered is stopped with its
+  connection); agent and model ids are OpenCode's plain strings, read by one rule in its catalogs and
+  a session's read-back, and a value OpenCode reports in another form is never written back or
+  replaced by OpenCode's default, selecting OpenCode default where it would be is not applied, and
+  close leaves it and reports it (`opencode_setting_unreadable`);
+  a setting write is recorded
+  before it is sent, so one OpenCode applied without an answer is still put back, and OpenCode's
+  report right after a write whose answer says nothing (a `5xx`) decides whether it holds
+  and its job goes on, and one whose exchange reset is read back until OpenCode reports the value or
+  another, close waiting for that and any other caller for one read-back; only a write never sent, or refused before effect, is undone; a selection is the
+  session's configuration only once OpenCode reports holding it, and one whose write OpenCode refuses
+  is a failed result that changes nothing, the session kept usable, while a write OpenCode answered
+  whose read-back fails completes, held as the provider's, the turn warning `opencode_setting_unconfirmed`
+  for that setting; an interrupt asked before a turn's prompt was sent stops it unsent, and a compaction
+  aborted before its request leaves the server and its subagents running),
+  child sessions, usage, agents, models and
+  variants map onto the protocol; the version is detected at run time and never pinned. Where the
+  installed OpenCode publishes them in its own OpenAPI document, branching through a turn is
+  OpenCode's fork, three session operations use its revert, and the account quota is its Console usage
+  limits (or OpenCode Go's usage with `OPENCODE_API_KEY`). Steers take images and content references,
+  which become OpenCode's prompt `skills` and `agents`; running subagents can be steered and stopped;
+  OpenCode's retries are `runtime.retrying`; the instance reads a working directory's environment
+  before any session. Close's and disposal's deadlines can be set (`limits.closeTimeoutMs`,
+  `limits.disposeTimeoutMs`); a manual compaction's result carries OpenCode's own summary; the keys the
+  providers OpenCode reports say it sends are protected, its free models' `public` placeholder staying
+  text. A background subagent's call continued in a later turn keeps OpenCode's call ID as its item's
+  `providerRefs.itemId`. `./testing` ships recorded OpenCode 2.2.5 traffic, its OpenAPI document and a
+  scripted `opencode serve`, whose failed handlers answer 500 and say why on stderr, and an attached one
+  reports that stderr and its exit status; its request log is read without the line the server may
+  still be writing, and its idle exit (`exitWhenIdleMs`) ends only the first server it starts.
+  `interruptEventsHeld` is off by default. When enabled, the scripted peer acknowledges an interrupt
+  and holds its terminal event until the test calls `POST /api/session/{id}/interrupt/release`.
+- Credential masking in Codex, OpenCode, Cursor and Claude Code is bounded to vendor formats: every string
+  credential in a field the harness's vendor, or a tool it uses, writes or documents, in every spelling the
+  harness derives from it on its own traffic. Formats only a hand edit produces are documented in each README's
+  "Documented limitations" and are not masked. Newly masked:
+  - Codex: managed `browser_use` request headers and network header injections from requirements; OAuth endpoint
+    URL credentials; the proxy `Basic` spelling; MCP OAuth client-secret `Basic` and form spellings, refresh-token
+    and gateway refresh-token form bodies and the enterprise exchange subject; google-auth's `rapt_token` form
+    spelling. A configuration Codex rejects teaches none of its literals.
+  - OpenCode: the MCP OAuth registered client's secret and OpenCode's own MCP OAuth token requests; proxy URL
+    `Basic` spellings for HTTP and WebSocket, and the `WSS_PROXY`/`WS_PROXY` passwords; LSP `env` and formatter
+    `environment` literals under credential names; the Claude Code configuration directory OpenCode's Claude
+    sessions use. Configuration is evaluated as OpenCode substitutes it, per process.
+  - Cursor: what is masked is unchanged.
+  - Claude Code: MCP OAuth client-secret `Basic` and form spellings and the refresh-token form; cross-app access
+    and gateway token requests, including 2.1.332's hybrid gateway refresh token; Azure msal's
+    `encodeURIComponent` spellings of `AZURE_CLIENT_SECRET` and `AZURE_PASSWORD`. Values Claude reports through
+    `mcpServerStatus()` are learned, Claude's held stderr is classified before every release, and the global
+    configuration is the file Claude itself selects.
+  Each of the four providers adds a `test:exhaustive` script that runs every planted case; `test` runs a
+  representative default set, and a coverage proof checks that it keeps a representative of every case group.
+- The Cursor provider no longer slows the host process on Node 22 after its instances close: each time the last
+  of a group of overlapping instances closed, an `AsyncLocalStorage` stayed enabled, and every later async
+  operation paid for it.
+- Agent Protocol V14 adds `dependentOptions` to single-select configuration options, so a model option can carry the
+  menu of each field that depends on it, such as its own reasoning efforts. An entry names the `fieldKey`, lists
+  every option that field offers with that model (`optionId`, `label` and an optional `description`), and names the
+  harness's advertised default for that model as `defaultOptionId` where the harness reports one. An entry is always
+  complete: a provider leaves out a menu it cannot represent whole, so a model without an entry is unknown and the
+  dependent field's own options apply. An entry with only the harness-default option means the model offers no
+  choices. The harness-default model option (`codex-default` and its peers) never carries an entry, because the model
+  it runs is not known in advance. A catalog carries at most 5,000 dependent options
+  (`AGENT_CONFIGURATION_DEPENDENT_OPTIONS_MAX_LENGTH`). `safeParseAgentSessionConfigurationFor` and
+  `parseAgentSessionConfigurationFor` check a whole opening configuration against a catalog, taking each dependent
+  value from the entry of the model chosen in the same configuration, or of the current model when none is chosen;
+  `@agen-ai/agent-host`'s `openSession` uses them. Flat option membership and every provider's native encodings are
+  unchanged, so a consumer that ignores the field sees the same options, and each provider writes settings to its
+  harness as before. Existing callers can meet four changes:
+  - at a host that uses the new check, such as `agent-host`, an opening admits a model with an effort only that
+    model offers, which the flat list refused, and refuses a value from the flat list that the chosen model lacks;
+  - `safeParseAgentConfigurationSelectionFor`, which the runtime and orchestration apply before a selection reaches
+    the provider, refuses a mid-session value the current model's entry does not list, unless it is the field's
+    current value;
+  - Cursor labels a parameter value without a display name with the value itself instead of "Cursor option", in
+    the flat field and in menus;
+  - a select option's existing `description` widens from `?: string` to `?: string | undefined`, because parsing
+    keeps an explicitly present `undefined`; the new `dependentOptions` and `defaultOptionId` likewise admit it. With
+    `exactOptionalPropertyTypes`, a reader that narrowed with `'description' in option` alone now checks
+    `option.description !== undefined`. Without that compiler option the types are unchanged.
+
+  Codex lists each model's `reasoning_effort` menu with Codex's descriptions and the model's advertised default.
+  Grok Build lists each model's `reasoning_effort` menu with the effort Grok flags as its default. Claude Code lists
+  each model's `effort` levels and OpenCode each model's `variant` menu, without defaults, since neither harness
+  reports one. Cursor lists each model's values for every `model-param.<id>` field, with the value its default
+  variant sets. `@agen-ai/provider-acp` emits none. Provider authors attach menus with `attachDependentOptions` from
+  `@agen-ai/provider-kit`. The runtime's conformance suite requires a dependent field to offer every option of its
+  controlling field's current entry, and exports that check as `findConfigurationDependentOptionsIssue` from
+  `@agen-ai/agent-runtime/testing`. Older strict validators reject this field. Update your Agent Protocol schema
+  with this release.
+- OpenCode and Grok Build no longer send a variant or effort to a model that lacks it after a model switch. Each
+  checks the variant or effort it puts into a write against the target model's menu as the harness reports it for
+  that session (OpenCode's server catalog, the running Grok process's latest model list), leaves out one the menu
+  lacks so the harness applies its own handling, and warns. Where a menu is unknown, writes are as before. The
+  selection stays the application's intent, not a report of what the harness holds: the catalog keeps showing it, and
+  switching back to a model that offers it applies it again, sending it where the harness does not already hold it.
+  Existing callers can meet these changes:
+  - a `runtime.warning`, `opencode_variant_not_sent` or `grok_build_effort_not_sent`, on a selection's outputs or a
+    turn. For the application's own choice it comes once per session, model and value, when a selection's result or a
+    turn first hands it over; later omissions of that choice for that model are silent. Its message names the model
+    and value only by option IDs the catalog publishes and the display policy permits, in generic words otherwise;
+  - selecting a different value that the target model's menu lacks when the selection is checked fails before any
+    write, with `opencode_variant_not_offered` or `grok_build_effort_not_offered`; selecting the current value again
+    while the target model lacks it completes without a write. If Grok's model list stops listing the effort after
+    that check, the effort is left out with `grok_build_effort_not_sent` instead, after the model was written;
+  - OpenCode: the turn after such a switch no longer fails with `opencode_execution_failed` (`provider.no-route`). A
+    plan-end or close put-back leaves out a variant the model no longer lists, writing the model with OpenCode's
+    `default` variant, and reports `opencode_variant_not_sent`; whether the put-back succeeded is reported as before
+    (`opencode_plan_mode_not_restored`, `opencode_settings_not_restored`). Under the `opencode-default` model, the
+    variant field lists the variants of the model the session holds, read from its running server (OpenCode's
+    default model when the session holds none), plus a retained choice; with no server running or an unreadable
+    session record it offers only `opencode-default` and the retained choice;
+  - Grok Build: a model switch no longer resends an effort Grok dropped, so Grok's refusal no longer rolls the switch
+    back. When a failed selection's rollback reaches the previous effort and the menu of the model then in effect
+    lacks it, that effort setter is left out: the selection ends `accepted` with `grok_build_effort_not_sent`, its
+    outcome uncertain, and later work on the session fails with `grok_build_configuration_outcome_uncertain`. A
+    rollback that omits nothing, including one that stops at an unconfirmed model put-back, is unchanged;
+  - Codex is unchanged: it receives the selection and, from 0.168.0, corrects an effort the new model lacks itself,
+    against the thread's own catalog; its README lists when it leaves the effort as sent.
+
+  `@agen-ai/agent-runtime/testing` adds `AgentProviderTransitionFixture` and an optional `modelTransition` on the
+  conformance scenario: a model switch, in a session of its own. At the opening the catalog must show the original
+  model and value current, with the value in that model's menu; before the switch, the catalog must show the new
+  model's menu without the value; each switch must settle as the fixture's `settlement` and make its model current;
+  after the switch, a warning with the fixture's code must name the value; after the switch back, the updated catalog
+  must show the original model's menu with the value; and each of the three turns must complete. Only with `fixture.nativeTrace` does it also check the harness writes: the original pair at
+  the opening and on the way back, and the new model without the value at the switch. OpenCode and Grok Build opt in
+  with a trace. Session wire types and the catalog's meaning are unchanged.
+
+Published `0.4.14` artifacts remain available. Publishing `0.5.0` and deprecating the removed `0.4.14` names
+on npm are separate release actions; see [RELEASING.md](RELEASING.md).
 
 ## 0.4.14 - 2026-11-15
 
@@ -22,7 +891,8 @@ upgrade the complete package family together. Migration steps are in
   The owned Claude and OpenCode drivers support `host` and `provider_accept_edits`: eligible
   structured workspace edits may proceed automatically; every shell command still requires approval.
   Codex and Cursor execution drivers remain unsupported. See the portable
-  [approval-policy](examples/approval-policy/HANDOFF.md) and [accept-edits](examples/accept-edits/HANDOFF.md)
+  [approval-policy](https://github.com/trevor-nichols/agenai-agent-sdk/blob/v0.4.14/examples/approval-policy/HANDOFF.md) and
+  [accept-edits](https://github.com/trevor-nichols/agenai-agent-sdk/blob/v0.4.14/examples/accept-edits/HANDOFF.md)
   qualification records for exact native tuples and limits.
 
 - **Breaking:** advance Agent Protocol to **V14**. Add the `usage.observed` event and the required
@@ -600,7 +1470,7 @@ at `0.4.1`, selected by npm `latest` and `beta`. See
   duration and applicability remain unknown. General matching, separate projects/profiles,
   remembered denial, terminal remembrance and revocation remain unqualified. Exact native-used
   archive/report identities are recorded in the
-  [provider README](packages/provider-acp/README.md#qualified-remembered-edit-scope-sdk03).
+  [provider README](https://github.com/trevor-nichols/agenai-agent-sdk/blob/v0.4.1/packages/provider-acp/README.md#qualified-remembered-edit-scope-sdk03).
 - Preserve the earlier SDK02 grant, decline and pending-close qualification for its distinct
   retained `0.4.1`/V10 artifacts and exact Grok Build `1.0.50`
   (`c58f321264ba`), no-leader Node mapping, modern stable ACP `schema-v1.23.0`, API-key,

@@ -301,7 +301,7 @@ export function assertQualifiedNativeMode(value: NativeModeReport): void {
       && field.options.filter((option) => option.optionId === field.currentValue && option.label === selectedLabel).length === 1);
   }
   for (const files of [scope.parentFilesBeforeChild, scope.comparisonFilesBeforeChild]) requireFact(files.length > 1
-    && files.some((file) => file.location === 'GROK_HOME/config.toml' && file.kind === 'file')
+    && files.some((file) => file.location === 'GROK_HOME/config.toml')
     && new Set(files.map((file) => file.location)).size === files.length);
   requireFact(report.admissions.length === 2 && new Set(report.admissions.map((item) => item.taskId)).size === 2
     && new Set(report.admissions.map((item) => item.runId)).size === 2 && report.admissions.every((item) => !item.duplicate));
@@ -367,7 +367,7 @@ export function parseNativeMappingProof(value: unknown): NativeGrokMappingProof 
   bounded(value, 262_144);
   const item = record(value, ['format', 'scope', 'native', 'allocationId', 'fixture', 'environmentOverrides', 'credential', 'inferenceOrigin', 'realModelInference',
     'modelsRequests', 'nonInference404Responses', 'requests', 'inferenceRequestLimit', 'explicitSdkTurns', 'selections', 'providerExecutionStarted',
-    'terminalCompleted', 'fixtureResponseMatched', 'observedResultText', 'standardMapping', 'documentation', 'productionBackendBillingCertified', 'cleanup'], ['failureCode']);
+    'terminalCompleted', 'fixtureResponseMatched', 'observedResultText', 'standardMapping', 'documentation', 'productionBackendBillingCertified', 'cleanup'], ['failureCode', 'reportedVersion']);
   const native = record(item.native, ['bytes', 'sha256']);
   const fixture = record(item.fixture, ['id', 'object', 'context_length', 'capabilities', 'aliases']);
   const capabilities = record(fixture.capabilities, ['reasoning_effort', 'default_reasoning_effort']);
@@ -392,7 +392,8 @@ export function parseNativeMappingProof(value: unknown): NativeGrokMappingProof 
   const modelsRequests = integer(item.modelsRequests, 1, 8), nonInference404Responses = count(item.nonInference404Responses, 8);
   requireFact(modelsRequests + nonInference404Responses + requests.length <= 8);
   return { format: exact(item.format, 'grok-native-loopback-request-v1'), scope: exact(item.scope, 'pinned_native_request_builder_with_fake_api_key'),
-    native: { bytes: integer(native.bytes, 1, 268_435_456), sha256: hash(native.sha256) }, allocationId: uuid(item.allocationId),
+    native: { bytes: integer(native.bytes, 1, 268_435_456), sha256: hash(native.sha256) },
+    ...(item.reportedVersion === undefined ? {} : { reportedVersion: textValue(item.reportedVersion, 128) }), allocationId: uuid(item.allocationId),
     fixture: { id: exact(fixture.id, 'grok-4.3'), object: exact(fixture.object, 'model'), context_length: exact(fixture.context_length, 1_000_000),
       capabilities: { reasoning_effort: ['none', 'low', 'medium', 'high', 'xhigh'], default_reasoning_effort: exact(capabilities.default_reasoning_effort, 'low') }, aliases: ['grok-4.3-latest'] },
     environmentOverrides: ['GROK_XAI_API_BASE_URL', 'XAI_API_KEY'], credential: exact(item.credential, 'constant_fake_key_no_account_authority'),

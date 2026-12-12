@@ -120,6 +120,7 @@ const equalityRecords = [
   ['AgentManagedContentCatalog', 'AgentManagedContentCatalogSchema', 'managedContent'],
   ['AgentManagedContentDescriptor', 'AgentManagedContentDescriptorSchema', 'managedContent'],
   ['AgentConfigurationCatalog', 'AgentConfigurationCatalogSchema', 'configuration'],
+  ['AgentConfigurationDependentOptions', 'AgentConfigurationDependentOptionsSchema', 'configuration'],
   ['AgentConfigurationSelectionInput', 'AgentConfigurationSelectionInputSchema', 'configuration'],
   ['AgentIntegrationCatalog', 'AgentIntegrationCatalogSchema', 'integrations'],
   ['AgentIntegrationDescriptor', 'AgentIntegrationDescriptorSchema', 'integrations'],

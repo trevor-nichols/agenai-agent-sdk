@@ -6,7 +6,7 @@ import {
   parseAgentSessionBinding, parseAgentSessionId, parseAgentTurnId,
   type AgentElicitationAnswer, type AgentElicitationRequest,
 } from '@agen-ai/agent-protocol';
-import { createAgentProviderRegistry, type AgentProviderOutput } from '@agen-ai/agent-runtime';
+import { createAgentProviderRegistry, type AgentCleanupOutcome, type AgentProviderOutput } from '@agen-ai/agent-runtime';
 import { createAcpProviderDriver, type AcpHostFacilities, type AcpProviderLimits } from '../src/index.js';
 import { collectRemaining, takeUntilRequest, createSessionPeer, type SessionPeer } from './fixtures/session-peer.js';
 
@@ -244,7 +244,7 @@ for (const mode of ['form', 'url'] as const) {
 test('closing a direct provider session aborts its host UI, releases the active stream and tolerates callback reentry', { timeout: 3_000 }, async (t) => {
   let started!: () => void;
   const interaction = new Promise<void>((resolve) => { started = resolve; });
-  let reentered: Promise<void> | undefined;
+  let reentered: Promise<AgentCleanupOutcome | void> | undefined;
   let releases = 0;
   const peer = createSessionPeer({ owned: true, onRelease() { releases++; }, onPrompt(peer) {
     peer.send(formFrame(peer, { type: 'object', properties: { value: { type: 'string' } } }));

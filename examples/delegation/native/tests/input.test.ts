@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { execFile } from 'node:child_process';
-import { mkdtemp, readFile, readdir, rm, stat, symlink, writeFile } from 'node:fs/promises';
+import { mkdtemp, readFile, readdir, realpath, rm, stat, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
@@ -26,7 +26,7 @@ test('native input rejects ambiguous JSON, excessive nesting and nonfinite numbe
 });
 
 test('input bytes are bounded and independently hashed before parsing, with no symlink reads', async (t) => {
-  const root = await mkdtemp(join(tmpdir(), 'native-input-test-'));
+  const root = await realpath(await mkdtemp(join(tmpdir(), 'native-input-test-')));
   t.after(() => rm(root, { recursive: true, force: true }));
   const path = join(root, 'input.json');
   await writeFile(path, 'not json');
@@ -40,7 +40,7 @@ test('input bytes are bounded and independently hashed before parsing, with no s
 });
 
 test('report publication preserves existing files and reserves private nonoverlapping output', async (t) => {
-  const root = await mkdtemp(join(tmpdir(), 'native-publication-test-'));
+  const root = await realpath(await mkdtemp(join(tmpdir(), 'native-publication-test-')));
   t.after(() => rm(root, { recursive: true, force: true }));
   assert.throws(() => assertSeparateOutput(root, [join(root, 'credential')]), { message: 'output_overlaps_input' });
   const output = join(root, 'output');
@@ -57,7 +57,7 @@ test('report publication preserves existing files and reserves private nonoverla
 });
 
 test('CLI rejects invalid flags, wrong hashes and malformed candidates before reserving output', async (t) => {
-  const root = await mkdtemp(join(tmpdir(), 'native-cli-test-'));
+  const root = await realpath(await mkdtemp(join(tmpdir(), 'native-cli-test-')));
   t.after(() => rm(root, { recursive: true, force: true }));
   const manifest = join(root, 'candidate.json');
   await writeFile(manifest, '{}');

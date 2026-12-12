@@ -20,6 +20,7 @@ export const AGENT_PROVIDER_CONTRACT_ERROR_CODES = [
   "resume_binding_mismatch",
   "branch_binding_reused",
   "session_closed",
+  "invalid_cleanup_outcome",
   "session_unusable",
   "concurrent_turn",
   "active_turn_mismatch",

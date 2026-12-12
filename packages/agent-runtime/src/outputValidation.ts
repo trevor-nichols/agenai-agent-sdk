@@ -8,6 +8,7 @@ import {
   parseAgentError,
   parseAgentEvent,
   safeParseAgentUsageObservedEvent,
+  type AgentAuthenticationFlow,
   type AgentCapabilities,
   type AgentCollaborationId,
   type AgentContentStreamKind,
@@ -20,6 +21,7 @@ import {
   type AgentTurnId,
 } from "@agen-ai/agent-protocol";
 
+import { isAgentAuthenticationInteractionForFlow } from "./authentication/validation.js";
 import { throwAgentProviderContractError } from "./contractErrors.js";
 import {
   validateAgentProviderOutput,
@@ -41,6 +43,7 @@ export interface AgentProviderOutputValidationContext {
   readonly sessionId?: AgentSessionId;
   readonly turnId?: AgentTurnId;
   readonly authenticationAttemptId?: string;
+  readonly authenticationFlow?: AgentAuthenticationFlow;
   readonly operationInvocationId?: AgentOperationInvocationId;
   readonly collaborationId?: AgentCollaborationId;
   readonly generatedResourceId?: AgentGeneratedResourceId;
@@ -62,14 +65,13 @@ function isItemKindCapabilitySupported(
       return capabilities.output.plans;
     case "file_change":
       return capabilities.output.fileChanges === "structured";
-    case "mcp_tool_call":
-      return capabilities.integrations.kind === "supported";
     case "collaboration_tool_call":
       return capabilities.collaboration.kind === "supported";
     case "user_message":
     case "assistant_message":
     case "reasoning":
     case "command_execution":
+    case "mcp_tool_call":
     case "dynamic_tool_call":
     case "web_search":
     case "browser_action":
@@ -347,6 +349,18 @@ export function validateAgentProviderOutputForContext(
       context.providerKey,
       "output_authentication_attempt_mismatch",
       `Provider ${context.providerKey} emitted authentication progress for another attempt.`,
+    );
+  }
+  if (
+    output.kind === "authentication"
+    && output.progress.interaction !== undefined
+    && context.authenticationFlow !== undefined
+    && !isAgentAuthenticationInteractionForFlow(context.authenticationFlow, output.progress.interaction)
+  ) {
+    throwAgentProviderContractError(
+      context.providerKey,
+      "output_capability_mismatch",
+      `Provider ${context.providerKey} emitted a ${output.progress.interaction.kind} interaction for a ${context.authenticationFlow} login.`,
     );
   }
   assertOutputCapability(context, output);

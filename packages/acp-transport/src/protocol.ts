@@ -71,19 +71,28 @@ function assertMethod(method: unknown): asserts method is string {
   }
 }
 
-function parseError(value: unknown, limits: AcpProtocolLimits): AcpErrorObject {
-  if (!isAcpPlainObject(value) || !hasExactKeys(value, ['code', 'message', 'data'])) {
+function admitKeys(value: Record<string, unknown>, keys: readonly string[], reason: string,
+  onAdditiveEnvelope?: () => void): void {
+  if (hasExactKeys(value, keys)) return;
+  if (!onAdditiveEnvelope) throw new AcpProtocolError(reason);
+  onAdditiveEnvelope();
+}
+
+function parseError(value: unknown, limits: AcpProtocolLimits, onAdditiveEnvelope?: () => void): AcpErrorObject {
+  if (!isAcpPlainObject(value)) {
     throw new AcpProtocolError('acp_error_object_invalid');
   }
+  admitKeys(value, ['code', 'message', 'data'], 'acp_error_object_invalid', onAdditiveEnvelope);
   if (!Number.isSafeInteger(value.code)) throw new AcpProtocolError('acp_error_code_invalid');
   if (typeof value.message !== 'string' || Buffer.byteLength(value.message, 'utf8') > 2_048) {
     throw new AcpProtocolError('acp_error_message_invalid');
   }
   if ('data' in value) assertBoundedAcpJson(value.data, limits);
-  return value as unknown as AcpErrorObject;
+  return { code: value.code as number, message: value.message,
+    ...('data' in value ? { data: value.data as AcpJsonValue } : {}) };
 }
 
-export function parseAcpMessage(value: AcpJsonValue, limits: AcpProtocolLimits): AcpMessage {
+export function parseAcpMessage(value: AcpJsonValue, limits: AcpProtocolLimits, onAdditiveEnvelope?: () => void): AcpMessage {
   if (!isAcpPlainObject(value)) throw new AcpProtocolError('acp_batch_or_non_object_denied');
   if (value.jsonrpc !== '2.0') throw new AcpProtocolError('acp_jsonrpc_version_invalid');
 
@@ -91,30 +100,32 @@ export function parseAcpMessage(value: AcpJsonValue, limits: AcpProtocolLimits):
   const hasId = 'id' in value;
   if (hasMethod) {
     assertMethod(value.method);
+    if ('result' in value || 'error' in value) {
+      throw new AcpProtocolError(hasId ? 'acp_request_envelope_invalid' : 'acp_notification_envelope_invalid');
+    }
     if ('params' in value) assertBoundedAcpJson(value.params, limits);
+    const message = { jsonrpc: '2.0' as const, method: value.method,
+      ...('params' in value ? { params: value.params as AcpJsonValue } : {}) };
     if (hasId) {
-      if (!hasExactKeys(value, ['jsonrpc', 'id', 'method', 'params'])) {
-        throw new AcpProtocolError('acp_request_envelope_invalid');
-      }
+      admitKeys(value, ['jsonrpc', 'id', 'method', 'params'], 'acp_request_envelope_invalid', onAdditiveEnvelope);
       assertAcpRequestId(value.id, limits);
-      return value as unknown as AcpRequestMessage;
+      return { ...message, id: value.id };
     }
-    if (!hasExactKeys(value, ['jsonrpc', 'method', 'params'])) {
-      throw new AcpProtocolError('acp_notification_envelope_invalid');
-    }
-    return value as unknown as AcpNotificationMessage;
+    admitKeys(value, ['jsonrpc', 'method', 'params'], 'acp_notification_envelope_invalid', onAdditiveEnvelope);
+    return message;
   }
 
-  if (!hasId || !hasExactKeys(value, ['jsonrpc', 'id', 'result', 'error'])) {
+  if (!hasId || 'params' in value) {
     throw new AcpProtocolError('acp_response_envelope_invalid');
   }
+  admitKeys(value, ['jsonrpc', 'id', 'result', 'error'], 'acp_response_envelope_invalid', onAdditiveEnvelope);
   assertAcpRequestId(value.id, limits);
   const hasResult = 'result' in value;
   const hasError = 'error' in value;
   if (hasResult === hasError) throw new AcpProtocolError('acp_response_outcome_invalid');
   if (hasResult) {
     assertBoundedAcpJson(value.result, limits);
-    return value as unknown as AcpResponseMessage;
+    return { jsonrpc: '2.0', id: value.id, result: value.result };
   }
-  return { jsonrpc: '2.0', id: value.id, error: parseError(value.error, limits) };
+  return { jsonrpc: '2.0', id: value.id, error: parseError(value.error, limits, onAdditiveEnvelope) };
 }

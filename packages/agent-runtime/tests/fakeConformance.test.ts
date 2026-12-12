@@ -6,6 +6,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import {
+  AGENT_PROTOCOL_VERSION,
   parseAgentCapabilities,
   parseAgentCollaborationId,
   parseAgentConfigurationRevisionId,
@@ -114,7 +115,7 @@ test("the deterministic fake passes conformance one live session at a time with 
                     && output.event.payload.state === "waiting_for_request") {
                     observedRetries += 1;
                     yield createAgentEventOutput({
-                      protocolVersion: 14,
+                      protocolVersion: AGENT_PROTOCOL_VERSION,
                       sessionId: input.sessionId,
                       turnId: turnInput.turnId,
                       occurredAt: "2026-10-11T00:00:00.000Z",
@@ -228,6 +229,7 @@ test("the deterministic fake passes conformance one live session at a time with 
     "steering",
     "interruption",
     "configuration",
+    "instance_configuration",
     "operations",
     "managed_content",
     "collaboration",
@@ -269,6 +271,137 @@ test("the deterministic fake passes conformance one live session at a time with 
     "external-session:resume": 1,
     "external-session:branch": 1,
   });
+});
+
+test("conformance reads the sign-in state, starts and cancels each named login flow, and refuses stray login input", async () => {
+  const fake = createFakeAgentProvider({
+    authentication: { flows: ["device_code", "terminal"], requireCredentials: true },
+    capabilities: parseAgentCapabilities({
+      ...createFakeAgentProvider().capabilities,
+      sessions: { create: true, resume: false, branch: { kind: "unsupported" } },
+      turns: { structuredOutput: { kind: "unsupported" }, interactionModes: ["default"], interrupt: false, steer: { kind: "unsupported" } },
+      requests: { approval: { kind: "unsupported" }, elicitation: { kind: "unsupported" } },
+      configuration: { kind: "managed" }, operations: { kind: "unsupported" },
+      collaboration: { kind: "unsupported" }, generatedResources: { kind: "unsupported" },
+    }),
+  });
+  const report = await runAgentProviderConformance({
+    driver: fake.driver,
+    definition: { ...fake.definition, driverConfiguration: { apiKey: "sk-fake-conformance" } },
+    workingDirectory: "/workspace",
+    configuration: { kind: "managed", revision: parseAgentConfigurationRevisionId("auth-conformance") },
+    authenticationFlows: ["device_code", "terminal"],
+    createSessionId: parseAgentSessionId("auth-conformance:create"), resumeSessionId: parseAgentSessionId("auth-conformance:resume"),
+    abortedSessionId: parseAgentSessionId("auth-conformance:aborted"), interruptionSessionId: parseAgentSessionId("auth-conformance:interrupt"),
+    turn: { turnId: parseAgentTurnId("auth-conformance:turn"), interactionMode: "default", parts: [{ type: "text", text: "test" }] },
+    interruptionTurn: { turnId: parseAgentTurnId("auth-conformance:unused"), interactionMode: "default", parts: [{ type: "text", text: "unused" }] },
+    resolutionFor() { throw new Error("Unexpected request."); },
+  });
+  const index = report.checks.indexOf("version_reporting_capability");
+  assert.deepEqual(report.checks.slice(index + 1, index + 5),
+    ["authentication_state", "authentication_flow", "authentication_read_beside_login", "authentication_respond"]);
+  assert.deepEqual(fake.snapshot().authentication.attempts.map(({ flow }) => flow), ["device_code", "terminal"]);
+  assert.deepEqual(fake.snapshot().authentication.cancels.map(({ reason }) => reason), ["user_requested", "user_requested"]);
+  assert.deepEqual(fake.snapshot().authentication.responses, []);
+});
+
+function harnessCollaborationScenario(input: {
+  readonly reportNode: boolean;
+  readonly controlActions?: readonly ("spawn" | "inspect" | "close")[];
+}) {
+  const controlActions = input.controlActions ?? ["inspect"];
+  const fake = createFakeAgentProvider({ capabilities: parseAgentCapabilities({
+    ...createFakeAgentProvider().capabilities,
+    sessions: { create: true, resume: false, branch: { kind: "unsupported" } },
+    turns: { structuredOutput: { kind: "unsupported" }, interactionModes: ["default"], interrupt: false, steer: { kind: "unsupported" } },
+    requests: { approval: { kind: "unsupported" }, elicitation: { kind: "unsupported" } },
+    configuration: { kind: "managed" }, operations: { kind: "unsupported" }, generatedResources: { kind: "unsupported" },
+    collaboration: {
+      kind: "supported", roles: ["delegate"], controlActions,
+      maxDepth: 1, maxChildrenPerNode: 1, maxActiveNodes: 1,
+    },
+  }) });
+  const occurredAt = parseAgentIsoDateTime("2026-01-01T00:00:00.000Z");
+  const collaborationId = parseAgentCollaborationId("harness-child:1");
+  const node = {
+    collaborationId, rootCollaborationId: collaborationId, role: "delegate" as const,
+    title: "Harness subagent", status: "running" as const, objective: "Review the change.",
+    usage: { kind: "unavailable" as const }, createdAt: occurredAt, updatedAt: occurredAt,
+  };
+  const controls: string[] = [];
+  const driver: AgentProviderDriver = { ...fake.driver, async materialize(definition) {
+    const instance = await fake.driver.materialize(definition);
+    return { ...instance, adapter: { ...instance.adapter, async createSession(context) {
+      const session = await instance.adapter.createSession(context);
+      return { ...session,
+        startTurn(turnInput) {
+          const execution = session.startTurn(turnInput);
+          return { ...execution, outputs: (async function* () {
+            for await (const output of execution.outputs) {
+              yield output;
+              if (input.reportNode && output.kind === "event" && output.event.type === "turn.started") {
+                yield createAgentEventOutput({ protocolVersion: AGENT_PROTOCOL_VERSION, sessionId: context.sessionId, turnId: turnInput.turnId,
+                  occurredAt, type: "collaboration.updated", payload: { node } });
+              }
+            }
+          })() };
+        },
+        collaboration: {
+          kind: "supported" as const,
+          spawnCollaboration: async ({ onProviderExecutionStarted }) => {
+            if (!controlActions.includes("spawn")) throw new Error("The harness spawns its own subagents.");
+            onProviderExecutionStarted?.();
+            return node;
+          },
+          controlCollaboration: async ({ control, onProviderExecutionStarted }) => {
+            controls.push(`${control.action}:${control.collaborationId}`);
+            onProviderExecutionStarted?.();
+            return node;
+          },
+        },
+      };
+    } } };
+  } };
+  return {
+    controls,
+    scenario: {
+      driver, definition: fake.definition, workingDirectory: "/workspace",
+      configuration: { kind: "managed" as const, revision: parseAgentConfigurationRevisionId("harness-collaboration") },
+      createSessionId: parseAgentSessionId("harness-collaboration:create"),
+      resumeSessionId: parseAgentSessionId("harness-collaboration:resume"),
+      abortedSessionId: parseAgentSessionId("harness-collaboration:aborted"),
+      interruptionSessionId: parseAgentSessionId("harness-collaboration:interrupt"),
+      turn: { turnId: parseAgentTurnId("harness-collaboration:turn"), interactionMode: "default" as const, parts: [{ type: "text" as const, text: "Delegate a review." }] },
+      interruptionTurn: { turnId: parseAgentTurnId("harness-collaboration:unused"), interactionMode: "default" as const, parts: [{ type: "text" as const, text: "unused" }] },
+      collaborationSpawn: {
+        collaborationId, role: "delegate" as const, title: "Harness subagent", objective: "Review the change.", createdAt: occurredAt,
+      },
+      resolutionFor() { throw new Error("Unexpected request."); },
+    },
+  };
+}
+
+test("conformance exercises only declared collaboration controls on a harness-reported node", async () => {
+  const { controls, scenario } = harnessCollaborationScenario({ reportNode: true });
+  const report = await runAgentProviderConformance(scenario);
+  assert.ok(report.checks.includes("collaboration"));
+  assert.deepEqual(controls, ["inspect:harness-child:1"]);
+});
+
+test("conformance rejects a declared close it cannot exercise because nothing makes the node terminal", async () => {
+  const { controls, scenario } = harnessCollaborationScenario({ reportNode: false, controlActions: ["spawn", "close"] });
+  await assert.rejects(runAgentProviderConformance(scenario), (error: unknown) =>
+    error instanceof AgentProviderConformanceError && error.check === "collaboration"
+    && /close needs a terminal node/u.test(error.message));
+  assert.deepEqual(controls, []);
+});
+
+test("conformance rejects declared collaboration that no spawn fixture or turn exercises", async () => {
+  const { controls, scenario } = harnessCollaborationScenario({ reportNode: false });
+  await assert.rejects(runAgentProviderConformance(scenario), (error: unknown) =>
+    error instanceof AgentProviderConformanceError && error.check === "collaboration"
+    && /main turn that reports a collaboration node/u.test(error.message));
+  assert.deepEqual(controls, []);
 });
 
 test("required-idempotency operation replays return the correlated result without redelegation", async () => {
@@ -320,7 +453,7 @@ test("conformance verifies explicit unsupported operation discriminants", async 
     instanceId: "limited-fake-instance",
     capabilities: parseAgentCapabilities({
       environment: { instance: { kind: "unsupported" as const }, session: { kind: "unsupported" as const } },
-      protocolVersion: 14,
+      protocolVersion: AGENT_PROTOCOL_VERSION,
       providerKey,
       sessions: { create: true, resume: true, branch: { kind: "unsupported" } },
       turns: {

@@ -1,0 +1,209 @@
+# Grok Build
+
+`@agen-ai/provider-grok-build` runs xAI's Grok Build through the SDK. It launches the installed `grok agent stdio`
+in each session's working directory, speaks ACP (the Agent Client Protocol) with it, and turns Grok's native tools
+and events into Agent Protocol events. Grok owns its tools, hooks, skills, plugins, MCP servers, account state and
+self-updates.
+
+The [package README](../../packages/provider-grok-build/README.md) is the full reference. The
+[capability matrix](../provider-capabilities.md) compares Grok Build with the other harnesses.
+
+## Install
+
+Install Grok Build with xAI's installer and check it runs in your application's environment:
+
+```sh
+curl -fsSL https://x.ai/cli/install.sh | bash
+grok --version
+```
+
+After `0.5.0` is published, install the SDK packages at that version:
+
+```sh
+npm install @agen-ai/agent-host@0.5.0 @agen-ai/agent-protocol@0.5.0 @agen-ai/provider-grok-build@0.5.0
+```
+
+Until then, use a built checkout of this repository or its matching local archives, as
+[getting started](../getting-started.md#2-install-a-harness-and-its-provider) describes.
+
+The provider uses `binaryPath` when you give an absolute path, and otherwise the first executable `grok` on the
+child's `PATH`. It reports the detected version at readiness and runs any version; an unfamiliar version can add a
+compatibility advisory, and capabilities follow what the installed Grok reports. The tests are recorded against
+Grok's ACP traffic up to release 1.0.89.
+
+```ts
+import { createAgentHost } from '@agen-ai/agent-host';
+import { parseAgentInstanceId } from '@agen-ai/agent-protocol';
+import { createGrokBuildProviderDriver } from '@agen-ai/provider-grok-build/node';
+
+const driver = createGrokBuildProviderDriver();
+const instanceId = parseAgentInstanceId('grok');
+const host = await createAgentHost({
+  drivers: [driver],
+  instances: [{ providerKey: driver.providerKey, instanceId, driverConfiguration: {} }],
+});
+```
+
+Grok and the commands it runs can read the inherited environment. Set `env` to replace it.
+
+## Sign in
+
+### API key
+
+```ts
+driverConfiguration: { credentials: { apiKey: process.env.XAI_API_KEY! } }
+```
+
+The key goes to Grok in `XAI_API_KEY`, and the provider selects Grok's advertised API-key method. Grok also offers
+an external auth provider: `credentials: { authProviderCommand }` passes `GROK_AUTH_PROVIDER_COMMAND`, and Grok runs
+the command you supply. Each explicit route removes the competing credential variable from Grok's environment.
+Login flows and sign-out are unavailable on these routes.
+
+### The logged-in harness
+
+With the default `credentials: 'harness-login'`, Grok uses its advertised method for inherited credentials, its
+stored sign-in from `grok login`, or an external auth provider configured in Grok. Readiness and
+`getAuthentication` confirm the advertised method with Grok over ACP, the same way session opening selects it.
+When no method is usable, opening a session fails with `grok_build_login_required`.
+
+To sign in from your application, start one of Grok's logins:
+
+| Flow | What Grok does | What you show |
+| --- | --- | --- |
+| `browser` | Runs `grok login`. | The browser link Grok prints. |
+| `device_code` | Runs `grok login --device-auth`, which suits SSH sessions and containers. | The verification URL and code. |
+
+Grok performs and stores the sign-in. The provider confirms it against Grok's own CLI and reports the safe label
+`Grok account`. Typed terminal input is not used for these flows. After a canceled attempt, the provider compares
+Grok's account before and after the command; an inconclusive comparison leaves the cancel `accepted` until a later
+read settles it.
+
+### Where the login lives
+
+Grok keeps its sign-in and settings in its home, `GROK_HOME`, else `~/.grok`. Set `homePath` to give an instance its
+own `GROK_HOME`. Instances in the same process share sign-in ownership for each resolved Grok home: one login or
+logout owns that home until Grok settles it.
+
+### Sign-out
+
+`signOut` runs Grok's own `grok logout`. If a logout is interrupted, a retry checks the original account before
+issuing another one.
+
+### When the login changes during a session
+
+The host lets sessions that are already running continue. Each session runs its own `grok agent stdio` process,
+and whether a running process sees a new sign-in is Grok's own behavior. New sessions use whatever Grok's home
+holds when they open.
+
+## Configuration
+
+The instance catalog has `model`, `reasoning_effort` and `permission_mode`. The installed Grok reports the model and
+effort choices; the permission choices are the ones Grok's own help advertises. `grok-default` leaves each setting to
+Grok.
+
+Each model option also carries that model's own efforts in `dependentOptions`: an entry for `reasoning_effort` with
+Grok's wording, and, when Grok flags one, the model's default effort as `defaultOptionId`. A model without effort
+support lists only `grok-default`. A picker can show every model's efforts before a session, and the host opens
+`{ model, reasoning_effort }` with an effort only that model lists. The `grok-default` model carries no entry, and
+neither does a model whose menu the provider cannot offer whole, for example one where Grok selects an effort by an
+alias; offer the `reasoning_effort` field's own options for them. When the user switches models, propose an effort
+from the new model's menu with the switch. [Getting started](../getting-started.md#choose-a-model-and-its-effort)
+shows the code.
+
+The provider checks each effort it would send against the running Grok process's latest model list. An effort the
+target model lacks is not sent, so Grok's own handling stands (it keeps the effort for a model that supports effort,
+and drops it for one that does not), and `grok_build_effort_not_sent` reports it on the selection's result or the
+next started turn. For the application's own choice that warning comes once per session, model and effort; later
+writes that leave the same effort out for the same model do not repeat it. Its message names the model and effort
+only by option IDs the catalog publishes and the display policy permits, and in generic words otherwise. The
+selection itself stays, so
+the catalog keeps showing it whatever Grok holds, and switching back to a model that lists it applies it again: the
+provider sends it if Grok does not already report that effort.
+
+Selecting a different effort that the target model's menu lacks when the selection is checked fails with
+`grok_build_effort_not_offered` before anything is written. Selecting the current effort again while the target
+model lacks it completes without a write; where the model lists it, the effort is sent if Grok reports a different
+one. If Grok's model list stops listing the effort after that check, for example while the model setter is in
+flight, the effort is left out with `grok_build_effort_not_sent` instead, after the model was written.
+
+When a failed selection is rolled back, the provider first attempts to put back the previous model if the selection
+changed it. If Grok does not confirm that, the rollback stops there, as before: the changed model may still be
+active, the selection ends `accepted` with its outcome uncertain, and later work on that session fails with
+`grok_build_configuration_outcome_uncertain`. When the rollback reaches the previous effort and the menu of the model
+then in effect lacks it, the provider leaves the effort setter out, with the same uncertain outcome and fence, and
+the selection also carries `grok_build_effort_not_sent`. This can happen with no model setter at all, for an
+effort-only selection whose previous effort the model does not list. A rollback that omits nothing is unchanged: when
+Grok confirms it, the selection fails and the session stays usable. Where the model's menu is unknown, efforts are
+sent as before.
+
+## Permission modes and approvals
+
+A `permission_mode` selection is passed through Grok's native launch argument, and completes when Grok reports that
+mode active. Grok's approval prompts reach `onRequest` with exactly the options Grok offers. Grok owns what
+`allow_always` and `reject_always` remember, including how long and for what; other actions can ask again. Grok's
+workspace trust request offers Grok's own trust and decline choices. Returning `null` sends Grok's native cancel.
+
+## Questions
+
+Grok's own questions appear as elicitation requests. In plan mode, Grok can publish a plan artifact with its own
+approval choices.
+
+## Subagents
+
+Grok's nested subagents appear as `collaboration.updated` nodes and support `inspect`. A permission, question or plan
+review from a subagent stays answerable on the current turn.
+
+## Usage
+
+One authoritative view, `grok-build-turn-completed-bound`. Each main-session prompt usage report includes
+descendants, and the provider counts it once. Context occupancy is reported separately. With a native Grok login,
+account quota comes from Grok over ACP; API-key instances report quota as inapplicable.
+
+## Resume, branching and steering
+
+- **Resume:** Grok conversations resume. On builds that advertise native session close, the provider waits for
+  Grok's close reply, so Grok finalizes the saved conversation.
+- **Branching:** through-turn branching uses Grok's native fork and leaves the source session intact. A build without
+  the fork method reports the operation as unsupported.
+- **Steering:** `steer` submits input to the active turn; a delivered receipt means Grok queued it. Builds without
+  the extension answer method-not-found and the turn continues.
+- **Compaction:** the idle `compact-context` operation runs Grok's manual compaction; Grok also compacts on its own.
+
+## Images
+
+Once Grok's initialize response confirms image prompts, a session accepts verified local PNG and JPEG files in prompt
+order: up to six images sharing a 5 MiB budget, each at most 6,000 pixels per side and 36 megapixels.
+
+## Platforms
+
+macOS and Linux with Node.js 22 or newer. The provider uses POSIX process groups for cleanup. Windows is not
+supported.
+
+## Limitations
+
+- Native final structured output is unsupported.
+- Grok's own credentials (from `model.api_key`, its stored login or an external auth command) are out of the
+  provider's reach, so it cannot replace them in published text; set `credentialEnvKeys` for a custom
+  `model.env_key` so its value is protected.
+
+## Troubleshooting
+
+| Code | Cause | Fix |
+| --- | --- | --- |
+| `grok_build_login_required` | Grok advertises no usable sign-in method. | Run `grok login`, start a login flow, or configure an API key. |
+| `grok_build_auth_method_unavailable` | The configured route's method is not advertised by the installed Grok. | Choose another route, or update Grok. |
+| `grok_build_login_in_progress` | Another login or logout owns the same Grok home. | Wait for it, or cancel it. |
+| `grok_build_login_not_stored` | Grok's login command ended but no new sign-in appeared. | Run the login again and complete it. |
+| `grok_build_binary_not_found` | No executable `grok` on the child's `PATH` and no `binaryPath`. | Install Grok, or set `binaryPath`. |
+| `grok_build_version_newer_than_recorded` | The installed Grok is newer than the recorded release. | Nothing; it is an advisory and the session runs. |
+| `grok_build_process_start_timeout` | Grok did not start within the provider's limit. | Check Grok's logs; raise `limits.processStartTimeoutMs`. |
+| `grok_build_process_exited` | Grok exited during a session. | Check Grok's logs and exit status in the diagnostic. |
+| `grok_build_fork_unsupported` | The installed Grok has no native fork. | Update Grok, or open a new session. |
+| `grok_build_image_input_unadvertised` | Grok's initialize response did not confirm image prompts. | Update Grok, or send text. |
+| `grok_build_permission_mode_not_confirmed` | Grok did not report the selected permission mode as active. | Read the session catalog; select again. |
+
+`onDiagnostic` receives process and ACP failure codes, the exit status or signal, the stderr byte count and Grok's
+log paths. Grok writes its own logs under `$GROK_HOME/logs` (else `~/.grok/logs`) and honors `GROK_LOG_FILE`. Pass
+`stderr: 'inherit'` to let Grok write straight to your process's stderr; diagnostics then report zero stderr bytes.
+Unfamiliar ACP methods and update kinds are reported without their content. See
+[troubleshooting](../troubleshooting.md) for codes shared by every provider.

@@ -1,6 +1,6 @@
 # Administrative Desktop uncertain-create recovery
 
-This runbook describes the public `/node` recovery API introduced in published `0.4.10`; published `0.4.9` does not expose it. The administrative recovery campaign qualified one exact installed development candidate. Current source prepares an unpublished coordinated `0.4.11` candidate; publication remains separate. The [public qualification record](../HANDOFF.md#administrative-uncertain-create-recovery-2026-11-02) records the original archive, observer, cleanup and fresh-process confirmation. A later package must establish its applicability to those qualified runtime and native bytes before using that evidence.
+This runbook describes the public `/node` recovery API introduced in published `0.4.10`. The administrative recovery campaign qualified one exact installed development candidate. The [public qualification record](../HANDOFF.md#administrative-uncertain-create-recovery-2026-11-02) records the original archive, observer, cleanup and fresh-process confirmation. A later package must establish its applicability to those qualified runtime and native bytes before using that evidence.
 
 The operation grants cleanup of one original coordinated generation. It cannot resume sandbox execution. Importing the API and constructing a controller are inert; `open()` acquires authority. The SDK never runs Docker Desktop stop/start, resets the Engine or builds its helper implicitly.
 
@@ -8,7 +8,7 @@ The operation grants cleanup of one original coordinated generation. It cannot r
 
 Use the exact `stock-desktop-4.54.0-engine-29.1.2-native-arm64-v1` profile:
 
-- Native-arm64 macOS controller and observer, with the fixed `/Applications/Docker.app` installation. Installed MS004 proof used M3/macOS 26.5.1 and Node 24.18.0.
+- Native-arm64 macOS controller and observer, with the fixed `/Applications/Docker.app` installation. The installed recovery qualification used M3/macOS 26.5.1 and Node 24.18.0.
 - Stock Docker Desktop 4.54.0/build 212467, Engine 29.1.2 (`de45c2a`), API 1.52 and Linux 6.12.54-linuxkit. Admission pins the packaged executable/code-signing identities as well as component versions; matching version strings alone do not admit a different installation.
 - Apple Virtualization, the admitted native-arm64 VM, unchanged persistent Engine/store identity, original same-user Unix endpoint and original OS account. The recorded store uses overlayfs with the containerd snapshotter and `/var/lib/docker` root.
 - Caller quiescence across the shared Engine: no sandbox writers, member operations, running/paused/restarting/removing containers or competing lifecycle/topology actors before arming. Join original operations and take a fresh complete census. A responsive Engine endpoint alone does not prove the required live virtualization producer exists.
@@ -47,7 +47,7 @@ const preparation = await prepareDockerDesktopRecoveryHelper(options);
 
 Preparation writes thirteen fixed C/header assets, `manifest.json`, `commands.json` and the offline recipe. It does not execute the compiler, observer, Docker or any download. Inspect the manifest, compare the compiler hash and SDK/deployment selection, then explicitly execute each `preparation.commands` executable/argument array in order with `cwd: preparation.directory`. Join each child and both output streams before continuing, and stop on any failed command. Do not concatenate the arguments into a shell command.
 
-The recipe compiles for Darwin arm64, repeats the build at the same output path, requires byte equality, hashes the resulting binary and reports its code signature. Retain command outcomes and compiler, source and binary hashes. MS004 used the recorded Command Line Tools compiler, macOS 26.5 SDK and deployment target 13.0; the qualification record retains the exact identities.
+The recipe compiles for Darwin arm64, repeats the build at the same output path, requires byte equality, hashes the resulting binary and reports its code signature. Retain command outcomes and compiler, source and binary hashes. The recovery qualification used the recorded Command Line Tools compiler, macOS 26.5 SDK and deployment target 13.0. The qualification record retains their exact identities.
 
 Choose the final helper path before opening recovery. Install verified bytes beneath canonical, root- or same-account-owned physical ancestry, without symlink or unsafe writable components. Retain the admitted executable and its path unchanged. In particular, a user-owned group-writable external-volume ancestor is unsuitable even if the executable itself is private. Construct the descriptor with `preparation.protocol`, `preparation.sourceDigest` and the final executable `{ path, sha256 }`; the executable hash is lowercase hexadecimal, while `sourceDigest` includes `sha256:`. Native opening independently verifies these inputs. An offline recipe or descriptor alone is not native admission.
 

@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { createReadStream } from 'node:fs';
-import { mkdir, mkdtemp, readFile, rm, utimes, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, rm, utimes, writeFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
@@ -111,8 +111,6 @@ export async function codexFileSha256(path: string): Promise<string> {
 export async function resolveCodexFixtureExecutable(): Promise<string> {
   const require = createRequire(import.meta.url);
   const wrapperManifest = require.resolve('@openai/codex/package.json');
-  const manifest = JSON.parse(await readFile(wrapperManifest, 'utf8')) as { version?: unknown };
-  if (manifest.version !== CODEX_NATIVE_VERSION) throw new Error('Native fixture requires exact @openai/codex 0.163.0.');
   const platformManifest = require.resolve('@openai/codex-linux-x64/package.json', { paths: [dirname(wrapperManifest)] });
   return join(dirname(platformManifest), 'vendor', 'x86_64-unknown-linux-musl', 'bin', 'codex');
 }

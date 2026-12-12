@@ -3,7 +3,7 @@ import test from 'node:test';
 import { PassThrough } from 'node:stream';
 import { once } from 'node:events';
 import { parseAgentConfigurationRevisionId, parseAgentInstanceId, parseAgentProviderKey, parseAgentSessionId, parseAgentTurnId } from '@agen-ai/agent-protocol';
-import { AgentProviderConfigurationError, AgentProviderRegistryError, createAgentProviderRegistry } from '@agen-ai/agent-runtime';
+import { AgentProviderConfigurationError, AgentProviderRegistryError, createAgentProviderRegistry, type AgentCleanupOutcome } from '@agen-ai/agent-runtime';
 import { createAcpProviderDriver, type AcpConnectionLease, type AcpPermissionMenuSignature, type AcpPermissionOptionSignature, type CreateAcpProviderDriverOptions } from '../src/index.js';
 import { createStreamPeer } from './node-fixtures/peer.js';
 import { collectRemaining, createSessionPeer, takeUntilRequest } from './fixtures/session-peer.js';
@@ -196,9 +196,6 @@ for (const [name, initialize, permissionMapping] of [
   ['missing declared identity', { protocolVersion: 1 }, { mapping: 'declared-complete-consequences-v1', agentInfo: { name: 'declared-peer', version: '1' }, menus: [{ toolKind: 'edit', options: [{ optionId: 'allow', kind: 'allow_always' }] }] }],
   ['different declared name', { protocolVersion: 1, agentInfo: { name: 'other-peer', version: '1' } }, { mapping: 'declared-complete-consequences-v1', agentInfo: { name: 'declared-peer', version: '1' }, menus: [{ toolKind: 'edit', options: [{ optionId: 'allow', kind: 'allow_always' }] }] }],
   ['different declared version', { protocolVersion: 1, agentInfo: { name: 'declared-peer', version: '2' } }, { mapping: 'declared-complete-consequences-v1', agentInfo: { name: 'declared-peer', version: '1' }, menus: [{ toolKind: 'edit', options: [{ optionId: 'allow', kind: 'allow_always' }] }] }],
-  ['Grok version only in agentInfo', { protocolVersion: 1, agentInfo: { name: 'grok', version: '1.0.50' } }, { mapping: 'grok-build-1.0.50-edit-remembrance-v1' }],
-  ['different Grok metadata version', { protocolVersion: 1, _meta: { agentVersion: '1.0.51' } }, { mapping: 'grok-build-1.0.50-edit-remembrance-v1' }],
-  ['over-limit Grok metadata version', { protocolVersion: 1, _meta: { agentVersion: 'x'.repeat(161) } }, { mapping: 'grok-build-1.0.50-edit-remembrance-v1' }],
 ] as const) {
   test(`selected permission profile rejects ${name} and releases the owned connection before any native session`, async () => {
     const peer = createStreamPeer(initialize);
@@ -347,7 +344,7 @@ test('concurrent session and instance closure coalesce the owned release attempt
 
 test('a factory abort listener reentering instance disposal observes the published cleanup operation', async () => {
   let calls = 0;
-  let reentered: Promise<void> | void = undefined;
+  let reentered: Promise<AgentCleanupOutcome | void> | AgentCleanupOutcome | void = undefined;
   let acquireStarted: (() => void) | undefined;
   const started = new Promise<void>((resolve) => { acquireStarted = resolve; });
   const driver = createAcpProviderDriver({ providerKey, createConnection(context) {

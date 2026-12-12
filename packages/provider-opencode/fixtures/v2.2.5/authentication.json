@@ -1,0 +1,354 @@
+{
+  "recordedWith": "opencode 2.2.5",
+  "recordedOn": "2026-11-19",
+  "note": "Sanitized: keys, OAuth state, attempt and credential ids, ports and times replaced. GET /api/credential returns stored key material (value.key); the provider never reads it.",
+  "exchanges": [
+    {
+      "label": "browser start",
+      "request": {
+        "method": "POST",
+        "path": "/api/integration/openai/connect/oauth",
+        "body": {
+          "methodID": "chatgpt-browser"
+        }
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "location": {
+            "directory": "/srv/agenai/workspace"
+          },
+          "data": {
+            "attemptID": "con_recorded0001",
+            "url": "https://auth.openai.com/oauth/authorize?response_type=code&client_id=app_EMoamEEZ73f0CkXaXp7hrann&redirect_uri=http%3A%2F%2Flocalhost%3A1455%2Fauth%2Fcallback&scope=openid+profile+email+offline_access&code_challenge=<redacted>&code_challenge_method=S256&id_token_add_organizations=true&codex_cli_simplified_flow=true&state=<redacted>&originator=opencode",
+            "instructions": "Complete authorization in your browser. This window will close automatically.",
+            "mode": "auto",
+            "time": {
+              "created": 1795098943191,
+              "expires": 1795099543191
+            }
+          }
+        }
+      }
+    },
+    {
+      "label": "browser status pending",
+      "request": {
+        "method": "GET",
+        "path": "/api/integration/openai/connect/oauth/con_recorded0001"
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "location": {
+            "directory": "/srv/agenai/workspace"
+          },
+          "data": {
+            "status": "pending",
+            "time": {
+              "created": 1795098943191,
+              "expires": 1795099543191
+            }
+          }
+        }
+      }
+    },
+    {
+      "label": "browser status pending again",
+      "request": {
+        "method": "GET",
+        "path": "/api/integration/openai/connect/oauth/con_recorded0001"
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "location": {
+            "directory": "/srv/agenai/workspace"
+          },
+          "data": {
+            "status": "pending",
+            "time": {
+              "created": 1795098943191,
+              "expires": 1795099543191
+            }
+          }
+        }
+      }
+    },
+    {
+      "label": "browser cancel",
+      "request": {
+        "method": "DELETE",
+        "path": "/api/integration/openai/connect/oauth/con_recorded0001"
+      },
+      "response": {
+        "status": 204,
+        "body": null
+      }
+    },
+    {
+      "label": "browser status after cancel",
+      "request": {
+        "method": "GET",
+        "path": "/api/integration/openai/connect/oauth/con_recorded0001"
+      },
+      "response": {
+        "status": 404,
+        "body": {
+          "_tag": "IntegrationAttemptNotFoundError",
+          "integrationID": "openai",
+          "attemptID": "con_recorded0001",
+          "message": "OAuth attempt not found: con_recorded0001"
+        }
+      }
+    },
+    {
+      "label": "device start",
+      "request": {
+        "method": "POST",
+        "path": "/api/integration/xai/connect/oauth",
+        "body": {
+          "methodID": "device"
+        }
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "location": {
+            "directory": "/srv/agenai/workspace"
+          },
+          "data": {
+            "attemptID": "con_recorded0001",
+            "url": "https://accounts.x.ai/oauth2/device?user_code=ABCD-EFGH",
+            "instructions": "Open https://accounts.x.ai/oauth2/device on any device and enter code: ABCD-EFGH",
+            "mode": "auto",
+            "time": {
+              "created": 1795098943191,
+              "expires": 1795099543191
+            }
+          }
+        }
+      }
+    },
+    {
+      "label": "device status pending",
+      "request": {
+        "method": "GET",
+        "path": "/api/integration/xai/connect/oauth/con_recorded0001"
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "location": {
+            "directory": "/srv/agenai/workspace"
+          },
+          "data": {
+            "status": "pending",
+            "time": {
+              "created": 1795098943191,
+              "expires": 1795099543191
+            }
+          }
+        }
+      }
+    },
+    {
+      "label": "device cancel",
+      "request": {
+        "method": "DELETE",
+        "path": "/api/integration/xai/connect/oauth/con_recorded0001"
+      },
+      "response": {
+        "status": 204,
+        "body": null
+      }
+    },
+    {
+      "label": "credentials empty",
+      "request": {
+        "method": "GET",
+        "path": "/api/credential"
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "data": []
+        }
+      }
+    },
+    {
+      "label": "key account saved",
+      "request": {
+        "method": "POST",
+        "path": "/api/integration/openai/connect/key",
+        "body": {
+          "key": "<redacted-key>"
+        }
+      },
+      "response": {
+        "status": 204,
+        "body": null
+      }
+    },
+    {
+      "label": "integration with account",
+      "request": {
+        "method": "GET",
+        "path": "/api/integration/openai"
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "location": {
+            "directory": "/srv/agenai/workspace"
+          },
+          "data": {
+            "id": "openai",
+            "name": "OpenAI",
+            "methods": [
+              {
+                "type": "key"
+              },
+              {
+                "type": "env",
+                "names": [
+                  "OPENAI_API_KEY"
+                ]
+              },
+              {
+                "id": "chatgpt-token-sharing",
+                "type": "oauth",
+                "label": "Sign in with ChatGPT"
+              },
+              {
+                "id": "chatgpt-browser",
+                "type": "oauth",
+                "label": "Codex browser (legacy)"
+              },
+              {
+                "id": "chatgpt-headless",
+                "type": "oauth",
+                "label": "Codex device code (legacy)"
+              }
+            ],
+            "connections": [
+              {
+                "type": "credential",
+                "id": "cred_recorded0001",
+                "label": "OpenAI",
+                "method": "key"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "label": "credentials with account",
+      "request": {
+        "method": "GET",
+        "path": "/api/credential"
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "data": [
+            {
+              "id": "cred_recorded0001",
+              "integrationID": "openai",
+              "label": "OpenAI",
+              "active": true,
+              "value": {
+                "type": "key",
+                "key": "<redacted-key>"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "label": "integration list (connected only) on another running server",
+      "request": {
+        "method": "GET",
+        "path": "/api/integration"
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "location": {
+            "directory": "/srv/agenai/workspace"
+          },
+          "data": [
+            {
+              "id": "anthropic",
+              "name": "Anthropic",
+              "methods": [
+                {
+                  "type": "key"
+                },
+                {
+                  "type": "env",
+                  "names": [
+                    "ANTHROPIC_API_KEY"
+                  ]
+                }
+              ],
+              "connections": [
+                {
+                  "type": "env",
+                  "name": "ANTHROPIC_API_KEY"
+                }
+              ]
+            },
+            {
+              "id": "openai",
+              "name": "OpenAI",
+              "methods": [
+                {
+                  "type": "key"
+                },
+                {
+                  "type": "env",
+                  "names": [
+                    "OPENAI_API_KEY"
+                  ]
+                },
+                {
+                  "id": "chatgpt-token-sharing",
+                  "type": "oauth",
+                  "label": "Sign in with ChatGPT"
+                },
+                {
+                  "id": "chatgpt-browser",
+                  "type": "oauth",
+                  "label": "Codex browser (legacy)"
+                },
+                {
+                  "id": "chatgpt-headless",
+                  "type": "oauth",
+                  "label": "Codex device code (legacy)"
+                }
+              ],
+              "connections": [
+                {
+                  "type": "credential",
+                  "id": "cred_recorded0001",
+                  "label": "OpenAI",
+                  "method": "key"
+                }
+              ]
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "chatgptTokenSharingStatus": 200,
+  "otherRunningServerSeesNewAccount": true,
+  "notes": [
+    "OAuth methods come from OpenCode plugins that register about 200 ms after the listening line; OpenCode then emits integration.updated and plugin.updated. A connect/oauth POST before that answers 500 (OAuth method not found).",
+    "Integration.Attempt is {attemptID, url, instructions, mode: auto|code, time}; Integration.AttemptStatus is pending, complete, failed (message) or expired; a cancelled attempt answers 404 IntegrationAttemptNotFoundError.",
+    "Connection.Info is credential {id, label, method: key|oauth|external, status?} or env {name, status?}; GET /api/credential returns value.key."
+  ]
+}

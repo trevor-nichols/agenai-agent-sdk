@@ -9,8 +9,8 @@ Agent Protocol remains **V13**. Independent runtime execution-input, structured-
 native account and platform qualifications retain their original evidence. This release adds
 restricted HTTPS sandbox infrastructure, opt-in live workspace operations, opt-in confined
 symbolic-link transfers, recovery v3 and an infrastructure-failure backend SPI. The earlier Linux
-consumer-capabilities MS003 repaired
-29-case installed live campaign passed on its recorded Linux tuple. MS004's installed r3 candidate passed 23 symbolic-link native cases with an independent cleanup
+live-file qualification passed 29 installed cases on its recorded tuple. The installed r3
+preserving-transfer candidate passed 23 symbolic-link native cases with an independent cleanup
 audit. Separate installed Claude/Grok bridges, native scripted tool/cancellation and real API-key cases passed on their recorded Linux tuples. The real API-key campaign used an explicit qualification-only loopback gateway; it does not establish direct-native-endpoint-only behavior, subscription login, refresh, billing or native Mac account behavior. Qualification applies to exact retained artifacts, not merely matching version numbers.
 
 The separate [Mac baseline record](examples/sandbox/HANDOFF.md#recorded-mac-baseline-2026-10-26)
@@ -21,16 +21,16 @@ raw-target representation limits remain explicit. Pinned Grok 1.0.62 passed eage
 without a session, account or model turn. Current source additionally admits explicitly configured
 Desktop live files; the [separate installed native campaigns](examples/sandbox/HANDOFF.md#desktop-live-files-native-campaigns-2026-10-26)
 passed all 18 cases on each of native N7 and Rosetta R2 with complete cleanup and 43 final-empty
-scopes per row. The separate [MS004 r2 preserving-transfer campaigns](examples/sandbox/HANDOFF.md#desktop-preserving-transfer-native-campaigns-2026-10-27)
+scopes per row. The separate [r2 preserving-transfer campaigns](examples/sandbox/HANDOFF.md#desktop-preserving-transfer-native-campaigns-2026-10-27)
 passed all 136 cases on each Desktop profile across both APFS roots and baseline/private-live
 layouts, with complete cleanup and 230 final-empty scopes each. Their selected archive/controller/helper
 tuple is recorded separately from the baseline and live-file records. The separate
-[MS005 N12/R2 restricted-HTTPS campaigns](examples/sandbox/HANDOFF.md#desktop-restricted-https-native-campaigns-2026-10-27)
+[N12/R2 restricted-HTTPS campaigns](examples/sandbox/HANDOFF.md#desktop-restricted-https-native-campaigns-2026-10-27)
 each passed 26 installed cases and 98 final-empty scopes on their exact IPv4-only caller-quiescent
-tuple. Separate [MS006 combined campaigns](examples/sandbox/HANDOFF.md#desktop-and-linux-combined-native-campaigns-2026-10-27) passed
+tuple. Separate [combined campaigns](examples/sandbox/HANDOFF.md#desktop-and-linux-combined-native-campaigns-2026-10-27) passed
 thirteen cases and 62 final-empty scopes on each Desktop profile using packed-ms006-r3. Real
 Linux x64 R1 passed eleven combined cases, eighteen live-file cases and 68 preserving-transfer
-cases on the freshly installed candidate. Fresh MS006 Linux network R1 separately passed all 46
+cases on the freshly installed candidate. A separate Linux network run passed all 46
 network/recovery cases and 378 independent absence observations against the current installed
 candidate and controller sources. Mac datasets,
 large-workspace scale and product integration remain unqualified. Select the record's exact
@@ -136,7 +136,7 @@ uses the selected root. Exact-file export and live access remain no-follow. Node
 options/selections before asynchronous preparation, stage links last and publish only after full
 validation. Hardlink records and special files remain unsupported. Linux x64 preserving transfers
 retain their separate qualification. Both Docker Desktop profiles now advertise the same contract
-through baseline and private-live workspace layouts; the separate MS004 r2 campaigns qualify
+through baseline and private-live workspace layouts. The separate r2 preserving-transfer campaigns qualify
 their exact installed tuple on the recorded Mac. The earlier APFS host-helper checks alone do
 not qualify that guest capability, and historical Linux native evidence retains its original scope.
 
@@ -170,7 +170,7 @@ Restricted mode requires an explicitly configured Linux same-host or admitted Ap
 Virtualization Desktop composition with a rootful daemon and the qualified baseline controls.
 Desktop additionally needs its original `createDockerDesktopRouteAuthority` handle, prepared
 Darwin host executable and native arm64 VM route-observer image. The baseline Mac pass does not
-establish network enforcement; use the separate MS005 N12/R2 record. Remote-daemon and rootless
+establish network enforcement. See the separate N12/R2 restricted-HTTPS record. Remote-daemon and rootless
 restricted compositions remain unsupported.
 
 Use the new explicit `@agen-ai/sandbox-docker/node` entrypoint to:

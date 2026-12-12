@@ -74,7 +74,9 @@ export function createAdmissionClient(state: CoordinatorState, binding: ParentBi
         if (prior.kind === "admit") return { status: "queued", admission: await admissionReceipt(state, prior, true), duplicate: true };
         const pending = state.live.get(prior.runId)?.pendingOperations.get(input.operationId);
         if (pending) return (pending.promise as Promise<DelegationSendReceipt>).then((receipt) => ({ ...receipt, duplicate: true }));
-        return { status: prior.disposition === "delivered" ? "delivered" : prior.disposition === "rejected" ? "rejected" : "delivery_uncertain",
+        const status = prior.disposition === "delegated" ? "accepted"
+          : prior.disposition === "delivered" || prior.disposition === "rejected" ? prior.disposition : "delivery_uncertain";
+        return { status,
           taskId: prior.taskId, runId: prior.runId, operationId: input.operationId, duplicate: true };
       }
       assertAccepting(state);

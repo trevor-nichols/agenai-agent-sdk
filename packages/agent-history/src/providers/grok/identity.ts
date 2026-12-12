@@ -1,13 +1,10 @@
 import { execFile } from 'node:child_process';
-import { createHash } from 'node:crypto';
-import { constants, createReadStream } from 'node:fs';
+import { constants } from 'node:fs';
 import { access, open, realpath, stat } from 'node:fs/promises';
 import { promisify } from 'node:util';
 import { AgentHistoryError } from '../../lifecycle/errors.js';
 
 const runFile = promisify(execFile);
-const GROK_SHA256 = '2a46d9e4d7ebd7a9cff7f95716714b19dad5f21dd2a497822400b1fb128969aa';
-const GROK_EXECUTABLE_BYTES = 191_715_904;
 
 export async function grokExecutablePath(path: string): Promise<string> {
   try {
@@ -24,24 +21,6 @@ export async function grokDirectory(path: string): Promise<string> {
     if (!(await stat(physical)).isDirectory()) throw new Error('Directory required');
     return physical;
   } catch { throw new AgentHistoryError('invalid_input', 'Grok history requires existing explicit native, project and temporary directories.'); }
-}
-
-export async function assertGrokExecutable(path: string, signal?: AbortSignal): Promise<void> {
-  try {
-    if ((await stat(path)).size !== GROK_EXECUTABLE_BYTES) throw new Error('Unqualified executable');
-    const hash = createHash('sha256');
-    let bytes = 0;
-    for await (const chunk of createReadStream(path, { highWaterMark: 1024 * 1024, signal })) {
-      if (!Buffer.isBuffer(chunk)) throw new Error('Invalid executable bytes');
-      bytes += chunk.length;
-      if (bytes > GROK_EXECUTABLE_BYTES) throw new Error('Executable changed');
-      hash.update(chunk);
-    }
-    if (bytes !== GROK_EXECUTABLE_BYTES || hash.digest('hex') !== GROK_SHA256) throw new Error('Unqualified executable');
-  } catch {
-    if (signal?.aborted) throw new AgentHistoryError('cancelled', 'Grok executable inspection was cancelled.');
-    throw new AgentHistoryError('unsupported_scope', 'Grok history requires the qualified Linux x86_64 Grok Build 1.0.62 executable.');
-  }
 }
 
 export async function assertGrokSandbox(path: string, writable: boolean): Promise<void> {

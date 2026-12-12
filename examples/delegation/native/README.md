@@ -1,7 +1,7 @@
 # Explicit native Grok qualification
 
-The `../native.ts` command qualifies one pinned Linux x86-64 Grok Build binary with
-the public SDK. It is an opt-in diagnostic example, with a host-owned target and
+The `../native.ts` command qualifies one caller-selected Linux x86-64 Grok Build binary,
+of any release, with the public SDK. It is an opt-in diagnostic example, with a host-owned target and
 explicit API-key bootstrap. It does not install or enable a production provider.
 The SDK's managed delegation remains disabled unless the application and user
 enable it; native harness subagents remain independent.
@@ -51,7 +51,8 @@ rejected. Evidence files are atomically published with mode `0600` inside a new
 mode `0700` directory.
 
 The closed [candidate and selection types](contracts.ts) bind the inspected native
-binary, upstream compressed artifact, bounded decoder recipe, all seven built SDK
+binary and its declared release (any `X.Y.Z`; the artifact must be xAI's published
+gzip for that release), upstream compressed artifact, bounded decoder recipe, all seven built SDK
 packages, Node/pnpm provenance, MCP dependency graph, and runner source files. The
 credential facility names one host-owned dotenv source and reads only `XAI_API_KEY`.
 Keep that input local. Credential values and raw native output are never evidence.
@@ -66,11 +67,15 @@ also retains an explicit `NativeCleanupError.retryCleanup()` capability when nat
 shutdown fails. Keep its allocation and executable leases until that retry succeeds.
 
 The selection binds the exact discovery catalog and both acknowledged configuration
-changes. A fake-key loopback probe of the pinned native request builder supplies
+changes. A fake-key loopback probe of the candidate's native request builder supplies
 the separately reviewed mapping proof. Its recorded requests must select
-`grok-4.3`, explicit `low` reasoning and omitted or `default` service tier. This
-establishes request behavior under the explicit API route; it does not certify
-production backend billing. Native updates or changed package/runner bytes require
+`grok-4.3`, explicit `low` reasoning and omitted or `default` service tier. The
+proof names the digest and byte count measured from the leased executable that
+actually ran and the release it reports through `--version`; it never copies the
+candidate's identity. The selection check binds that measured identity to the
+candidate, so a different executable is reported as itself and is never certified
+as the candidate. This establishes request behavior under the explicit API route;
+it does not certify production backend billing. Native updates or changed package/runner bytes require
 a new candidate and affected qualification evidence.
 
 The optional `parentPermissionProof` binds a separate fake-key native observation
@@ -110,8 +115,8 @@ The offline checker preserves the version 1 approval decoder and its historical
 version 2 fields in version 1. The enclosing evidence format, discovery report,
 manifest, installation records and independently retained permission-proof profile
 keep their existing identities because their meanings are unchanged. Historical
-version 1 qualification does not qualify the current version 2 execution behavior;
-that qualification remains pending MS009. Deterministic fixtures exercise the
+version 1 qualification applies to that version. Native qualification for the current
+version 2 execution behavior remains pending. Deterministic fixtures exercise the
 current behavior without paid inference.
 
 Admission observations record bounded assistant-text and request counts, closed
@@ -123,7 +128,7 @@ Native MCP discovery and invocation helpers are permitted by the qualification
 prompt, while the owned managed-tool and once-permission checks remain exact.
 
 `--launch registry` uses the same host composition. An owned installer downloads
-the exact approved gzip, checks its bytes, decodes one bounded gzip member with the
+xAI's published gzip for the candidate's declared release, checks its bytes against the candidate, decodes one bounded gzip member with the
 inspected Python/zlib toolchain and installs the verified raw binary offline through
 a local catalog. The installer must actually exit before a fresh Node worker reopens
 the committed installation. The original transformed artifact is removed before
@@ -131,8 +136,9 @@ that reopen. This does not claim support for the official script-dependent npm
 distribution. Registry byte verification is separate from publisher authentication.
 
 Each native process receives a distinct fresh HOME, GROK_HOME, XDG and temporary
-allocation with a replacement environment. Updater and compatibility scanners are
-disabled for this qualification. This isolates ambient configuration; it is not a
+allocation with a replacement environment. The example writes no Grok configuration and
+sets no Grok switches, so the updater and Claude/Cursor compatibility scanners keep their
+native defaults. This isolates ambient configuration; it is not a
 filesystem or network sandbox. The explicitly selected API key and shared network
 allow native inference and the scoped loopback MCP bridge. Global login and account
 settings are not modified.

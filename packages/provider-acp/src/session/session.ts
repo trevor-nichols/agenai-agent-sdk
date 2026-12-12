@@ -8,13 +8,12 @@ import {
 } from '@agen-ai/acp-transport';
 import {
   parseAgentRequestId,
-  type AgentOutputSchema,
   type AgentSessionBinding,
-  type AgentTokenUsageObservation,
   type AgentTurnCompletedPayload,
   type AgentTurnId,
 } from '@agen-ai/agent-protocol';
 import {
+  AgentProviderContractError,
   throwIfAgentOperationAborted,
   type AgentProviderInterruptTurnInput,
   type AgentProviderTurnInterruptionResult,
@@ -25,11 +24,6 @@ import {
   type AgentRequestResolutionResult,
   type AgentProviderSession,
 } from '@agen-ai/agent-runtime';
-import { GrokPlanContinuations } from './continuation.js';
-import { GrokDescendantObservations } from './descendants.js';
-import { GrokChildPermissionWithdrawals } from './requests/grokWithdrawals.js';
-import { awaitHost } from '../host/lifecycle.js';
-
 import type { CreateAcpProviderSessionInput } from './create.js';
 import { AcpProviderSessionError, sessionError } from './errors.js';
 import { TurnMapping } from './mapping.js';
@@ -38,18 +32,14 @@ import { createAcpSessionEnvironment } from '../environment/commands.js';
 import { prepareAcpPrompt } from './media.js';
 import { AcpHistoryReplay, acpSessionControlClient, openAcpNativeSession } from './opening.js';
 import { acpTurnCompletion } from './completion.js';
-import { resolveAcpRequest } from './requests/resolution.js';
+import { requestUnavailable, resolveAcpRequest } from './requests/resolution.js';
 import { AcpFormFlow } from './requests/forms.js';
 import { prepareAcpSessionElicitation } from './requests/elicitation.js';
 import { canceledRequestReply, PendingSessionRequests, type PendingSessionRequest } from './requests/pending.js';
 import { nativeBytes, nativeObject, nativeString, SESSION_METADATA_UPDATES } from './native.js';
 import { deferred, SessionQueue, type QueueEntry } from './queue.js';
 import type { NativeTurn, SessionMessage } from './turn.js';
-import { prepareAcpStructuredOutput } from '../structuredOutput/request.js';
-import { acpStructuredOutputCompletion } from '../structuredOutput/completion.js';
 import { scheduleTurnDeadline } from './deadline.js';
-import { controlledGrokError, ControlledGrokSessionDialect } from '../node/protocolDialect.js';
-import { ControlledGrokPromptUsage } from '../node/grokPromptUsage.js';
 
 export class SessionState {
   private readonly queue: SessionQueue<SessionMessage>;
@@ -65,54 +55,17 @@ export class SessionState {
   private nativeSessionId: string | undefined;
   private turn: NativeTurn | undefined;
   private failure: Error | undefined;
-  private failureObserved = false;
-  private cleanupFailure: unknown;
   private closed = false;
   private closePromise: Promise<void> | undefined;
   private itemSequence = 0;
   private requestSequence = 0;
-  private readonly continuations: GrokPlanContinuations;
-  private readonly descendants: GrokDescendantObservations | undefined;
-  private readonly childWithdrawals: GrokChildPermissionWithdrawals | undefined;
-  private readonly protocolDialect: ControlledGrokSessionDialect | undefined;
-  private readonly promptUsage: ControlledGrokPromptUsage | undefined;
-  private readonly retiringCallbacks = new Set<Promise<void>>();
-
   constructor(private readonly input: CreateAcpProviderSessionInput) {
     this.queue = new SessionQueue(input.limits);
-    if (input.connection.protocolDialect) {
-      this.protocolDialect = new ControlledGrokSessionDialect(input.connection.protocolDialect, input.capabilities.providerKey);
-      this.promptUsage = new ControlledGrokPromptUsage(input.capabilities.providerKey, input.connection.protocolDialect.nativeSessionId);
-    }
     this.replay = new AcpHistoryReplay(input.limits);
-    if (input.connection.sessionInteractions?.selectedLifecycle) {
-      this.childWithdrawals = new GrokChildPermissionWithdrawals({
-        reserveState: (value, extraBytes) => this.queue.reserveState(value, extraBytes),
-        currentTurn: () => this.turn, timeoutMs: input.limits.cancellationTimeoutMs,
-        withdraw: (request) => this.requests.withdraw(request, new AcpRpcHandlerError(-32800, 'Request cancelled')),
-        fail: (error) => this.fail(error),
-      });
-      this.descendants = new GrokDescendantObservations({
-        reserveState: (value, extraBytes) => this.queue.reserveState(value, extraBytes),
-        rootSessionId: () => this.nativeSessionId,
-        activeTurn: () => this.turn !== undefined && !this.turn.nativeSettled && !this.turn.terminal,
-        observeHistory: (params) => this.replay.observe(params),
-        withdrawals: this.childWithdrawals,
-      });
-    }
-    this.continuations = new GrokPlanContinuations({ queue: this.queue,
-      selected: input.connection.sessionInteractions?.selectedLifecycle === true,
-      requireUsable: () => this.requireUsable(), assertNativeSession: (params) => this.assertNativeSession(params),
-      createNativeTurn: (turnId) => this.createNativeTurn(turnId), execution: (turn, stream) => this.execution(turn, stream),
-      stream: (turn, ready) => this.streamContinuation(turn, ready),
-      completeNativeTurn: (turn, payload) => this.completeNativeTurn(turn, payload), close: () => this.close(),
-    });
     this.operations = createAcpStandardSessionOperations(input.connection.client);
     this.requests = new PendingSessionRequests({
-      maxPendingRequests: input.connection.sessionInteractions?.selectedLifecycle
-        ? Math.min(input.limits.maxPendingRequests, 16) : input.limits.maxPendingRequests,
-      maxRequestMaterialBytes: input.connection.sessionInteractions?.selectedLifecycle
-        ? Math.min(input.limits.maxQueuedBytes, 1_048_576) : input.limits.maxQueuedBytes,
+      maxPendingRequests: input.limits.maxPendingRequests,
+      maxRequestMaterialBytes: input.limits.maxQueuedBytes,
       admit: (request, bytes) => this.queue.admit({ kind: 'request', request }, bytes),
       fail: (error) => this.fail(error),
       unavailable: (request, requestId) => {
@@ -120,14 +73,13 @@ export class SessionState {
         catch (cause) { this.fail(sessionError(cause)); }
       },
       settled: (request) => {
-        this.childWithdrawals?.settle(request);
         const turn = this.turn;
-        if (turn?.waiting === request && !request.unavailable) {
+        // A withdrawn request holds the turn until its unavailability is published; a canceled turn offers no later request.
+        if (turn?.waiting === request && (!request.unavailable || turn.cancelReason !== undefined)) {
           turn.waiting = undefined;
           this.queue.wakeReader();
         }
       },
-      admitted: (request) => this.childWithdrawals?.attach(request),
     });
     this.configuration = createAcpSessionConfiguration({
       capability: input.capabilities.configuration, client: acpSessionControlClient(input),
@@ -137,17 +89,11 @@ export class SessionState {
     this.environment = createAcpSessionEnvironment({ limits: input.limits, now: input.now, signal: input.connection.stopped });
     this.onStopped = () => this.fail(sessionError(input.connection.stopped.reason));
     this.detach = input.connection.attachSession({
-      joinCallbacks: async () => { await this.requests.join(); await Promise.all(this.retiringCallbacks); },
-      onExtensionNotification: (context) => {
-        this.requireUsable();
-        if (this.descendants?.admit(context, this.replay.active)) return;
-        this.continuations.admitNotification(context);
-      },
+      joinCallbacks: () => this.requests.join(),
       onNotification: (context) => this.admitNotification(context),
       onPermissionRequest: (context) => this.admitRequest(context, 'permission'),
       onElicitationRequest: (context) => this.admitRequest(context, 'form'),
     });
-    input.connection.sessionInteractions?.attachContinuationOwner((prepared) => this.continuations.prepareResponse(prepared));
     input.connection.stopped.addEventListener('abort', this.onStopped, { once: true });
     if (input.connection.stopped.aborted) this.onStopped();
   }
@@ -155,14 +101,11 @@ export class SessionState {
   async open(): Promise<AgentProviderSession> {
     this.requireUsable();
     throwIfAgentOperationAborted(this.input.context.signal);
-    const sessionInteractions = this.input.context.interactions ? this.input.connection.sessionInteractions : undefined;
     await openAcpNativeSession(this.input, {
       replay: this.replay,
-      verifyOpening: (result: AcpJsonObject) => this.protocolDialect?.observeOpening(result),
       bind: (binding) => {
         this.binding = binding;
         this.nativeSessionId = binding.conversationId;
-        sessionInteractions?.bindNativeSession(binding.conversationId);
         this.bindHostSession();
       },
       observeSetup: (result) => {
@@ -176,9 +119,6 @@ export class SessionState {
         }
         this.configuration.observeSetup(result);
       },
-      ...(sessionInteractions ? {
-        completeOpeningResponse: () => sessionInteractions.completeOpeningResponse(),
-      } : {}),
     });
     this.requireUsable();
     if (!this.binding) throw new AcpProviderSessionError('acp_binding_missing', 'ACP did not return a session binding.');
@@ -193,10 +133,10 @@ export class SessionState {
       configuration: this.configuration.control,
       operations: Object.freeze({ kind: 'unsupported' as const }),
       managedContent: Object.freeze({ kind: 'unsupported' as const }),
-      environment: this.protocolDialect ? Object.freeze({ kind: 'unsupported' as const }) : this.environment.port,
+      environment: this.environment.port,
       collaboration: Object.freeze({ kind: 'unsupported' as const }),
       generatedResources: Object.freeze({ kind: 'unsupported' as const }),
-      close: async () => this.close(true),
+      close: () => this.close(),
     });
   }
 
@@ -211,35 +151,25 @@ export class SessionState {
     }
   }
 
-  private fail(error: Error, callbackSettled?: Promise<void>): void {
+  private fail(error: Error): void {
     if (this.failure || this.closed) return;
     this.failure = error;
-    this.input.connection.sessionInteractions?.stop({ kind: 'failed', cause: error });
     this.turn?.hostInteractions.abort(error);
     this.queue.fail(error);
     this.requests.cancelAll();
     this.environment.close();
     this.turn?.settled.reject(error);
-    this.continuations.stop(error);
-    this.descendants?.stop();
-    this.childWithdrawals?.stop(error);
     this.clearTurnTimers();
-    const close = () => this.input.connection.close().catch((cause) => { this.cleanupFailure = cause; });
-    if (callbackSettled) void callbackSettled.then(close, close);
-    else void close();
+    void this.input.connection.close().catch(() => undefined);
   }
 
   private admitNotification(context: AcpNotificationContext): Promise<void> | void {
     this.requireUsable();
-    if (this.descendants?.admit(context, this.replay.active)) return;
     const params = nativeObject(context.params, 'session notification');
     this.assertNativeSession(params);
     const update = nativeObject(params.update, 'session update');
     const kind = nativeString(update.sessionUpdate, 'session update kind');
-    try { this.protocolDialect?.observeUpdate(update); }
-    catch (cause) { this.fail(sessionError(cause)); throw cause; }
     this.replay.observe(params);
-    const liveOutput = this.continuations.admitOutput(params, update, this.replay.active);
     if (SESSION_METADATA_UPDATES.has(kind)) {
       if (this.nativeSessionId === undefined) {
         const entry = this.queue.admit({ kind: 'update', params }, nativeBytes(params) * 2);
@@ -249,7 +179,7 @@ export class SessionState {
       this.observeMetadata(update);
       return;
     }
-    if (this.replay.active || !liveOutput) return;
+    if (this.replay.active) return;
     if (!this.turn || this.turn.nativeSettled || this.turn.terminal) {
       throw new AcpProviderSessionError('acp_update_without_prompt', 'ACP emitted turn content without an active native prompt.');
     }
@@ -276,15 +206,6 @@ export class SessionState {
     this.requireUsable();
     const params = nativeObject(context.params, `${kind} request`);
     this.assertNativeSession(params);
-    const disposition = this.protocolDialect?.requestDisposition(kind, params);
-    if (disposition?.kind === 'retire') {
-      this.retiringCallbacks.add(context.settled);
-      void context.settled.then(() => { this.retiringCallbacks.delete(context.settled); });
-      this.fail(controlledGrokError(this.input.capabilities.providerKey, disposition.code,
-        disposition.code === 'approval_policy_unavailable' ? 'The native reviewer required by the controlled Grok policy is unavailable.'
-          : 'The native callback contradicts the controlled Grok policy or lacks a qualified reviewer disposition.'), context.settled);
-      return Promise.resolve(canceledRequestReply(kind));
-    }
     if (!this.turn || this.turn.nativeSettled || this.turn.terminal) {
       throw new AcpRpcHandlerError(-32600, 'ACP interaction requests require an active native prompt.');
     }
@@ -298,43 +219,25 @@ export class SessionState {
     for (const cleanup of this.turn?.cleanup.splice(0) ?? []) cleanup();
   }
 
-  private async *streamContinuation(turn: NativeTurn, ready: Promise<boolean>): AsyncGenerator<AgentProviderOutput> {
-    let stable = false;
-    try {
-      if (!await ready) { stable = true; return; }
-      yield* this.emit(turn.mapping.event('turn.started', {}));
-      yield* this.drain(turn);
-      await this.requests.join();
-      stable = true;
-    } catch (error) { this.fail(sessionError(error)); throw error; }
-    finally { if (!stable && !this.closed) this.fail(new AcpProviderSessionError('acp_turn_abandoned', 'The native continuation reader was abandoned.')); }
-  }
-
   startTurn(input: AgentProviderStartTurnInput): AgentProviderTurnExecution {
     this.requireUsable();
     throwIfAgentOperationAborted(input.signal);
-    if (this.protocolDialect && input.parts.some((part) => part.type !== 'text' || part.text.trimStart().startsWith('/'))) {
-      throw controlledGrokError(this.input.capabilities.providerKey, 'approval_policy_configuration_forbidden',
-        'The controlled Grok dialect admits ordinary text turns without raw slash commands.');
-    }
     if (this.turn && !this.turn.sourceSettled) throw new AcpProviderSessionError('acp_turn_active', 'The ACP session already has an active or waiting turn.');
     if (input.interactionMode !== 'default') {
       throw new AcpProviderSessionError('acp_input_unsupported', 'ACP supports only the default interaction mode.');
     }
     const prompt = prepareAcpPrompt(input.parts, this.input.capabilities);
-    const output = prepareAcpStructuredOutput(input.output, this.input.capabilities);
-    const turn = this.createNativeTurn(input.turnId, output?.schema);
-    return this.execution(turn, () => this.streamTurn(turn, input, prompt, output?.promptMeta));
+    if (input.output !== undefined) throw new AgentProviderContractError(this.input.capabilities.providerKey,
+      'structured_output_unsupported', 'The generic ACP driver does not support structured output.');
+    const turn = this.createNativeTurn(input.turnId);
+    return this.execution(turn, () => this.streamTurn(turn, input, prompt));
   }
 
-  private createNativeTurn(turnId: AgentTurnId, outputSchema?: AgentOutputSchema): NativeTurn {
-    this.requireUsable();
-    if (this.turn && !this.turn.sourceSettled) throw new AcpProviderSessionError('acp_turn_active', 'The ACP session already has an active or waiting turn.');
+  private createNativeTurn(turnId: AgentTurnId): NativeTurn {
     const settled = deferred<AgentTurnCompletedPayload>();
     void settled.promise.catch(() => undefined);
     const turn: NativeTurn = {
       turnId,
-      ...(outputSchema ? { outputSchema } : {}),
       mapping: new TurnMapping({
         sessionId: this.input.context.sessionId,
         turnId,
@@ -379,7 +282,7 @@ export class SessionState {
     turn.sourceSettled = true;
   }
 
-  private completeNativeTurn(turn: NativeTurn, payload: AgentTurnCompletedPayload, usage?: AgentTokenUsageObservation): void {
+  private completeNativeTurn(turn: NativeTurn, payload: AgentTurnCompletedPayload): void {
     turn.nativeSettled = true;
     if (this.requests.size > 0) {
       this.fail(new AcpProviderSessionError('acp_terminal_with_request', 'ACP completed native work with unanswered interaction requests.'));
@@ -387,12 +290,11 @@ export class SessionState {
     }
     turn.hostInteractions.abort(new DOMException('The ACP native execution settled.', 'AbortError'));
     this.clearTurnTimers();
-    this.queue.admit(usage ? { kind: 'terminal', payload, usage } : { kind: 'terminal', payload },
-      nativeBytes(payload) + (usage ? nativeBytes(usage) : 0), true);
+    this.queue.admit({ kind: 'terminal', payload }, nativeBytes(payload), true);
     turn.settled.resolve(payload);
   }
 
-  private launchTurn(turn: NativeTurn, input: AgentProviderStartTurnInput, prompt: ReturnType<typeof prepareAcpPrompt>, promptMeta?: AcpJsonObject): void {
+  private launchTurn(turn: NativeTurn, input: AgentProviderStartTurnInput, prompt: ReturnType<typeof prepareAcpPrompt>): void {
     this.requireUsable();
     throwIfAgentOperationAborted(input.signal);
     if (turn.nativeSettled) return;
@@ -401,19 +303,10 @@ export class SessionState {
     turn.prompt = this.operations.prompt({
       sessionId: this.nativeSessionId!,
       prompt,
-      ...(promptMeta ? { _meta: promptMeta } : {}),
     }, {
       lifetime: 'until_settled',
       onResponseReceived: (response) => {
-        const payload = acpStructuredOutputCompletion(acpTurnCompletion(response, turn.cancelReason),
-          response, turn.outputSchema, this.nativeSessionId!);
-        let usage: AgentTokenUsageObservation | undefined;
-        try { usage = this.promptUsage?.observe(turn.turnId, response); }
-        catch (error) {
-          this.fail(sessionError(error));
-          return;
-        }
-        this.completeNativeTurn(turn, payload, usage);
+        this.completeNativeTurn(turn, acpTurnCompletion(response, turn.cancelReason));
       },
     }).then(() => undefined, (error) => {
       if (!turn.nativeSettled) this.fail(sessionError(error));
@@ -486,10 +379,6 @@ export class SessionState {
           if (!next.done) continue;
           const permission = turn.mapping.permission(request.params, next.value);
           request.mapped = { kind: 'permission', permission, request: permission.request };
-          if (permission.warning) {
-            yield* this.emit(turn.mapping.event('runtime.warning', permission.warning));
-            if (turn.terminal) return 'terminal';
-          }
         } else {
           if (request.params.toolCallId != null && !turn.mapping.hasTool(nativeString(request.params.toolCallId, 'elicitation tool identity'))) {
             this.requests.reject(request, new AcpRpcHandlerError(-32602, 'ACP form tool identity was not observed in this turn.'));
@@ -517,10 +406,6 @@ export class SessionState {
       } else {
         try {
           if (this.requests.size > 0) throw new AcpProviderSessionError('acp_terminal_with_request', 'ACP completed a prompt with unanswered interaction requests.');
-          if (message.usage) {
-            yield* this.emit(turn.mapping.event('usage.observed', message.usage));
-            if (turn.terminal) return 'terminal';
-          }
           for (const output of turn.mapping.complete(message.payload)) {
             if (turn.terminal) return 'terminal';
             yield* this.emit(output);
@@ -529,7 +414,6 @@ export class SessionState {
           turn.terminal = true;
           turn.waiting = undefined;
           turn.mapping.release();
-          this.continuations.complete(turn);
           this.clearTurnTimers();
           return 'terminal';
         } finally { entry.release(); }
@@ -546,10 +430,10 @@ export class SessionState {
     yield* this.emit(turn.mapping.event('turn.state_changed', { state: 'waiting_for_request', requestId: canonical.requestId }));
   }
 
-  private async *streamTurn(turn: NativeTurn, input: AgentProviderStartTurnInput, prompt: ReturnType<typeof prepareAcpPrompt>, promptMeta?: AcpJsonObject): AsyncGenerator<AgentProviderOutput> {
+  private async *streamTurn(turn: NativeTurn, input: AgentProviderStartTurnInput, prompt: ReturnType<typeof prepareAcpPrompt>): AsyncGenerator<AgentProviderOutput> {
     let stable = false;
     try {
-      this.launchTurn(turn, input, prompt, promptMeta);
+      this.launchTurn(turn, input, prompt);
       yield* this.emit(turn.mapping.event('turn.started', {}));
       yield* this.drain(turn);
       await this.requests.join();
@@ -564,11 +448,10 @@ export class SessionState {
     throwIfAgentOperationAborted(input.signal);
     const request = turn.waiting;
     if (this.turn !== turn || turn.terminal || !request?.mapped) {
+      // A canceled turn already sent each of its requests ACP's native cancel reply.
+      if (this.turn === turn && !turn.terminal && turn.cancelReason !== undefined && !this.failure) return requestUnavailable();
       throw new AcpProviderSessionError('acp_request_not_pending', 'The ACP resolution does not identify an available pending request.');
     }
-    const gate = this.childWithdrawals?.answerGate(request);
-    if (gate) await awaitHost(gate, input.signal ?? this.input.connection.stopped);
-    throwIfAgentOperationAborted(input.signal);
     const result = resolveAcpRequest(this.requests, turn, request, request.mapped, input);
     if (result.status === 'delivered') this.queue.wakeReader();
     return result;
@@ -578,11 +461,12 @@ export class SessionState {
     if (turn.cancellation) return turn.cancellation;
     if (turn.nativeSettled) return Promise.resolve();
     turn.cancelReason = reason;
-    this.requests.cancelAll();
+    this.requests.cancelTurn();
     turn.hostInteractions.abort(new DOMException('The ACP turn was canceled.', 'AbortError'));
     if (!turn.nativeStarted) {
-      const payload: AgentTurnCompletedPayload = { structuredOutput: turn.outputSchema
-        ? { kind: 'unavailable', reason: 'incomplete' } : { kind: 'not_requested' }, outcome: reason === 'timeout' ? 'expired' : 'canceled' };
+      const payload: AgentTurnCompletedPayload = {
+        structuredOutput: { kind: 'not_requested' }, outcome: reason === 'timeout' ? 'expired' : 'canceled',
+      };
       turn.nativeSettled = true;
       this.queue.admit({ kind: 'terminal', payload }, nativeBytes(payload), true);
       turn.settled.resolve(payload);
@@ -625,44 +509,24 @@ export class SessionState {
     } catch (error) { this.fail(sessionError(error)); throw error; }
   }
 
-  async close(observeFailure = false): Promise<void> {
+  close(): Promise<void> {
     if (!this.closePromise) {
       this.closed = true;
       this.closePromise = Promise.resolve().then(async () => {
         await this.input.closeResources();
         this.input.onClosed();
-      }).catch((error) => { this.cleanupFailure = error; this.closePromise = undefined; throw error; });
-      this.input.connection.sessionInteractions?.stop({ kind: 'session_closed' });
+      }).catch((error) => { this.closePromise = undefined; throw error; });
       const error = new AcpProviderSessionError('acp_session_closed', 'The ACP session is closed.');
       this.turn?.hostInteractions.abort(error);
       this.queue.fail(error);
       this.requests.cancelAll();
       this.turn?.settled.reject(error);
-      this.continuations.stop(error);
-      this.descendants?.stop();
-      this.childWithdrawals?.stop(error);
       this.clearTurnTimers();
       this.environment.close();
       this.turn?.mapping.release();
       this.detach();
       this.input.connection.stopped.removeEventListener('abort', this.onStopped);
     }
-    try { await this.closePromise; }
-    catch (cause) {
-      const failure = this.observeFailure(observeFailure);
-      if (failure) throw new AggregateError([failure, cause], 'ACP session failure and cleanup remain owned.');
-      throw cause;
-    }
-    const failure = this.observeFailure(observeFailure);
-    if (failure) {
-      if (this.cleanupFailure !== undefined) throw new AggregateError([failure, this.cleanupFailure], 'ACP session failed before cleanup completed.');
-      throw failure;
-    }
-  }
-
-  private observeFailure(explicit: boolean): Error | undefined {
-    if (!explicit || !this.input.connection.sessionInteractions || !this.failure || this.failureObserved) return undefined;
-    this.failureObserved = true;
-    return this.failure;
+    return this.closePromise;
   }
 }

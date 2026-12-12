@@ -12,7 +12,6 @@ export interface AcpPermissionMenuSignature {
 /** Complete declarations attest that these exact menus add no unrepresented choice effects. */
 export type AcpPermissionMappingSelection =
   | Readonly<{ mapping: 'once-only-v1' }>
-  | Readonly<{ mapping: 'grok-build-1.0.50-edit-remembrance-v1' }>
   | Readonly<{
       mapping: 'declared-complete-consequences-v1';
       agentInfo: Readonly<{ name: string; version: string }>;

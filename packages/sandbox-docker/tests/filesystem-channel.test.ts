@@ -24,7 +24,16 @@ test('filesystem renewal fencing survives an entered heartbeat and rejects a req
   };
   try {
     send(4, JSON.stringify({ protocol: configuration.protocol, layout: configuration.layout, uid: 65534, gid: 65534 }));
-    await channel.ready; await received.promise;
+    await channel.ready;
+    const watchdog = new AbortController();
+    try {
+      await Promise.race([
+        received.promise,
+        delay(1_000, undefined, { signal: watchdog.signal, ref: true }).then(() => {
+          throw new Error('Missing first filesystem heartbeat write.');
+        }),
+      ]);
+    } finally { watchdog.abort(); }
     const waiting = channel.request({ operation: 'stat', path: '.' }, new AbortController().signal);
     void waiting.catch(() => {});
     channel.stopRenewal(); channel.stopRenewal();

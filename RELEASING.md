@@ -1,18 +1,54 @@
 # Releasing
 
-Coordinated `0.4.14` is published across fourteen packages under npm `beta` and `latest`.
-It introduces explicit approval policies, owned Grok/Claude/OpenCode providers and Agent Protocol
-V14 token-usage telemetry. Read [UPGRADING-TO-0.4.14.md](UPGRADING-TO-0.4.14.md) and the
+Coordinated `0.5.0` is the seventeen-package release candidate for the native harness providers,
+`@agen-ai/provider-kit` and `@agen-ai/agent-host`, with a generic ACP provider that uses standard ACP mappings.
+Read [UPGRADING-TO-0.5.0.md](UPGRADING-TO-0.5.0.md) before upgrading the complete package family. Publication,
+npm tags and deprecation remain separate release actions.
+
+The preceding coordinated `0.4.14` was published across fourteen packages. Use the matching `v0.4.14` checkout
+when recovering that fourteen-package release. It introduces explicit approval policies, owned
+Grok/Claude/OpenCode providers and Agent Protocol V14 token-usage telemetry. Read [UPGRADING-TO-0.4.14.md](UPGRADING-TO-0.4.14.md) and the
 [stable release](https://github.com/trevor-nichols/agenai-agent-sdk/releases/tag/v0.4.14).
 The preceding `0.4.13` is the ten-package V13 release; its immutable archives and qualification
 records remain historical.
 
-All fourteen names have verified registry ownership and trusted publishers. The four new optional
+## Coordinated 0.5.0 release
+
+The 17-package set is the ten retained packages, `@agen-ai/provider-kit`, `@agen-ai/agent-host` and the five
+native providers. Every manifest declares `0.5.0`, the upgrade guide and the changelog heading carry it, and
+nothing in source publishes, tags or deprecates. The changes are in the
+[changelog](CHANGELOG.md#050---2026-12-11) and [UPGRADING-TO-0.5.0.md](UPGRADING-TO-0.5.0.md). Before a
+separately authorized release, the owner decides and records:
+
+1. The coordinated version, `0.5.0`. It is above `0.4.14` for every name, because
+   `@agen-ai/provider-opencode@0.4.14` already exists on npm as the removed controlled design. A later version
+   changes the literal in every package manifest, the repository and boundary checks and the consumer proof's
+   caret ranges together. Immediately before publication, read registry state again for the 17 names and the
+   three removed ones (`npm view <name> versions --json` and `npm view <name> dist-tags --json`):
+   - each of the eleven earlier names and the three removed names answers, and none lists the version;
+   - each of the six unregistered names answers npm's `E404` for that exact name, with no dist-tags, until its
+     bootstrap;
+   - any other error (authorization, network or registry) stops the release until it is understood. A failed
+     or empty lookup never shows that a version is free.
+2. Initial setup and trusted publishing for the six names new to npm: `@agen-ai/provider-kit`,
+   `@agen-ai/agent-host`, `@agen-ai/provider-codex`, `@agen-ai/provider-grok-build`,
+   `@agen-ai/provider-cursor` and `@agen-ai/provider-claude-code`. Grant their trusted publishers
+   publish permission only, following
+   [Bootstrap a new package safely](#bootstrap-a-new-package-safely).
+3. npm deprecation messages for the removed `0.4.14` names `@agen-ai/provider-claude`,
+   `@agen-ai/provider-grok` and `@agen-ai/provider-tools`.
+4. The licenses and attribution of the recorded harness traffic the providers' `./testing` entries ship, and
+   what ships.
+5. The npm tag and the release workflow inputs.
+6. The public repository push and tag, as their own authorization.
+
+At `0.4.14` publication, all fourteen names had verified registry ownership and trusted publishers. The four optional
 names completed initial setup, and their temporary unpublished stages were rejected only after
-real `0.4.14` archives and provenance passed readback. Their stage queues are empty and their
-trusted-publisher relationships remain intact. Source preparation alone does not authorize future
-publication. Future separately authorized releases inspect the existing setup, choose a new
-coordinated version and publish the complete reviewed set in dependency order:
+real `0.4.14` archives and provenance passed readback. At that readback their stage queues were empty and their
+trusted-publisher relationships intact. Anonymous registry reads establish neither today; inspect both with the
+maintainer account before publication. Source preparation alone does not authorize
+publication. The separately authorized `0.5.0` release inspects the existing setup of the eleven earlier
+names, sets up the six new ones and publishes the complete reviewed set in dependency order:
 
 1. `@agen-ai/validation`
 2. `@agen-ai/agent-protocol`
@@ -24,10 +60,13 @@ coordinated version and publish the complete reviewed set in dependency order:
 8. `@agen-ai/agent-history` (optional native catalogs, transcripts, search and explicit saved-session management)
 9. `@agen-ai/sandbox` (optional neutral sandbox lifecycle, processes, files and explicit ACP bridge)
 10. `@agen-ai/sandbox-docker` (optional local Docker execution backend)
-11. `@agen-ai/provider-grok` (optional owned controlled Grok Docker composition)
-12. `@agen-ai/provider-tools` (optional owned provider tools, serial broker and contained Linux commands)
-13. `@agen-ai/provider-claude` (optional owned Claude Agent SDK driver)
-14. `@agen-ai/provider-opencode` (optional owned OpenCode V2 driver)
+11. `@agen-ai/provider-kit` (shared native provider helpers)
+12. `@agen-ai/agent-host` (standalone provider session host)
+13. `@agen-ai/provider-codex` (native Codex provider)
+14. `@agen-ai/provider-grok-build` (native Grok Build provider)
+15. `@agen-ai/provider-opencode` (native OpenCode provider)
+16. `@agen-ai/provider-cursor` (native Cursor provider)
+17. `@agen-ai/provider-claude-code` (native Claude Code provider)
 
 The coordinated `0.4.8` release retains Agent Protocol V13 and recovery v3 from `0.4.7`; coordinated Desktop owners use separate v7 backend identities. Preserve the historical seven-package
 `0.4.3`/V12 release, earlier `0.4.2`/V12,
@@ -48,18 +87,20 @@ tag creation, dist-tag changes or host deployment. Review
 [MIGRATING-TO-0.4.2.md](MIGRATING-TO-0.4.2.md) for the V12 boundary and
 [MIGRATING-TO-0.4.md](MIGRATING-TO-0.4.md) when upgrading from `0.3.1`.
 
-All fourteen published packages have configured npm trusted publishers for this repository's `release.yml`
-workflow with publication and staging permissions, without separate dist-tag promotion permission. GitHub Actions
+At `0.4.14` publication, all fourteen packages had configured npm trusted publishers for this repository's
+`release.yml` workflow with publication and staging permissions. GitHub Actions
 receives a short-lived npm credential through OIDC, and npm attaches provenance to workflow
 releases. The separately authorized initial setup for `@agen-ai/agent-history`, `@agen-ai/sandbox` and `@agen-ai/sandbox-docker`, including
-temporary-stage cleanup, is complete. Source checks do not create or modify those relationships;
+temporary-stage cleanup, is complete. Before `0.5.0` publication, inspect the eleven existing relationships
+with an authenticated `npm trust list <package>`; the six new names get publish-only trust once they exist (see
+[Package setup status](#package-setup-status)). Source checks do not create or modify those relationships;
 future trust changes, publication and dist-tag promotion retain their separate authorization.
 
 ## Source preparation
 
-Prepare and review all fourteen source package manifests, public exports, dependency ranges, licenses, README
+Prepare and review all 17 source package manifests, public exports, dependency ranges, licenses, README
 files, migration notes and changelog from the same source revision. Keep the core dependency rules
-unchanged and make optional orchestration/ACP/history/sandbox/Grok/provider-tools/Claude/OpenCode dependencies explicit. The public root is private
+unchanged and make optional orchestration/ACP/history/sandbox dependencies explicit. The public root is private
 and is never published as an additional package.
 
 From a clean standalone checkout, run `pnpm check`. It validates repository and release contracts,
@@ -94,9 +135,9 @@ qualification from a local pass or package publication.
 `node scripts/release/verify-release-set.mjs` additionally admits the exact coordinated source
 inventory without publishing anything.
 
-Retain the inspected source revision, complete fourteen-package archive set, package versions and
+Retain the inspected source revision, complete 17-package archive set, package versions and
 check results for release review. The workflow checks the archive inventory and retains the exact
-fourteen tarballs with the source lockfile in a GitHub Actions artifact before its first publication,
+17 tarballs with the source lockfile in a GitHub Actions artifact before its first publication,
 rejecting missing, duplicate, foreign or mixed-version artifacts. Packing the same source twice can
 order `package.json` dependency keys differently, so identify archives by their retained hashes, not
 by a repack. Package checks and synthetic ACP examples establish source behavior; they do not
@@ -135,7 +176,7 @@ native run as having used the new archive or a repaired launcher; preserve both 
 record any separate offline verification. Repeat authenticated inference only when affected
 behavior or unresolved applicability calls for it.
 
-The separate `0.4.1` lifecycle qualification covers grant, decline and pending-close through
+The historical `0.4.1` lifecycle qualification covered grant, decline and pending-close through
 the selected `grok-folder-trust-v1` create mapping. Its exact retained composition is Grok Build
 `1.0.50` (`c58f321264ba`), executable SHA-256
 `c80de0155706ff2d995623887b102f2d0abd2c62b2643dea3a0cebaf7dd724d5`, direct
@@ -193,10 +234,19 @@ release.
 `@agen-ai/agent-history`, `@agen-ai/sandbox` and `@agen-ai/sandbox-docker` were absent from those
 releases. Their separately authorized initial setup and trusted-publisher verification completed
 for `0.4.4`, and the temporary setup stages were removed. The four owned-provider-related names
-completed their own setup and stage cleanup for `0.4.14`. All fourteen names now have the reviewed
-relationship below, permitting publication and staging without separate dist-tag promotion permission.
+completed their own setup and stage cleanup for `0.4.14`. Those fourteen relationships permitted
+publication and staging at that release.
 Inspect each relationship before a future release; setup for one name never establishes ownership
 or trust for another. A new package still needs separately authorized setup; source preparation creates no registry stage or trust relationship.
+
+Six names in the 17-package set have no earlier release and need that setup before their first
+publication in `0.5.0`: `@agen-ai/provider-kit`, `@agen-ai/agent-host`, `@agen-ai/provider-codex`,
+`@agen-ai/provider-grok-build`, `@agen-ai/provider-cursor` and `@agen-ai/provider-claude-code`.
+`@agen-ai/provider-opencode` already exists with its reviewed relationship from `0.4.14`, where it published the
+controlled design; `0.5.0` publishes its native design above that version, and deprecating
+`@agen-ai/provider-opencode@0.4.14` is a separate decision. The removed names
+`@agen-ai/provider-claude`, `@agen-ai/provider-grok` and `@agen-ai/provider-tools` keep their published `0.4.14`
+versions and relationships; deprecating them is a separate decision.
 
 ### Bootstrap a new package safely
 
@@ -212,7 +262,7 @@ retain that identity. See [npm's staging contract](https://docs.npmjs.com/cli/v1
 ## Routine release
 
 1. Obtain separate authorization for the exact release operation. Verify package setup/trust for
-   all fourteen names. Existing setup includes Grok, provider tools, Claude and OpenCode; do not recreate it for a version bump. Review all package versions and
+   all 17 names in the publication order. Inspect existing setup before a version bump. Review all package versions and
    release notes in the private source repository.
 2. Export the approved SDK snapshot to this repository.
 3. Merge the projection to `main` and wait for CI.
@@ -220,10 +270,10 @@ retain that identity. See [npm's staging contract](https://docs.npmjs.com/cli/v1
 5. Open **Actions**, choose **Publish to npm**, and run it from the version tag.
 6. Publish the reviewed set on `beta` and verify it before promoting a stable release to `latest`.
    Prerelease builds remain on `beta` or `next`.
-7. Verify all fourteen registry entries, their provenance, and a clean registry consumer before any
+7. Verify all 17 registry entries, their provenance, and a clean registry consumer before any
    `latest` promotion.
 8. When separately approved, sign in with the maintainer account and move `latest` to the exact
-   verified version for all fourteen packages. Create the GitHub release from the same tag.
+   verified version for all packages in the reviewed release. Create the GitHub release from the same tag.
 
 The ordinary workflow requires a version tag and rejects tags that do not match every package
 version. A branch run is admitted only through the guarded recovery path below. Before
@@ -263,7 +313,7 @@ restoration does not establish a new native qualification.
 
 Restoration verifies the artifact's repository, original tag commit, release workflow and completed
 run attempt, allowing a failed attempt that already published part of the set. It verifies GitHub's
-ZIP digest, decodes only the fourteen exact archives plus lockfile and export metadata into private
+ZIP digest, decodes only the 17 exact archives plus lockfile and export metadata into private
 scratch, and compares retained metadata with the immutable tag rather than recovery `HEAD`.
 Archives are admitted before a new `release` directory is created; existing destinations are
 preserved. The helper admits ZIPs through 64 MiB and expanded contents through 512 MiB, with bounded
@@ -278,13 +328,14 @@ accepted original publications retain their original tag provenance. Keep the im
 
 ## Promoting an exact release to latest
 
-The workflow uses npm trusted publishing. Its configured permissions allow package publication
-and staging, without separate dist-tag promotion permission. Promotion uses a maintainer-authenticated npm session
+The workflow uses npm trusted publishing for direct package publication. Promotion uses a maintainer-authenticated npm session
 after the immutable version and provenance pass readback; the release does not request OIDC
-dist-tag permission:
+dist-tag permission. On a name's first publication npm sets `latest` even under `--tag beta`, so the six names
+first published in `0.5.0` select it as soon as they publish; read their tags back rather than promoting them.
+The commands below promote the eleven earlier names at `0.5.0`, in publication order:
 
 ```sh
-VERSION=0.4.14
+VERSION=0.5.0
 npm dist-tag add "@agen-ai/validation@$VERSION" latest
 npm dist-tag add "@agen-ai/agent-protocol@$VERSION" latest
 npm dist-tag add "@agen-ai/agent-runtime@$VERSION" latest
@@ -295,9 +346,6 @@ npm dist-tag add "@agen-ai/acp-registry@$VERSION" latest
 npm dist-tag add "@agen-ai/agent-history@$VERSION" latest
 npm dist-tag add "@agen-ai/sandbox@$VERSION" latest
 npm dist-tag add "@agen-ai/sandbox-docker@$VERSION" latest
-npm dist-tag add "@agen-ai/provider-grok@$VERSION" latest
-npm dist-tag add "@agen-ai/provider-tools@$VERSION" latest
-npm dist-tag add "@agen-ai/provider-claude@$VERSION" latest
 npm dist-tag add "@agen-ai/provider-opencode@$VERSION" latest
 ```
 
@@ -306,22 +354,32 @@ for its successful exit and read its tag back before starting the next package. 
 authentication links or leave concurrent maintainer challenges pending. If a challenge expires,
 read the package's current tag before generating a replacement for that package alone.
 
-Read every tag back after the fourteen commands. A promotion changes package resolution, not tarball
+Read all 17 names' tags back after the commands, the six first-published names included:
+
+```sh
+for name in validation agent-protocol agent-runtime agent-orchestration acp-transport provider-acp \
+  acp-registry agent-history sandbox sandbox-docker provider-kit agent-host provider-codex \
+  provider-grok-build provider-opencode provider-cursor provider-claude-code; do
+  npm view "@agen-ai/$name" dist-tags --json
+done
+```
+
+A promotion changes package resolution, not tarball
 bytes; `beta` may continue to select the same exact version. Readback must establish the intended version for both tags after promotion.
 These commands remain a separately authorized release procedure, not a source-readiness step.
 
 ## Trusted publisher configuration
 
-The following trust relationship is required for every package in a future fourteen-package release.
-It is configured and verified for all fourteen published names, including Grok, provider-tools,
-Claude and OpenCode. Inspect the existing relationships before a future release:
+The following trust relationship is sufficient for direct `npm publish` in `release.yml`. Configure
+publish-only permission for the six new names. The existing relationships were verified at `0.4.14`
+publication. Inspect them before a future release:
 
 ```text
 Provider: GitHub Actions
 GitHub owner: trevor-nichols
 Repository: agenai-agent-sdk
 Workflow: release.yml
-Allowed permissions: createPackage, createStagedPackage
+Required permission: createPackage (publish)
 Dist-tag authority: none
 ```
 
@@ -373,7 +431,8 @@ npm trust github @agen-ai/acp-registry \
 ```
 
 Confirm each relationship with `npm trust list <package>`. The seven commands above and the
-three below describe the original ten-package set. The four additional names have the same reviewed relationship, verified for `0.4.14`. They are reference commands for separately
+three below describe the original ten-package set. The four additional names also had reviewed
+relationships at `0.4.14`. These are reference commands for separately
 authorized trust maintenance; do not recreate working relationships merely to prepare a release.
 If an authorized repair is needed, preserve the reviewed repository/workflow/action and verify
 that package explicitly:
@@ -399,6 +458,21 @@ npm trust github @agen-ai/sandbox-docker \
   --allow-publish \
   --yes
 npm trust list @agen-ai/sandbox-docker
+```
+
+Configure each of the six new names once it exists in the setup stage. Use the maintainer account to
+stage the temporary setup version. The trusted publisher needs only `--allow-publish` for the real
+release:
+
+```sh
+for name in provider-kit agent-host provider-codex provider-grok-build provider-cursor provider-claude-code; do
+  npm trust github "@agen-ai/$name" \
+    --repo trevor-nichols/agenai-agent-sdk \
+    --file release.yml \
+    --allow-publish \
+    --yes
+  npm trust list "@agen-ai/$name"
+done
 ```
 
 These commands document trust maintenance; they do not grant permission to change it. The

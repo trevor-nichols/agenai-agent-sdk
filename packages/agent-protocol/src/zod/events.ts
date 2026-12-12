@@ -16,7 +16,7 @@ import {
   AGENT_PROTOCOL_VERSION,
   agentProtocolSerializedJsonBytes,
 } from '../foundation/types.js';
-import { AGENT_REQUEST_UNAVAILABLE_REASONS, type AgentEvent } from '../events/types.js';
+import { AGENT_REQUEST_UNAVAILABLE_REASONS, type AgentEvent, type AgentItemCompletedEvent } from '../events/types.js';
 import { AgentRequestPortableSchema, AgentRequestSchema } from './requests.js';
 import { AgentOperationResultPortableSchema } from './operations.js';
 import { AgentGeneratedResourceDescriptorPortableSchema } from './resources.js';
@@ -27,12 +27,16 @@ import {
 import {
   AGENT_CONTEXT_COMPACTION_STATES,
   AGENT_CONTEXT_MEASUREMENT_SCOPES,
+  AGENT_ITEM_FINAL_CONTENT_BYTES_LIMIT,
+  AGENT_ITEM_FINAL_CONTENT_CHUNKS_LIMIT,
+  compareAgentItemFinalContentParts,
   type AgentContextUsage,
   type AgentTurnCompletedPayload,
 } from '../turns/types.js';
 import {
   AgentContentStreamKindSchema,
   AgentDiffSummarySchema,
+  AgentItemCompletedSnapshotSchema,
   AgentItemSnapshotSchema,
   AgentPlanStepSchema,
   AgentTurnCompletedPayloadPortableSchema,
@@ -208,7 +212,7 @@ function createEventSchema<
     turnEvent('turn.completed', completedPayload),
     turnEvent('item.started', AgentItemSnapshotSchema),
     turnEvent('item.updated', AgentItemSnapshotSchema),
-    turnEvent('item.completed', AgentItemSnapshotSchema),
+    turnEvent('item.completed', AgentItemCompletedSnapshotSchema),
     turnEvent(
       'content.delta',
       z
@@ -312,6 +316,38 @@ export const AgentEventPortableSchema = createEventSchema(
   UsageObservedPortableEventSchema,
 );
 
+const finalContentEncoder = new TextEncoder();
+
+function validateFinalContent(event: AgentItemCompletedEvent, context: z.RefinementCtx): unknown {
+  const { finalContent, ...payload } = event.payload;
+  if (finalContent === undefined) return event;
+  if (payload.status !== 'completed' && payload.status !== 'failed' && payload.status !== 'canceled') {
+    context.addIssue({ code: 'custom', path: ['payload', 'status'], message: 'Final content requires a terminal item status.' });
+  }
+  let bytes = 0;
+  for (const [index, entry] of finalContent.entries()) {
+    bytes += finalContentEncoder.encode(entry.text).byteLength;
+    const previous = finalContent[index - 1];
+    const partOrder = previous ? compareAgentItemFinalContentParts(previous, entry) : -1;
+    const nextChunk = partOrder === 0 ? previous!.chunkIndex + 1 : 0;
+    if (partOrder > 0 || entry.chunkIndex !== nextChunk) {
+      context.addIssue({
+        code: 'custom', path: ['payload', 'finalContent', index],
+        message: 'Final content must be sorted by stream and part with contiguous zero-based chunks.',
+      });
+      break;
+    }
+  }
+  if (bytes > AGENT_ITEM_FINAL_CONTENT_BYTES_LIMIT) {
+    context.addIssue({
+      code: 'custom', path: ['payload', 'finalContent'],
+      message: `Final content cannot exceed ${AGENT_ITEM_FINAL_CONTENT_BYTES_LIMIT} UTF-8 bytes.`,
+    });
+  }
+  // Final content has its own bounded budget. The rest of the event uses the existing envelope limit.
+  return { ...event, payload };
+}
+
 export const AgentEventSchema: z.ZodType<AgentEvent> =
   withAcyclicProtocolInput(createEventSchema(
     AgentTurnCompletedPayloadSchema,
@@ -320,6 +356,8 @@ export const AgentEventSchema: z.ZodType<AgentEvent> =
     maxDepth: 32,
     maxNodes: AGENT_PROTOCOL_EVENT_BYTES_LIMIT,
     maxCollectionLength: AGENT_PROTOCOL_COLLECTION_MAX_LENGTH,
+    collectionLengthAt: (depth, key) => depth === 2 && key === 'finalContent'
+      ? AGENT_ITEM_FINAL_CONTENT_CHUNKS_LIMIT : undefined,
   }).superRefine((event, context) => {
     if (event.providerRefs !== undefined) {
       const providerRefs = AgentProviderRefsSchema.safeParse(event.providerRefs);
@@ -378,7 +416,8 @@ export const AgentEventSchema: z.ZodType<AgentEvent> =
       }
     }
 
-    if (agentProtocolSerializedJsonBytes(event) > AGENT_PROTOCOL_EVENT_BYTES_LIMIT) {
+    const envelope = event.type === 'item.completed' ? validateFinalContent(event, context) : event;
+    if (agentProtocolSerializedJsonBytes(envelope) > AGENT_PROTOCOL_EVENT_BYTES_LIMIT) {
       context.addIssue({
         code: 'custom',
         message: `Agent events cannot exceed ${AGENT_PROTOCOL_EVENT_BYTES_LIMIT} serialized bytes.`,

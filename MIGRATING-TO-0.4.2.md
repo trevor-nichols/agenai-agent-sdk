@@ -130,10 +130,9 @@ core form example does not establish a native provider's form capability.
 
 The core-only [session continuation example](examples/session-continuations.ts)
 demonstrates a typed form, an active output reader, a no-work plan abandonment,
-unsupported configuration and owned cleanup. The optional
-[ACP counterpart](examples/session-continuations-acp.ts) composes the selected
-Node provider mapping with a controlled executable peer. Its recorded native
-frames prove that this example sends no extra prompt. Both examples are synthetic.
+unsupported configuration and owned cleanup. The 0.4.2 release archive also
+contains a historical ACP counterpart with a controlled executable peer and
+recorded frames. These proofs use synthetic traffic.
 
 ## Separate human waiting from operational deadlines
 
@@ -206,8 +205,8 @@ is still retained.
 
 ## Select only the qualified native composition
 
-Final installed-native qualification covers 15 selected cases on the exact MS009
-r3 seven-package candidate. It uses Linux x86_64 / Node 24.18.0, genuine vendor
+Final installed-native qualification covers 15 selected cases on the exact r3 seven-package
+candidate. It uses Linux x86_64 / Node 24.18.0, genuine vendor
 executables, isolated scripted model responses and a constant fake credential.
 This proves the selected native/SDK lifecycle; it proves no real backend
 authentication, inference or billing. Later archive changes require an explicit

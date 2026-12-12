@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { setImmediate } from "node:timers/promises";
+import { setImmediate, setTimeout as delay } from "node:timers/promises";
 import test from "node:test";
 import { parseAgentOperationId, parseAgentOperationInvocationId, parseAgentTurnId,
   type AgentOperationTiming } from "@agen-ai/agent-protocol";
@@ -13,13 +13,21 @@ const invocation = { invocationId: parseAgentOperationInvocationId("operation:on
   operationId: parseAgentOperationId("fake.session.reset"), expectedRevision: 1, values: [] };
 const operationInput = { invocation, observationTurnId: parseAgentTurnId("operation:observation") };
 
-async function fixture(options: { timing?: AgentOperationTiming; output?: boolean | 'retry'; catalog?: Promise<void> } = {}) {
+async function fixture(options: {
+  timing?: AgentOperationTiming;
+  output?: boolean | "retry";
+  outputCount?: number;
+  catalog?: Promise<void>;
+  report?: NonNullable<Parameters<typeof createHarness>[0]>["reportApplicationCallbackFailure"];
+} = {}) {
   const entered = deferred<void>();
   const release = deferred<void>();
   let dispatches = 0;
   let nativeClosed = false;
   let signal: AbortSignal | undefined;
-  const harness = await createHarness({ transformSession(session, context) {
+  const harness = await createHarness({
+    ...(options.report === undefined ? {} : { reportApplicationCallbackFailure: options.report }),
+    transformSession(session, context) {
     assert.equal(session.operations.kind, "supported");
     if (session.operations.kind !== "supported") throw new Error("Missing operations.");
     const operations = session.operations;
@@ -36,13 +44,16 @@ async function fixture(options: { timing?: AgentOperationTiming; output?: boolea
         signal = input.signal;
         dispatches += 1;
         entered.resolve();
-        if (options.output) await input.onOutput?.(createAgentEventOutput({ protocolVersion: 14,
-          sessionId: context.sessionId, turnId: input.observationTurnId, occurredAt: "2026-10-19T00:00:00.000Z",
-          ...(options.output === 'retry'
-            ? { type: 'runtime.retrying', payload: { owner: 'provider', attempt: 1, maxAttempts: 3, delayMs: 1250,
-                error: { category: 'overloaded', code: 'busy', message: 'Provider busy.', recovery: { kind: 'retry' } } } }
-            : { type: "runtime.warning", payload: { code: "operation_observation", message: "Await acceptance." } }) }));
-        else await release.promise;
+        if (options.output) {
+          for (let index = 0; index < (options.outputCount ?? 1); index++) {
+            await input.onOutput?.(createAgentEventOutput({ protocolVersion: 14,
+              sessionId: context.sessionId, turnId: input.observationTurnId, occurredAt: "2026-10-19T00:00:00.000Z",
+              ...(options.output === "retry"
+                ? { type: "runtime.retrying", payload: { owner: "provider", attempt: 1, maxAttempts: 3, delayMs: 1250,
+                    error: { category: "overloaded", code: "busy", message: "Provider busy.", recovery: { kind: "retry" } } } }
+                : { type: "runtime.warning", payload: { code: "operation_observation", message: `Observation ${index + 1}.` } }) }));
+          }
+        } else await release.promise;
         return { invocationId: input.invocation.invocationId, status: "completed" as const };
       },
     } };
@@ -116,21 +127,94 @@ test('session operation retries preserve provider ownership and await output acc
   } finally { accepted.resolve(); await f.dispose(); }
 });
 
-for (const output of [false, true]) test(`close quiesces native producers before joining ${output ? "output acceptance" : "the operation"}`, async () => {
-  const f = await fixture({ output });
-  const accept = deferred<void>();
+test("an aborted caller leaves the opted-in output wait and can still observe the native receipt", async () => {
+  const reports: string[] = [];
+  const f = await fixture({ output: true, report: (field) => reports.push(field) });
+  const caller = new AbortController();
+  const entered = deferred<void>();
+  const callback = deferred<void>();
+  const pending = Promise.resolve(f.operations.invokeOperation({
+    ...operationInput,
+    signal: caller.signal,
+    async onOutput() {
+      entered.resolve();
+      await callback.promise;
+    },
+  }));
+  try {
+    await entered.promise;
+    caller.abort();
+    assert.deepEqual(await Promise.race([pending, setImmediate("still waiting")]), {
+      status: "completed", invocationId: invocation.invocationId,
+    });
+    assert.deepEqual(reports, []);
+    callback.reject(new Error("Late fake observer failure."));
+    await setImmediate();
+    assert.deepEqual(reports, ["onOutput"]);
+  } finally {
+    callback.resolve();
+    await pending.catch(() => {});
+    await f.dispose();
+  }
+});
+
+test("every failed output observer is reported and subsequent output still reaches the application", async () => {
+  const reports: string[] = [];
+  const messages: string[] = [];
+  const f = await fixture({ output: true, outputCount: 3, report: (field) => reports.push(field) });
+  try {
+    const result = await f.operations.invokeOperation({
+      ...operationInput,
+      onOutput(output) {
+        assert.ok(output.kind === "event" && output.event.type === "runtime.warning");
+        messages.push(output.event.payload.message);
+        if (messages.length === 1) throw new Error("Fake synchronous observer failure.");
+        if (messages.length === 3) return Promise.reject(new Error("Fake asynchronous observer failure."));
+      },
+    });
+    assert.deepEqual(result, { invocationId: invocation.invocationId, status: "completed" });
+    assert.deepEqual(messages, ["Observation 1.", "Observation 2.", "Observation 3."]);
+    assert.deepEqual(reports, ["onOutput", "onOutput"]);
+  } finally { await f.dispose(); }
+});
+
+test("close quiesces native producers before joining the operation", async () => {
+  const f = await fixture();
   let closed = false;
   try {
-    const pending = f.operations.invokeOperation({ ...operationInput, onOutput: () => accept.promise });
+    const pending = f.operations.invokeOperation(operationInput);
     await f.entered;
     const closing = Promise.resolve(f.session.close({ reason: "idle" })).then(() => { closed = true; });
     await setImmediate();
     assert.equal(f.nativeClosed(), true, "Quiescence must begin before the operation join.");
-    assert.equal(closed, false, "Close must retain the entered operation and callback.");
+    assert.equal(closed, false, "Close must retain the entered operation.");
     assert.equal(f.signal()?.aborted, true);
-    accept.resolve(); f.release();
+    f.release();
     await pending; await closing;
     assert.equal(closed, true);
+  } finally { await f.dispose(); }
+});
+
+test("close joins the provider's operation, never the application's own paused output acceptance, and the operation ends as the session closed", async () => {
+  const f = await fixture({ output: true });
+  const accept = deferred<void>();
+  let accepted = false;
+  try {
+    const pending = Promise.resolve(f.operations.invokeOperation({ ...operationInput,
+      onOutput: async () => { await accept.promise; accepted = true; } }));
+    const outcome = pending.then(() => undefined, (error: unknown) => error);
+    await f.entered;
+    const closing = Promise.resolve(f.session.close({ reason: "idle" })).then(() => "closed");
+    assert.equal(await Promise.race([closing, delay(500, "held")]), "closed");
+    assert.deepEqual([f.nativeClosed(), f.signal()?.aborted, accepted], [true, true, false]);
+    // The provider awaited the output the close detached and passed on its refusal: the session's close ended the
+    // operation, never a failure of the application's own action.
+    const error = await outcome;
+    assert.ok(error instanceof DOMException);
+    assert.equal(error.name, "AbortError");
+    assert.equal(error.message, "The provider session was closed.");
+    assert.equal(error, f.signal()?.reason);
+    accept.resolve();
   } finally { accept.resolve(); await f.dispose(); }
 });
 

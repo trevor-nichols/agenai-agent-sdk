@@ -19,17 +19,13 @@ test('Codex selected key reaches only its native environment and fixed exec rout
       LANG: 'C.UTF-8', LC_ALL: 'C.UTF-8', CODEX_HOME: '/home/sandbox', CODEX_API_KEY: value,
     });
     assert.equal(spec.executable, guestExecutable); assert.equal(spec.cwd, '/workspace/work');
-    assert.equal(spec.args.length, 72);
-    assert.deepEqual(spec.args.slice(0, 3), ['--no-daemon', '--ask-for-approval', 'never']);
-    assert.deepEqual(spec.args.slice(-13), ['exec', '--ignore-user-config', '--ignore-rules', '--ephemeral', '--json',
-      '--color', 'never', '--skip-git-repo-check', '--sandbox', 'danger-full-access', '--model', 'gpt-6-luna', '-']);
-    assert(spec.args.includes('forced_login_method="api"')); assert(spec.args.includes('cli_auth_credentials_store="ephemeral"'));
-    assert(spec.args.includes('mcp_servers={}')); assert(spec.args.includes('project_doc_max_bytes=0'));
-    assert(!JSON.stringify(spec.args).includes(value));
+    assert.deepEqual(spec.args, ['--no-daemon', '--ask-for-approval', 'never', '-c', 'model_reasoning_effort="low"',
+      '-c', 'forced_login_method="api"', '-c', 'cli_auth_credentials_store="ephemeral"',
+      'exec', '--json', '--color', 'never', '--skip-git-repo-check', '--sandbox', 'danger-full-access', '--model', 'gpt-6-luna', '-']);
     assert.deepEqual(launch.preflight, {
-      provider: 'codex', version: '0.163.0', transport: 'native_cli_exec', credentialRoute: 'api_key',
+      provider: 'codex', transport: 'native_cli_exec', credentialRoute: 'api_key',
       sourceKind: 'explicit_api_key', refresh: 'not_applicable', nativeDestination: 'CODEX_API_KEY', model: 'gpt-6-luna', reasoning: 'low',
-      httpsDestinations: ['https://api.openai.com:443'], endpointEvidence: 'observed_in_ms005_native_campaign',
+      httpsDestinations: ['https://api.openai.com:443'], endpointEvidence: 'observed_in_native_qualification',
       nativeQualification: 'recorded_linux_x64_and_desktop_native_arm64', preparation: 'caller_must_verify_image_binary_platform_and_empty_configuration',
     });
     const result = await runSandboxCli(launch.reservation, { stdin: { kind: 'utf8', text: 'Perform the controlled local fixture task.' } });

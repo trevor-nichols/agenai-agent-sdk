@@ -1,0 +1,1447 @@
+{
+  "recordedWith": "opencode 2.2.5, GET /openapi.json",
+  "statuses": {
+    "supported": "the provider uses it; `test` exercises it through the public driver",
+    "not_applicable": "outside what an Agent Protocol provider session does; `note` says why",
+    "protocol_gap": "the Agent Protocol has no surface for it; recorded for MS012 Workstream F"
+  },
+  "beyondDocument": {
+    "GET /openapi.json": {
+      "status": "supported",
+      "test": "tests/nativeCapabilities.test.ts",
+      "note": "what the installed OpenCode offers, read at run time"
+    }
+  },
+  "operations": {
+    "GET /api/agent": {
+      "operationId": "agent.list",
+      "status": "supported",
+      "test": "tests/configuration.test.ts",
+      "note": "OpenCode's agents in the configuration catalog; content references resolve against it (tests/contentReferences.test.ts)"
+    },
+    "GET /api/agent/{agentID}": {
+      "operationId": "agent.get",
+      "status": "not_applicable",
+      "note": "the agent list carries what the catalog needs"
+    },
+    "GET /api/command": {
+      "operationId": "command.list",
+      "status": "supported",
+      "test": "tests/displayBypass.test.ts",
+      "note": "the session environment's commands; slash commands reach OpenCode in the prompt text"
+    },
+    "GET /api/config": {
+      "operationId": "config.get",
+      "status": "supported",
+      "test": "tests/signOut.test.ts",
+      "note": "the configured model for sign-out and readiness; provider keys it reports join the credential set"
+    },
+    "GET /api/config/shell": {
+      "operationId": "config.shells",
+      "status": "not_applicable",
+      "note": "shells for OpenCode's own terminal"
+    },
+    "GET /api/credential": {
+      "operationId": "credential.list",
+      "status": "supported",
+      "test": "tests/savedAccounts.test.ts",
+      "note": "OpenCode's saved accounts, read at every opening, before each turn, once a login completes, after a sign-out and when OpenCode says they changed: their key material joins the credential set (A4) and nothing else is kept"
+    },
+    "POST /api/credential": {
+      "operationId": "credential.create",
+      "status": "protocol_gap",
+      "note": "account management: the authentication port has no input channel or account selection"
+    },
+    "PATCH /api/credential/{credentialID}": {
+      "operationId": "credential.update",
+      "status": "protocol_gap",
+      "note": "account management: the authentication port has no input channel or account selection"
+    },
+    "DELETE /api/credential/{credentialID}": {
+      "operationId": "credential.remove",
+      "status": "supported",
+      "test": "tests/signOut.test.ts",
+      "note": "sign-out of the instance's integration"
+    },
+    "POST /api/credential/{credentialID}/activate": {
+      "operationId": "credential.activate",
+      "status": "protocol_gap",
+      "note": "account management: the authentication port has no input channel or account selection"
+    },
+    "POST /api/debug/heap-dump": {
+      "operationId": "debug.heapDump",
+      "status": "not_applicable",
+      "note": "OpenCode's own process debugging, not session work"
+    },
+    "GET /api/debug/location": {
+      "operationId": "debug.location.list",
+      "status": "not_applicable",
+      "note": "OpenCode's own process debugging, not session work"
+    },
+    "DELETE /api/debug/location": {
+      "operationId": "debug.location.evict",
+      "status": "not_applicable",
+      "note": "OpenCode's own process debugging, not session work"
+    },
+    "GET /api/event": {
+      "operationId": "event.subscribe",
+      "status": "supported",
+      "test": "tests/eventStream.test.ts",
+      "note": "the event stream every session reads"
+    },
+    "GET /api/experimental/artifacts": {
+      "status": "protocol_gap",
+      "note": "OpenCode artifacts (experimental, opt-in with experimental.artifacts) are hosted pages with a title, files and a URL; the protocol's generated resources are byte resources (image, document, archive) with no URL"
+    },
+    "POST /api/experimental/artifacts": {
+      "status": "protocol_gap",
+      "note": "OpenCode artifacts (experimental, opt-in with experimental.artifacts) are hosted pages with a title, files and a URL; the protocol's generated resources are byte resources (image, document, archive) with no URL"
+    },
+    "GET /api/experimental/artifacts/providers": {
+      "status": "protocol_gap",
+      "note": "OpenCode artifacts (experimental, opt-in with experimental.artifacts) are hosted pages with a title, files and a URL; the protocol's generated resources are byte resources (image, document, archive) with no URL"
+    },
+    "GET /api/experimental/artifacts/{artifactID}": {
+      "status": "protocol_gap",
+      "note": "OpenCode artifacts (experimental, opt-in with experimental.artifacts) are hosted pages with a title, files and a URL; the protocol's generated resources are byte resources (image, document, archive) with no URL"
+    },
+    "PATCH /api/experimental/artifacts/{artifactID}": {
+      "status": "protocol_gap",
+      "note": "OpenCode artifacts (experimental, opt-in with experimental.artifacts) are hosted pages with a title, files and a URL; the protocol's generated resources are byte resources (image, document, archive) with no URL"
+    },
+    "DELETE /api/experimental/artifacts/{artifactID}": {
+      "status": "protocol_gap",
+      "note": "OpenCode artifacts (experimental, opt-in with experimental.artifacts) are hosted pages with a title, files and a URL; the protocol's generated resources are byte resources (image, document, archive) with no URL"
+    },
+    "GET /api/experimental/artifacts/{artifactID}/view/*": {
+      "status": "protocol_gap",
+      "note": "OpenCode artifacts (experimental, opt-in with experimental.artifacts) are hosted pages with a title, files and a URL; the protocol's generated resources are byte resources (image, document, archive) with no URL"
+    },
+    "GET /api/experimental/client-mcp": {
+      "status": "not_applicable",
+      "note": "run-time MCP management is an additive integration (ADR-0079) owned by the application binding (EP-20261118-001); the provider declares `integrations` unsupported and OpenCode's configured servers run natively"
+    },
+    "POST /api/experimental/client-mcp/token": {
+      "status": "not_applicable",
+      "note": "run-time MCP management is an additive integration (ADR-0079) owned by the application binding (EP-20261118-001); the provider declares `integrations` unsupported and OpenCode's configured servers run natively"
+    },
+    "PATCH /api/experimental/config": {
+      "operationId": "experimental.config.update",
+      "status": "not_applicable",
+      "note": "OpenCode client and workspace features outside a session's turns"
+    },
+    "POST /api/experimental/fs/watch": {
+      "operationId": "experimental.fs.watch",
+      "status": "not_applicable",
+      "note": "OpenCode client and workspace features outside a session's turns"
+    },
+    "DELETE /api/experimental/fs/watch": {
+      "operationId": "experimental.fs.unwatch",
+      "status": "not_applicable",
+      "note": "OpenCode client and workspace features outside a session's turns"
+    },
+    "POST /api/experimental/fs/write": {
+      "operationId": "experimental.fs.write",
+      "status": "not_applicable",
+      "note": "OpenCode client and workspace features outside a session's turns"
+    },
+    "POST /api/experimental/generate": {
+      "operationId": "experimental.generate.textLegacy",
+      "status": "protocol_gap",
+      "note": "generation outside a session turn (text, decisions, images)"
+    },
+    "POST /api/experimental/generate/decisions": {
+      "operationId": "experimental.generate.decisions",
+      "status": "protocol_gap",
+      "note": "generation outside a session turn (text, decisions, images)"
+    },
+    "POST /api/experimental/generate/image": {
+      "operationId": "experimental.generate.image",
+      "status": "protocol_gap",
+      "note": "generation outside a session turn (text, decisions, images)"
+    },
+    "POST /api/experimental/generate/text": {
+      "operationId": "experimental.generate.text",
+      "status": "protocol_gap",
+      "note": "generation outside a session turn (text, decisions, images)"
+    },
+    "POST /api/experimental/integration/wellknown": {
+      "operationId": "experimental.integration.wellknown.add",
+      "status": "not_applicable",
+      "note": "adds an integration to OpenCode's configuration; configuration stays OpenCode's own"
+    },
+    "PUT /api/experimental/mcp/{server}": {
+      "status": "not_applicable",
+      "note": "run-time MCP management is an additive integration (ADR-0079) owned by the application binding (EP-20261118-001); the provider declares `integrations` unsupported and OpenCode's configured servers run natively"
+    },
+    "DELETE /api/experimental/mcp/{server}": {
+      "status": "not_applicable",
+      "note": "run-time MCP management is an additive integration (ADR-0079) owned by the application binding (EP-20261118-001); the provider declares `integrations` unsupported and OpenCode's configured servers run natively"
+    },
+    "POST /api/experimental/mcp/{server}/connect": {
+      "status": "not_applicable",
+      "note": "run-time MCP management is an additive integration (ADR-0079) owned by the application binding (EP-20261118-001); the provider declares `integrations` unsupported and OpenCode's configured servers run natively"
+    },
+    "POST /api/experimental/mcp/{server}/disconnect": {
+      "status": "not_applicable",
+      "note": "run-time MCP management is an additive integration (ADR-0079) owned by the application binding (EP-20261118-001); the provider declares `integrations` unsupported and OpenCode's configured servers run natively"
+    },
+    "GET /api/experimental/media/{hash}": {
+      "operationId": "experimental.media.get",
+      "status": "not_applicable",
+      "note": "media blobs for OpenCode's own clients; images arrive inline in prompts"
+    },
+    "GET /api/experimental/migration/v1": {
+      "operationId": "experimental.migration.v1.status",
+      "status": "not_applicable",
+      "note": "OpenCode client and workspace features outside a session's turns"
+    },
+    "POST /api/experimental/persistent-pty/handoff": {
+      "operationId": "experimental.persistentPty.handoff",
+      "status": "not_applicable",
+      "note": "OpenCode client and workspace features outside a session's turns"
+    },
+    "POST /api/experimental/persistent-pty/shutdown": {
+      "operationId": "experimental.persistentPty.shutdown",
+      "status": "not_applicable",
+      "note": "OpenCode client and workspace features outside a session's turns"
+    },
+    "GET /api/experimental/persistent-pty/{ptyID}": {
+      "operationId": "experimental.persistentPty.get",
+      "status": "not_applicable",
+      "note": "OpenCode client and workspace features outside a session's turns"
+    },
+    "PUT /api/experimental/persistent-pty/{ptyID}": {
+      "operationId": "experimental.persistentPty.update",
+      "status": "not_applicable",
+      "note": "OpenCode client and workspace features outside a session's turns"
+    },
+    "DELETE /api/experimental/persistent-pty/{ptyID}": {
+      "operationId": "experimental.persistentPty.remove",
+      "status": "not_applicable",
+      "note": "OpenCode client and workspace features outside a session's turns"
+    },
+    "GET /api/experimental/persistent-pty/{ptyID}/connect": {
+      "operationId": "experimental.persistentPty.connect",
+      "status": "not_applicable",
+      "note": "OpenCode client and workspace features outside a session's turns"
+    },
+    "POST /api/experimental/persistent-pty/{ptyID}/connect-token": {
+      "operationId": "experimental.persistentPty.connectToken",
+      "status": "not_applicable",
+      "note": "OpenCode client and workspace features outside a session's turns"
+    },
+    "GET /api/experimental/persistent-pty/{ptyID}/snapshot": {
+      "operationId": "experimental.persistentPty.snapshot",
+      "status": "not_applicable",
+      "note": "OpenCode client and workspace features outside a session's turns"
+    },
+    "POST /api/experimental/schedule": {
+      "operationId": "experimental.schedule.create",
+      "status": "not_applicable",
+      "note": "OpenCode client and workspace features outside a session's turns"
+    },
+    "GET /api/experimental/schedule": {
+      "operationId": "experimental.schedule.list",
+      "status": "not_applicable",
+      "note": "OpenCode client and workspace features outside a session's turns"
+    },
+    "GET /api/experimental/schedule/{scheduleID}": {
+      "operationId": "experimental.schedule.get",
+      "status": "not_applicable",
+      "note": "OpenCode client and workspace features outside a session's turns"
+    },
+    "DELETE /api/experimental/schedule/{scheduleID}": {
+      "operationId": "experimental.schedule.delete",
+      "status": "not_applicable",
+      "note": "OpenCode client and workspace features outside a session's turns"
+    },
+    "POST /api/experimental/schedule/{scheduleID}/pause": {
+      "operationId": "experimental.schedule.pause",
+      "status": "not_applicable",
+      "note": "OpenCode client and workspace features outside a session's turns"
+    },
+    "POST /api/experimental/schedule/{scheduleID}/resume": {
+      "operationId": "experimental.schedule.resume",
+      "status": "not_applicable",
+      "note": "OpenCode client and workspace features outside a session's turns"
+    },
+    "POST /api/experimental/session/import": {
+      "operationId": "experimental.session.import",
+      "status": "protocol_gap",
+      "note": "session import and export"
+    },
+    "GET /api/experimental/session/stats": {
+      "operationId": "experimental.session.stats",
+      "status": "not_applicable",
+      "note": "OpenCode's own session statistics, log and wait, read by its own clients"
+    },
+    "GET /api/experimental/session/{sessionID}/export": {
+      "operationId": "experimental.session.export",
+      "status": "protocol_gap",
+      "note": "session import and export"
+    },
+    "GET /api/experimental/session/{sessionID}/instructions/entries": {
+      "operationId": "experimental.session.instructions.entry.list",
+      "status": "protocol_gap",
+      "note": "per-session instruction entries"
+    },
+    "PUT /api/experimental/session/{sessionID}/instructions/entries/{key}": {
+      "operationId": "experimental.session.instructions.entry.put",
+      "status": "protocol_gap",
+      "note": "per-session instruction entries"
+    },
+    "DELETE /api/experimental/session/{sessionID}/instructions/entries/{key}": {
+      "operationId": "experimental.session.instructions.entry.remove",
+      "status": "protocol_gap",
+      "note": "per-session instruction entries"
+    },
+    "GET /api/experimental/session/{sessionID}/log": {
+      "operationId": "experimental.session.log",
+      "status": "not_applicable",
+      "note": "OpenCode's own session statistics, log and wait, read by its own clients"
+    },
+    "POST /api/experimental/session/{sessionID}/skill": {
+      "status": "not_applicable",
+      "note": "a skill the application references reaches OpenCode as the prompt's own `skills` (tests/contentReferences.test.ts); this route loads one without a prompt"
+    },
+    "GET /api/experimental/session/{sessionID}/terminal": {
+      "operationId": "experimental.persistentPty.list",
+      "status": "not_applicable",
+      "note": "OpenCode client and workspace features outside a session's turns"
+    },
+    "POST /api/experimental/session/{sessionID}/terminal": {
+      "operationId": "experimental.persistentPty.create",
+      "status": "not_applicable",
+      "note": "OpenCode client and workspace features outside a session's turns"
+    },
+    "GET /api/experimental/session/{sessionID}/terminal/read": {
+      "operationId": "experimental.persistentPty.read",
+      "status": "not_applicable",
+      "note": "OpenCode client and workspace features outside a session's turns"
+    },
+    "POST /api/experimental/session/{sessionID}/wait": {
+      "operationId": "experimental.session.wait",
+      "status": "not_applicable",
+      "note": "OpenCode's own session statistics, log and wait, read by its own clients"
+    },
+    "GET /api/experimental/usage/limits": {
+      "status": "supported",
+      "test": "tests/consoleQuota.test.ts",
+      "note": "the account quota for an instance without an OpenCode Go key: its Console workspace's Go allowance and budgets, read when this OpenCode publishes the route"
+    },
+    "GET /api/experimental/voice/models": {
+      "operationId": "experimental.voice.models",
+      "status": "not_applicable",
+      "note": "OpenCode client and workspace features outside a session's turns"
+    },
+    "POST /api/experimental/voice/session": {
+      "operationId": "experimental.voice.session",
+      "status": "not_applicable",
+      "note": "OpenCode client and workspace features outside a session's turns"
+    },
+    "GET /api/form": {
+      "operationId": "form.list",
+      "status": "not_applicable",
+      "note": "every directory's pending questions; the provider reads its session tree's lists"
+    },
+    "GET /api/fs/find": {
+      "operationId": "fs.find",
+      "status": "not_applicable",
+      "note": "workspace file browsing; the application holds the workspace"
+    },
+    "GET /api/fs/list": {
+      "operationId": "fs.list",
+      "status": "not_applicable",
+      "note": "workspace file browsing; the application holds the workspace"
+    },
+    "GET /api/fs/read/*": {
+      "operationId": "fs.read",
+      "status": "not_applicable",
+      "note": "workspace file browsing; the application holds the workspace"
+    },
+    "GET /api/info": {
+      "operationId": "server.info",
+      "status": "supported",
+      "test": "tests/lifecycle.test.ts",
+      "note": "version and process identity"
+    },
+    "GET /api/integration": {
+      "operationId": "integration.list",
+      "status": "supported",
+      "test": "tests/login.test.ts",
+      "note": "connections, login methods, readiness"
+    },
+    "GET /api/integration/{integrationID}": {
+      "operationId": "integration.get",
+      "status": "supported",
+      "test": "tests/signOut.test.ts",
+      "note": "the uncapped account list of one integration"
+    },
+    "POST /api/integration/{integrationID}/connect/command": {
+      "operationId": "integration.command.connect",
+      "status": "protocol_gap",
+      "note": "logins that need typed input (a key, a pasted code, a command): the authentication port has no input channel"
+    },
+    "GET /api/integration/{integrationID}/connect/command/{attemptID}": {
+      "operationId": "integration.command.status",
+      "status": "protocol_gap",
+      "note": "logins that need typed input (a key, a pasted code, a command): the authentication port has no input channel"
+    },
+    "DELETE /api/integration/{integrationID}/connect/command/{attemptID}": {
+      "operationId": "integration.command.cancel",
+      "status": "protocol_gap",
+      "note": "logins that need typed input (a key, a pasted code, a command): the authentication port has no input channel"
+    },
+    "POST /api/integration/{integrationID}/connect/external": {
+      "operationId": "integration.connect.external",
+      "status": "protocol_gap",
+      "note": "logins that need typed input (a key, a pasted code, a command): the authentication port has no input channel"
+    },
+    "POST /api/integration/{integrationID}/connect/key": {
+      "operationId": "integration.connect.key",
+      "status": "protocol_gap",
+      "note": "logins that need typed input (a key, a pasted code, a command): the authentication port has no input channel"
+    },
+    "POST /api/integration/{integrationID}/connect/oauth": {
+      "operationId": "integration.oauth.connect",
+      "status": "supported",
+      "test": "tests/login.test.ts",
+      "note": "OpenCode's own OAuth login start"
+    },
+    "GET /api/integration/{integrationID}/connect/oauth/{attemptID}": {
+      "operationId": "integration.oauth.status",
+      "status": "supported",
+      "test": "tests/login.test.ts",
+      "note": "login status"
+    },
+    "DELETE /api/integration/{integrationID}/connect/oauth/{attemptID}": {
+      "operationId": "integration.oauth.cancel",
+      "status": "supported",
+      "test": "tests/loginOwnership.test.ts",
+      "note": "login cancel, confirmed by a status read"
+    },
+    "POST /api/integration/{integrationID}/connect/oauth/{attemptID}/complete": {
+      "operationId": "integration.oauth.complete",
+      "status": "protocol_gap",
+      "note": "logins that need typed input (a key, a pasted code, a command): the authentication port has no input channel"
+    },
+    "GET /api/location": {
+      "operationId": "location.get",
+      "status": "not_applicable",
+      "note": "OpenCode's directory registry; the provider addresses each session's directory per request"
+    },
+    "POST /api/location/reload": {
+      "operationId": "location.reload",
+      "status": "not_applicable",
+      "note": "OpenCode's directory registry; the provider addresses each session's directory per request"
+    },
+    "GET /api/mcp": {
+      "operationId": "mcp.list",
+      "status": "supported",
+      "test": "tests/mcpClassification.test.ts",
+      "note": "MCP servers for tool classification and the environment"
+    },
+    "GET /api/mcp/resource": {
+      "operationId": "mcp.resource.catalog",
+      "status": "not_applicable",
+      "note": "MCP resources for OpenCode's own composer"
+    },
+    "GET /api/model": {
+      "operationId": "model.list",
+      "status": "supported",
+      "test": "tests/configuration.test.ts",
+      "note": "models in the configuration catalog"
+    },
+    "GET /api/model/default": {
+      "operationId": "model.default",
+      "status": "supported",
+      "test": "tests/configuration.test.ts",
+      "note": "OpenCode's default model"
+    },
+    "POST /api/pair": {
+      "operationId": "server.pair",
+      "status": "not_applicable",
+      "note": "pairing remote OpenCode clients"
+    },
+    "GET /api/permission/request": {
+      "operationId": "permission.request.list",
+      "status": "not_applicable",
+      "note": "every directory's pending approvals; the provider reads its session tree's lists"
+    },
+    "GET /api/permission/saved": {
+      "operationId": "permission.saved.list",
+      "status": "protocol_gap",
+      "note": "managing remembered approvals: OpenCode remembers `always` itself, the protocol has no listing or revocation"
+    },
+    "PATCH /api/permission/saved/{id}": {
+      "operationId": "permission.saved.update",
+      "status": "protocol_gap",
+      "note": "managing remembered approvals: OpenCode remembers `always` itself, the protocol has no listing or revocation"
+    },
+    "DELETE /api/permission/saved/{id}": {
+      "operationId": "permission.saved.remove",
+      "status": "protocol_gap",
+      "note": "managing remembered approvals: OpenCode remembers `always` itself, the protocol has no listing or revocation"
+    },
+    "GET /api/plugin": {
+      "operationId": "plugin.list",
+      "status": "not_applicable",
+      "note": "OpenCode manages its own plugins; native fidelity leaves them untouched"
+    },
+    "POST /api/plugin/check": {
+      "operationId": "plugin.check",
+      "status": "not_applicable",
+      "note": "OpenCode manages its own plugins; native fidelity leaves them untouched"
+    },
+    "GET /api/plugin/gui": {
+      "operationId": "plugin.gui",
+      "status": "not_applicable",
+      "note": "OpenCode manages its own plugins; native fidelity leaves them untouched"
+    },
+    "POST /api/plugin/update": {
+      "operationId": "plugin.update",
+      "status": "not_applicable",
+      "note": "OpenCode manages its own plugins; native fidelity leaves them untouched"
+    },
+    "GET /api/project": {
+      "operationId": "project.list",
+      "status": "not_applicable",
+      "note": "OpenCode's project registry"
+    },
+    "PATCH /api/project/{projectID}": {
+      "operationId": "project.update",
+      "status": "not_applicable",
+      "note": "OpenCode's project registry"
+    },
+    "GET /api/provider": {
+      "operationId": "provider.list",
+      "status": "supported",
+      "test": "tests/authenticationRoutes.test.ts",
+      "note": "active providers: readiness for models served without an account"
+    },
+    "GET /api/provider/{providerID}": {
+      "operationId": "provider.get",
+      "status": "supported",
+      "test": "tests/signOut.test.ts",
+      "note": "the integration a provider belongs to"
+    },
+    "GET /api/pty": {
+      "operationId": "pty.list",
+      "status": "not_applicable",
+      "note": "OpenCode terminal sessions for its own clients"
+    },
+    "POST /api/pty": {
+      "operationId": "pty.create",
+      "status": "not_applicable",
+      "note": "OpenCode terminal sessions for its own clients"
+    },
+    "GET /api/pty/{ptyID}": {
+      "operationId": "pty.get",
+      "status": "not_applicable",
+      "note": "OpenCode terminal sessions for its own clients"
+    },
+    "PUT /api/pty/{ptyID}": {
+      "operationId": "pty.update",
+      "status": "not_applicable",
+      "note": "OpenCode terminal sessions for its own clients"
+    },
+    "DELETE /api/pty/{ptyID}": {
+      "operationId": "pty.remove",
+      "status": "not_applicable",
+      "note": "OpenCode terminal sessions for its own clients"
+    },
+    "GET /api/pty/{ptyID}/connect": {
+      "operationId": "pty.connect",
+      "status": "not_applicable",
+      "note": "OpenCode terminal sessions for its own clients"
+    },
+    "POST /api/pty/{ptyID}/connect-token": {
+      "operationId": "pty.connect.token",
+      "status": "not_applicable",
+      "note": "OpenCode terminal sessions for its own clients"
+    },
+    "GET /api/reference": {
+      "operationId": "reference.list",
+      "status": "not_applicable",
+      "note": "OpenCode's reference catalog for its own composer"
+    },
+    "POST /api/rpc/{rpcID}/{method}": {
+      "operationId": "rpc.call",
+      "status": "not_applicable",
+      "note": "plugin RPC"
+    },
+    "GET /api/session": {
+      "operationId": "session.list",
+      "status": "supported",
+      "test": "tests/descendantAncestry.test.ts",
+      "note": "subagent sessions by parent"
+    },
+    "POST /api/session": {
+      "operationId": "session.create",
+      "status": "supported",
+      "test": "tests/lifecycle.test.ts",
+      "note": "a new session"
+    },
+    "GET /api/session/active": {
+      "operationId": "session.active",
+      "status": "supported",
+      "test": "tests/coreTeardown.test.ts",
+      "note": "teardown's evidence that an interrupted execution ended (cleanup included), beside its terminal event, and the only one once the stream failed"
+    },
+    "GET /api/session/{sessionID}": {
+      "operationId": "session.get",
+      "status": "supported",
+      "test": "tests/attach.test.ts",
+      "note": "binding, settings, ancestry, usage baseline, revert boundary"
+    },
+    "DELETE /api/session/{sessionID}": {
+      "operationId": "session.remove",
+      "status": "protocol_gap",
+      "note": "session deletion"
+    },
+    "PATCH /api/session/{sessionID}": {
+      "operationId": "session.update",
+      "status": "supported",
+      "test": "tests/nativeCapabilities.test.ts",
+      "note": "the application's session marker on a forked session"
+    },
+    "POST /api/session/{sessionID}/agent": {
+      "operationId": "session.switchAgent",
+      "status": "supported",
+      "test": "tests/sessionSettingsOwnership.test.ts",
+      "note": "agent selection and plan mode"
+    },
+    "POST /api/session/{sessionID}/background": {
+      "operationId": "session.background",
+      "status": "protocol_gap",
+      "note": "moving blocking tools to the background"
+    },
+    "POST /api/session/{sessionID}/command": {
+      "status": "protocol_gap",
+      "note": "the environment lists OpenCode's commands, but turn input can reference only content (skills, agents); the user's text reaches OpenCode unchanged"
+    },
+    "POST /api/session/{sessionID}/compact": {
+      "operationId": "session.compact",
+      "status": "supported",
+      "test": "tests/operations.test.ts",
+      "note": "the compact-session operation"
+    },
+    "GET /api/session/{sessionID}/context": {
+      "operationId": "session.context",
+      "status": "not_applicable",
+      "note": "the active context messages; OpenCode reports no context-window usage the protocol could carry"
+    },
+    "GET /api/session/{sessionID}/diff": {
+      "operationId": "session.diff",
+      "status": "protocol_gap",
+      "note": "per-turn diffs: file changes arrive from OpenCode's tool events"
+    },
+    "PUT /api/session/{sessionID}/environment": {
+      "operationId": "session.environment",
+      "status": "not_applicable",
+      "note": "per-session environment variables; the instance environment is configuration"
+    },
+    "POST /api/session/{sessionID}/fork": {
+      "operationId": "session.fork",
+      "status": "supported",
+      "test": "tests/nativeCapabilities.test.ts",
+      "note": "branching through a turn"
+    },
+    "GET /api/session/{sessionID}/form": {
+      "operationId": "session.form.list",
+      "status": "supported",
+      "test": "tests/teardownSettlement.test.ts",
+      "note": "pending questions at teardown"
+    },
+    "POST /api/session/{sessionID}/form": {
+      "operationId": "session.form.create",
+      "status": "not_applicable",
+      "note": "a client opening a request to OpenCode's agent, the reverse direction"
+    },
+    "GET /api/session/{sessionID}/form/{formID}": {
+      "operationId": "session.form.get",
+      "status": "not_applicable",
+      "note": "the provider follows requests from events and pending lists"
+    },
+    "DELETE /api/session/{sessionID}/form/{formID}": {
+      "operationId": "session.form.cancel",
+      "status": "supported",
+      "test": "tests/requests.test.ts",
+      "note": "a question's cancel"
+    },
+    "POST /api/session/{sessionID}/form/{formID}/reply": {
+      "operationId": "session.form.reply",
+      "status": "supported",
+      "test": "tests/requests.test.ts",
+      "note": "a question's answer"
+    },
+    "POST /api/session/{sessionID}/generate": {
+      "operationId": "session.generate",
+      "status": "protocol_gap",
+      "note": "generation from session context outside a turn"
+    },
+    "GET /api/session/{sessionID}/inbox": {
+      "operationId": "session.inbox.list",
+      "status": "supported",
+      "test": "tests/versionToleranceHttp.test.ts",
+      "note": "identifies the provider's queued prompt from its submission metadata while the receipt is pending"
+    },
+    "DELETE /api/session/{sessionID}/inbox/{inboxID}": {
+      "operationId": "session.inbox.cancel",
+      "status": "supported",
+      "test": "tests/inboxCleanup.test.ts",
+      "note": "cancels an undelivered prompt, steer or compaction"
+    },
+    "PATCH /api/session/{sessionID}/inbox/{inboxID}": {
+      "operationId": "session.inbox.update",
+      "status": "not_applicable",
+      "note": "editing queued input; the provider queues only its own prompt, steer or compaction"
+    },
+    "POST /api/session/{sessionID}/interrupt": {
+      "operationId": "session.interrupt",
+      "status": "supported",
+      "test": "tests/coreControls.test.ts",
+      "note": "turn interruption and teardown"
+    },
+    "GET /api/session/{sessionID}/message": {
+      "operationId": "session.message.list",
+      "status": "supported",
+      "test": "tests/nativeCapabilities.test.ts",
+      "note": "prompt boundaries for fork and revert"
+    },
+    "GET /api/session/{sessionID}/message/{messageID}": {
+      "operationId": "session.message.get",
+      "status": "supported",
+      "test": "tests/versionToleranceHttp.test.ts",
+      "note": "identifies the provider's delivered prompt from its submission metadata while the receipt is pending"
+    },
+    "POST /api/session/{sessionID}/model": {
+      "operationId": "session.switchModel",
+      "status": "supported",
+      "test": "tests/sessionSettingsOwnership.test.ts",
+      "note": "model and variant selection"
+    },
+    "POST /api/session/{sessionID}/move": {
+      "operationId": "session.move",
+      "status": "not_applicable",
+      "note": "moving a session to another directory"
+    },
+    "POST /api/session/{sessionID}/permission": {
+      "operationId": "session.permission.create",
+      "status": "not_applicable",
+      "note": "a client opening a request to OpenCode's agent, the reverse direction"
+    },
+    "GET /api/session/{sessionID}/permission": {
+      "operationId": "session.permission.list",
+      "status": "supported",
+      "test": "tests/teardownSettlement.test.ts",
+      "note": "pending approvals at teardown"
+    },
+    "GET /api/session/{sessionID}/permission/{requestID}": {
+      "operationId": "session.permission.get",
+      "status": "not_applicable",
+      "note": "the provider follows requests from events and pending lists"
+    },
+    "POST /api/session/{sessionID}/permission/{requestID}/reply": {
+      "operationId": "session.permission.reply",
+      "status": "supported",
+      "test": "tests/requests.test.ts",
+      "note": "an approval's once, always or reject"
+    },
+    "POST /api/session/{sessionID}/prompt": {
+      "operationId": "session.prompt",
+      "status": "supported",
+      "test": "tests/nativeTurn.test.ts",
+      "note": "turns and steering, with image files"
+    },
+    "DELETE /api/session/{sessionID}/revert": {
+      "operationId": "session.revert.clear",
+      "status": "supported",
+      "test": "tests/nativeCapabilities.test.ts",
+      "note": "the undo-revert operation"
+    },
+    "POST /api/session/{sessionID}/revert/commit": {
+      "operationId": "session.revert.commit",
+      "status": "supported",
+      "test": "tests/nativeCapabilities.test.ts",
+      "note": "the keep-revert operation"
+    },
+    "POST /api/session/{sessionID}/revert/stage": {
+      "operationId": "session.revert.stage",
+      "status": "supported",
+      "test": "tests/nativeCapabilities.test.ts",
+      "note": "the revert-last-turn operation"
+    },
+    "POST /api/session/{sessionID}/shell": {
+      "status": "protocol_gap",
+      "note": "a user-run shell command in the session: the protocol has no user shell input"
+    },
+    "POST /api/session/{sessionID}/synthetic": {
+      "operationId": "session.synthetic",
+      "status": "not_applicable",
+      "note": "synthetic messages for plugins"
+    },
+    "POST /api/session/{sessionID}/view": {
+      "operationId": "session.view",
+      "status": "not_applicable",
+      "note": "a client's viewed marker"
+    },
+    "GET /api/shell": {
+      "operationId": "shell.list",
+      "status": "not_applicable",
+      "note": "OpenCode's global shell commands for its own clients"
+    },
+    "POST /api/shell": {
+      "operationId": "shell.create",
+      "status": "not_applicable",
+      "note": "OpenCode's global shell commands for its own clients"
+    },
+    "GET /api/shell/{id}": {
+      "operationId": "shell.get",
+      "status": "not_applicable",
+      "note": "OpenCode's global shell commands for its own clients"
+    },
+    "DELETE /api/shell/{id}": {
+      "operationId": "shell.remove",
+      "status": "not_applicable",
+      "note": "OpenCode's global shell commands for its own clients"
+    },
+    "GET /api/shell/{id}/output": {
+      "operationId": "shell.output",
+      "status": "not_applicable",
+      "note": "OpenCode's global shell commands for its own clients"
+    },
+    "GET /api/skill": {
+      "operationId": "skill.list",
+      "status": "supported",
+      "test": "tests/displayBypass.test.ts",
+      "note": "the session environment's skills; content references resolve against it (tests/contentReferences.test.ts)"
+    },
+    "GET /api/vcs": {
+      "operationId": "vcs.get",
+      "status": "not_applicable",
+      "note": "workspace version control; the application owns the workspace"
+    },
+    "GET /api/vcs/base": {
+      "operationId": "vcs.base",
+      "status": "not_applicable",
+      "note": "workspace version control; the application owns the workspace"
+    },
+    "GET /api/vcs/branch": {
+      "operationId": "vcs.branch.list",
+      "status": "not_applicable",
+      "note": "workspace version control; the application owns the workspace"
+    },
+    "GET /api/vcs/diff": {
+      "operationId": "vcs.diff",
+      "status": "not_applicable",
+      "note": "workspace version control; the application owns the workspace"
+    },
+    "POST /api/vcs/init": {
+      "operationId": "vcs.init",
+      "status": "not_applicable",
+      "note": "workspace version control; the application owns the workspace"
+    },
+    "GET /api/vcs/status": {
+      "operationId": "vcs.status",
+      "status": "not_applicable",
+      "note": "workspace version control; the application owns the workspace"
+    },
+    "POST /api/websearch": {
+      "operationId": "websearch.query",
+      "status": "not_applicable",
+      "note": "OpenCode's own web search tool runs natively inside turns"
+    },
+    "GET /api/websearch/provider": {
+      "operationId": "websearch.providers",
+      "status": "not_applicable",
+      "note": "OpenCode's own web search tool runs natively inside turns"
+    },
+    "GET /api/worktree": {
+      "operationId": "worktree.list",
+      "status": "not_applicable",
+      "note": "workspace worktrees; private applications own worktrees"
+    },
+    "POST /api/worktree": {
+      "operationId": "worktree.create",
+      "status": "not_applicable",
+      "note": "workspace worktrees; private applications own worktrees"
+    },
+    "DELETE /api/worktree": {
+      "operationId": "worktree.remove",
+      "status": "not_applicable",
+      "note": "workspace worktrees; private applications own worktrees"
+    },
+    "POST /api/worktree/refresh": {
+      "operationId": "worktree.refresh",
+      "status": "not_applicable",
+      "note": "workspace worktrees; private applications own worktrees"
+    },
+    "GET /auth/connect/{code}": {
+      "operationId": "server.connect",
+      "status": "not_applicable",
+      "note": "pairing remote OpenCode clients"
+    }
+  },
+  "events": {
+    "agent.updated": {
+      "status": "not_applicable",
+      "note": "a catalog or state notice; the provider reads OpenCode's catalogs again when asked"
+    },
+    "artifact.updated": {
+      "status": "protocol_gap",
+      "note": "an artifact OpenCode published: OpenCode artifacts (experimental, opt-in with experimental.artifacts) are hosted pages with a title, files and a URL; the protocol's generated resources are byte resources (image, document, archive) with no URL"
+    },
+    "command.updated": {
+      "status": "not_applicable",
+      "note": "a catalog or state notice; the provider reads OpenCode's catalogs again when asked"
+    },
+    "config.updated": {
+      "status": "not_applicable",
+      "note": "a catalog or state notice; the provider reads OpenCode's catalogs again when asked"
+    },
+    "credential.switched": {
+      "status": "supported",
+      "test": "tests/savedAccounts.test.ts",
+      "note": "a client created, activated or removed a credential (OpenCode publishes it globally): not a fallback OpenCode took, so not a warning; the provider reads the saved accounts again, holding the event's queue position"
+    },
+    "credential.updated": {
+      "status": "supported",
+      "test": "tests/savedAccounts.test.ts",
+      "note": "OpenCode's saved accounts changed: the provider reads them again, holding the event's queue position, so the credential set learns a new account's key material before any later event is published"
+    },
+    "filesystem.changed": {
+      "status": "not_applicable",
+      "note": "a catalog or state notice; the provider reads OpenCode's catalogs again when asked"
+    },
+    "form.cancelled": {
+      "status": "supported",
+      "test": "tests/requests.test.ts",
+      "note": "settles the question canceled"
+    },
+    "form.created": {
+      "status": "supported",
+      "test": "tests/requests.test.ts",
+      "note": "a question (elicitation) request"
+    },
+    "form.replied": {
+      "status": "supported",
+      "test": "tests/requests.test.ts",
+      "note": "settles the question"
+    },
+    "installation.update-available": {
+      "status": "not_applicable",
+      "note": "OpenCode's own self-updater, which stays on; a newer version being available degrades nothing, so not a warning; readiness reads the version each server reports"
+    },
+    "installation.updated": {
+      "status": "not_applicable",
+      "note": "OpenCode's own self-updater, which stays on; the running server keeps its version, so not a warning; readiness reads the version each server reports"
+    },
+    "integration.updated": {
+      "status": "supported",
+      "test": "tests/lateCatalog.test.ts",
+      "note": "OpenCode registers integrations after it listens; the provider reads the catalog and the saved accounts again, holding the event's queue position, so the credential set learns the new sign-in variables and accounts before any later event is published"
+    },
+    "location.shutdown": {
+      "status": "supported",
+      "test": "tests/noticeWarnings.test.ts",
+      "note": "OpenCode shut down the workspace's services, closing the approvals, questions and tool calls waiting on them: runtime.warning to the turn on the connection (or the next one); on a server other clients share it is not attributed, since the provider's event parse keeps no location"
+    },
+    "mcp.resources.changed": {
+      "status": "not_applicable",
+      "note": "a catalog or state notice; the provider reads OpenCode's catalogs again when asked"
+    },
+    "mcp.status.changed": {
+      "status": "supported",
+      "test": "tests/noticeWarnings.test.ts",
+      "note": "names only the server: its status is read from GET /api/mcp for the session's directory; failed and needs_auth are a runtime.warning with OpenCode's error, once per state; connected, pending and disabled are not warnings"
+    },
+    "model.updated": {
+      "status": "not_applicable",
+      "note": "a catalog or state notice; the provider reads OpenCode's catalogs again when asked"
+    },
+    "models-dev.refreshed": {
+      "status": "not_applicable",
+      "note": "a catalog or state notice; the provider reads OpenCode's catalogs again when asked"
+    },
+    "permission.asked": {
+      "status": "supported",
+      "test": "tests/requests.test.ts",
+      "note": "an approval request with every native option"
+    },
+    "permission.replied": {
+      "status": "supported",
+      "test": "tests/requests.test.ts",
+      "note": "settles the approval request"
+    },
+    "persistent-pty.added": {
+      "status": "not_applicable",
+      "note": "OpenCode's interactive terminals and TUI, which no Agent Protocol session drives"
+    },
+    "persistent-pty.removed": {
+      "status": "not_applicable",
+      "note": "OpenCode's interactive terminals and TUI, which no Agent Protocol session drives"
+    },
+    "persistent-pty.updated": {
+      "status": "not_applicable",
+      "note": "OpenCode's interactive terminals and TUI, which no Agent Protocol session drives"
+    },
+    "plugin.updated": {
+      "status": "not_applicable",
+      "note": "a catalog or state notice; the provider reads OpenCode's catalogs again when asked"
+    },
+    "project.updated": {
+      "status": "not_applicable",
+      "note": "a catalog or state notice; the provider reads OpenCode's catalogs again when asked"
+    },
+    "provider.updated": {
+      "status": "supported",
+      "test": "tests/ambientRoutes.test.ts",
+      "note": "the providers OpenCode can use changed: the provider reads them and the saved accounts again, holding the event's queue position, so the ambient stores are judged again and a new account is learned"
+    },
+    "pty.created": {
+      "status": "not_applicable",
+      "note": "OpenCode's interactive terminals and TUI, which no Agent Protocol session drives"
+    },
+    "pty.deleted": {
+      "status": "not_applicable",
+      "note": "OpenCode's interactive terminals and TUI, which no Agent Protocol session drives"
+    },
+    "pty.exited": {
+      "status": "not_applicable",
+      "note": "OpenCode's interactive terminals and TUI, which no Agent Protocol session drives"
+    },
+    "pty.updated": {
+      "status": "not_applicable",
+      "note": "OpenCode's interactive terminals and TUI, which no Agent Protocol session drives"
+    },
+    "reference.updated": {
+      "status": "not_applicable",
+      "note": "a catalog or state notice; the provider reads OpenCode's catalogs again when asked"
+    },
+    "server.connected": {
+      "status": "supported",
+      "test": "tests/versionTolerance.test.ts",
+      "note": "the stream's handshake; the provider sends nothing before it"
+    },
+    "session.agent.selected": {
+      "status": "not_applicable",
+      "note": "an echo of the provider's own prompt, selection, fork, revert or marker, or another client's session management; the binding is unchanged"
+    },
+    "session.archived": {
+      "status": "not_applicable",
+      "note": "an echo of the provider's own prompt, selection, fork, revert or marker, or another client's session management; the binding is unchanged"
+    },
+    "session.compaction.delta": {
+      "status": "protocol_gap",
+      "note": "the compaction's summary text, streamed and repeated whole by session.compaction.ended: a context compaction item has no field for it and a session operation publishes no content; the item, its trigger and its end are published"
+    },
+    "session.compaction.ended": {
+      "status": "supported",
+      "test": "tests/operations.test.ts",
+      "note": "completes the compaction item"
+    },
+    "session.compaction.failed": {
+      "status": "supported",
+      "test": "tests/operations.test.ts",
+      "note": "fails the compaction item; OpenCode's reason is a runtime.warning (tests/noticeWarnings.test.ts), except `aborted`, OpenCode's interrupt"
+    },
+    "session.compaction.started": {
+      "status": "supported",
+      "test": "tests/operations.test.ts",
+      "note": "a context compaction item"
+    },
+    "session.created": {
+      "status": "supported",
+      "test": "tests/subagents.test.ts",
+      "note": "a child session joins the collaboration tree"
+    },
+    "session.deleted": {
+      "status": "supported",
+      "test": "tests/requestDelivery.test.ts",
+      "note": "a session another client deleted: a reply in flight for it is delivery_uncertain"
+    },
+    "session.execution.failed": {
+      "status": "supported",
+      "test": "tests/lifecycle.test.ts",
+      "note": "ends the turn failed with OpenCode's error"
+    },
+    "session.execution.interrupted": {
+      "status": "supported",
+      "test": "tests/usageInterruption.test.ts",
+      "note": "ends the turn canceled; an interrupt OpenCode made itself (`shutdown`, which it resumes on its next start, `superseded`, `inactivity`) is also a runtime.warning (tests/noticeWarnings.test.ts)"
+    },
+    "session.execution.started": {
+      "status": "supported",
+      "test": "tests/nativeTurn.test.ts",
+      "note": "the execution the turn and each subagent node follow"
+    },
+    "session.execution.succeeded": {
+      "status": "supported",
+      "test": "tests/nativeTurn.test.ts",
+      "note": "ends the turn completed"
+    },
+    "session.forked": {
+      "status": "not_applicable",
+      "note": "an echo of the provider's own prompt, selection, fork, revert or marker, or another client's session management; the binding is unchanged"
+    },
+    "session.idle": {
+      "status": "not_applicable",
+      "note": "OpenCode's deprecated idle status, which the execution events settle; not a notice"
+    },
+    "session.inbox.cancelled": {
+      "status": "supported",
+      "test": "tests/documentedEvents.test.ts",
+      "note": "another client cancelled the turn's undelivered prompt: the turn ends canceled; the provider's own cancels at teardown are echoes; OpenCode's confirmation that the provider's withdrawal of a steer removed it"
+    },
+    "session.inbox.delivered": {
+      "status": "supported",
+      "test": "tests/nativeTurn.test.ts",
+      "note": "the prompt OpenCode delivered starts the turn; a steer is delivered only on it, within the execution that delivered the turn's prompt"
+    },
+    "session.inbox.delivery.changed": {
+      "status": "not_applicable",
+      "note": "an echo of the provider's own prompt, selection, fork, revert or marker, or another client's session management; the binding is unchanged"
+    },
+    "session.inbox.enqueued": {
+      "status": "not_applicable",
+      "note": "an echo of the provider's own prompt, selection, fork, revert or marker, or another client's session management; the binding is unchanged"
+    },
+    "session.instructions.updated": {
+      "status": "not_applicable",
+      "note": "an echo of the provider's own prompt, selection, fork, revert or marker, or another client's session management; the binding is unchanged"
+    },
+    "session.metadata.updated": {
+      "status": "not_applicable",
+      "note": "an echo of the provider's own prompt, selection, fork, revert or marker, or another client's session management; the binding is unchanged"
+    },
+    "session.model.selected": {
+      "status": "not_applicable",
+      "note": "an echo of the provider's own prompt, selection, fork, revert or marker, or another client's session management; the binding is unchanged"
+    },
+    "session.moved": {
+      "status": "not_applicable",
+      "note": "an echo of the provider's own prompt, selection, fork, revert or marker, or another client's session management; the binding is unchanged"
+    },
+    "session.permissions": {
+      "status": "not_applicable",
+      "note": "an echo of the provider's own prompt, selection, fork, revert or marker, or another client's session management; the binding is unchanged"
+    },
+    "session.reasoning.delta": {
+      "status": "supported",
+      "test": "tests/nativeTurn.test.ts",
+      "note": "assistant text and reasoning items, streamed"
+    },
+    "session.reasoning.ended": {
+      "status": "supported",
+      "test": "tests/nativeTurn.test.ts",
+      "note": "assistant text and reasoning items, streamed"
+    },
+    "session.reasoning.started": {
+      "status": "supported",
+      "test": "tests/nativeTurn.test.ts",
+      "note": "assistant text and reasoning items, streamed"
+    },
+    "session.renamed": {
+      "status": "not_applicable",
+      "note": "an echo of the provider's own prompt, selection, fork, revert or marker, or another client's session management; the binding is unchanged"
+    },
+    "session.retry.scheduled": {
+      "status": "supported",
+      "test": "tests/documentedEvents.test.ts",
+      "note": "OpenCode retrying the model call: runtime.retrying with its status category, attempt and delay, the protocol's own notice for the retry, which no runtime.warning repeats"
+    },
+    "session.revert.cleared": {
+      "status": "not_applicable",
+      "note": "an echo of the provider's own prompt, selection, fork, revert or marker, or another client's session management; the binding is unchanged"
+    },
+    "session.revert.committed": {
+      "status": "not_applicable",
+      "note": "an echo of the provider's own prompt, selection, fork, revert or marker, or another client's session management; the binding is unchanged"
+    },
+    "session.revert.staged": {
+      "status": "not_applicable",
+      "note": "an echo of the provider's own prompt, selection, fork, revert or marker, or another client's session management; the binding is unchanged"
+    },
+    "session.shell.ended": {
+      "status": "protocol_gap",
+      "note": "a user-run shell command (`POST /session/{id}/shell`): no protocol surface"
+    },
+    "session.shell.started": {
+      "status": "protocol_gap",
+      "note": "a user-run shell command (`POST /session/{id}/shell`): no protocol surface"
+    },
+    "session.skill.activated": {
+      "status": "protocol_gap",
+      "note": "a skill OpenCode activates; the protocol has no activation item (the skill tool call is published as a tool item)"
+    },
+    "session.status": {
+      "status": "supported",
+      "test": "tests/noticeWarnings.test.ts",
+      "note": "a retry with OpenCode's suggested action (a usage limit, say) is a runtime.warning with its title, message and link, once per action; a retry without one is the retry session.retry.scheduled reports; busy and idle are execution state the execution events settle"
+    },
+    "session.step.ended": {
+      "status": "supported",
+      "test": "tests/usageInterruption.test.ts",
+      "note": "one model call counted; a finish of `length`, `content-filter`, `error` or `unknown` is also a runtime.warning (tests/noticeWarnings.test.ts)"
+    },
+    "session.step.failed": {
+      "status": "supported",
+      "test": "tests/noticeWarnings.test.ts",
+      "note": "a model call that failed, whether OpenCode then retries or fails the execution: runtime.warning with OpenCode's message (a filtered response has its own code); `aborted` is OpenCode's interrupt, which the turn's outcome reports"
+    },
+    "session.step.started": {
+      "status": "supported",
+      "test": "tests/nativeTurn.test.ts",
+      "note": "the agent a step runs"
+    },
+    "session.step.streamed": {
+      "status": "not_applicable",
+      "note": "step progress and session status the execution events settle"
+    },
+    "session.synthetic": {
+      "status": "protocol_gap",
+      "note": "text another client adds to the session through OpenCode's synthetic route; the protocol has no item for injected context; OpenCode's own continuation prompt after a cut-off response follows the step's runtime.warning or runtime.retrying"
+    },
+    "session.text.delta": {
+      "status": "supported",
+      "test": "tests/nativeTurn.test.ts",
+      "note": "assistant text and reasoning items, streamed"
+    },
+    "session.text.ended": {
+      "status": "supported",
+      "test": "tests/nativeTurn.test.ts",
+      "note": "assistant text and reasoning items, streamed"
+    },
+    "session.text.started": {
+      "status": "supported",
+      "test": "tests/nativeTurn.test.ts",
+      "note": "assistant text and reasoning items, streamed"
+    },
+    "session.tool.called": {
+      "status": "supported",
+      "test": "tests/nativeTurn.test.ts",
+      "note": "tool call items with input, progress and result"
+    },
+    "session.tool.failed": {
+      "status": "supported",
+      "test": "tests/nativeTurn.test.ts",
+      "note": "tool call items with input, progress and result"
+    },
+    "session.tool.input.delta": {
+      "status": "supported",
+      "test": "tests/nativeTurn.test.ts",
+      "note": "tool call items with input, progress and result"
+    },
+    "session.tool.input.ended": {
+      "status": "supported",
+      "test": "tests/nativeTurn.test.ts",
+      "note": "tool call items with input, progress and result"
+    },
+    "session.tool.input.started": {
+      "status": "supported",
+      "test": "tests/nativeTurn.test.ts",
+      "note": "tool call items with input, progress and result"
+    },
+    "session.tool.progress": {
+      "status": "supported",
+      "test": "tests/nativeTurn.test.ts",
+      "note": "tool call items with input, progress and result"
+    },
+    "session.tool.success": {
+      "status": "supported",
+      "test": "tests/nativeTurn.test.ts",
+      "note": "tool call items with input, progress and result"
+    },
+    "session.unarchived": {
+      "status": "not_applicable",
+      "note": "an echo of the provider's own prompt, selection, fork, revert or marker, or another client's session management; the binding is unchanged"
+    },
+    "session.usage.updated": {
+      "status": "supported",
+      "test": "tests/usageInterruption.test.ts",
+      "note": "token usage, summed over the session tree"
+    },
+    "session.viewed": {
+      "status": "not_applicable",
+      "note": "an echo of the provider's own prompt, selection, fork, revert or marker, or another client's session management; the binding is unchanged"
+    },
+    "shell.created": {
+      "status": "supported",
+      "test": "tests/nativeTurn.test.ts",
+      "note": "the shell OpenCode runs a call's command in: its directory (`info.cwd`) and its exit reach the command item that names it in `shellID`; a shell no call names changes nothing"
+    },
+    "shell.deleted": {
+      "status": "not_applicable",
+      "note": "OpenCode's interactive terminals and TUI, which no Agent Protocol session drives"
+    },
+    "shell.exited": {
+      "status": "supported",
+      "test": "tests/nativeTurn.test.ts",
+      "note": "the shell OpenCode runs a call's command in: its directory (`info.cwd`) and its exit reach the command item that names it in `shellID`; a shell no call names changes nothing"
+    },
+    "skill.updated": {
+      "status": "not_applicable",
+      "note": "a catalog or state notice; the provider reads OpenCode's catalogs again when asked"
+    },
+    "tui.command.execute": {
+      "status": "not_applicable",
+      "note": "OpenCode's interactive terminals and TUI, which no Agent Protocol session drives"
+    },
+    "tui.prompt.append": {
+      "status": "not_applicable",
+      "note": "OpenCode's interactive terminals and TUI, which no Agent Protocol session drives"
+    },
+    "tui.session.select": {
+      "status": "not_applicable",
+      "note": "OpenCode's interactive terminals and TUI, which no Agent Protocol session drives"
+    },
+    "tui.toast.show": {
+      "status": "supported",
+      "test": "tests/noticeWarnings.test.ts",
+      "note": "a warning or error toast (OpenCode's or a plugin's) is a runtime.warning with its title and message; info and success toasts are not warnings; on a server other clients share it is not attributed, since the provider's event parse keeps no location"
+    },
+    "vcs.branch.updated": {
+      "status": "not_applicable",
+      "note": "a catalog or state notice; the provider reads OpenCode's catalogs again when asked"
+    },
+    "websearch.updated": {
+      "status": "not_applicable",
+      "note": "a catalog or state notice; the provider reads OpenCode's catalogs again when asked"
+    },
+    "worktree.resolved": {
+      "status": "not_applicable",
+      "note": "a catalog or state notice; the provider reads OpenCode's catalogs again when asked"
+    },
+    "worktree.updated": {
+      "status": "not_applicable",
+      "note": "a catalog or state notice; the provider reads OpenCode's catalogs again when asked"
+    }
+  },
+  "later": {
+    "2.4.2": {
+      "recordedWith": "opencode 2.4.2 (npm latest on 2026-11-26), GET /openapi.json read through the loopback launcher in round 35's lane",
+      "operations": {
+        "DELETE /api/experimental/automation/{automationID}": {
+          "status": "not_applicable",
+          "note": "OpenCode's scheduled automations (2.4.2, experimental): standing work OpenCode runs on its own schedule, outside any provider session"
+        },
+        "GET /api/experimental/automation": {
+          "status": "not_applicable",
+          "note": "OpenCode's scheduled automations (2.4.2, experimental): standing work OpenCode runs on its own schedule, outside any provider session"
+        },
+        "GET /api/experimental/automation/{automationID}": {
+          "status": "not_applicable",
+          "note": "OpenCode's scheduled automations (2.4.2, experimental): standing work OpenCode runs on its own schedule, outside any provider session"
+        },
+        "POST /api/experimental/automation": {
+          "status": "not_applicable",
+          "note": "OpenCode's scheduled automations (2.4.2, experimental): standing work OpenCode runs on its own schedule, outside any provider session"
+        },
+        "POST /api/experimental/automation/{automationID}/pause": {
+          "status": "not_applicable",
+          "note": "OpenCode's scheduled automations (2.4.2, experimental): standing work OpenCode runs on its own schedule, outside any provider session"
+        },
+        "POST /api/experimental/automation/{automationID}/resume": {
+          "status": "not_applicable",
+          "note": "OpenCode's scheduled automations (2.4.2, experimental): standing work OpenCode runs on its own schedule, outside any provider session"
+        },
+        "DELETE /api/experimental/machine/{name}": {
+          "status": "not_applicable",
+          "note": "machines paired for remote access under the home key's identity (2.4.2, experimental): OpenCode's own fleet, outside a provider session"
+        },
+        "GET /api/experimental/machine": {
+          "status": "not_applicable",
+          "note": "machines paired for remote access under the home key's identity (2.4.2, experimental): OpenCode's own fleet, outside a provider session"
+        },
+        "GET /api/experimental/machine/link": {
+          "status": "not_applicable",
+          "note": "machines paired for remote access under the home key's identity (2.4.2, experimental): OpenCode's own fleet, outside a provider session"
+        },
+        "POST /api/experimental/machine": {
+          "status": "not_applicable",
+          "note": "machines paired for remote access under the home key's identity (2.4.2, experimental): OpenCode's own fleet, outside a provider session"
+        },
+        "DELETE /api/experimental/push/device/{deviceID}": {
+          "status": "not_applicable",
+          "note": "push-notification devices, subscriptions and settings for OpenCode's own apps (2.4.2, experimental)"
+        },
+        "DELETE /api/experimental/push/device/{deviceID}/session/{sessionID}": {
+          "status": "not_applicable",
+          "note": "push-notification devices, subscriptions and settings for OpenCode's own apps (2.4.2, experimental)"
+        },
+        "DELETE /api/experimental/push/session/{sessionID}": {
+          "status": "not_applicable",
+          "note": "push-notification devices, subscriptions and settings for OpenCode's own apps (2.4.2, experimental)"
+        },
+        "GET /api/experimental/push": {
+          "status": "not_applicable",
+          "note": "push-notification devices, subscriptions and settings for OpenCode's own apps (2.4.2, experimental)"
+        },
+        "PATCH /api/experimental/push/device/{deviceID}": {
+          "status": "not_applicable",
+          "note": "push-notification devices, subscriptions and settings for OpenCode's own apps (2.4.2, experimental)"
+        },
+        "PUT /api/experimental/push/device/{deviceID}": {
+          "status": "not_applicable",
+          "note": "push-notification devices, subscriptions and settings for OpenCode's own apps (2.4.2, experimental)"
+        },
+        "PUT /api/experimental/push/device/{deviceID}/session/{sessionID}": {
+          "status": "not_applicable",
+          "note": "push-notification devices, subscriptions and settings for OpenCode's own apps (2.4.2, experimental)"
+        },
+        "PUT /api/experimental/push/session/{sessionID}": {
+          "status": "not_applicable",
+          "note": "push-notification devices, subscriptions and settings for OpenCode's own apps (2.4.2, experimental)"
+        },
+        "PUT /api/experimental/push/settings": {
+          "status": "not_applicable",
+          "note": "push-notification devices, subscriptions and settings for OpenCode's own apps (2.4.2, experimental)"
+        },
+        "GET /api/experimental/job": {
+          "status": "not_applicable",
+          "note": "OpenCode's background jobs (2.4.2, experimental: video generation, automations); the provider starts none"
+        },
+        "POST /api/experimental/job/{id}/cancel": {
+          "status": "not_applicable",
+          "note": "OpenCode's background jobs (2.4.2, experimental: video generation, automations); the provider starts none"
+        },
+        "GET /api/experimental/blob/{id}": {
+          "status": "not_applicable",
+          "note": "a blob OpenCode stores (2.4.2's blob store: attachments) read by id; the provider sends and reads content through the session's own messages"
+        },
+        "GET /api/experimental/generate/video/{id}": {
+          "status": "protocol_gap",
+          "note": "a generated video (2.4.2, experimental): the protocol's generated resources are byte resources (image, document, archive), with no video"
+        },
+        "POST /api/experimental/generate/video": {
+          "status": "protocol_gap",
+          "note": "video generation (2.4.2, experimental): the protocol has no request for it nor a video resource"
+        },
+        "GET /api/experimental/skill/{skillID}/file/*": {
+          "status": "not_applicable",
+          "note": "a file a skill bundles (2.4.2, experimental); skills reach OpenCode in the prompt text, as commands do"
+        }
+      },
+      "events": {
+        "experimental.job.updated": {
+          "status": "not_applicable",
+          "note": "OpenCode's background jobs (2.4.2, experimental: video generation, automations); the provider starts none"
+        },
+        "experimental.mcp.event": {
+          "status": "not_applicable",
+          "note": "an MCP server's own notification relayed (2.4.2, experimental); its tool calls reach the provider as tool events"
+        },
+        "experimental.push.updated": {
+          "status": "not_applicable",
+          "note": "push-notification devices, subscriptions and settings for OpenCode's own apps (2.4.2, experimental)"
+        },
+        "session.step.first-token": {
+          "status": "not_applicable",
+          "note": "a timing marker inside a model step (2.4.2); the provider publishes the step's text as it arrives"
+        }
+      }
+    }
+  }
+}
