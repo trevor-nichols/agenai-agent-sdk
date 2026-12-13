@@ -1,9 +1,10 @@
 # Releasing
 
-Coordinated `0.5.0` is the seventeen-package release candidate for the native harness providers,
-`@agen-ai/provider-kit` and `@agen-ai/agent-host`, with a generic ACP provider that uses standard ACP mappings.
-Read [UPGRADING-TO-0.5.0.md](UPGRADING-TO-0.5.0.md) before upgrading the complete package family. Publication,
-npm tags and deprecation remain separate release actions.
+Coordinated `0.5.0` is published across seventeen packages under npm `beta` and `latest`: the native harness
+providers, `@agen-ai/provider-kit` and `@agen-ai/agent-host`, with a generic ACP provider that uses standard ACP
+mappings. Read [UPGRADING-TO-0.5.0.md](UPGRADING-TO-0.5.0.md) and the
+[stable release](https://github.com/trevor-nichols/agenai-agent-sdk/releases/tag/v0.5.0) before upgrading the complete package family. The removed
+`0.4.14` names and `@agen-ai/provider-opencode@0.4.14` are deprecated on npm.
 
 The preceding coordinated `0.4.14` was published across fourteen packages. Use the matching `v0.4.14` checkout
 when recovering that fourteen-package release. It introduces explicit approval policies, owned
@@ -17,38 +18,36 @@ records remain historical.
 The 17-package set is the ten retained packages, `@agen-ai/provider-kit`, `@agen-ai/agent-host` and the five
 native providers. Every manifest declares `0.5.0`, the upgrade guide and the changelog heading carry it, and
 nothing in source publishes, tags or deprecates. The changes are in the
-[changelog](CHANGELOG.md#050---2026-12-11) and [UPGRADING-TO-0.5.0.md](UPGRADING-TO-0.5.0.md). Before a
-separately authorized release, the owner decides and records:
+[changelog](CHANGELOG.md#050---2026-12-11) and [UPGRADING-TO-0.5.0.md](UPGRADING-TO-0.5.0.md). For the
+separately authorized `0.5.0` release, the owner decided and recorded:
 
 1. The coordinated version, `0.5.0`. It is above `0.4.14` for every name, because
    `@agen-ai/provider-opencode@0.4.14` already exists on npm as the removed controlled design. A later version
    changes the literal in every package manifest, the repository and boundary checks and the consumer proof's
    caret ranges together. Immediately before publication, read registry state again for the 17 names and the
    three removed ones (`npm view <name> versions --json` and `npm view <name> dist-tags --json`):
-   - each of the eleven earlier names and the three removed names answers, and none lists the version;
-   - each of the six unregistered names answers npm's `E404` for that exact name, with no dist-tags, until its
-     bootstrap;
+   - each of the 17 names and the three removed names answers, and none lists the version;
    - any other error (authorization, network or registry) stops the release until it is understood. A failed
      or empty lookup never shows that a version is free.
 2. Initial setup and trusted publishing for the six names new to npm: `@agen-ai/provider-kit`,
    `@agen-ai/agent-host`, `@agen-ai/provider-codex`, `@agen-ai/provider-grok-build`,
-   `@agen-ai/provider-cursor` and `@agen-ai/provider-claude-code`. Grant their trusted publishers
-   publish permission only, following
-   [Bootstrap a new package safely](#bootstrap-a-new-package-safely).
+   `@agen-ai/provider-cursor` and `@agen-ai/provider-claude-code`, following
+   [Bootstrap a new package safely](#bootstrap-a-new-package-safely). Their trusted publishers were created
+   with `--allow-publish`; npm records publish and staging permission for them, as for the eleven earlier names.
 3. npm deprecation messages for the removed `0.4.14` names `@agen-ai/provider-claude`,
-   `@agen-ai/provider-grok` and `@agen-ai/provider-tools`.
+   `@agen-ai/provider-grok` and `@agen-ai/provider-tools`, and for `@agen-ai/provider-opencode@0.4.14`.
 4. The licenses and attribution of the recorded harness traffic the providers' `./testing` entries ship, and
    what ships.
 5. The npm tag and the release workflow inputs.
 6. The public repository push and tag, as their own authorization.
 
-At `0.4.14` publication, all fourteen names had verified registry ownership and trusted publishers. The four optional
-names completed initial setup, and their temporary unpublished stages were rejected only after
-real `0.4.14` archives and provenance passed readback. At that readback their stage queues were empty and their
-trusted-publisher relationships intact. Anonymous registry reads establish neither today; inspect both with the
-maintainer account before publication. Source preparation alone does not authorize
-publication. The separately authorized `0.5.0` release inspects the existing setup of the eleven earlier
-names, sets up the six new ones and publishes the complete reviewed set in dependency order:
+At `0.5.0` publication, all seventeen names had verified registry ownership and trusted publishers. The six new
+names completed initial setup, and their temporary unpublished stages were rejected only after the
+real `0.5.0` archives and provenance passed readback. At that readback every stage queue was empty and every
+trusted-publisher relationship intact. Anonymous registry reads establish neither today; inspect both with the
+maintainer account before a future publication. Source preparation alone does not authorize
+publication. A future separately authorized release inspects the existing setup of all seventeen names and
+publishes the complete reviewed set in dependency order:
 
 1. `@agen-ai/validation`
 2. `@agen-ai/agent-protocol`
@@ -87,12 +86,12 @@ tag creation, dist-tag changes or host deployment. Review
 [MIGRATING-TO-0.4.2.md](MIGRATING-TO-0.4.2.md) for the V12 boundary and
 [MIGRATING-TO-0.4.md](MIGRATING-TO-0.4.md) when upgrading from `0.3.1`.
 
-At `0.4.14` publication, all fourteen packages had configured npm trusted publishers for this repository's
+At `0.5.0` publication, all seventeen packages had configured npm trusted publishers for this repository's
 `release.yml` workflow with publication and staging permissions. GitHub Actions
 receives a short-lived npm credential through OIDC, and npm attaches provenance to workflow
 releases. The separately authorized initial setup for `@agen-ai/agent-history`, `@agen-ai/sandbox` and `@agen-ai/sandbox-docker`, including
-temporary-stage cleanup, is complete. Before `0.5.0` publication, inspect the eleven existing relationships
-with an authenticated `npm trust list <package>`; the six new names get publish-only trust once they exist (see
+temporary-stage cleanup, is complete, as is the setup of the six names new in `0.5.0`. Before a future
+publication, inspect all seventeen relationships with an authenticated `npm trust list <package>` (see
 [Package setup status](#package-setup-status)). Source checks do not create or modify those relationships;
 future trust changes, publication and dist-tag promotion retain their separate authorization.
 
@@ -239,14 +238,15 @@ publication and staging at that release.
 Inspect each relationship before a future release; setup for one name never establishes ownership
 or trust for another. A new package still needs separately authorized setup; source preparation creates no registry stage or trust relationship.
 
-Six names in the 17-package set have no earlier release and need that setup before their first
+Six names in the 17-package set had no earlier release and completed that setup before their first
 publication in `0.5.0`: `@agen-ai/provider-kit`, `@agen-ai/agent-host`, `@agen-ai/provider-codex`,
-`@agen-ai/provider-grok-build`, `@agen-ai/provider-cursor` and `@agen-ai/provider-claude-code`.
+`@agen-ai/provider-grok-build`, `@agen-ai/provider-cursor` and `@agen-ai/provider-claude-code`. Their setup
+stages were rejected after the real `0.5.0` passed readback, and their relationships permit publication and staging.
 `@agen-ai/provider-opencode` already exists with its reviewed relationship from `0.4.14`, where it published the
-controlled design; `0.5.0` publishes its native design above that version, and deprecating
-`@agen-ai/provider-opencode@0.4.14` is a separate decision. The removed names
+controlled design; `0.5.0` publishes its native design above that version, and
+`@agen-ai/provider-opencode@0.4.14` is deprecated. The removed names
 `@agen-ai/provider-claude`, `@agen-ai/provider-grok` and `@agen-ai/provider-tools` keep their published `0.4.14`
-versions and relationships; deprecating them is a separate decision.
+versions and relationships and are deprecated on npm.
 
 ### Bootstrap a new package safely
 
@@ -395,9 +395,9 @@ These commands remain a separately authorized release procedure, not a source-re
 
 ## Trusted publisher configuration
 
-The following trust relationship is sufficient for direct `npm publish` in `release.yml`. Configure
-publish-only permission for the six new names. The existing relationships were verified at `0.4.14`
-publication. Inspect them before a future release:
+The following trust relationship is sufficient for direct `npm publish` in `release.yml`. All seventeen
+relationships were verified at `0.5.0` publication. npm records publish and staging permission for each,
+including the six names created with `--allow-publish` alone. Inspect them before a future release:
 
 ```text
 Provider: GitHub Actions
@@ -405,6 +405,7 @@ GitHub owner: trevor-nichols
 Repository: agenai-agent-sdk
 Workflow: release.yml
 Required permission: createPackage (publish)
+Recorded permissions: createPackage, createStagedPackage
 Dist-tag authority: none
 ```
 
@@ -457,7 +458,7 @@ npm trust github @agen-ai/acp-registry \
 
 Confirm each relationship with `npm trust list <package>`. The seven commands above and the
 three below describe the original ten-package set. The four additional names also had reviewed
-relationships at `0.4.14`. These are reference commands for separately
+relationships at `0.4.14`, and the six names new in `0.5.0` were configured with the loop at the end of this section. These are reference commands for separately
 authorized trust maintenance; do not recreate working relationships merely to prepare a release.
 If an authorized repair is needed, preserve the reviewed repository/workflow/action and verify
 that package explicitly:
@@ -485,9 +486,8 @@ npm trust github @agen-ai/sandbox-docker \
 npm trust list @agen-ai/sandbox-docker
 ```
 
-Configure each of the six new names once it exists in the setup stage. Use the maintainer account to
-stage the temporary setup version. The trusted publisher needs only `--allow-publish` for the real
-release:
+The six names new in `0.5.0` were configured this way once each existed in its setup stage, staged with the
+maintainer account. The real release needs only `--allow-publish`; npm also records staging permission:
 
 ```sh
 for name in provider-kit agent-host provider-codex provider-grok-build provider-cursor provider-claude-code; do
@@ -501,5 +501,5 @@ done
 ```
 
 These commands document trust maintenance; they do not grant permission to change it. The
-`0.4.4` setup is complete. Future publication, trust changes, tag creation, promotion and deployment
+`0.4.4` and `0.5.0` setups are complete. Future publication, trust changes, tag creation, promotion and deployment
 remain separately authorized operations.

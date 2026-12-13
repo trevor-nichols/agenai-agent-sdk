@@ -9,6 +9,9 @@ packages, for fourteen. Release `0.5.0` replaces the controlled providers with `
 
 ## 0.5.0 - 2026-12-11
 
+Coordinated seventeen-package release, published under npm `beta` and `latest`; see the
+[v0.5.0 release](https://github.com/trevor-nichols/agenai-agent-sdk/releases/tag/v0.5.0).
+
 - Coordinated release of 17 packages: the ten retained packages, `@agen-ai/provider-kit`,
   `@agen-ai/agent-host` and five native harness providers (`@agen-ai/provider-codex`,
   `@agen-ai/provider-grok-build`, `@agen-ai/provider-opencode`, `@agen-ai/provider-cursor` and
