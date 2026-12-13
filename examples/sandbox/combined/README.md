@@ -4,8 +4,8 @@
 public sandbox entrypoints. Importing it performs no preparation or sandbox operation. The
 installed platform consumer compiles the same entrypoint to
 `platform-dist/examples/sandbox/combined/index.js`; the generic platform `combined` row invokes
-that installed code. Desktop MS006 native N2 and AVF/Rosetta R1 each passed thirteen installed
-cases with 62 final-empty scopes on packed-ms006-r3; real Linux x64 R1 passed eleven combined
+that installed code. Desktop native N2 and AVF/Rosetta R1 each passed thirteen installed
+cases with 62 final-empty scopes on the archived r3 package set. Real Linux x64 R1 passed eleven combined
 cases, plus fresh eighteen-case live-file and 68-case preserving-transfer rows, with complete row
 cleanup. Fresh Linux network R1 separately passed all 46 network/recovery cases and 378 independent
 absence observations against the current installed candidate. Exact artifacts, tuples

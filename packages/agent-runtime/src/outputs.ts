@@ -6,9 +6,11 @@ import {
   parseAgentError,
   parseAgentEvent,
   parseAgentIsoDateTime,
+  parseAgentProviderRefs,
   type AgentError,
   type AgentEvent,
   type AgentIsoDateTime,
+  type AgentProviderRefs,
 } from "@agen-ai/agent-protocol";
 
 import {
@@ -24,11 +26,17 @@ import {
   type AgentProviderRequestContext,
   type CreateAgentProviderEvidenceInput,
 } from "./evidence.js";
+import type { AgentAuthenticationInteraction } from "./authentication/types.js";
+import {
+  parseAgentAuthenticationAccountLabel,
+  parseAgentAuthenticationInteraction,
+  parseAgentAuthenticationUrl,
+  parseAgentAuthenticationUserCode,
+} from "./authentication/validation.js";
 import {
   parseAgentBoundedText,
   parseAgentProviderTechnicalId,
 } from "./foundation.js";
-import { containsAgentControlCharacter } from "./internal/controlCharacters.js";
 
 // ------------------------------------------------------------------------------------------------
 //                Technical Output Contracts
@@ -75,6 +83,7 @@ export interface AgentAuthenticationProgress {
   readonly expiresAt?: AgentIsoDateTime;
   readonly accountLabel?: string;
   readonly error?: AgentError;
+  readonly interaction?: AgentAuthenticationInteraction;
 }
 
 export interface AgentProviderEventOutput {
@@ -97,6 +106,7 @@ export interface AgentProviderAuthenticationOutput {
 export interface AgentProviderArtifactOutput {
   readonly kind: "artifact";
   readonly candidate: AgentArtifactCandidate;
+  readonly providerRefs?: AgentProviderRefs;
 }
 
 export interface AgentProviderEvidenceOutput {
@@ -121,41 +131,26 @@ export type AgentProviderOutput =
 //                Output Construction
 // ------------------------------------------------------------------------------------------------
 
-const AGENT_AUTHENTICATION_VERIFICATION_URL_MAX_LENGTH = 2_048;
-const AGENT_AUTHENTICATION_USER_CODE_MAX_LENGTH = 80;
-const AGENT_AUTHENTICATION_ACCOUNT_LABEL_MAX_LENGTH = 4_000;
-const AGENT_AUTHENTICATION_VERIFICATION_URL_PATTERN =
-  /^[Hh][Tt][Tt][Pp][Ss]:\/\/(?![^/?#]*@)/u;
-
-function authenticationVerificationUrl(value: string): string {
+/** An interaction is shown only while the harness awaits the user, and repeats the progress URL and code. */
+function authenticationInteraction(input: {
+  readonly status: AgentAuthenticationStatus;
+  readonly verificationUrl?: string;
+  readonly userCode?: string;
+  readonly interaction: unknown;
+}): AgentAuthenticationInteraction {
+  if (input.status !== "awaiting_user") {
+    throw new TypeError("Only awaiting_user authentication progress may carry an interaction.");
+  }
+  const interaction = parseAgentAuthenticationInteraction(input.interaction);
   if (
-    value.length > AGENT_AUTHENTICATION_VERIFICATION_URL_MAX_LENGTH ||
-    !AGENT_AUTHENTICATION_VERIFICATION_URL_PATTERN.test(value)
+    (interaction.kind === "device_code"
+      && (interaction.verificationUrl !== input.verificationUrl || interaction.userCode !== input.userCode))
+    || (interaction.kind === "browser"
+      && input.verificationUrl !== undefined && interaction.url !== input.verificationUrl)
   ) {
-    throw new TypeError(
-      "Authentication verificationUrl must use HTTPS without user information and contain at most 2,048 characters.",
-    );
+    throw new TypeError("Authentication interaction must repeat the progress verificationUrl and userCode.");
   }
-  try {
-    new URL(value);
-  } catch {
-    throw new TypeError("Authentication verificationUrl must be a valid URL.");
-  }
-  return value;
-}
-
-function authenticationText(
-  value: unknown,
-  field: string,
-  maxLength: number,
-): string {
-  const text = parseAgentBoundedText(value, field, maxLength);
-  if (text !== text.trim() || containsAgentControlCharacter(text)) {
-    throw new TypeError(
-      `${field} must be canonical text without surrounding whitespace or control characters.`,
-    );
-  }
-  return text;
+  return interaction;
 }
 
 function boundedText(value: unknown, field: string): string | undefined {
@@ -271,6 +266,7 @@ export function createAgentAuthenticationOutput(input: {
   readonly expiresAt?: string;
   readonly accountLabel?: string;
   readonly error?: AgentError;
+  readonly interaction?: AgentAuthenticationInteraction;
 }): AgentProviderAuthenticationOutput {
   if (!AGENT_AUTHENTICATION_STATUSES.includes(input.status)) {
     throw new TypeError("Agent authentication status is unsupported.");
@@ -297,44 +293,38 @@ export function createAgentAuthenticationOutput(input: {
       ...(input.verificationUrl === undefined
         ? {}
         : {
-            verificationUrl: authenticationVerificationUrl(
+            verificationUrl: parseAgentAuthenticationUrl(
               input.verificationUrl,
+              "verificationUrl",
             ),
           }),
       ...(input.userCode === undefined
         ? {}
-        : {
-            userCode: authenticationText(
-              input.userCode,
-              "userCode",
-              AGENT_AUTHENTICATION_USER_CODE_MAX_LENGTH,
-            ),
-          }),
+        : { userCode: parseAgentAuthenticationUserCode(input.userCode) }),
       ...(input.expiresAt === undefined
         ? {}
         : { expiresAt: parseAgentIsoDateTime(input.expiresAt) }),
       ...(input.accountLabel === undefined
         ? {}
-        : {
-            accountLabel: authenticationText(
-              input.accountLabel,
-              "accountLabel",
-              AGENT_AUTHENTICATION_ACCOUNT_LABEL_MAX_LENGTH,
-            ),
-          }),
+        : { accountLabel: parseAgentAuthenticationAccountLabel(input.accountLabel) }),
       ...(input.error === undefined
         ? {}
         : { error: parseAgentError(input.error) }),
+      ...(input.interaction === undefined
+        ? {}
+        : { interaction: authenticationInteraction({ ...input, interaction: input.interaction }) }),
     }),
   });
 }
 
 export function createAgentArtifactOutput(
   input: CreateAgentArtifactCandidateInput,
+  options?: { readonly providerRefs?: AgentProviderRefs },
 ): AgentProviderArtifactOutput {
   return Object.freeze({
     kind: "artifact" as const,
     candidate: createAgentArtifactCandidate(input),
+    ...(options?.providerRefs === undefined ? {} : { providerRefs: parseAgentProviderRefs(options.providerRefs) }),
   });
 }
 
@@ -369,7 +359,7 @@ export function validateAgentProviderOutput(
     case "authentication":
       return createAgentAuthenticationOutput(candidate.progress);
     case "artifact":
-      return createAgentArtifactOutput(candidate.candidate);
+      return createAgentArtifactOutput(candidate.candidate, candidate);
     case "evidence":
       return Object.freeze({
         kind: "evidence" as const,

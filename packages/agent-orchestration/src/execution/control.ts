@@ -93,7 +93,7 @@ async function deliverSteering(state: CoordinatorState, live: LiveRun, input: De
   const identity = { operationId: input.operationId, inputDigest: digest };
   await dispatchIntent(state, live, "steer", identity);
   const steering = live.session.steering;
-  let status: "delivered" | "rejected" | "delivery_uncertain";
+  let status: Exclude<DelegationSendReceipt["status"], "queued">;
   try {
     const result = await boundedControl(state, live, (signal) => {
       if (live.uncertain || live.cancellation) failDelegation("recovery_required", "The managed turn no longer accepts new execution input.");
@@ -104,7 +104,8 @@ async function deliverSteering(state: CoordinatorState, live: LiveRun, input: De
     status = result.status;
   } catch (error) { status = error instanceof AgentProviderDelegatedOperationError || (error instanceof DOMException && error.name === "AbortError") ? "delivery_uncertain" : "rejected"; }
   if (status === "delivery_uncertain") live.uncertain = "steering_uncertain";
-  await operationReceipt(state, live, status === "delivery_uncertain" ? "uncertain" : status, identity);
+  const disposition = status === "accepted" ? "delegated" : status === "delivery_uncertain" ? "uncertain" : status;
+  await operationReceipt(state, live, disposition, identity);
   return { status, taskId: live.taskId, runId: live.runId, operationId: input.operationId, duplicate: false };
 }
 

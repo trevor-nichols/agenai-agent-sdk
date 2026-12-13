@@ -1,0 +1,181 @@
+{
+  "schemaVersion": 1,
+  "provider": "codex",
+  "runtimeVersion": "0.151.0",
+  "evidenceLevel": "exact_generated_contract_source_and_credential_free_control",
+  "sourceCommit": "78c290807ce710180111df227df3b7a4fe845452",
+  "binarySha256": "9739cbc928b9c573be83256acd46668f5dd4f119d2d09e05246895ca2aaf0c9a",
+  "combinedSchemaSha256": "424b204943b18e5ffa52667a2aa397c9950730ec1e49ad767e2a016743990541",
+  "v2SchemaSha256": "2442b15801bc019ad55987ad03e0f0ae60c51417825b9b6d708db640e6c2651c",
+  "queryMethod": "account/rateLimits/read",
+  "queryHasParams": false,
+  "notificationMethod": "account/rateLimits/updated",
+  "normalization": {
+    "queryCompleteness": "full_baseline_including_pool_map_and_reset_credits",
+    "notificationCompleteness": "one_identified_pool_non_null_fields_only",
+    "nullSparseMetadata": "retain_previous_value",
+    "unidentifiedPush": "refetch",
+    "resetUnit": "unix_seconds",
+    "durationUnit": "minutes_rounded_up_from_seconds",
+    "primaryIsFiveHour": false,
+    "ordinaryUsageAllowedPresent": false,
+    "accountReadHasStableId": false,
+    "accountBinding": "protected_auth_generation",
+    "nativePoolLabelIsModelIdentity": false,
+    "creditBalanceMonetaryScale": "unqualified_do_not_convert"
+  },
+  "examples": {
+    "full": {
+      "rateLimits": {
+        "limitId": "codex",
+        "limitName": null,
+        "primary": {
+          "usedPercent": 42,
+          "windowDurationMins": 10080,
+          "resetsAt": 1799000000
+        },
+        "secondary": null,
+        "credits": {
+          "hasCredits": true,
+          "unlimited": false,
+          "balance": "9.99"
+        },
+        "individualLimit": null,
+        "spendControlReached": false,
+        "planType": "pro",
+        "rateLimitReachedType": null
+      },
+      "rateLimitsByLimitId": {
+        "codex": {
+          "limitId": "codex",
+          "limitName": null,
+          "primary": {
+            "usedPercent": 42,
+            "windowDurationMins": 10080,
+            "resetsAt": 1799000000
+          },
+          "secondary": null,
+          "credits": {
+            "hasCredits": true,
+            "unlimited": false,
+            "balance": "9.99"
+          },
+          "individualLimit": null,
+          "spendControlReached": false,
+          "planType": "pro",
+          "rateLimitReachedType": null
+        },
+        "synthetic-model-pool": {
+          "limitId": "synthetic-model-pool",
+          "limitName": "Synthetic model pool",
+          "primary": {
+            "usedPercent": 0,
+            "windowDurationMins": 300,
+            "resetsAt": 1798911800
+          },
+          "secondary": {
+            "usedPercent": 5,
+            "windowDurationMins": 10080,
+            "resetsAt": 1799000000
+          },
+          "credits": null,
+          "individualLimit": null,
+          "spendControlReached": null,
+          "planType": "pro",
+          "rateLimitReachedType": null
+        },
+        "synthetic-reserve-pool": {
+          "limitId": "synthetic-reserve-pool",
+          "limitName": "Synthetic reserve pool",
+          "primary": {
+            "usedPercent": 0,
+            "windowDurationMins": 10080,
+            "resetsAt": 1799000000
+          },
+          "secondary": null,
+          "credits": null,
+          "individualLimit": null,
+          "spendControlReached": null,
+          "planType": "pro",
+          "rateLimitReachedType": null
+        }
+      },
+      "rateLimitResetCredits": null
+    },
+    "sparse": {
+      "rateLimits": {
+        "limitId": "codex",
+        "limitName": null,
+        "primary": {
+          "usedPercent": 43,
+          "windowDurationMins": null,
+          "resetsAt": null
+        },
+        "secondary": null,
+        "credits": null,
+        "individualLimit": null,
+        "spendControlReached": null,
+        "planType": null,
+        "rateLimitReachedType": null
+      }
+    },
+    "unknownPool": {
+      "rateLimits": {
+        "limitId": null,
+        "limitName": null,
+        "primary": {
+          "usedPercent": 43,
+          "windowDurationMins": null,
+          "resetsAt": null
+        },
+        "secondary": null,
+        "credits": null,
+        "individualLimit": null,
+        "spendControlReached": null,
+        "planType": null,
+        "rateLimitReachedType": null
+      }
+    },
+    "noMultiPool": {
+      "rateLimits": {
+        "limitId": "codex",
+        "limitName": null,
+        "primary": {
+          "usedPercent": 42,
+          "windowDurationMins": 10080,
+          "resetsAt": 1799000000
+        },
+        "secondary": null,
+        "credits": {
+          "hasCredits": true,
+          "unlimited": false,
+          "balance": "9.99"
+        },
+        "individualLimit": null,
+        "spendControlReached": false,
+        "planType": "pro",
+        "rateLimitReachedType": null
+      },
+      "rateLimitsByLimitId": null,
+      "rateLimitResetCredits": null
+    }
+  },
+  "controlProof": {
+    "credentialFree": true,
+    "modelSubmissions": 0,
+    "methods": [
+      "initialize",
+      "initialized",
+      "account/read",
+      "account/rateLimits/read"
+    ],
+    "account": null,
+    "requiresOpenaiAuth": true,
+    "quotaErrorCode": -32600,
+    "quotaErrorClassification": "authentication_required",
+    "exitCode": 0,
+    "pendingRequests": 0,
+    "temporaryStateRemoved": true,
+    "installedReleaseCertified": false
+  }
+}

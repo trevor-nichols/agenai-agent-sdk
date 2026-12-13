@@ -67,7 +67,7 @@ function startClaudeRun(sdk: ClaudeSdk, sandbox: Sandbox, request: ClaudeSandbox
       return bridge.child;
     };
     query = sdk.query({ prompt: request.prompt, options });
-    if (!bridge) throw new Error('The exact Claude SDK did not enter its synchronous spawn boundary.');
+    if (!bridge) throw new Error('The Claude SDK did not enter its synchronous spawn boundary.');
   } catch (error) {
     queryFailure = error instanceof Error ? error : new Error(String(error));
     if (!bridge) processReady.resolve({ kind: 'failed', error: queryFailure });

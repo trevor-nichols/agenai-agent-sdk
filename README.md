@@ -2,11 +2,54 @@
 
 A provider-neutral TypeScript contract for hosting coding agents.
 
-The published coordinated **0.4.14 release** adds explicit permission policies, owned Grok,
-Claude and OpenCode providers, and Agent Protocol **V14** token-usage telemetry across fourteen
-packages. Upgrade the complete package family together; V13 and V14 do not interoperate. Read
-[UPGRADING-TO-0.4.14.md](UPGRADING-TO-0.4.14.md) before upgrading. npm `latest` and `beta` select `0.4.14` for all fourteen packages; see the
-[stable v0.4.14 release](https://github.com/trevor-nichols/agenai-agent-sdk/releases/tag/v0.4.14).
+The SDK preserves native harness functionality. Adapters normalize supported types, events,
+capabilities and configuration. Custom tools are additive and opt-in, and execution isolation
+is optional.
+
+## Native harness providers
+
+Five provider packages run coding harnesses exactly as their vendors ship them, and
+`@agen-ai/agent-host` runs any of them for an application: sessions, turns, request routing,
+limits, a session store and the harness's own sign-in.
+
+| Harness | Provider | Guide |
+| --- | --- | --- |
+| Codex | `@agen-ai/provider-codex` | [docs/harnesses/codex.md](docs/harnesses/codex.md) |
+| Grok Build | `@agen-ai/provider-grok-build` | [docs/harnesses/grok-build.md](docs/harnesses/grok-build.md) |
+| OpenCode | `@agen-ai/provider-opencode` | [docs/harnesses/opencode.md](docs/harnesses/opencode.md) |
+| Cursor | `@agen-ai/provider-cursor` | [docs/harnesses/cursor.md](docs/harnesses/cursor.md) |
+| Claude Code | `@agen-ai/provider-claude-code` | [docs/harnesses/claude-code.md](docs/harnesses/claude-code.md) |
+
+Each provider finds the installed harness, detects its version at run time and adapts, never pinning
+or restricting it. It keeps the harness's own tools, approvals, subagents, skills, hooks, plugins, MCP
+servers, settings and login, and signs in either with an API key or with the user's logged-in harness,
+including starting the harness's own login flow.
+
+- [Getting started](docs/getting-started.md): from an empty directory to a completed turn, with both
+  sign-in routes.
+- [Provider capabilities](docs/provider-capabilities.md): a table generated from each provider package.
+- [Troubleshooting](docs/troubleshooting.md): every reason code, harness stderr and display policies.
+- [Upgrading to 0.5.0](UPGRADING-TO-0.5.0.md): moving to the native providers from the controlled
+  `0.4.14` provider packages and from `@agen-ai/provider-acp`'s Grok mappings.
+
+This checkout is the coordinated `0.5.0` release candidate, which ships the native providers. The generic
+`@agen-ai/provider-acp` package supports stable ACP. The former controlled Grok driver selections and
+the earlier `protocolDialect` option were removed from generic ACP. Grok Build runs through
+`@agen-ai/provider-grok-build`.
+
+## Releases
+
+The coordinated **0.5.0 release candidate** replaces the controlled providers with five native harness
+providers, `@agen-ai/provider-kit` and `@agen-ai/agent-host`, across seventeen packages, and keeps Agent
+Protocol **V14**. Upgrade the complete package family together. Read
+[UPGRADING-TO-0.5.0.md](UPGRADING-TO-0.5.0.md) before upgrading; the
+[changelog](CHANGELOG.md#050---2026-12-11) records this breaking change. Registry publication and stable
+tag promotion are separate release steps.
+
+The preceding published **0.4.14 release** used fourteen packages and introduced Agent Protocol **V14**.
+Its published archives are unchanged; deprecating its removed names on npm is a separate release step.
+Use the matching release checkout for its examples and read
+[UPGRADING-TO-0.4.14.md](UPGRADING-TO-0.4.14.md) before upgrading from V13.
 
 The preceding coordinated **0.4.13 release** is a Docker Desktop coordinator patch: `journal_invalid`
 reason `missing` now proves that no coordinator store exists, and partial or unopenable stores
@@ -47,62 +90,6 @@ retain the original authority, caller-owned lifecycle, helper succession and exa
 > See [MIGRATING-TO-0.4.1.md](MIGRATING-TO-0.4.1.md) for approval consequences and the session-lifetime interaction API,
 > and [MIGRATING-TO-0.4.md](MIGRATING-TO-0.4.md) when upgrading from `0.3.1`.
 
-Release `0.4.14` adds an optional eleventh package, `@agen-ai/provider-grok`,
-and explicit runtime approval-policy contracts. The fixed
-`grok-build-1.0.77-controlled-shell-v1` composition has installed native qualification for Grok Build
-1.0.77/build 50ca579fa996, `grok-4.6`, and the existing personal access-only route on Linux x64 and
-native-arm64 Docker Desktop. The [handoff](examples/approval-policy/HANDOFF.md) records the seven
-behavioral cases per platform, exact candidate archives and limits. The handoff retains its original pre-release archive identities and finite qualification scope.
-
-Release `0.4.14` also adds two optional packages for owned-tool provider drivers:
-`@agen-ai/provider-tools`, the shared serial tool broker with contained Linux commands, and
-`@agen-ai/provider-claude`, a Claude Agent SDK `0.3.322` / Claude Code `2.1.322` driver with
-`host` and `provider_accept_edits` policies. Installed and scripted native qualification, followed by
-real Anthropic API-key qualification, passed on the recorded Linux x64 and Linux arm64 Docker
-Desktop compositions. The [accept-edits handoff](examples/accept-edits/HANDOFF.md) owns exact
-identities, evidence scope and release prerequisites.
-
-Release `0.4.14` also adds `@agen-ai/provider-opencode`, an OpenCode V2 client/runtime `2.2.7`
-driver over the same owned tools with `host` and `provider_accept_edits` policies. It routes to
-Anthropic Messages or OpenAI Responses with an explicit API key, runs a fresh private authenticated
-loopback OpenCode server per session, and requires a packaged plugin to acknowledge the exact owned
-tool inventory before any model request. Both API-key routes passed installed and real native
-qualification on those same two compositions. The complete campaign passed three feasibility and
-36 final rows with settled cleanup; actual charges remain unknown. These results qualify only the frozen compositions recorded by the handoff.
-
-Release `0.4.14` also implements Agent Protocol V14 token-usage telemetry: a `usage.observed`
-event, a required `tokenUsage` capability and `/usage` entrypoints, with no consumption counters
-left on context occupancy. Owned Claude, owned OpenCode and controlled Grok report scoped usage;
-generic ACP and the raw sandbox CLI recipes do not. See [Read token usage](#read-token-usage) and
-[UPGRADING-TO-AGENT14.md](UPGRADING-TO-AGENT14.md).
-
-There is no public Codex execution driver alongside these two. In Codex app-server `0.167.1`,
-the evaluated version, a model `exec_command` call made only of an `apply_patch` heredoc becomes the
-same file-change approval request that Codex's structured `apply_patch` tool produces. That request
-carries no command item and no origin field. `provider_accept_edits` keeps host approval for every
-command, including shell-requested edits. The evaluated approval-only mapping cannot distinguish
-those origins. Asking for every file change would remove automatic structured edits. The pinned
-source's experimental raw-event stream is a concrete alternative for pre-dispatch call-ID
-correlation, but it has not been qualified natively. Reliable provenance and containment must be
-qualified before a public Codex driver is committed. This is an unsupported delivery decision,
-not a claim that every possible Codex composition is incompatible. Later releases were not evaluated.
-Saved-conversation reading through `@agen-ai/agent-history/codex` and the private Codex app-server `0.163.0`
-diagnostic adapter are independent and unchanged.
-
-There is no public Cursor execution driver either. The original `@cursor/sdk` `1.3.1` was
-evaluated with a scripted loopback backend on Darwin arm64 and Linux x64. Its `tools` and
-`disallowedTools` options only become backend request headers. Even with a host `local.fs` file
-system and `disallowedTools: ["task", "webFetch"]`, the local runtime still started Task child runs
-and sent built-in fetches to a host loopback socket; without `local.fs` it also performed native
-writes, shell commands and outside reads. Host custom tools honored accept and decline but were not
-the only local execution path, so `provider_accept_edits` is unsupported for this version and
-configuration. Support requires a qualified composition with complete local dispatch ownership.
-These tests show a local enforcement gap, not how the real Cursor backend treats the headers, and
-they are not a claim that every Cursor composition is incompatible. Later SDK releases were not
-evaluated, and Cursor's newer Agent SDK and Cursor ACP were not substituted.
-Saved-conversation reading through `@agen-ai/agent-history/cursor` and the private Hostd Cursor SDK
-`1.0.37` runtime are independent and unchanged.
-
 ## Why this exists
 
 Claude Code, Cursor, Codex, OpenCode, Grok, and custom agent CLIs all model sessions differently.
@@ -140,15 +127,21 @@ Write the host once. Adapt each agent once.
 | `@agen-ai/agent-history` | Optional native saved-conversation catalogs, transcripts, separate metadata/content search and explicit management through qualified provider entrypoints. |
 | `@agen-ai/sandbox` | Optional neutral sandbox ownership, bounded commands, streams, files and recovery, with an explicit ACP integration entrypoint. |
 | `@agen-ai/sandbox-docker` | Optional explicitly configured local Docker backend with bounded resources and cleanup ownership. |
-| `@agen-ai/provider-grok` | Unreleased optional controlled Grok Docker composition; inert root and explicit `/docker` preparation and ownership. |
-| `@agen-ai/provider-tools` | Unreleased optional owned file, search and command tools with one serial broker; inert root and explicit `/node` workspace and owner. |
-| `@agen-ai/provider-claude` | Unreleased optional owned Claude Agent SDK driver on Linux; inert root and explicit `/node` driver constructor. |
-| `@agen-ai/provider-opencode` | Unreleased optional owned OpenCode V2 driver on Linux; inert root and explicit `/node` driver constructor. |
+| `@agen-ai/provider-kit` | Shared helpers for provider authors: cancellation and cleanup, harness discovery and process groups, version advisories, local image checks, the redacting display policy and live-smoke settings. |
+| `@agen-ai/agent-host` | A small standalone host that runs providers for an application: sessions, turns, request routing, idle and capacity limits, a session store and the harness's own sign-in. |
+| `@agen-ai/provider-codex` | Runs the installed Codex (`codex app-server`) natively. |
+| `@agen-ai/provider-grok-build` | Runs the installed Grok Build (`grok agent stdio`) natively. |
+| `@agen-ai/provider-opencode` | Runs OpenCode (`opencode serve`, spawned or attached) natively. |
+| `@agen-ai/provider-cursor` | Runs Cursor's local agent in-process through `@cursor/sdk`. |
+| `@agen-ai/provider-claude-code` | Runs Claude Code through `@anthropic-ai/claude-agent-sdk`. |
 
-All fourteen source packages are ESM, require Node.js 22 or newer, use explicit public entrypoints, and are
+All seventeen source packages are ESM, require Node.js 22 or newer, use explicit public entrypoints, and are
 MIT licensed. Imports have no side effects. The transport also distributes upstream Apache-2.0
-schema assets. All ten published packages are coordinated at `0.4.13`; unreleased source retains that
-manifest version without claiming a new publication.
+schema assets. Every source manifest declares `0.5.0`. The published `0.4.14` set includes
+eleven of these package names, including `@agen-ai/provider-opencode` with its earlier controlled
+implementation. `0.5.0` is the first release of the other six names:
+`@agen-ai/provider-kit`, `@agen-ai/agent-host`, `@agen-ai/provider-codex`,
+`@agen-ai/provider-grok-build`, `@agen-ai/provider-cursor` and `@agen-ai/provider-claude-code`.
 The root requires Node >=22; the optional Cursor history constructor requires Node >=22.13.
 Native qualification retains its exact platform/runtime and archive identities.
 
@@ -194,6 +187,24 @@ The dependency chain is intentionally narrow:
   -> @agen-ai/sandbox
   -> @agen-ai/validation
   -> zod
+
+@agen-ai/provider-kit
+  -> @agen-ai/agent-runtime
+  -> @agen-ai/agent-protocol
+  -> remark and its Markdown utilities (plan artifacts)
+
+@agen-ai/agent-host
+  -> @agen-ai/agent-runtime
+  -> @agen-ai/agent-protocol
+
+@agen-ai/provider-codex, -grok-build, -opencode, -cursor, -claude-code
+  -> @agen-ai/provider-kit
+  -> @agen-ai/agent-runtime
+  -> @agen-ai/agent-protocol
+  -> @agen-ai/validation
+  -> zod
+  -> Codex: smol-toml; Grok Build: @agen-ai/acp-transport; Cursor: jsonc-parser
+  -> Cursor: optional @cursor/sdk peer; Claude Code: @anthropic-ai/claude-agent-sdk peer
 ```
 
 The optional transport has no dependency on the core packages, and the core packages do not
@@ -212,21 +223,27 @@ filesystem or child-process operations or grant provider execution authority.
 
 ## Install
 
-Install the published `0.4.13` runtime:
+`0.5.0` is a release candidate. Until it is published, build this checkout (`pnpm install`, then
+`pnpm build`) or install its complete set of matching local archives, as
+[getting started](docs/getting-started.md#2-install-a-harness-and-its-provider) describes.
+
+After publication, install the coordinated `0.5.0` runtime from npm:
 
 ```sh
-pnpm add @agen-ai/agent-runtime@0.4.13
+pnpm add @agen-ai/agent-runtime@0.5.0
 ```
 
 The protocol and validation packages are installed automatically. Install them directly when you
 need their public APIs without the runtime:
 
 ```sh
-pnpm add @agen-ai/validation@0.4.13 @agen-ai/agent-protocol@0.4.13
+pnpm add @agen-ai/validation@0.5.0 @agen-ai/agent-protocol@0.5.0
 ```
 
-Keep every SDK package at the same coordinated version, including optional packages. Use the
-published `v0.4.13` checkout for published-release examples. Read
+Keep every SDK package at the same coordinated version, including optional packages. Run examples from
+this built checkout; after publication, the matching `v0.5.0` tag holds the release examples. Read
+[UPGRADING-TO-0.5.0.md](UPGRADING-TO-0.5.0.md) for the native providers,
+[UPGRADING-TO-0.4.14.md](UPGRADING-TO-0.4.14.md) for Agent Protocol V14,
 [UPGRADING-TO-0.4.13.md](UPGRADING-TO-0.4.13.md) for coordinator store reporting and the helper rebuild,
 [UPGRADING-TO-0.4.12.md](UPGRADING-TO-0.4.12.md) for the Desktop coordinator patch,
 [UPGRADING-TO-0.4.11.md](UPGRADING-TO-0.4.11.md) for CONNECT compatibility and helper rebuilding,
@@ -234,10 +251,11 @@ published `v0.4.13` checkout for published-release examples. Read
 [UPGRADING-TO-0.4.9.md](UPGRADING-TO-0.4.9.md) for the cleanup patch,
 [UPGRADING-TO-0.4.8.md](UPGRADING-TO-0.4.8.md) for Desktop coordination and typed stream closure,
 and [UPGRADING-TO-0.4.7.md](UPGRADING-TO-0.4.7.md) for explicit authentication recipes.
-The V13/recovery-v3 boundary is unchanged. Repository `pnpm examples:*` commands require the
-matching built checkout; example source files are not additional npm entrypoints.
+Release 0.5.0 uses V14, which 0.4.14 introduced; sandbox recovery remains v3. Repository
+`pnpm examples:*` commands require the matching built checkout; example source files are not additional
+npm entrypoints.
 
-Agent Protocol V13 remains unchanged from `0.4.4`. Historical `0.4.3` and `0.4.2` retain V12,
+Agent Protocol V14 replaces V13 in `0.4.14`. Releases `0.4.4` through `0.4.13` use V13. Historical `0.4.3` and `0.4.2` retain V12,
 `0.4.1` retains V11 and `0.4.0` retains V10. The live parser has no older-version compatibility mode.
 Decision responses carry `{ kind: 'decision', choiceId }`; the
 [0.4.2 migration guide](MIGRATING-TO-0.4.2.md) documents the generic lifecycle boundary.
@@ -370,17 +388,16 @@ rejects schemas whose minimum required value exceeds those limits. See the
 
 | Composition | Structured-output support in this release |
 | --- | --- |
-| Public `@agen-ai/provider-acp` with Grok Build 1.0.62 | Explicit `structuredOutputMapping: { mapping: 'grok-build-1.0.62-structured-output-v1' }`, stable ACP `schema-v1.23.0`, per-turn schemas. Qualified from installed `0.4.4` packages on Linux x86_64 / Node 24.18.0 with `grok-4.3`, low reasoning and xAI API-key authentication. |
+| Historical `@agen-ai/provider-acp` 0.4.4 Grok Build mapping | Native per-turn schemas were qualified on Grok Build 1.0.62, stable ACP schema 1.23, Linux x86_64/Node 24.18.0, `grok-4.3`, low reasoning and xAI API-key authentication. Current generic ACP and the native Grok Build provider report structured output as unsupported. |
 | Generic ACP, including the provider's default configuration | Unsupported. ACP metadata acceptance alone does not establish native final-output semantics. |
 | Private Codex app-server 0.163.0 | Per-turn native schemas qualified through the private diagnostic adapter; no public Codex provider constructor ships. |
-| Private Claude SDK 0.3.269 / Code 2.1.269 | One immutable schema per fresh query, qualified through the private diagnostic adapter; the unreleased owned Claude constructor does not support structured output. |
+| Private Claude SDK 0.3.269 / Code 2.1.269 | One immutable schema per fresh query, qualified through the private diagnostic adapter; no public Claude execution constructor ships. |
 | OpenCode V2 2.1.2 and Cursor SDK 1.0.40 execution adapters | Unsupported; structured requests fail before native execution. Their history support is independent. |
 
 The public Grok installed proof returned a title, a richer nested object, a different schema and
 ordinary text after structured turns, with independent session/reader/process closure checks.
 Private Codex and Claude evidence has its own diagnostic admission and containment limits; it
-does not qualify production Hostd or fleet execution. Inspect the
-[ACP provider README](packages/provider-acp/README.md) before selecting the mapping. These exact
+does not qualify production Hostd or fleet execution. These exact
 version/platform/account observations do not qualify arbitrary provider versions or tool policies.
 
 Successful generation guarantees that the returned JSON satisfies the accepted schema and local
@@ -513,7 +530,7 @@ Human waiting defaults to five minutes. A provider supporting
 `humanWait: { kind: 'until_withdrawn_or_closed' }` can omit the SDK human deadline; supplying
 `limits.requestTimeoutMs` in that mode is invalid. The handle reports an effective deadline and
 its provider/host source, or `no_deadline`. Provider expiry, response/cleanup deadlines and
-retained-work ceilings still apply. Select the human-wait modes explicitly supported by the configured ACP mapping.
+retained-work ceilings still apply. Use the human-wait modes offered by the configured provider.
 
 Existing adapters may omit `sessionInteractions`; that means unsupported. Ordinary openings
 without an `interactions` context keep their existing behavior. Supplying a context for an
@@ -529,23 +546,18 @@ to demonstrate a typed form response, an already active continuation reader, exp
 waiting without an SDK deadline, and an offered plan abandonment that starts no work. It also
 shows unsupported configuration and cleanup ownership.
 
-[`examples/session-continuations-acp.ts`](examples/session-continuations-acp.ts) adds the optional
-Node provider's selected session-review mapping and a controlled executable peer. It resumes a
-review, answers the exact offered plan revision, and observes continuation output without a new
-caller prompt. Both examples report synthetic evidence and require no credentials:
+The example reports synthetic evidence and requires no credentials.
 
 ```sh
 pnpm build
 pnpm examples:session-continuations
-pnpm examples:session-continuations:acp
 ```
 
 ## Send input during an owned execution
 
 The `0.4.4` release adds an optional, process-local `execution.input` port to the
 existing runtime. It adds no package or Agent Protocol/Host Protocol version change. No public
-native provider ships input support: public ACP/Grok ports remain absent or unsupported, as do
-the unreleased owned Claude and OpenCode constructors. Existing strict `turns.steer` semantics are
+native provider ships input support: public ACP/Grok ports remain absent or unsupported. Existing strict `turns.steer` semantics are
 unchanged. There is no idle input method; use ordinary `startTurn()` when idle.
 
 The [execution-input example](examples/execution-input/README.md) uses a caller-owned teaching
@@ -587,8 +599,8 @@ of ID bytes, including settled IDs. Sending before reader entry, after terminali
 execution, while a human request/response remains unsettled, or on a schema-bound execution fails
 before provider entry.
 
-Actual packed ACP constructors separately pass six unsupported cases with borrowed and owned
-connections, including Grok input advertisements and the selected structured-output mapping, with
+Actual packed ACP constructors exercise generic and vendor-advertised peers over borrowed and
+owned connections, with
 zero native input dispatch. ACP negotiation and native extension names do not enable the port.
 Positive native evidence belongs only to the private controlled Claude SDK `0.3.309` / Code
 `2.1.309` diagnostic composition on Linux x86_64 / Node `24.18.0`; it grants no public execution constructor,
@@ -621,60 +633,26 @@ Current source reserves idle immediate operations against turns and native conti
 starts native quiescence before close joins pending operation output. These runtime corrections
 and the example are included in `0.4.3`. The packed-consumer gate compiles and runs
 eight synthetic scenarios using only public entrypoints. It qualifies developer flow, not a native
-provider, account or actual summary. The owned Claude and OpenCode drivers do not expose native
-compaction operations; Hostd's private Claude integration and the optional public ACP adapter have
+provider, account or actual summary. Hostd's private Claude integration and the optional public ACP adapter have
 separate support contracts.
 
 ## Select native approval behavior
 
-The unreleased [approval-policy example](examples/approval-policy/README.md) demonstrates optional
-`host`, `provider_auto_review` and `provider_bypass` selection, support discovery, effective policy,
-residual requests and cleanup. Omission preserves existing provider behavior. Generic ACP rejects
-explicit normalized policy selection; the separately owned Grok Docker composition supplies the
-qualified `controlled_configuration` mapping. Each Grok constructor exposes one immutable policy
-for fresh `create` and requires that exact explicit selection, including `host`; the general runtime
-omission contract is unchanged. Policy selection neither automates host authorization nor widens
-outer grants. Native preapprovals/denials and residual questions remain possible.
+The [approval-policy example](examples/approval-policy/README.md) demonstrates support discovery,
+explicit policy selection, confirmation, residual requests and cleanup with a credential-free
+fixture. Omission preserves the provider's existing behavior. Generic ACP reports normalized
+policy selection unsupported; no remaining public driver advertises a supported policy.
 
-```bash
+```sh
 pnpm examples:approval-policy
 pnpm test:examples:approval-policy
-pnpm examples:approval-policy:native --help
 ```
 
-The first command uses a clearly labeled credentialless fixture and checks actual owned marker
-effects. It exercises neither a native classifier nor billing. The native command requires an
-explicit configuration, prepared images and route authority, an existing personal-account login,
-and a finite authorization reservation. Native runs never enter the default test graph. See the
-[runtime contract](packages/agent-runtime/README.md#select-an-approval-policy) for selection and
-error semantics and the [qualification/release handoff](examples/approval-policy/HANDOFF.md) for
-R5 native identities, R6 source/test/documentation equivalence, incomplete Option A descriptor
-scope, route prerequisites and later provider work. The live deny rule was `['*']`, not the guide's
-git-prefix example. Native logs establish neither every-action review nor authentication-method
-readback, and reservation totals are not actual provider charges. Future Grok npm package/trusted
-publisher setup and a fourteen-package coordinated version require a separately authorized release.
-
-## Accept edits with Claude or OpenCode
-
-The unreleased [accept-edits example](examples/accept-edits/README.md) selects
-`provider_accept_edits` for one fresh Claude or OpenCode Node session after discovering support,
-confirms the effective policy, answers each residual request once for the exact action, bounds the
-turn by wall time, output and tool items, and retains the original cleanup owners until they
-settle. Eligible edits apply without a prompt; shell commands and restricted paths still ask.
-
-```bash
-pnpm test:examples:accept-edits
-pnpm examples:accept-edits --help
-```
-
-These commands need no credentials. A real run needs Linux, the pinned native executable, `bwrap`,
-the filesystem helper and a private API key file. Claude exposes an estimated session-cost limit;
-OpenCode exposes output-token and logical-step bounds. They do not cap invoices. Follow the
-[example setup](examples/accept-edits/README.md) and the
-[qualification/release handoff](examples/accept-edits/HANDOFF.md) for exact tuples, unsupported
-operations, native prerequisites, immutable policy, cleanup and source/archive correspondence.
-The fourth policy is additive for existing inputs, but exhaustive TypeScript switches over
-`AgentApprovalPolicy.kind` must handle `provider_accept_edits`.
+The runtime retains `host`, `provider_accept_edits`, `provider_auto_review` and `provider_bypass`.
+Adapters must map supported policies to native behavior and confirm the effective selection.
+Applications can hide unsupported choices or explain the limitation. The fixture establishes the
+runtime contract, not native provider support. See the
+[runtime contract](packages/agent-runtime/README.md#select-an-approval-policy) for errors and cleanup.
 
 ## Handle remembered turn approvals
 
@@ -715,7 +693,7 @@ The packed-consumer gate compiles and runs the same core example with only valid
 runtime installed, then runs the ACP example against the matching optional tarballs. It also checks
 ordinary public type entrypoints and both provider constructor declarations without source aliases.
 
-### Selected native remembered-edit qualification (SDK03)
+### Historical native remembered-edit qualification (SDK03)
 
 The final installed `0.4.1`/V11 proof used the genuine Linux x86_64 Grok Build `1.0.50`
 (`c58f321264ba`) executable and the opt-in `grok-build-1.0.50-edit-remembrance-v1` mapping.
@@ -731,12 +709,12 @@ together; it does not define universal expiry or persistence. Each public SDK cl
 independent same-cgroup empty checkpoint with the controller alive, before registry/host disposal
 and without earlier external intervention.
 
-The [provider qualification record](packages/provider-acp/README.md#qualified-remembered-edit-scope-sdk03)
+The [0.4.1 provider qualification record](https://github.com/trevor-nichols/agenai-agent-sdk/blob/v0.4.1/packages/provider-acp/README.md#qualified-remembered-edit-scope-sdk03)
 contains the exact executable, runtime tuple, report and seven native-used archive hashes.
 Same-version repacking is not artifact identity. Duration and applicability remain unknown;
 arbitrary matching, separate projects/profiles, remembered denial, terminal remembrance,
 revocation and other providers remain unqualified. This SDK03 edit proof is separate from the
-earlier SDK02 session-lifetime folder-trust proof below, whose retained `0.4.1` artifacts use V10.
+historical SDK02 session-lifetime folder-trust proof, whose retained `0.4.1` artifacts use V10.
 Neither proof publishes this source or establishes consumer application or private execution support.
 
 ## Handle operational failures
@@ -787,7 +765,7 @@ for cancellation, terminal fencing and abort-before-join cleanup.
 
 ## Read token usage
 
-Unreleased Agent Protocol V14 reports provider-measured token consumption as `usage.observed`
+Agent Protocol V14 reports provider-measured token consumption as `usage.observed`
 events on the same turn reader, separate from context occupancy. Published `0.4.13` uses V13 and
 has neither the event nor the required `tokenUsage` capability.
 
@@ -813,15 +791,12 @@ turn outcome, while malformed, foreign or contradictory usage fails as a contrac
 
 | Composition | Token usage |
 | --- | --- |
-| Owned Claude 0.3.322 / Code 2.1.322 | Supported; [mapping and limits](packages/provider-claude/README.md#token-usage) |
-| Owned OpenCode 2.2.7, Anthropic and OpenAI routes | Supported; [mapping and limits](packages/provider-opencode/README.md#token-usage) |
-| Controlled Grok 1.0.77 | Supported; [mapping and limits](packages/provider-acp/README.md#controlled-grok-prompt-token-usage) |
 | Generic ACP | Unsupported |
 | Raw sandbox CLI recipes for Claude, Codex, Cursor, Grok and OpenCode | Deferred: raw native output only, no `usage.observed` |
 
-The three supported constructors passed installed native qualification on Linux x64 and
-native-arm64 Docker Desktop. Deferred recipe delivery is not a claim that those native CLIs lack
-usage counters; private AgenAI host adapters do not add public Codex or Cursor drivers. Run the
+Current source ships no public driver with normalized token-usage support. Raw recipe delivery
+is not a claim that the native CLIs lack counters; private AgenAI host adapters grant no public
+provider support. Run the
 credential-free walkthrough with `pnpm examples:usage` after `pnpm build`; the
 [usage example](examples/usage/README.md) explains each of its eleven scenarios, and
 [UPGRADING-TO-AGENT14.md](UPGRADING-TO-AGENT14.md) covers migration from V13.
@@ -902,18 +877,18 @@ arm64 helper on either Desktop profile; the Rosetta workload remains amd64. The 
 passed native N7 and Rosetta R2 with complete cleanup and 43 final-empty scopes each.
 It includes healthy read/write
 backpressure beyond the full control lease and paused-controller native expiry, separate from
-the earlier Linux MS003 29-case campaign and original Mac baseline. Current source also admits
+the earlier 29-case Linux live-file qualification and original Mac baseline. Current source also admits
 per-transfer `preserve_internal` on both Desktop profiles. The separate
-[MS004 packed-r2 campaigns](examples/sandbox/HANDOFF.md#desktop-preserving-transfer-native-campaigns-2026-10-27)
+[preserving-transfer campaigns](examples/sandbox/HANDOFF.md#desktop-preserving-transfer-native-campaigns-2026-10-27)
 passed all 136 cases per profile across both APFS roots and baseline/private-live layouts, with
 complete cleanup and 230 final-empty scopes each. Qualification binds the recorded archives,
 controller and helper; historical Linux and Mac baseline tuples remain separate.
-The separate [MS005 N12/R2 restricted-HTTPS record](examples/sandbox/HANDOFF.md#desktop-restricted-https-native-campaigns-2026-10-27)
+The separate [N12/R2 restricted-HTTPS record](examples/sandbox/HANDOFF.md#desktop-restricted-https-native-campaigns-2026-10-27)
 passes 26 installed cases and 98 final-empty scopes per profile on its exact IPv4-only
-caller-quiescent tuple. Separate [MS006 combined campaigns](examples/sandbox/HANDOFF.md#desktop-and-linux-combined-native-campaigns-2026-10-27)
-passed thirteen cases and 62 final-empty scopes on each Desktop profile using packed-ms006-r3.
+caller-quiescent tuple. Separate [combined campaigns](examples/sandbox/HANDOFF.md#desktop-and-linux-combined-native-campaigns-2026-10-27)
+passed thirteen cases and 62 final-empty scopes on each Desktop profile using the archived r3 package set.
 Real Linux x64 R1 passed eleven combined cases plus fresh eighteen-case live-file and 68-case
-preserving-transfer rows. Fresh MS006 Linux network R1 also passed all 46 network/recovery cases
+preserving-transfer rows. A separate Linux network run also passed all 46 network/recovery cases
 and 378 independent absence observations against the current installed candidate and controller.
 Mac datasets, large-workspace scale
 and native model/authentication remain unqualified. See the
@@ -923,7 +898,7 @@ discovers Docker contexts, changes Desktop settings or falls back between archit
 
 Start with the complete [sandbox walkthrough](examples/sandbox/README.md) and runnable
 [`examples/sandbox/docker.ts`](examples/sandbox/docker.ts). After preparing its admitted image,
-run from the built matching candidate checkout, or `v0.4.13` when using published packages:
+run from the built matching checkout (after publication, `v0.5.0` for the published `0.5.0` packages):
 
 ```sh
 AGENAI_SANDBOX_TEST_ENGINE=unix:///var/run/docker.sock \
@@ -1106,13 +1081,13 @@ correlation and cleanup limits. Known or registered methods still use their exac
 validators. A vendor feature that needs an extension requires an explicit mapping
 and separate behavior evidence.
 
-| Surface | Provider support in `0.4.4` |
+| Surface | Generic ACP provider support |
 | --- | --- |
 | Sessions and turns | Create, default text turns, streamed text/reasoning/tool progress, and settlement-backed interruption. Exact resume requires advertised `session/resume` or `session/load`; load replay is bounded and suppressed. |
-| Execution input | Unsupported in all public ACP/Grok compositions. Stable schema negotiation, vendor input advertisements and unknown-extension policy grant no native input mapping. |
-| Structured final responses | Unsupported by default; the exact opt-in Grok Build 1.0.62 mapping supports native per-turn schemas within `agenai.output-schema.v1`. Structured resume/branch remain unsupported. |
-| Turn permissions | Once-only, exact-action choices; one native prompt survives each canonical request continuation. Persistent turn grants are unsupported; the explicitly selected workspace decision below is separate. |
-| Session-lifetime decisions | Unsupported by default. The selected Node `grok-folder-trust-v1` mapping supports workspace decisions for create only and requires a handler and host-supplied execution boundary. |
+| Execution input | Unsupported. Stable schema negotiation, vendor input advertisements and unknown-extension policy grant no native input mapping. |
+| Structured final responses | Unsupported. |
+| Turn permissions | Once-only exact-action choices by default, with opt-in complete remembered-choice declarations. One native prompt survives each canonical request continuation. |
+| Session-lifetime decisions and native continuations | Unsupported. |
 | Configuration | Managed by default; explicitly selected boolean/select catalogs with offered revision checks. ACP has no remote compare-and-set guarantee. |
 | Session-local MCP tools | Explicit `sessionMcpBinding` factory after the requested HTTP/SSE transport is negotiated. Instructions use tool context; setup alone does not certify native tool discovery or invocation. |
 | Forms | Boolean, single-select and multi-select forms within current protocol bounds, preserving accept/decline/cancel. Broader forms need an explicit host facility; unsupported constraints fail before presentation. |
@@ -1156,63 +1131,12 @@ reference has its own qualification. Native smoke is opt-in and is never schedul
 tests. Other native versions, account routes, platforms and production hosts require
 their own evidence.
 
-## Selected native lifecycle mapping
+## Native Grok Build and historical mappings
 
-The Node provider's explicit selection is
-`sessionInteractions: { mapping: 'grok-folder-trust-v1' }`. It requires a genuine direct native
-executable, the exact literal arguments `['agent', '--no-leader', 'stdio']`, an exclusively owned
-`executionBoundary`, and an `interactions` handler on every create input. Construction rejects
-the selection without that boundary, before materialization can start a target. The root provider's
-injected or shared connections do not support this mapping. It stays disabled when omitted.
-
-| Phase and request kind | Selected mapping support |
-| --- | --- |
-| Materialization/readiness interaction | Unsupported; these phases do not accept the session handler. |
-| Create workspace `decision` | Supported; a native question can arrive during opening and remain pending after return. |
-| Resume or branch | Unsupported with this selection. |
-| Outside-turn forms or authentication | Unsupported. Turn forms and explicitly configured host facilities use their existing APIs. |
-
-`NodeAcpExecutionBoundary` is a host port from `@agen-ai/provider-acp/node`. A synchronous `reserve`
-returns fresh inert ownership before `start` acquires resources. Its `release` must fence admission,
-terminate and join the whole workload, including descendants that create new POSIX groups or sessions,
-and join streams before succeeding. Process-group shutdown alone does not meet that contract.
-The [typed Linux reference](examples/execution/linux/README.md), including
-[`boundary.d.mts`](examples/execution/linux/boundary.d.mts), supplies a working composition using
-systemd, cgroup v2 and Bubblewrap. It remains example-host code outside the published package and
-has explicit OS, tooling, mount, network and resource prerequisites. Retain the host before startup,
-then retain sessions, registry and any installation reference until their owned cleanup succeeds;
-finally dispose the host. A startup cleanup error can be retained in the registry error's `cause`,
-as shown in the [migration guide](MIGRATING-TO-0.4.1.md#retain-startup-and-opening-cleanup).
-
-The earlier SDK02 native grant, decline and pending-close qualification used its retained installed
-public `0.4.1`/Agent Protocol V10 artifacts on this exact composition: Grok Build `1.0.50`
-(`c58f321264ba`), native SHA-256
-`c80de0155706ff2d995623887b102f2d0abd2c62b2643dea3a0cebaf7dd724d5`, direct no-leader launch,
-modern stable ACP `schema-v1.23.0`, the selected mapping, API-key authentication, Linux x86_64
-kernel `7.0.0-38-generic` and Node `24.18.0`. The Linux owner used systemd `259.5`, Bubblewrap
-`0.11.1` and the frozen installed dependency/toolchain/network inputs. Its whole-service limits were
-64 tasks, 512 MiB and 180 seconds. These prompt-free cases establish resource fit for those cases;
-they do not qualify model-turn sizing or other native/account/platform combinations.
-
-The public handler observed a live question after opening in each case. Grant returned `delivered`
-and had separate vendor-file evidence of the exact workspace grant. Decline returned `delivered`
-and left that grant absent; there is no separate attestation of a native acknowledgment or persisted
-denial. Pending-close selected no response, ended the question as `session_closed` and rejected a
-stale grant as unavailable. Each returned SDK close had an independent empty checkpoint for the
-same workload cgroup while the consumer remained alive, followed by host retirement without
-external intervention. Native wire reply correlation and prompt-frame counts remain unobserved.
-The frozen consumers invoked no SDK turn; separate controlled peers prove wire correlation and
-no-prompt behavior.
-
-This session-lifetime proof does not qualify SDK03 remembered turn choices. Controlled qualification
-and fresh standalone checks are separate evidence. The retained SDK02 native
-consumer's frozen dependency closure included `fast-uri@3.1.8`; this standalone checkout retains
-its `fast-uri@3.1.0` override. A new `pnpm check` proves its own inspected inputs and does not make
-those dependency tuples identical or repeat the authenticated native qualification. Documentation
-edits and later packing can change archive identities; new `0.4.1` tarballs do not become the
-retained native-qualified archives through their version alone. The selected
-mapping does not qualify interactive materialization, native durable recovery, SDK-managed remembered
-permissions, private host execution, consumer application integration or publication.
+The native [Grok Build provider](packages/provider-grok-build/README.md) maps Grok’s turn-scoped
+questions, plan approvals and native tool permission menus. Generic ACP keeps standard turn
+forms and tool permission menus. The historical [0.4.1 migration](MIGRATING-TO-0.4.1.md) and
+[0.4.2 migration](MIGRATING-TO-0.4.2.md) document the prior controlled Grok session mappings.
 
 ## Pinned inputs and verification
 
@@ -1344,14 +1268,15 @@ pnpm check
 ```
 
 `pnpm check` validates repository/release metadata, checks generated protocol surfaces, builds and
-typechecks all fourteen source packages and the examples, executes the local, registry, direct-delegation and
+typechecks all seventeen source packages and the examples, checks that the generated
+[provider capability matrix](docs/provider-capabilities.md) is current and has no gaps, executes the local, registry, direct-delegation and
 ACP-delegation workflows, hermetic native-runner tests and package tests, then packs
 each package for a separately installed consumer proof. The packed consumer also
 executes those hermetic runner tests and verifies default and strict extension
 policies through installed providers. Nothing is published by that command.
 
 The dependency-baseline reader retains its historical seven-package `0.4.2` qualification contract.
-The current fourteen-package source rejects `--dependency-baseline` explicitly because a matching
+The current source rejects `--dependency-baseline` explicitly because a matching
 current baseline has not been qualified. It never relabels retained `0.4.2` archives or locks.
 The ordinary packed-consumer lane installs the current tarballs with installation scripts disabled
 and resolves registry dependencies normally. It additionally runs a separate history-only consumer
@@ -1378,10 +1303,13 @@ Package-specific API and lifecycle notes live in each package README:
 - [`@agen-ai/agent-history`](packages/agent-history/README.md) (optional)
 - [`@agen-ai/sandbox`](packages/sandbox/README.md) (optional)
 - [`@agen-ai/sandbox-docker`](packages/sandbox-docker/README.md) (optional)
-- [`@agen-ai/provider-grok`](packages/provider-grok/README.md) (optional, qualified unreleased source)
-- [`@agen-ai/provider-tools`](packages/provider-tools/README.md) (optional, unreleased source)
-- [`@agen-ai/provider-claude`](packages/provider-claude/README.md) (optional, unreleased source)
-- [`@agen-ai/provider-opencode`](packages/provider-opencode/README.md) (optional, unreleased source)
+- [`@agen-ai/provider-kit`](packages/provider-kit/README.md)
+- [`@agen-ai/agent-host`](packages/agent-host/README.md)
+- [`@agen-ai/provider-codex`](packages/provider-codex/README.md)
+- [`@agen-ai/provider-grok-build`](packages/provider-grok-build/README.md)
+- [`@agen-ai/provider-opencode`](packages/provider-opencode/README.md)
+- [`@agen-ai/provider-cursor`](packages/provider-cursor/README.md)
+- [`@agen-ai/provider-claude-code`](packages/provider-claude-code/README.md)
 
 ## Prepared changes in 0.4.0
 
@@ -1419,8 +1347,8 @@ owned loopback bridge for a supporting host. The ordinary import graph remains f
 initialization. The provider's optional negotiated `sessionMcpBinding` factory composes those tools
 with ACP sessions. See [managed delegation](#managed-delegation) for completion modes, executable
 workflows and host ownership.
-The ten published package versions advance together; a release including Grok, provider tools, Claude or OpenCode must coordinate all
-fourteen source package versions under the [release policy](RELEASING.md). Deploying a host
+The published package versions advance together; every release coordinates all source package
+versions under the [release policy](RELEASING.md). Deploying a host
 or using real accounts and inference requires its own authorization
 and qualification. Package semver does not track a native vendor version. See
 [MIGRATING-TO-0.4.md](MIGRATING-TO-0.4.md) for the host lifecycle and coordinated upgrade checklist.

@@ -13,7 +13,7 @@ const receiptDispositions: Readonly<Record<DelegationOperationKind, readonly Del
   prepare: ["completed", "rejected", "uncertain"],
   configure: ["completed", "rejected", "uncertain"],
   turn: ["delegated", "rejected", "uncertain"],
-  steer: ["delivered", "rejected", "uncertain"],
+  steer: ["delegated", "delivered", "rejected", "uncertain"],
   request_resolution: ["delivered", "rejected", "uncertain"],
   interrupt: ["interruption_requested", "completed", "rejected", "uncertain"],
   session_close: ["completed", "rejected", "uncertain"],

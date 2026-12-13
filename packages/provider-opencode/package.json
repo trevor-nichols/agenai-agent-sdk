@@ -1,8 +1,8 @@
 {
   "name": "@agen-ai/provider-opencode",
-  "version": "0.4.14",
+  "version": "0.5.0",
   "private": false,
-  "description": "Owned OpenCode V2 provider for the AgenAI coding-agent runtime on Linux.",
+  "description": "Native OpenCode provider for the AgenAI coding-agent runtime.",
   "type": "module",
   "sideEffects": false,
   "license": "MIT",
@@ -13,33 +13,42 @@
     "dist/**/*.js",
     "dist/**/*.d.ts",
     "README.md",
-    "LICENSE"
+    "LICENSE",
+    "fixtures/**/*.json",
+    "fixtures/NOTICE.md"
   ],
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
     },
-    "./package.json": "./package.json",
     "./node": {
       "types": "./dist/node/index.d.ts",
       "import": "./dist/node/index.js"
-    }
+    },
+    "./testing": {
+      "types": "./dist/testing/index.d.ts",
+      "import": "./dist/testing/index.js"
+    },
+    "./package.json": "./package.json"
   },
   "scripts": {
     "build": "pnpm run clean && pnpm run build:runtime && pnpm run build:types",
     "build:runtime": "tsup",
     "build:types": "tsc --project tsconfig.json --emitDeclarationOnly --outDir dist",
     "typecheck": "tsc --noEmit && tsc --project tsconfig.test.json --noEmit",
-    "test": "node --import tsx --test tests/*.test.ts",
+    "test": "node --import ./tests/support/isolatedHome.mjs --import tsx --test tests/*.test.ts tests/*.test.mjs",
+    "test:exhaustive": "node --import ./tests/support/isolatedHome.mjs --import tsx --test tests/exhaustive/*.test.ts",
+    "test:live": "node --import ./tests/support/isolatedHome.mjs --import tsx --test tests/live/opencodeFreeModel.live.test.ts tests/live/opencodeLive.live.test.ts",
+    "test:live:owner": "node --import tsx --test tests/live/opencodeOwnerAccount.live.test.ts",
+    "generate:identifiers": "node --import tsx tests/support/generateNativeIdentifiers.ts",
     "clean": "rimraf dist *.tsbuildinfo"
   },
   "dependencies": {
     "@agen-ai/agent-protocol": "workspace:^",
     "@agen-ai/agent-runtime": "workspace:^",
-    "@agen-ai/provider-tools": "workspace:^",
-    "@opencode/client": "2.2.7",
-    "eventsource-parser": "3.1.1",
+    "@agen-ai/provider-kit": "workspace:^",
+    "@agen-ai/validation": "workspace:^",
     "zod": "catalog:"
   },
   "devDependencies": {

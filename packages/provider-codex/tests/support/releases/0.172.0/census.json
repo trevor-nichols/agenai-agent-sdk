@@ -1,0 +1,392 @@
+{
+ "source": "codex-cli 0.172.0 (darwin-arm64 and linux-x64): each watched configuration struct and the element counts its build names, and for each credential struct the longest run of its consecutive field names both builds keep, or each name where none of two names holds; every credential struct and the aws-config release are unchanged from 0.167.2 in the rust-v0.172.0 sources, and only the linker grouped the names differently",
+ "watched": {
+  "darwin-arm64": {
+   "AgentIdentityAuthRecord": [
+    8
+   ],
+   "AgentIdentityJwtClaims": [
+    11
+   ],
+   "AgentPluginMcpFile": [
+    2
+   ],
+   "AgentPluginMcpServer::Sse": [
+    2
+   ],
+   "AgentPluginMcpServer::Stdio": [
+    4
+   ],
+   "AgentPluginMcpServer::StreamableHttp": [
+    2
+   ],
+   "AuthDotJson": [
+    8
+   ],
+   "AwsAuthRefreshConfig": [
+    3
+   ],
+   "AwsSigV4Config": [
+    8
+   ],
+   "BodySecretReplacement": [
+    2
+   ],
+   "BodySecretSubstitutionConfig": [
+    3
+   ],
+   "ClientRequest::EnvironmentInfo": [
+    2
+   ],
+   "CredentialExportConfig": [
+    3
+   ],
+   "EnvironmentInfo": [
+    10
+   ],
+   "EnvironmentShellInfo": [
+    2
+   ],
+   "EnvironmentsToml": [
+    3
+   ],
+   "EnvironmentToml": [
+    10
+   ],
+   "McpEnterpriseManagedAuthConfig": [
+    1
+   ],
+   "McpServerIdpOAuthConfig": [
+    4
+   ],
+   "McpServerInfo": [
+    6
+   ],
+   "ModelProviderAuthInfo": [
+    5
+   ],
+   "ModelProviderAwsAuthInfo": [
+    4
+   ],
+   "ModelProviderInfo": [
+    24
+   ],
+   "ModelTokenBudgetConfig": [
+    7
+   ],
+   "NetworkHeaderInjectionToml": [
+    4
+   ],
+   "NetworkMitmHookToml": [
+    9
+   ],
+   "NetworkProxyConfigToml": [
+    15
+   ],
+   "NetworkToml": [
+    14
+   ],
+   "NonPrefixedMcpToolNamesConfigToml": [
+    2
+   ],
+   "OAuthSessionConfig": [
+    7
+   ],
+   "OtelConfigToml": [
+    13
+   ],
+   "OtelRequirementsToml": [
+    13
+   ],
+   "OtelTlsConfig": [
+    3
+   ],
+   "OtelToolResultLogConfig": [
+    1
+   ],
+   "PluginManifest": [
+    3
+   ],
+   "PluginMcpRequirements": [
+    1
+   ],
+   "PluginMcpServersFile": [
+    1
+   ],
+   "ProjectMcpServerMetadata": [
+    2
+   ],
+   "RawAgentPluginManifest": [
+    9
+   ],
+   "RawMcpServerConfig": [
+    30
+   ],
+   "RawNetworkRequirementsToml": [
+    16
+   ],
+   "RemoteMcpServerConfig": [
+    2
+   ],
+   "RemoteMessageBoardConfigToml": [
+    3
+   ],
+   "RemoteNetworkProxyLaunchConfig": [
+    5
+   ],
+   "RemotePluginMcpServerResponse": [
+    1
+   ],
+   "RemovedAppsMcpPathOverrideConfigToml": [
+    2
+   ],
+   "RequestHeaderToml": [
+    2
+   ],
+   "RequirementsExecPolicyPatternTokenToml": [
+    2
+   ],
+   "ShellEnvironmentPolicyTomlRaw": [
+    7
+   ],
+   "ShellInfo": [
+    2
+   ],
+   "StoredOAuthTokens": [
+    6
+   ],
+   "StoredToken": [
+    4
+   ],
+   "TokenBudgetConfigToml": [
+    8
+   ],
+   "TokenUsageInfo": [
+    4
+   ]
+  },
+  "linux-x64": {
+   "AgentIdentityAuthRecord": [
+    8
+   ],
+   "AgentIdentityJwtClaims": [
+    11
+   ],
+   "AgentPluginMcpFile": [
+    2
+   ],
+   "AgentPluginMcpServer::Sse": [
+    2
+   ],
+   "AgentPluginMcpServer::Stdio": [
+    4
+   ],
+   "AgentPluginMcpServer::StreamableHttp": [
+    2
+   ],
+   "AuthDotJson": [
+    8
+   ],
+   "AwsAuthRefreshConfig": [
+    3
+   ],
+   "AwsSigV4Config": [
+    8
+   ],
+   "BodySecretReplacement": [
+    2
+   ],
+   "BodySecretSubstitutionConfig": [
+    3
+   ],
+   "ClientRequest::EnvironmentInfo": [
+    2
+   ],
+   "CredentialExportConfig": [
+    3
+   ],
+   "EnvironmentInfo": [
+    10
+   ],
+   "EnvironmentShellInfo": [
+    2
+   ],
+   "EnvironmentsToml": [
+    3
+   ],
+   "EnvironmentToml": [
+    10
+   ],
+   "McpEnterpriseManagedAuthConfig": [
+    1
+   ],
+   "McpServerIdpOAuthConfig": [
+    4
+   ],
+   "McpServerInfo": [
+    6
+   ],
+   "ModelProviderAuthInfo": [
+    5
+   ],
+   "ModelProviderAwsAuthInfo": [
+    4
+   ],
+   "ModelProviderInfo": [
+    24
+   ],
+   "ModelTokenBudgetConfig": [
+    7
+   ],
+   "NetworkHeaderInjectionToml": [
+    4
+   ],
+   "NetworkMitmHookToml": [
+    9
+   ],
+   "NetworkProxyConfigToml": [
+    15
+   ],
+   "NetworkToml": [
+    14
+   ],
+   "NonPrefixedMcpToolNamesConfigToml": [
+    2
+   ],
+   "OAuthSessionConfig": [
+    7
+   ],
+   "OtelConfigToml": [
+    13
+   ],
+   "OtelRequirementsToml": [
+    13
+   ],
+   "OtelTlsConfig": [
+    3
+   ],
+   "OtelToolResultLogConfig": [
+    1
+   ],
+   "PluginManifest": [
+    3
+   ],
+   "PluginMcpRequirements": [
+    1
+   ],
+   "PluginMcpServersFile": [
+    1
+   ],
+   "ProjectMcpServerMetadata": [
+    2
+   ],
+   "RawAgentPluginManifest": [
+    9
+   ],
+   "RawMcpServerConfig": [
+    30
+   ],
+   "RawNetworkRequirementsToml": [
+    16
+   ],
+   "RemoteMcpServerConfig": [
+    2
+   ],
+   "RemoteMessageBoardConfigToml": [
+    3
+   ],
+   "RemoteNetworkProxyLaunchConfig": [
+    5
+   ],
+   "RemotePluginMcpServerResponse": [
+    1
+   ],
+   "RemovedAppsMcpPathOverrideConfigToml": [
+    2
+   ],
+   "RequestHeaderToml": [
+    2
+   ],
+   "RequirementsExecPolicyPatternTokenToml": [
+    2
+   ],
+   "ShellEnvironmentPolicyTomlRaw": [
+    7
+   ],
+   "ShellInfo": [
+    2
+   ],
+   "StoredOAuthTokens": [
+    6
+   ],
+   "StoredToken": [
+    4
+   ],
+   "TokenBudgetConfigToml": [
+    8
+   ],
+   "TokenUsageInfo": [
+    4
+   ]
+  }
+ },
+ "fields": {
+  "AuthDotJson": [
+   "auth_mode",
+   "OPENAI_API_KEY",
+   "tokens",
+   "last_refresh",
+   "agent_identity",
+   "personal_access_token",
+   "bedrock_api_key",
+   "bedrock_access_keys"
+  ],
+  "TokenData": "access_tokenrefresh_token",
+  "AgentIdentityAuthRecord": "plan_typechatgpt_account_is_fedramp",
+  "AgentIdentityJwtClaims": [
+   "iss",
+   "aud",
+   "iat",
+   "exp",
+   "agent_runtime_id",
+   "agent_private_key",
+   "account_id",
+   "chatgpt_user_id",
+   "email",
+   "plan_type",
+   "chatgpt_account_is_fedramp"
+  ],
+  "StoredToken": "struct StoredToken",
+  "BedrockApiKeyAuth": [
+   "api_key",
+   "region"
+  ],
+  "BedrockAccessKeysAuth": "access_key_idsecret_access_key",
+  "StoredOAuthTokens": [
+   "server_name",
+   "url",
+   "issuer",
+   "client_id",
+   "token_response",
+   "expires_at"
+  ],
+  "FallbackTokenEntry": [
+   "server_name",
+   "server_url",
+   "issuer",
+   "client_id",
+   "access_token",
+   "expires_at",
+   "refresh_token",
+   "scopes",
+   "executor_owned"
+  ],
+  "aws-config environment route": "AWS_ACCESS_KEY_IDAWS_SECRET_ACCESS_KEYAWS_SESSION_TOKENAWS_ACCOUNT_IDEnvironmentVariable",
+  "aws-config profile keys": "aws_access_key_idaws_secret_access_keyaws_session_token",
+  "aws-config token files": [
+   "AWS_WEB_IDENTITY_TOKEN_FILE",
+   "AWS_ROLE_ARN"
+  ],
+  "remote plugin marketplaces": "openai-curated-remote created-by-me-remote workspace-directory workspace-shared-with-me-private workspace-shared-with-me-unlisted workspace-shared-with-me"
+ }
+}

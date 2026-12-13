@@ -6,7 +6,7 @@ capabilities, typed operations, safe configuration and managed-content inventori
 observations, effective harness content and package catalogs, environment observations, account-quota observations, token-usage observations, operational failures and recovery hints, collaboration lifecycles, generated resources, portable
 artifact descriptors, and provider-observed events. The package does not define a transport or
 execution runtime.
-Coordinated `0.4.14` uses Agent Protocol V14, which adds
+Coordinated `0.5.0` uses Agent Protocol V14, which `0.4.14` introduced. V14 adds
 token-usage observations and removes cumulative counters from context occupancy. Published `0.4.13`
 and `0.4.7` use V13; V13 added structured final output. Published `0.4.3` is the seven-package V12 release,
 including exact request unavailability and session decisions, forms and plan reviews. Published
@@ -125,7 +125,9 @@ cannot produce an exact residual. Views overlap and must not be added together. 
 
 Capabilities state technical possibility only. Dynamic operations, configuration fields, managed
 content, and integrations are separate bounded, revisioned catalogs; capability declarations do
-not carry inventory or authority. Operation and configuration input is correlated to the exact
+not carry inventory or authority. The `integrations` capability describes caller-managed
+integrations only; a harness's own MCP servers produce `mcp_tool_call` items without it, while
+`collaboration_tool_call` items still require collaboration support. Operation and configuration input is correlated to the exact
 offered revision and typed field definition. Collaboration exposes canonical graph identity and
 lifecycle state without provider handles. Generated resources expose portable publication state
 and an artifact reference only when the resource is available. Account-quota windows keep period,
@@ -133,6 +135,72 @@ measurement, applicability, allowance, and observation timestamps separate so a 
 collapse unrelated pools into one percentage. Quantity units remain distinct from exact money,
 which uses integer minor units with an explicit scale. None of these domains has a generic
 extension or metadata bag.
+
+## Dependent configuration options
+
+An option of a single-select configuration field may carry `dependentOptions`: the complete menus
+of other fields while that option is selected. Each entry names a `fieldKey`, lists full option
+descriptors (`optionId`, `label`, optional `description`) and may name a `defaultOptionId`, the
+harness's advertised default for that option. A model option can therefore list its own reasoning
+efforts with their own wording, before a session starts:
+
+```ts
+{
+  optionId: 'gpt-6-luna',
+  label: 'GPT-6-Luna',
+  dependentOptions: [{
+    fieldKey: 'reasoning_effort',
+    defaultOptionId: 'medium',
+    options: [
+      { optionId: 'codex-default', label: 'Codex default (medium)' },
+      { optionId: 'high', label: 'high' },
+      { optionId: 'medium', label: 'medium' },
+    ],
+  }],
+}
+```
+
+A known entry is always complete. A provider omits a menu it cannot represent completely rather
+than truncating it, so an option without an entry is unknown and consumers fall back to the
+dependent field's own options. An entry that lists only the provider's harness-default option means
+the model is known to offer no choices. Providers attach no entry to a harness-default model option,
+because the model it runs is not known in advance. The dependent field's own `options` keep their meaning:
+the options valid now. Consumers that ignore `dependentOptions` see the same flat membership.
+
+The catalog parser enforces structure only. An entry must target another single-select field of
+the same catalog; a dependent field cannot declare dependent options of its own, and it has one
+controlling field. Entries are unique and ordered by `fieldKey`, entry options are unique and in
+canonical `optionId` order, and `defaultOptionId` is one of the entry's options. Labels and
+descriptions use the top-level limits. Whether a dependent field offers every option of its
+controlling field's current entry is a provider conformance check, not a parse rule; a field may
+also hold a retained current value the entry lacks.
+
+| Dependent option bound | Maximum |
+| --- | --- |
+| Entries per option | 1 to 100; an option without entries omits `dependentOptions` |
+| Options per entry | 1 to 100 |
+| Dependent option descriptors per catalog | 5,000 (`AGENT_CONFIGURATION_DEPENDENT_OPTIONS_MAX_LENGTH`) |
+
+Two checks use the entries:
+
+- **Mid-session:** `safeParseAgentConfigurationSelectionFor(catalog, selection)` refuses a value
+  that the controlling field's current option's entry does not list, unless the value is the
+  field's current value, so a retained value can still be applied again. The value must also be
+  one of the field's own options, as before; without such an entry, those options alone apply.
+- **Opening:** `safeParseAgentSessionConfigurationFor(catalog, configuration)` and
+  `parseAgentSessionConfigurationFor` check a whole `AgentSessionConfiguration`. `managed` is valid
+  only against a catalog without fields. A `selected` configuration must name the catalog revision,
+  and each selection an offered field with its revision, kind and bounds. An immutable field must
+  hold its current value. A single-select value must be in the entry of the controlling option
+  chosen in the same configuration, or of the controlling field's current option when the
+  configuration does not choose one; without an entry, the field's own options apply. There is no
+  current-value exception at opening. Selections are looked up by key, so a dependent key that
+  sorts before its controller still finds the chosen controlling option.
+
+Both take unknown inputs and parse each once with the ordinary schemas, so unknown fields, key
+order and the serialized-byte cap are checked as before. `dependentOptions` is optional and
+additive within V14. Older strict validators reject this field; update your Agent Protocol schema
+with this release.
 
 ## Structured final output
 
@@ -429,11 +497,12 @@ before delegation; a composer can use the same pure functions to preserve and ex
 ## Versioning and release
 
 Agent Protocol V14 defines the current source contract shared with `@agen-ai/agent-runtime`.
-Coordinated `0.4.14` uses V14; the preceding `0.4.13` and `0.4.7` releases use V13. Published `0.4.3` retains V12,
+Coordinated `0.5.0` uses V14, which `0.4.14` introduced; the earlier `0.4.13` and `0.4.7` releases use V13. Published `0.4.3` retains V12,
 `0.4.1` retains V11 and `0.4.0` retains V10. Registry publication and dist-tag state are release
 metadata outside this contract. Earlier public releases remain historical. The complete
-release inventory must use one coordinated version. See the [0.4.14 upgrade
-guide](../../UPGRADING-TO-0.4.14.md) for migration. Optional `@agen-ai/agent-history`
+release inventory must use one coordinated version. See the [0.5.0 upgrade
+guide](../../UPGRADING-TO-0.5.0.md) for the native providers and the [0.4.14 upgrade
+guide](../../UPGRADING-TO-0.4.14.md) for the V13-to-V14 migration. Optional `@agen-ai/agent-history`
 browses native saved conversations independently of execution; it does not infer structured-output
 support or validated values from native transcript JSON.
 
@@ -442,7 +511,7 @@ V13 at live boundaries. There is one current parser. V13 and older serialized da
 historical owner's frozen decoder and are rejected by the live V14 parser where versioned.
 The environment and account-quota namespaces each retain their own schema version 1.
 
-The repository release proof builds and packs the exact fourteen-package source set, rejects
+The repository release proof builds and packs the exact ten-package source set, rejects
 workspace-only or private references, then typechecks and runs a consumer outside the monorepo.
 
 From the public repository root, run `pnpm check` to execute the same packed-consumer proof.

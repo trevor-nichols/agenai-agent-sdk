@@ -1,12 +1,13 @@
 # Cursor CLI API-key and existing-account recipes
 
-[`reserveSandboxCursor`](index.ts) composes native Cursor CLI
-`2026.10.22-27dcf5f` in headless stream-JSON mode using public sandbox processes. It requires an
+[`reserveSandboxCursor`](index.ts) composes the installed native Cursor CLI in headless
+stream-JSON mode using public sandbox processes. Its recorded campaigns cover Cursor CLI
+`2026.10.22-27dcf5f`; newer releases run unchanged. It requires an
 explicit user API key, existing account token, or selected native account file, and a bounded account-admitted model ID; empty, `auto` and malformed
 model choices are rejected. There is no implicit model or credential fallback.
 
 Before construction, independently verify the caller's immutable prepared image, Linux
-platform, complete Cursor bundle (including Node/native assets), executable digest and version.
+platform and complete Cursor bundle (including Node/native assets).
 Place the launcher at `/opt/agenai/native/cursor-agent`, use `/workspace/work`, and supply a fresh
 private ephemeral `/home/sandbox`. This example borrows an abstract `Sandbox`, which cannot
 attest the image or native tuple. Its fixed `preflight` declares the selected route and historical
@@ -46,8 +47,8 @@ alone never establish authentication, model entitlement or task success. If the 
 native events, it may consume the reserved streams itself under the same bounded single-reader
 and cleanup contract; those events are sensitive and do not belong in reports.
 
-The exact argv is `agent --disable-auto-update --disable-project-configs --print --force --trust
---output-format stream-json --model <selected-model> -- <task>`. Each value is a distinct native
+The argv is `agent --print --force --trust --output-format stream-json --model <selected-model>
+-- <task>`. Cursor's updater and project configuration keep their native defaults. Each value is a distinct native
 argument; there is no shell fragment. The explicit `agent` command and `--` keep the task a
 prompt operand: option-shaped text such as `--model=auto` or a subcommand name such as `login`
 cannot select a native flag or command. `--force` permits native guest tools within the caller's
@@ -56,8 +57,7 @@ sandbox. It grants no host filesystem callbacks. The task must contain no secret
 For the API-key route the secret destination is `CURSOR_API_KEY`. The replacement environment fixes
 `AGENT_CLI_CREDENTIAL_STORE=memory`, `CURSOR_CONFIG_DIR=$HOME/cursor/config`,
 `CURSOR_DATA_DIR=$HOME/cursor/data` under the guest HOME, fresh XDG roots, and
-`CURSOR_API_ENDPOINT=https://api2.cursor.sh`. No argv secret, host dotenv, service-account document, endpoint override or imported project configuration is accepted.
-`DIRENV_DISABLE=1` prevents workspace direnv from overriding the selected environment.
+`CURSOR_API_ENDPOINT=https://api2.cursor.sh`. No argv secret, host dotenv, service-account document or endpoint override is accepted.
 The empty in-memory store avoids reusing native persisted refresh state. Home/config/data must
 remain outside workspace exports and disappear only after whole-sandbox stop/destruction.
 

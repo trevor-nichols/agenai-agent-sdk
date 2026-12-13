@@ -1,7 +1,7 @@
 # OpenCode V2 API-key and existing-account recipes
 
-[`reserveSandboxOpenCode`](index.ts) composes exact OpenCode CLI `2.1.2` using the
-public sandbox process API. Existing key-only calls retain Anthropic Messages and
+[`reserveSandboxOpenCode`](index.ts) composes the installed OpenCode CLI using the
+public sandbox process API. Its recorded campaigns cover OpenCode `2.1.2`; newer releases run unchanged. Existing key-only calls retain Anthropic Messages and
 `anthropic/claude-haiku-4-5-20251001`. The configured recipe selects an explicit native provider/model
 and accepts either an API key or one account from the official native `auth export`. This is a native
 CLI example, with no SDK or ACP driver.
@@ -9,8 +9,8 @@ The [credential-reuse campaign record](../HANDOFF.md#credential-reuse-native-cam
 entitlement elsewhere is not implied. The secret-free `preflight` describes the selected route and endpoint only.
 
 Before construction, the caller must independently verify its immutable prepared image,
-Linux platform, complete native dependency closure and executable digest/version. Install the
-matching executable at `/opt/agenai/native/opencode`, use workspace `/workspace/work`,
+Linux platform and complete native dependency closure. Install the
+executable at `/opt/agenai/native/opencode`, use workspace `/workspace/work`,
 and start with a fresh private ephemeral `/home/sandbox`. The abstract `Sandbox` handle has no
 image attestation API, so accepting this recipe does not perform those checks. No installer,
 model catalog download or credential discovery runs here.
@@ -56,12 +56,14 @@ flag. Native tools run inside the sandbox;
 workspace, image or output artifact.
 
 For the original key-only call, only the supplied key enters `ANTHROPIC_API_KEY`. The replacement environment fixes fresh XDG
-roots and `OPENCODE_DB=$HOME/data/opencode/opencode.db` under the guest HOME, disables updates, remote model
-fetching, project configuration, Claude imports, free models, filewatching and FFF. Nonsecret
-`OPENCODE_CONFIG_CONTENT` pins the model and `providers.anthropic.settings.baseURL` to
-`https://api.anthropic.com/v1`, disables the browser plugin and limits provider use to Anthropic.
-It contains no auth/key field. Prepare the image without system provider configuration,
-external plugins, MCP or skills; import no workspace `.env`, saved accounts or legacy state.
+roots and `OPENCODE_DB=$HOME/data/opencode/opencode.db` under the guest HOME. OpenCode runs as
+the OpenCode project ships it: updates, model fetching, project configuration, Claude Code imports,
+free models, file watching, warming, snapshots, automatic compaction and the browser plugin keep
+their native defaults, and no provider policy narrows which providers it may use. Nonsecret
+`OPENCODE_CONFIG_CONTENT` selects the model, the `build` agent and
+`providers.anthropic.settings.baseURL` `https://api.anthropic.com/v1`.
+It contains no auth/key field. System provider configuration, plugins, MCP or skills in the
+prepared image take effect natively; import no workspace `.env`, saved accounts or legacy state.
 Saved native accounts take precedence over environment connections, so a fresh home and DB
 are part of the route contract. Do not mount or copy the host V2 SQLite database. The configured route below imports a selected official export instead.
 
@@ -73,7 +75,7 @@ models or denied destinations are failed/unavailable inputs, with no model or cr
 ## Explicit native provider and account import
 
 The configured overload is asynchronous for both keys and account exports. Select the exact native
-provider/integration ID and a full `provider/model` identity admitted by the pinned binary and account.
+provider/integration ID and a full `provider/model` identity admitted by the installed binary and account.
 There is no Anthropic-only catalog in this route. Native plugins retain their own authentication,
 endpoint and refresh semantics; this example neither implements OAuth nor overrides a provider URL.
 
@@ -117,9 +119,9 @@ owner still owns cancellation, every subprocess and cleanup.
 Declare the actual native integration's inference and refresh HTTPS origins. ChatGPT method variants,
 Copilot and custom GitLab instances can require different origins; the example above is not an endpoint
 allowlist for every OAuth method. Restricted HTTPS requires all declared origins to be admitted before
-reservation. Provider/model selection is passed to native policy and CLI as data, never shell code.
+reservation. Provider/model selection is passed to native configuration and CLI as data, never shell code.
 
-`access_token_only` supports the native OpenAI `chatgpt-browser` and `chatgpt-headless` methods. It removes refresh authority and projects only access token, expiry, method and optional native accountID metadata. The selected expiry must be more than five minutes away when the recipe captures the credential. OpenCode 2.1.2 proactively refreshes inside that window even with an empty refresh field, so preflight reports `refresh: not_supplied`, not disabled. A delayed start or later native credential resolution may enter the window and fail before token expiry; obtain a fresh native snapshot and explicitly start a new task only after the prior owner settles. The recipe does not extend expiry, suppress native refresh or replay inference. This permits bounded reuse of an active ChatGPT login without sharing refresh authority or falling back to a key. Other methods require their explicit refresh ownership contract. The native import can also receive an access-only OpenAI credential constructed from an explicitly selected existing ChatGPT login; it does not require a new login or API key.
+`access_token_only` supports the native OpenAI `chatgpt-browser` and `chatgpt-headless` methods. It removes refresh authority and projects only access token, expiry, method and optional native accountID metadata. The selected expiry must be more than five minutes away when the recipe captures the credential. The recorded OpenCode 2.1.2 proactively refreshes inside that window even with an empty refresh field, so preflight reports `refresh: not_supplied`, not disabled. A delayed start or later native credential resolution may enter the window and fail before token expiry; obtain a fresh native snapshot and explicitly start a new task only after the prior owner settles. The recipe does not extend expiry, suppress native refresh or replay inference. This permits bounded reuse of an active ChatGPT login without sharing refresh authority or falling back to a key. Other methods require their explicit refresh ownership contract. The native import can also receive an access-only OpenAI credential constructed from an explicitly selected existing ChatGPT login; it does not require a new login or API key.
 
 `caller_quiescent` means all other refreshers of the selected account lineage are stopped. Refreshed
 state lives only in the disposable guest database and is not written back to the export or host store.

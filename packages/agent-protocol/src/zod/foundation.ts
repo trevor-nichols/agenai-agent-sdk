@@ -204,6 +204,7 @@ interface ProtocolInputPreflightOptions {
   readonly maxDepth?: number;
   readonly maxNodes?: number;
   readonly maxCollectionLength?: number;
+  readonly collectionLengthAt?: (depth: number, key: PropertyKey | undefined) => number | undefined;
   readonly requireJsonData?: boolean;
 }
 
@@ -213,7 +214,7 @@ function passesProtocolInputPreflight(
 ): boolean {
   const activeObjects = new WeakSet<object>();
   const pending: Array<
-    | { readonly operation: 'enter'; readonly value: unknown; readonly depth: number }
+    | { readonly operation: 'enter'; readonly value: unknown; readonly depth: number; readonly key?: PropertyKey }
     | { readonly operation: 'leave'; readonly value: object }
   > = [{ operation: 'enter', value: input, depth: 0 }];
 
@@ -241,7 +242,8 @@ function passesProtocolInputPreflight(
     activeObjects.add(current.value);
     pending.push({ operation: 'leave', value: current.value });
 
-    if (Array.isArray(current.value) && options.maxCollectionLength !== undefined) {
+    const collectionLimit = options.collectionLengthAt?.(current.depth, current.key) ?? options.maxCollectionLength;
+    if (Array.isArray(current.value) && collectionLimit !== undefined) {
       let lengthDescriptor: PropertyDescriptor | undefined;
       try {
         lengthDescriptor = Object.getOwnPropertyDescriptor(current.value, 'length');
@@ -252,7 +254,7 @@ function passesProtocolInputPreflight(
         !lengthDescriptor
         || !('value' in lengthDescriptor)
         || typeof lengthDescriptor.value !== 'number'
-        || lengthDescriptor.value > options.maxCollectionLength
+        || lengthDescriptor.value > collectionLimit
       ) {
         return false;
       }
@@ -295,8 +297,8 @@ function passesProtocolInputPreflight(
       if (!('value' in descriptor)) return false;
       collectionLength += 1;
       if (
-        options.maxCollectionLength !== undefined
-        && collectionLength > options.maxCollectionLength
+        collectionLimit !== undefined
+        && collectionLength > collectionLimit
       ) {
         return false;
       }
@@ -304,6 +306,7 @@ function passesProtocolInputPreflight(
         operation: 'enter',
         value: descriptor.value,
         depth: current.depth + 1,
+        key: propertyKey,
       });
     }
   }

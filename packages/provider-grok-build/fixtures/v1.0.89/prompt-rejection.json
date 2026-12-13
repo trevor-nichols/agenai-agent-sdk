@@ -1,0 +1,10 @@
+{
+  "provenance": "Native ACP authentication rejection modeled with the recorded Grok error fields",
+  "promptError": {
+    "code": -32000,
+    "message": "Authentication Required",
+    "data": {
+      "type": "authentication_required"
+    }
+  }
+}

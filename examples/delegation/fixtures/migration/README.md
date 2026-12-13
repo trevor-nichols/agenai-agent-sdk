@@ -36,7 +36,7 @@ Do not replace the committed fixture with newly invented old-shaped values.
 Qualification additionally compared the frozen decoder with actual old public parsers and opened
 a backup copy with the frozen old SQLite/inbox implementation in separate processes. The matched
 old implementation accepted the restored old records and rejected a migrated format-two copy.
-Those run-specific reports belong to the MS006 qualification artifact, not a bundled old SDK.
+Those run-specific reports belong to the qualification record, not a bundled old SDK.
 
 ## Retained format-two producer
 

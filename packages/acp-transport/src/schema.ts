@@ -16,6 +16,7 @@ import {
   ACP_V1_23_0_STABLE_PROTOCOL,
 } from './generated/schemaV1_23_0Metadata.js';
 import { AcpProtocolError } from './errors.js';
+import { additiveInboundDefinitions } from './additiveUpdateSchema.js';
 
 // ------------------------------------------------------------------------------------------------
 //                Contracts
@@ -45,7 +46,11 @@ export interface AcpSchemaValidator {
     method: string,
     kind: AcpMethodMessageKind,
     value: unknown,
+    onAdditiveUpdateVariant?: () => void,
   ) => void;
+  /** True only for a valid notification envelope with an additive session update discriminator. */
+  readonly isAdditiveSessionUpdate?: (value: unknown) => boolean;
+  readonly isAdditivePromptStopReason?: (method: string, value: unknown) => boolean;
 }
 
 interface AcpSchemaDocument {
@@ -135,6 +140,22 @@ export function createAcpSchemaValidator(
     allowUnionTypes: true,
   });
   const validators = new Map<string, ValidateFunction>();
+  type UpdateVariant = { readonly properties?: { readonly sessionUpdate?: { readonly const?: unknown } } };
+  const updateVariants = schema.$defs.SessionUpdate as { readonly oneOf?: readonly UpdateVariant[] } | undefined;
+  const knownUpdateKinds = new Set(updateVariants?.oneOf?.map((variant) => variant.properties?.sessionUpdate?.const) ?? []);
+  const notification = schema.$defs.SessionNotification as { readonly properties: Record<string, unknown> };
+  let additiveEnvelope: ValidateFunction | undefined;
+  let additiveDefinitions: Readonly<Record<string, unknown>> | undefined;
+  const additiveValidators = new Map<string, ValidateFunction>();
+  function isAdditiveSessionUpdate(value: unknown): boolean {
+    const kind = (value as { update?: { sessionUpdate?: unknown } } | null)?.update?.sessionUpdate;
+    if (typeof kind !== 'string' || kind.length === 0 || knownUpdateKinds.has(kind)) return false;
+    additiveEnvelope ??= ajv.compile({
+      $schema: schema.$schema, $defs: schema.$defs, ...notification,
+      properties: { ...notification.properties, update: { type: 'object' } },
+    });
+    return additiveEnvelope(value);
+  }
 
   const definitionValidator = (definitionName: string): ValidateFunction => {
     const cached = validators.get(definitionName);
@@ -151,12 +172,25 @@ export function createAcpSchemaValidator(
     return validator;
   };
 
+  const stopReasons = schema.$defs.StopReason as { readonly oneOf: readonly { readonly const: string }[] };
+  const knownStopReasons = new Set(stopReasons.oneOf.map((variant) => variant.const));
+  function isAdditivePromptStopReason(method: string, value: unknown): boolean {
+    if (method !== 'session/prompt') return false;
+    if (value === null || typeof value !== 'object' || Array.isArray(value)) return false;
+    const stopReason = (value as { stopReason?: unknown }).stopReason;
+    return typeof stopReason === 'string' && stopReason.trim().length > 0
+      && !knownStopReasons.has(stopReason)
+      && definitionValidator('PromptResponse')({ ...value, stopReason: 'end_turn' });
+  }
+
   const schemaValidator: AcpSchemaValidator = {
     channel,
     profile,
     protocolVersion: 1,
     hasMethod: (side, method, kind) => Boolean(methodDefinitions(side)[method]?.[kind]),
-    validate: (side, method, kind, value) => {
+    isAdditiveSessionUpdate,
+    isAdditivePromptStopReason,
+    validate: (side, method, kind, value, onAdditiveUpdateVariant) => {
       const definitionName = methodDefinitions(side)[method]?.[kind];
       if (!definitionName) {
         throw new AcpProtocolError('acp_method_not_in_pinned_schema', {
@@ -169,6 +203,24 @@ export function createAcpSchemaValidator(
       }
       const validator = definitionValidator(definitionName);
       if (!validator(value)) {
+        if (onAdditiveUpdateVariant) {
+          let additiveVariants = additiveValidators.get(definitionName);
+          if (!additiveVariants) {
+            additiveDefinitions ??= additiveInboundDefinitions(schema.$defs);
+            additiveVariants = ajv.compile({
+              $schema: schema.$schema, $defs: additiveDefinitions, $ref: `#/$defs/${definitionName}`,
+            });
+            additiveValidators.set(definitionName, additiveVariants);
+          }
+          if (additiveVariants(value)) {
+            if (side === 'agent' && method === 'initialize'
+              && (value as { readonly protocolVersion: number }).protocolVersion !== protocol.protocolVersion) {
+              throw new AcpProtocolError('acp_protocol_version_unsupported', { profile });
+            }
+            onAdditiveUpdateVariant();
+            return;
+          }
+        }
         throw new AcpProtocolError('acp_method_payload_invalid', {
           channel,
           profile,

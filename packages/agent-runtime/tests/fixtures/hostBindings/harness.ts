@@ -89,6 +89,9 @@ export type OpeningKind = "create" | "resume" | "branch";
 
 export async function createHarness(options: {
   readonly capabilities?: AgentCapabilities;
+  readonly reportApplicationCallbackFailure?: NonNullable<
+    Awaited<ReturnType<AgentProviderDriver["materialize"]>>["reportApplicationCallbackFailure"]
+  >;
   readonly support?: AgentSessionHostBindingSupport | null;
   readonly transformAdapter?: (
     adapter: AgentProviderAdapter,
@@ -155,7 +158,12 @@ export async function createHarness(options: {
           return finish(await native.createSession(input), input, "create");
         },
       };
-      return { ...instance, adapter: options.transformAdapter?.(adapter, instance.capabilities) ?? adapter };
+      return {
+        ...instance,
+        adapter: options.transformAdapter?.(adapter, instance.capabilities) ?? adapter,
+        ...(options.reportApplicationCallbackFailure === undefined ? {}
+          : { reportApplicationCallbackFailure: options.reportApplicationCallbackFailure }),
+      };
     },
   };
   const registry = await createAgentProviderRegistry({

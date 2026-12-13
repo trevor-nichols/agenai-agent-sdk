@@ -6,15 +6,22 @@ import {
   parseAgentInstanceId,
   parseAgentProviderKey,
   type AgentCapabilities,
+  type AgentConfigurationCatalog,
   type AgentInstanceId,
+  type AgentOperationInputCapability,
   type AgentProviderKey,
 } from "@agen-ai/agent-protocol";
 
+import type { AgentCleanupOutcome } from "./cleanupOutcome.js";
 import type { MaybePromise } from "./foundation.js";
 import type { AgentAccountQuotaPort } from "./accountQuota/types.js";
+import type { AgentInstanceAuthenticationStatePort } from "./authentication/types.js";
 import type { AgentEnvironmentDiscoveryPort } from "./environment/types.js";
 import type { AgentProviderReadiness } from "./readiness.js";
-import type { AgentProviderAdapter, AgentValidatedProviderAdapter } from "./sessions.js";
+import type {
+  AgentProviderAdapter,
+  AgentValidatedProviderAdapter,
+} from "./sessions.js";
 
 // ------------------------------------------------------------------------------------------------
 //                Instance Contracts
@@ -30,6 +37,31 @@ export interface AgentProviderReadinessCheckInput {
   readonly signal?: AbortSignal;
 }
 
+/** An instance read. `onProviderSettled` is the caller's observer; the provider never receives it. */
+export interface AgentInstanceReadInput {
+  readonly signal?: AbortSignal;
+  /**
+   * Called once when the provider's own read has settled, even after the read rejected for an abort or disposal. The
+   * registry ignores the observer's own failures: a throw or a rejected promise never changes the read or escapes it.
+   */
+  readonly onProviderSettled?: () => void;
+}
+
+export interface AgentInstanceInputCapabilityReadInput extends AgentInstanceReadInput {
+  readonly declared: AgentOperationInputCapability;
+}
+
+/** The harness's configuration catalog and input support before any session exists (selectable providers only). */
+export interface AgentInstanceConfigurationPort {
+  readonly listConfiguration: (
+    input?: AgentInstanceReadInput,
+  ) => MaybePromise<AgentConfigurationCatalog>;
+  /** Narrows the declared `capabilities.input` to what the installed harness reports. */
+  readonly readInputCapability?: (
+    input: AgentInstanceInputCapabilityReadInput,
+  ) => MaybePromise<AgentOperationInputCapability>;
+}
+
 export interface MaterializedAgentProviderInstance {
   readonly instanceId: AgentInstanceId;
   readonly capabilities: AgentCapabilities;
@@ -39,11 +71,16 @@ export interface MaterializedAgentProviderInstance {
   readonly checkReadiness: (
     input?: AgentProviderReadinessCheckInput,
   ) => MaybePromise<AgentProviderReadiness>;
-  readonly dispose: () => MaybePromise<void>;
+  /** Returns by the provider's own deadline: nothing once cleanup completed, or the work still owed, which a later disposal drives again. */
+  readonly dispose: () => MaybePromise<AgentCleanupOutcome | void>;
+  readonly configuration?: AgentInstanceConfigurationPort;
+  readonly authenticationState?: AgentInstanceAuthenticationStatePort;
+  /** Observe application callback failures without changing provider operation results. */
+  readonly reportApplicationCallbackFailure?: import("./internal/acknowledgementObserver.js").ApplicationCallbackReporter;
 }
 
 // ------------------------------------------------------------------------------------------------
-export type ValidatedMaterializedAgentProviderInstance = Omit<MaterializedAgentProviderInstance, "adapter"> & Readonly<{ adapter: AgentValidatedProviderAdapter }>;
+export type ValidatedMaterializedAgentProviderInstance = Omit<MaterializedAgentProviderInstance, "adapter" | "reportApplicationCallbackFailure"> & Readonly<{ adapter: AgentValidatedProviderAdapter }>;
 
 //                Driver Contracts
 // ------------------------------------------------------------------------------------------------

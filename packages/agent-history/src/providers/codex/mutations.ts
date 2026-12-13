@@ -37,7 +37,7 @@ export function codexMutations(source: AgentHistorySource, access: CodexHistoryA
       apply: (input, context) => apply(input, context, { method: 'thread/name/set', params: { threadId: input.conversation.conversationId, name: input.title } }) },
     archive: { status: 'supported', descriptor: { effects: effects('descendants') },
       apply: (input, context) => apply(input, context, { method: 'thread/archive', params: { threadId: input.conversation.conversationId } }) },
-    restore: { status: 'supported', descriptor: { effects: effects('none') },
+    restore: { status: 'supported', descriptor: { effects: effects('descendants') },
       apply: (input, context) => apply(input, context, { method: 'thread/unarchive', params: { threadId: input.conversation.conversationId } }) },
     delete: { status: 'supported', descriptor: { effects: effects('descendants') },
       apply: (input, context) => apply(input, context, { method: 'thread/delete', params: { threadId: input.conversation.conversationId } }) },

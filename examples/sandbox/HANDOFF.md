@@ -1,10 +1,12 @@
 # SDK sandbox platform and consumer handoff
 
-The published coordinated release is **0.4.13**, a Docker Desktop coordinator patch that reports an
-absent coordinator store distinctly, with Agent Protocol **V13** unchanged; its
-[upgrade guide](../../UPGRADING-TO-0.4.13.md) records the new coordinator helper digest and its
-native qualification. The preceding 0.4.12 [upgrade guide](../../UPGRADING-TO-0.4.12.md) records
-its Resource Saver qualification. The 0.4.11
+This handoff records historical sandbox qualification. Use the matching release checkout and
+installed SDK package set for the commands.
+
+Release **0.4.13** distinguished an absent Docker Desktop coordinator store and retained
+Agent Protocol **V13**. Its [upgrade guide](../../UPGRADING-TO-0.4.13.md) records the coordinator
+helper digest and its native qualification. The [0.4.12 upgrade guide](../../UPGRADING-TO-0.4.12.md)
+records the preceding release's Resource Saver qualification. The 0.4.11
 section below records the bounded CONNECT User-Agent admission, its installed helper, native catalog
 discovery and native Linux standalone/packed checks for the exact retained inputs; the
 [0.4.11 upgrade guide](../../UPGRADING-TO-0.4.11.md) explains helper rebuilding.
@@ -111,8 +113,8 @@ The existing-Mac campaign did not execute the earlier exhaustive native fault ma
 
 For Battle Bots, preserve the retained incident records and this completion result. After a
 separately authorized publication/adoption, pin all ten coordinated package versions, prepare any
-new helper at a new immutable path, and run its interrupted-cleanup adoption gate plus remaining
-MS009 cases against the exact adopted archives. The original incident is already clean; its handoff
+new helper at a new immutable path, and run its interrupted-cleanup adoption gate and remaining
+adoption cases against the exact adopted archives. The original incident is already clean. Its handoff
 does not authorize replaying recovery or treating downstream application gates as passed.
 
 ## Original-owner cleanup correction (2026-11-01, unreleased)
@@ -148,13 +150,14 @@ consumer's ten archive hashes and dependency lock, the generated helper manifest
 and the native executable/SDK hashes. A version string alone does not identify qualified bytes.
 Do not copy Linux `node_modules` to a Mac. Build and install fresh on the target platform.
 
-From the standalone source export, with Node 24.18.0 and pnpm 11.7.0:
+Prepare the Mac baseline consumer from the standalone `v0.4.13` release checkout with Node 24.18.0
+and pnpm 11.7.0. This installs the ten coordinated `0.4.13` packages that the platform runner requires.
 
 ```sh
 pnpm install
 pnpm build
 pnpm typecheck:packages
-pnpm test:sandbox-platform-consumer --output /private/tmp/sdk046-packed-r1
+pnpm test:sandbox-platform-consumer --output /private/tmp/sdk-consumer
 ```
 
 The output must be new and its parent physical/canonical. On Linux, choose a caller-owned
@@ -193,10 +196,10 @@ qualification launcher is not a supported public authentication API.
 | Linux x64, Node 24.18.0, rootful Engine 29.1.3/API 1.52, same-host route authority | Restricted HTTPS, live files, confined links, recovery, installed bridges and native tool/cancellation cases | Requalify changed SDK/helper/native bytes, daemon/profile or route-authority assumptions |
 | Claude Agent SDK 0.3.273 / Code 2.1.273 | Scripted native tools and API-key task/cancellation with `claude-haiku-4-5-20251001` | Other SDK/Code/model/account compositions; browser/subscription and retained refresh |
 | Grok Build 1.0.62, revision `1474f9cbdd91`, Linux x86_64 binary SHA-256 `2a46d9e4d7ebd7a9cff7f95716714b19dad5f21dd2a497822400b1fb128969aa` | Modern stable ACP `schema-v1.23.0`, native filesystem callbacks, scripted tools and API-key task/cancellation with `grok-build-0.1` | Other binaries/schema/account/model combinations; native arm64 API-key tasks have the separate 0.4.6 record below |
-| M3/macOS 26.5.1, Apple Virtualization native arm64 and Rosetta amd64 | Each passed 30 baseline checks and the installed two-turn controlled ACP example; independent kernel/resource cleanup | Changed platform/artifact tuples, datasets and large-workspace scale; combined behavior has a separate MS006 record |
-| Desktop live files, separately packed MS003 r2 | Native N7 and Rosetta R2 each passed 18 cases with complete cleanup and 43 final-empty scopes | Changed tuples need their own proof |
-| Desktop preserving transfers, separately packed MS004 r2 | Native N2 and Rosetta R1 each passed 136 cases across both APFS roots and workspace layouts, with complete cleanup and 230 final-empty scopes | Changed archive/controller/helper/platform tuples need their own proof |
-| Desktop restricted HTTPS, separately packed MS005 r8 | Native N12 and Rosetta R2 each passed 26 installed cases with complete cleanup and 98 final-empty scopes; exact IPv4-only caller-quiescent composition | MS006 separately records combined behavior; changed tuples need fresh proof |
+| M3/macOS 26.5.1, Apple Virtualization native arm64 and Rosetta amd64 | Each passed 30 baseline checks and the installed two-turn controlled ACP example; independent kernel/resource cleanup | Changed platform/artifact tuples, datasets and large-workspace scale; combined behavior has a separate qualification record |
+| Desktop live files, separate r2 archives | Native N7 and Rosetta R2 each passed 18 cases with complete cleanup and 43 final-empty scopes | Changed tuples need their own proof |
+| Desktop preserving transfers, separate r2 archives | Native N2 and Rosetta R1 each passed 136 cases across both APFS roots and workspace layouts, with complete cleanup and 230 final-empty scopes | Changed archive/controller/helper/platform tuples need their own proof |
+| Desktop restricted HTTPS, separate r8 archives | Native N12 and Rosetta R2 each passed 26 installed cases with complete cleanup and 98 final-empty scopes; exact IPv4-only caller-quiescent composition | The combined workflow has a separate record; changed tuples need fresh proof |
 | Desktop coordinated members, development `packed-r16` matching the 0.4.8 payload | 51 two-member rows across native, Rosetta and mixed profiles; live-file, restricted-HTTPS and combined suites 114/114 on both profiles; Linux x64 regression 143/143 | Three or four live members, changed tuples, throughput and long-run stability; preserving transfers on this payload |
 | Internal and external APFS on that Mac | Each passed all 183 neutral host tests, zero skips, with native representation limits retained | Other filesystems and representations not supported by the observed APFS roots |
 | Pinned Grok 1.0.62 under AVF/Rosetta | Exact version/hash and eager ACP initialization, no session/account/model | Native tasks, authentication, tools, cancellation and model behavior on Mac |
@@ -212,8 +215,8 @@ HOME and writable workspace; ephemeral credential state ended with whole-owner c
 
 Restricted egress advertises support on explicitly configured Linux x64 and both admitted
 Apple Virtualization Desktop profiles. Desktop requires the original platform-matching authority
-and explicitly prepared host/VM observers, with separate MS005 qualification below. All three profiles advertise per-transfer `preserve_internal`
-with actual empty-workspace admission. The separate MS004 r2 Desktop native record below qualifies
+and explicitly prepared host/VM observers, with separate restricted-HTTPS qualification below. All three profiles advertise per-transfer `preserve_internal`
+with actual empty-workspace admission. The separate r2 Desktop preserving-transfer record below qualifies
 its exact archive/controller/helper tuple across baseline and private-live layouts.
 Current candidate source admits live-file grants on either Desktop profile when an exact native
 filesystem helper is configured; omitted grants remain disabled and acquire no helper. Their installed native campaigns
@@ -326,8 +329,7 @@ images were removed after cleanup, and their borrowed sources survived the row.
 | `g1` | `sha256:4624ac1ef2073b83968f63153db241330b27e98cc03d9be7405064b8dd917b0a` | `sha256:6575c3f845e4fad52c9a8d5e88736dc17b0104b49e8b283c76ae6ca67d9ef381` |
 
 These original baseline artifacts do not qualify the separate current live-file admission.
-Restricted HTTPS has the separate MS005 record below. Preserving transfers have the separate MS004 r2
-native record below. Mac datasets and
+Restricted HTTPS and preserving transfers each have a separate native record below. Mac datasets and
 large-workspace scale remain unqualified; the observed Engine 29.1.2 is below the
 dataset minimum of 29.1.4. Battle Bots/Electron integration and native Mac model/authentication
 require separate work and qualification. Existing Linux qualification identities are unchanged.
@@ -338,10 +340,10 @@ The separate Desktop capabilities MS003 campaign uses `packed-ms003-r2`, distinc
 baseline's `packed-r2` archive table above. It selects the same M3/macOS 26.5.1 (25F80), Darwin
 arm64 Node 24.18.0, pnpm 11.7.0, Docker Desktop 4.54.0 / rootful Engine 29.1.2 (`de45c2a`), API
 1.52 and Linux 6.12.54-linuxkit tuple. Apple Virtualization, disabled ECI and selected Rosetta
-remain explicit independently inspected settings. Published 0.4.4 and the earlier Linux
-consumer-capabilities MS003 29-case campaign keep their original artifact and native scopes.
+remain explicit independently inspected settings. Published 0.4.4 and the earlier
+29-case Linux live-file campaign keep their original artifact and native scopes.
 
-| Selected MS003 r2 archive | SHA-256 |
+| Selected live-file r2 archive | SHA-256 |
 | --- | --- |
 | `agen-ai-sandbox-0.4.5.tgz` | `a0d744bd6c2fbb1fa7514de11ea9edb5d62b505d9e363c8528217f645dac47d2` |
 | `agen-ai-sandbox-docker-0.4.5.tgz` | `b19e8a20b4fcf62f36eedfe0d00cb78e2aaf590676938366727825444ca81edf` |
@@ -369,7 +371,7 @@ that positive case. The unprivileged mount-crossing fixture is explicitly unsupp
 not prove a successful mounted crossing. The independent observer must retire every started
 producer's captured PID/start and cgroup scope before disposal.
 
-Desktop capability MS003 native N7 and Rosetta R2 each passed all 18 cases with complete case
+Desktop native N7 and Rosetta R2 each passed all 18 cases with complete case
 cleanup. Each launcher has quiescent commands, no cleanup failures and no pending observer
 execs. Each observer was removed after 43 final-empty scopes: 19 compute, 18 filesystem and
 six qualification sentinels. The two preparation containers and resulting guest/observer images
@@ -390,8 +392,7 @@ The historical sixteen-case native pass retains its exact smaller fixture scope.
 The fresh Linux source-r2 build/typechecks and 250 Docker/68 platform-tooling tests are controlled
 regression proof, not this native row;
 later controller-fixture differences require their own applicability record. Restricted HTTPS
-has the separate MS005 record below; this live-file row does not qualify preserving transfers. This row grants no native account/model,
-billing, application integration or fleet claim.
+has the separate network record below. This row qualifies live files only.
 
 ## Desktop preserving-transfer native campaigns (2026-10-27)
 
@@ -428,7 +429,7 @@ filesystem-helper images survived. Later host-root cleanup passed eight exact ac
 removals with zero unknown outcomes, retaining archived original marker/control bytes and
 unchanged APFS provenance.
 
-### Exact MS004 r2 identities and applicability
+### Exact preserving-transfer r2 identities and applicability
 
 The source export records projection input `713f0e1b5d3bbe457ef3b693193d2fbbc2f5b4d8`.
 Its `.agenai-export.json` SHA-256 is
@@ -442,7 +443,7 @@ the outer launcher SHA-256 is
 This controlled applicability comparison, rather than the revision or version string alone,
 binds N2/R1 to the selected candidate. All ten raw 0.4.5 archive SHA-256 values follow.
 
-| Package | MS004 r2 archive SHA-256 |
+| Package | Preserving-transfer r2 archive SHA-256 |
 | --- | --- |
 | `@agen-ai/validation` | `1723037660747f29e2cc140040b0c068b28bdefe4ee0991621287aa401758d54` |
 | `@agen-ai/agent-protocol` | `c4365027e2d19e2ef2457e2ffb2ffc44d644b83e23ab797ca2bc4bd694c86c0a` |
@@ -461,10 +462,10 @@ Its unchanged five-file C/header source digest is
 `sha256:0e14da4b3fd7306fc7d9fa4423cb435ae672aeb135ffe188aaddada4a55015ec`,
 with preparation-manifest SHA-256
 `6d97f6c11b2c4cb49675cc891089c96d0b0a7923510300c3ceba6cac63a4c448`.
-It retains the MS003 protocol/layout, UID/GID and captured helper budgets above. Borrowed Node
+It retains the live-file protocol, layout, UID/GID and helper budgets. Borrowed Node
 source images retain the exact arm64/amd64 IDs in the baseline image table.
 
-| MS004 row | Prepared guest image ID, removed | Prepared arm64 observer image ID, removed |
+| Preserving-transfer row | Prepared guest image ID, removed | Prepared arm64 observer image ID, removed |
 | --- | --- | --- |
 | Native N2 | `sha256:de1f5b6cf02d97042b59bcb80fa98242153d3f918290f831dfea5311f1066b20` | `sha256:bc5f83729fda3b2606f0e74696a5209dfaf89ee848eb83febf10f3a1e79d57e5` |
 | Rosetta R1 | `sha256:92ad9dfefcf191f01f66400c6335bb3856677ea16367fb342a6d88b8087c7c0d` | `sha256:3b35e498b09d36d13fd3c2d6157db38f58f847f6a144e69b1b9dde4e59fde2ef` |
@@ -481,12 +482,12 @@ The r2 runtime narrowly preserves a producer error when the request-origin abort
 wrapper has that exact error as its cause, joins the producer and retains independent cleanup
 errors. Fresh Linux r2 builds/typechecks and 253 Docker, 70 neutral and 73 tooling tests are
 source/unit validation, **not fresh native Linux qualification**. Historical Linux native and
-published 0.4.4 scopes remain unchanged. Restricted HTTPS has the separate MS005 record below.
+published 0.4.4 scopes remain unchanged. Restricted HTTPS has the separate network record below.
 This row adds no provider/account, billing, product, fleet or network qualification.
 
 ## Desktop restricted-HTTPS native campaigns (2026-10-27)
 
-The accepted MS005 native N12 and AVF/Rosetta R2 campaigns each pass all 26 installed cases,
+The native N12 and AVF/Rosetta R2 restricted-HTTPS campaigns each passed all 26 installed cases,
 complete original-owner/fixture cleanup and 98 independently observed final-empty process scopes.
 They select `packed-ms005-r8`, separate from the baseline, live-file and preserving-transfer
 archives. All ten package and 22-module controller identities match the retained source/export
@@ -531,9 +532,9 @@ admission follows. Failed/superseded attempts retain their original outcomes.
 Desktop restricted owners use `engine-1.52-v6-<profile>` and a separately checkpointed
 `route_observer` role. Linux keeps `engine-1.52-v5-linux-x64`; the recovery format remains v3.
 Older Desktop v5 owners require their original controller and complete original checkpoints.
-MS005 Linux source R3 and installed native R6 separately pass source/tooling checks and
+Linux source R3 and installed native R6 separately passed source/tooling checks and
 46 restricted-network/recovery cases with 378 independent absence observations. The fresh
-MS006 Linux rows below supplement that record; reuse still requires exact unchanged runtime
+Linux combined rows below supplement that record. Reuse still requires exact unchanged runtime
 and controller-source applicability.
 
 The [public combined example](combined/README.md) imports its own fixed linked tree, performs
@@ -541,12 +542,12 @@ live reads/writes and verified HTTPS through one controlled process, supports en
 process cancellation, then stops, preserves exact final files/links and destroys its sandbox.
 It takes explicit caller images/backend policy, prepared authority, destination and checkpoint
 storage. The portable consumer compiles this same entrypoint and records its source hashes.
-Desktop MS006 native N2/Rosetta R1 and real Linux x64 R1 passed the combined/fault workflows
+Desktop native N2/Rosetta R1 and Linux x64 R1 passed the combined/fault workflows
 recorded below. Final evidence/governance checks and independent review remain completion gates.
 
 ## Desktop and Linux combined native campaigns (2026-10-27)
 
-The same installed [public combined workflow](combined/README.md) passed Desktop MS006 native
+The same installed [public combined workflow](combined/README.md) passed Desktop native
 N2 and AVF/Rosetta R1 on `packed-ms006-r3`: **thirteen cases and 62 final-empty scopes per
 profile**, with complete row cleanup, quiescent commands and removed observers. The Mac tuple
 is the M3/macOS 26.5.1, Darwin arm64 Node 24.18.0/pnpm 11.7.0, Desktop 4.54.0 / rootful
@@ -572,11 +573,11 @@ settled record. A separate lost-delete-acknowledgement case retries the same ori
 owner. Trace, Engine and independent PID/start/cgroup evidence establish closure without
 creation, process or import replay. Recovery ledgers outlive transient host scratch.
 
-Real Linux x64 MS006 R1 independently passed all three fresh installed rows on Ubuntu 26.04 LTS,
+Linux x64 R1 independently passed all three fresh installed rows on Ubuntu 26.04 LTS,
 kernel `7.0.0-38-generic`, Node 24.18.0 and rootful Engine 29.1.3/API 1.52, with native
 amd64 helpers and same-host Linux route authority. Its original worker is terminal/quiescent,
 all row cleanup completed and task-prepared fixture/filesystem/egress images were removed.
-Fresh MS006 Linux network R1 separately passed 46 network/recovery cases and 378 independent
+A separate Linux network run passed 46 network/recovery cases and 378 independent
 absence observations against the selected r3 archives and all 470 current controller source files.
 Its original worker exited, all commands joined, both prepared images were removed and the original
 34 images, two containers and four networks remained unchanged. The
@@ -586,8 +587,7 @@ remove restricted networking from the executed Linux `combined` workflow.
 Network R1 production-report SHA-256 is `bed6f9a8720eeaca5ec71d3f954371b00a293ae0d5aedf1f32f3f35dc71e2849`;
 its independent audit is `ee41abb8e1626d2632f7782bcc1c13faff10f4063240b444a951a7f994e2cb72`.
 Both the original source copy and the actual executed controller bytes are retained. The earlier
-MS005 Linux R6 record remains separate; this current run does not depend on claiming unchanged
-MS005 controller bytes.
+Linux R6 record remains separate and covers its own controller bytes.
 
 | Fresh installed Linux row | Passed cases | Final-empty scopes | Original launcher SHA-256 |
 | --- | ---: | ---: | --- |
@@ -635,7 +635,9 @@ add no dataset, large-workspace, application, fleet or publication qualification
 
 Use [the platform runner](../../scripts/development/agent-sandbox-qualification/platform/README.md)
 for the complete manifest schema, command options, observer restrictions and cleanup procedure.
-All paths in this section are relative to the standalone export unless explicitly absolute.
+Run these rows from the standalone `v0.4.13` release checkout with the ten-package `0.4.13`
+consumer prepared above. The runner checks the installed package names and versions before entering
+a row. Relative paths in this section start at that release checkout.
 Prepare separate manifests and result roots for native arm64 and Rosetta amd64. Record:
 
 - Native macOS arm64 controller, exact Node/pnpm and Docker CLI paths/versions, `tar --version`,
@@ -659,9 +661,9 @@ the application plist/version, `vmm: "apple-virtualization"`, `rosetta` and
 Intel Macs, ECI, WSL and remote/rootless Docker have no admitted profile.
 
 ```sh
-pnpm test:sandbox-platform --row core --test-concurrency 1 --manifest /private/tmp/sdk045-native.json --consumer /private/tmp/sdk045-packed-r1/consumer --output /private/tmp/45nc1
-pnpm test:sandbox-platform --row core --test-concurrency 1 --manifest /private/tmp/sdk045-rosetta.json --consumer /private/tmp/sdk045-packed-r1/consumer --output /private/tmp/45rc1
-pnpm test:sandbox-platform --row grok-initialize --manifest /private/tmp/sdk045-rosetta.json --consumer /private/tmp/sdk045-packed-r1/consumer --output /private/tmp/45rg1
+pnpm test:sandbox-platform --row core --test-concurrency 1 --manifest /private/tmp/native.json --consumer /private/tmp/sdk-consumer/consumer --output /private/tmp/native-core
+pnpm test:sandbox-platform --row core --test-concurrency 1 --manifest /private/tmp/rosetta.json --consumer /private/tmp/sdk-consumer/consumer --output /private/tmp/rosetta-core
+pnpm test:sandbox-platform --row grok-initialize --manifest /private/tmp/rosetta.json --consumer /private/tmp/sdk-consumer/consumer --output /private/tmp/rosetta-grok
 ```
 
 `core` runs source containment/resource/stream/cancellation/lost-reply/recovery checks and the
@@ -683,8 +685,8 @@ cancellation and descriptor-cleanup results independently of the Linux VM. An un
 skipped required assertion remains pending. The separate installed `live-files` row covers its
 captured grants, helper races, streamed cancellation and original-controller cleanup; the host
 suite or baseline row cannot substitute for it. Desktop preserving transfers have the separate
-MS004 r2 link-confinement record above; changed tuples require fresh installed proof. Desktop
-restricted networking has the separate MS005 host/VM/public-local/sibling
+r2 link-confinement record above. Changed tuples require fresh installed proof. Desktop
+restricted networking has separate host, VM, publicly numbered local and sibling
 and proxy-bypass controls with reachable positive controls before admission. Unsupported admission
 is not positive enforcement evidence.
 
@@ -760,7 +762,7 @@ Bots integration remains a separate consumer change.
 
 ## Credential reuse native campaigns (2026-10-28)
 
-### API-key follow-up (EP-20261028-001)
+### API-key follow-up
 
 The follow-up passed twenty API-key rows under restricted HTTPS: five providers, each with a normal
 file task and cancellation on Linux x64 and Docker Desktop native arm64. There were twenty-one row
@@ -796,19 +798,16 @@ contract; this API-key record adds no saved-auth, refresh-lineage, Rosetta, bill
 The launch recipes' static historical preflight labels do not attest a caller's image, credentials or
 the follow-up's deferred routes.
 
-The native-used pack is retained at
-`/Volumes/AGENAI/Qualification/sdk-auth/EP-20261028-001/ms003/packed-native-r1`, with execution source
-`36fae180aa7476a9c80d31ae0b9edf403b514383`. Nonsecret reports, original native archives and platform
-inputs are retained under the same plan's `ms003` directory. In the AgenAI repository, the final record
-belongs under `.agent/exec_plans/complete/2026/10/28/EP-20261028-001_sdk-sandbox-auth-followup/artifacts/`:
-`ms003-validation.md`, `ms003-native/summary.json`, `ms003-retention-manifest.json` and
-`ms003-archive-comparison.json`. The final documentation pack retains identical executable archive payloads and example inputs.
+The retained API-key follow-up evidence includes the native-used r1 archives, nonsecret validation
+reports, platform inputs, a retention manifest and an archive comparison. The execution source was
+`36fae180aa7476a9c80d31ae0b9edf403b514383`. The final documentation pack retains identical executable
+archive payloads and example inputs.
 The comparison separately records dependency-map key ordering in three package manifests,
 documentation edits and consumer-path rebasing with derived archive-integrity and hook-checksum
 updates; dependency values and every other manifest field remain unchanged. Native reports retain
 their original pack identities.
 
-### Historical predecessor (EP-20261027-001)
+### Historical predecessor
 
 The predecessor's original reports marked twenty-four rows passed, including Codex saved-auth copies.
 Those reports remain unchanged. They used a fixed 1.5-second cancellation timer without proving native
@@ -893,10 +892,10 @@ provider error messages or claim an exact HTTP authentication status. One additi
 configured-key attempt failed during sandbox startup before native entry; its original record is
 retained, fully cleaned, and excluded from the forty-four positive rows. A fresh attempt passed.
 
-Retained root: `/Volumes/AGENAI/Qualification/sdk-auth/EP-20261028-002`. Original r3 archives and
+The authentication-parity record retains the original r3 archives. Its
 installed examples are under `ms004-packed-r3`; the ten development archives still carry 0.4.6
 version fields and are **not published 0.4.6 replacements**. Exact SHA-256 values and sizes are in
-the corrective ExecPlan's `artifacts/ms004-evidence.json`. Later corrective release artifacts must
+the authentication-parity evidence manifest. Later corrective release artifacts must
 retain this original identity and explicitly reconcile any changed payload; no version rename alone
 constitutes a new native run.
 
@@ -921,7 +920,7 @@ that window and reports refresh credentials as `not_supplied`; a delayed or late
 still fail early. The original fresh-token live passes remain valid. Their original `refresh: disabled`
 metadata describes excluded refresh authority too broadly and is superseded by this clarification;
 the reports are retained unchanged. The native-resolution regression and final candidate comparison
-are recorded in the corrective ExecPlan, separately from the original forty-four positive runs.
+have their own evidence record, separate from the original forty-four positive runs.
 
 ### Corrective 0.4.7 candidate applicability
 
@@ -944,7 +943,7 @@ never-started egress attachments without waiting for a helper lease. Source regr
 repairs; no new native campaign qualifies their changed runtime bytes. The original archives,
 reports and hashes remain unchanged.
 
-EP-20261029-001 qualified the candidate's opt-in
+The native concurrency campaign qualified the candidate's opt-in
 [Desktop coordinator](../../packages/sandbox-docker/README.md#concurrent-desktop-members) with the
 installed [concurrency example](concurrency/README.md) on the M3/macOS 26.5.1 Mac above: Darwin
 arm64 Node 24.18.0/pnpm 11.7.0, Docker Desktop 4.54.0, rootful arm64 Engine 29.1.2/API 1.52 and
@@ -1013,8 +1012,7 @@ installed proof. Across all 1,450 files of the ten packages, they differ from `p
 the two fixed `sandbox-docker` runtime files (`dist/network/desktop/coordinator/journal/plans.js`
 and `dist/node/desktopCoordinator.js`), README text in six packages, and each `package.json`. The
 manifests advance only the version and internal `@agen-ai/*` ranges, and five reorder dependency
-keys. Every declaration, native-asset, VM-observer source and compiled example byte matches. The
-retained root is `/Volumes/AGENAI/Qualification/sdk-concurrency/EP-20261029-001`.
+keys. Every declaration, native-asset, VM-observer source and compiled example byte matches. The archived concurrency record retains the original evidence.
 
 | Package | `packed-r16` archive SHA-256 | 0.4.8 candidate archive SHA-256 |
 | --- | --- | --- |

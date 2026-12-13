@@ -1,8 +1,14 @@
 import assert from 'node:assert/strict';
 import { createInterface } from 'node:readline';
 
+// The platform adds these to every child process, so they are not inherited from the launcher's parent.
+const PLATFORM_INJECTED = new Set(['__CF_USER_TEXT_ENCODING', 'UV_USE_IO_URING']);
+
 assert.deepEqual(process.argv.slice(2), ['$HOME', 'literal;$(never-execute)']);
-assert.deepEqual({ ...process.env }, { EXAMPLE_MARKER: 'explicit-launch-environment' });
+assert.deepEqual(
+  Object.fromEntries(Object.entries(process.env).filter(([key]) => !PLATFORM_INJECTED.has(key))),
+  { EXAMPLE_MARKER: 'explicit-launch-environment' },
+);
 const send = (message) => process.stdout.write(JSON.stringify({ jsonrpc: '2.0', ...message }) + '\n');
 let promptId;
 let resolved = false;

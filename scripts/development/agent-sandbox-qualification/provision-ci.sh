@@ -43,7 +43,12 @@ printf 'SANDBOX_CI_UNIT=%s\nSANDBOX_CI_ROOT=%s\nAGENAI_SANDBOX_CI_ENGINE=unix://
 
 # The complete packed-consumer graph also exercises native history fixtures.
 if ! command -v bwrap > /dev/null || [[ "$(bwrap --help)" != *'--ro-bind-fd'* || "$(bwrap --help)" != *'--bind-fd'* ]]; then
-  sudo apt-get update
+  # Ubuntu's own sources only: an outage of a third-party source in the runner image must not fail the install.
+  if [[ -f /etc/apt/sources.list.d/ubuntu.sources ]]; then
+    sudo apt-get update -o Dir::Etc::sourcelist=/etc/apt/sources.list.d/ubuntu.sources -o Dir::Etc::sourceparts=-
+  else
+    sudo apt-get update
+  fi
   sudo apt-get install --yes --no-install-recommends bubblewrap
 fi
 sandbox_apparmor_original=$(sysctl --values kernel.apparmor_restrict_unprivileged_userns)

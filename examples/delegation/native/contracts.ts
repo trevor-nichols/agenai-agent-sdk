@@ -110,7 +110,9 @@ export function parseNativeCandidate(value: unknown): NativeCandidate {
   const upstream = record(input.upstreamArtifact, ['url', 'bytes', 'sha256', 'decoded']);
   const decoded = record(upstream.decoded, ['bytes', 'sha256', 'magicHex']);
   const url = textValue(upstream.url);
-  if (url !== 'https://storage.googleapis.com/grok-build-public-artifacts/cli/grok-1.0.50-linux-x86_64.gz') throw new NativeInputError('artifact_unapproved');
+  const version = textValue(native.version, 64);
+  if (!/^\d+\.\d+\.\d+$/u.test(version)
+    || url !== `https://storage.googleapis.com/grok-build-public-artifacts/cli/grok-${version}-linux-x86_64.gz`) throw new NativeInputError('artifact_unapproved');
   const transformation = record(input.transformation, ['recipe', 'decoderExecutable', 'decoderExecutableSha256', 'pythonVersion', 'zlibCompileVersion', 'zlibRuntimeVersion', 'inputChunkBytes', 'outputChunkBytes', 'maxInputBytes', 'maxOutputBytes', 'plannedTimeoutMs']);
   const choice = record(input.choice, ['modelId', 'reasoning']);
   const credential = record(input.credential, ['kind', 'path', 'key', 'sourceId']);
@@ -121,7 +123,7 @@ export function parseNativeCandidate(value: unknown): NativeCandidate {
   const decodedIdentity = fileIdentity({ bytes: decoded.bytes, sha256: decoded.sha256 });
   if (nativeIdentity.sha256 !== decodedIdentity.sha256 || nativeIdentity.bytes !== decodedIdentity.bytes) throw new NativeInputError('artifact_identity_drift');
   return { schemaVersion: exact(input.schemaVersion, 1), candidateId: textValue(input.candidateId, 200),
-    native: { ...nativeIdentity, version: exact(native.version, '1.0.50'), target: exact(native.target, 'linux-x86_64'),
+    native: { ...nativeIdentity, version, target: exact(native.target, 'linux-x86_64'),
       installedCommandPath: absolute(native.installedCommandPath), inspectedExecutablePath: absolute(native.inspectedExecutablePath) },
     launch: { args }, upstreamArtifact: { ...fileIdentity({ bytes: upstream.bytes, sha256: upstream.sha256 }), url,
       decoded: { ...decodedIdentity, magicHex: exact(decoded.magicHex, '7f454c46') } },

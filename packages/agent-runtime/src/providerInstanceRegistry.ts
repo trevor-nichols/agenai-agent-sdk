@@ -3,86 +3,35 @@
 // ------------------------------------------------------------------------------------------------
 
 import {
-  parseAgentCapabilities,
   parseAgentInstanceId,
   parseAgentProviderKey,
   type AgentInstanceId,
   type AgentProviderKey,
 } from "@agen-ai/agent-protocol";
 
-import { validateAgentProviderAdapter } from "./adapterValidation.js";
-import { validateAgentAccountQuotaPort } from "./accountQuota/validation.js";
-import { validateAgentEnvironmentDiscoveryPort } from "./environment/validation.js";
+import { agentCleanupOwed, type AgentCleanupOutcome } from "./cleanupOutcome.js";
+import { enterCleanupAttempt, type AgentCleanupAttemptSlot } from "./cleanupAttempts.js";
 import {
   createAgentProviderCatalogEntries,
   createAgentProviderInstanceCatalogEntries,
   type AgentProviderCatalogEntry,
   type AgentProviderInstanceCatalogEntry,
 } from "./providerCatalog.js";
-import {
-  AgentProviderConfigurationError,
-  type AgentProviderDriver,
-  type AgentProviderInstanceDefinition,
-  type AgentProviderReadinessCheckInput,
-  type MaterializedAgentProviderInstance,
-  type ValidatedMaterializedAgentProviderInstance,
+import type {
+  AgentProviderDriver,
+  AgentProviderInstanceDefinition,
+  ValidatedMaterializedAgentProviderInstance,
 } from "./providerDriver.js";
-import {
-  type AgentProviderReadiness,
-  validateAgentProviderReadiness,
-} from "./readiness.js";
+import type { AgentProviderReadiness } from "./readiness.js";
+import { AgentProviderRegistryError } from "./registryErrors.js";
+import { instanceCleanupError, materializeInstances, startInstanceDisposals, type InstanceLifecycleStatus } from "./registryInstances.js";
 
-// ------------------------------------------------------------------------------------------------
-//                Registry Errors
-// ------------------------------------------------------------------------------------------------
-
-export const AGENT_PROVIDER_REGISTRY_ERROR_CODES = [
-  "invalid_driver",
-  "duplicate_provider",
-  "duplicate_instance",
-  "provider_not_registered",
-  "multiple_instances_unsupported",
-  "invalid_instance_configuration",
-  "instance_materialization_failed",
-  "instance_contract_mismatch",
-  "instance_not_found",
-  "instance_disposed",
-  "instance_cleanup_failed",
-  "registry_disposed",
-] as const;
-
-export type AgentProviderRegistryErrorCode =
-  (typeof AGENT_PROVIDER_REGISTRY_ERROR_CODES)[number];
-
-interface AgentProviderRegistryErrorInput {
-  readonly code: AgentProviderRegistryErrorCode;
-  readonly message: string;
-  readonly providerKey?: AgentProviderKey;
-  readonly instanceId?: AgentInstanceId;
-  readonly cleanupFailureInstanceIds?: readonly AgentInstanceId[];
-  readonly cause?: unknown;
-}
-
-export class AgentProviderRegistryError extends Error {
-  readonly code: AgentProviderRegistryErrorCode;
-  readonly providerKey?: AgentProviderKey;
-  readonly instanceId?: AgentInstanceId;
-  readonly cleanupFailureInstanceIds: readonly AgentInstanceId[];
-
-  constructor(input: AgentProviderRegistryErrorInput) {
-    super(
-      input.message,
-      input.cause === undefined ? undefined : { cause: input.cause },
-    );
-    this.name = "AgentProviderRegistryError";
-    this.code = input.code;
-    this.providerKey = input.providerKey;
-    this.instanceId = input.instanceId;
-    this.cleanupFailureInstanceIds = Object.freeze([
-      ...(input.cleanupFailureInstanceIds ?? []),
-    ]);
-  }
-}
+export {
+  AGENT_PROVIDER_REGISTRY_ERROR_CODES,
+  AgentProviderRegistryCleanupError,
+  AgentProviderRegistryError,
+  type AgentProviderRegistryErrorCode,
+} from "./registryErrors.js";
 
 // ------------------------------------------------------------------------------------------------
 //                Registry Contract
@@ -103,7 +52,8 @@ export interface AgentProviderRegistry {
     instanceId: AgentInstanceId,
     input?: Readonly<{ signal?: AbortSignal }>,
   ) => Promise<AgentProviderReadiness>;
-  readonly dispose: () => Promise<void>;
+  /** Disposes all instances within their cleanup deadlines. Resolves with any cleanup still owed. */
+  readonly dispose: () => Promise<AgentCleanupOutcome>;
 }
 
 export interface CreateAgentProviderRegistryInput {
@@ -204,189 +154,6 @@ function validateDefinitions(input: {
 }
 
 // ------------------------------------------------------------------------------------------------
-//                Instance Lifecycle
-// ------------------------------------------------------------------------------------------------
-
-type InstanceLifecycleStatus =
-  | "active"
-  | "disposing"
-  | "dispose_failed"
-  | "disposed";
-
-interface ManagedInstance {
-  readonly instance: ValidatedMaterializedAgentProviderInstance;
-  readonly lifecycle: {
-    status: InstanceLifecycleStatus;
-    disposePromise: Promise<void> | null;
-  };
-}
-
-function managedInstance(
-  rawInstance: MaterializedAgentProviderInstance,
-  providerKey: AgentProviderKey,
-): ManagedInstance {
-  if (
-    !rawInstance
-    || typeof rawInstance !== "object"
-    || typeof rawInstance.checkReadiness !== "function"
-    || typeof rawInstance.dispose !== "function"
-  ) {
-    throw new AgentProviderRegistryError({
-      code: "instance_contract_mismatch",
-      providerKey,
-      message:
-        "Materialized instance must expose callable readiness and disposal ports.",
-    });
-  }
-  const capabilities = parseAgentCapabilities(rawInstance.capabilities);
-  const checkReadiness = rawInstance.checkReadiness.bind(rawInstance);
-  const dispose = rawInstance.dispose.bind(rawInstance);
-  const lifecycle: ManagedInstance["lifecycle"] = {
-    status: "active",
-    disposePromise: null,
-  };
-  const quotaLifetime = new AbortController();
-  const environmentLifetime = new AbortController();
-  const instance: ValidatedMaterializedAgentProviderInstance = Object.freeze({
-    instanceId: parseAgentInstanceId(rawInstance.instanceId),
-    capabilities,
-    adapter: validateAgentProviderAdapter(capabilities, rawInstance.adapter),
-    accountQuota: validateAgentAccountQuotaPort({
-      providerKey,
-      port: rawInstance.accountQuota,
-      signal: quotaLifetime.signal,
-    }),
-    environment: validateAgentEnvironmentDiscoveryPort({
-      providerKey,
-      capability: capabilities.environment.instance,
-      port: rawInstance.environment,
-      signal: environmentLifetime.signal,
-    }),
-    checkReadiness: async (input?: AgentProviderReadinessCheckInput) => {
-      const readiness = await checkReadiness(input);
-      return validateAgentProviderReadiness(readiness);
-    },
-    dispose: () => {
-      if (lifecycle.status === "disposed") return Promise.resolve();
-      if (lifecycle.disposePromise) return lifecycle.disposePromise;
-      lifecycle.status = "disposing";
-      quotaLifetime.abort(new DOMException("The provider instance was disposed.", "AbortError"));
-      environmentLifetime.abort(new DOMException("The provider instance was disposed.", "AbortError"));
-      lifecycle.disposePromise = Promise.resolve()
-        .then(() => dispose())
-        .then(() => {
-          lifecycle.status = "disposed";
-        })
-        .catch((error: unknown) => {
-          lifecycle.status = "dispose_failed";
-          throw error;
-        })
-        .finally(() => {
-          lifecycle.disposePromise = null;
-        });
-      return lifecycle.disposePromise;
-    },
-  });
-  if (capabilities.providerKey !== providerKey) {
-    throw new AgentProviderRegistryError({
-      code: "instance_contract_mismatch",
-      providerKey,
-      instanceId: instance.instanceId,
-      message: "Materialized instance capabilities identify another provider.",
-    });
-  }
-  return { instance, lifecycle };
-}
-
-async function disposeInstances(
-  instances: readonly ManagedInstance[],
-): Promise<readonly AgentInstanceId[]> {
-  const failures: AgentInstanceId[] = [];
-  for (const { instance } of [...instances].reverse()) {
-    try {
-      await instance.dispose();
-    } catch {
-      failures.push(instance.instanceId);
-    }
-  }
-  return failures;
-}
-
-async function materializeInstances(input: {
-  readonly definitions: readonly AgentProviderInstanceDefinition[];
-  readonly drivers: ReadonlyMap<AgentProviderKey, AgentProviderDriver>;
-}): Promise<readonly ManagedInstance[]> {
-  const instances: ManagedInstance[] = [];
-  for (const definition of input.definitions) {
-    const driver = input.drivers.get(definition.providerKey)!;
-    let rawInstance: MaterializedAgentProviderInstance;
-    try {
-      rawInstance = await driver.materialize(definition);
-    } catch (error) {
-      const cleanupFailureInstanceIds = await disposeInstances(instances);
-      throw new AgentProviderRegistryError({
-        code:
-          error instanceof AgentProviderConfigurationError
-            ? "invalid_instance_configuration"
-            : "instance_materialization_failed",
-        providerKey: definition.providerKey,
-        instanceId: definition.instanceId,
-        cleanupFailureInstanceIds,
-        message:
-          error instanceof AgentProviderConfigurationError
-            ? `Agent provider configuration is invalid for ${definition.instanceId}.`
-            : `Agent provider instance ${definition.instanceId} could not be materialized.`,
-        cause: error,
-      });
-    }
-
-    let managed: ManagedInstance;
-    try {
-      managed = managedInstance(rawInstance, definition.providerKey);
-      if (managed.instance.instanceId !== definition.instanceId) {
-        throw new AgentProviderRegistryError({
-          code: "instance_contract_mismatch",
-          providerKey: definition.providerKey,
-          instanceId: definition.instanceId,
-          message: "Materialized instance returned another instanceId.",
-        });
-      }
-    } catch (error) {
-      let currentCleanupError: unknown;
-      try {
-        await rawInstance.dispose();
-      } catch (cleanupError) {
-        currentCleanupError = cleanupError;
-      }
-      const priorCleanupFailureIds = await disposeInstances(instances);
-      const cleanupFailureInstanceIds = [
-        ...(currentCleanupError === undefined ? [] : [definition.instanceId]),
-        ...priorCleanupFailureIds,
-      ];
-      throw new AgentProviderRegistryError({
-        code: "instance_contract_mismatch",
-        providerKey: definition.providerKey,
-        instanceId: definition.instanceId,
-        cleanupFailureInstanceIds,
-        message:
-          error instanceof AgentProviderRegistryError
-            ? error.message
-            : `Materialized instance ${definition.instanceId} violates the provider contract.`,
-        cause:
-          currentCleanupError === undefined
-            ? error
-            : new AggregateError(
-                [error, currentCleanupError],
-                "Materialized instance contract validation and cleanup failed.",
-              ),
-      });
-    }
-    instances.push(managed);
-  }
-  return instances;
-}
-
-// ------------------------------------------------------------------------------------------------
 //                Registry Construction
 // ------------------------------------------------------------------------------------------------
 
@@ -404,7 +171,7 @@ export async function createAgentProviderRegistry(
   );
   const providerCatalog = createAgentProviderCatalogEntries(drivers.values());
   let registryStatus: InstanceLifecycleStatus = "active";
-  let registryDisposePromise: Promise<void> | null = null;
+  const registryDisposal: AgentCleanupAttemptSlot = { current: null };
 
   const getInstance = (
     instanceIdInput: AgentInstanceId,
@@ -444,30 +211,32 @@ export async function createAgentProviderRegistry(
     return instance;
   };
 
-  const dispose = (): Promise<void> => {
-    if (registryStatus === "disposed") return Promise.resolve();
-    if (registryDisposePromise) return registryDisposePromise;
-    registryStatus = "disposing";
-    registryDisposePromise = disposeInstances(managedInstances)
-      .then((cleanupFailureInstanceIds) => {
-        if (cleanupFailureInstanceIds.length > 0) {
-          throw new AgentProviderRegistryError({
-            code: "instance_cleanup_failed",
-            instanceId: cleanupFailureInstanceIds[0],
-            cleanupFailureInstanceIds,
-            message: `${cleanupFailureInstanceIds.length} agent provider cleanup operation(s) failed.`,
-          });
-        }
-        registryStatus = "disposed";
-      })
-      .catch((error: unknown) => {
-        registryStatus = "dispose_failed";
-        throw error;
-      })
-      .finally(() => {
-        registryDisposePromise = null;
-      });
-    return registryDisposePromise;
+  /** The disposal of the attempt under way: at the registry's deadline, what its instances returned by then. */
+  let disposals: ReturnType<typeof startInstanceDisposals> | undefined;
+
+  const dispose = (): Promise<AgentCleanupOutcome> => {
+    if (registryStatus === "disposed") return Promise.resolve(undefined);
+    // Published before any instance's abort listener runs, so a disposal reentered from one joins this attempt. Its own
+    // deadline is armed first, so an instance's listeners, or one instance's later start, never move its return.
+    return enterCleanupAttempt(registryDisposal, {
+      expired: () => {
+        const cleanup = disposals?.now();
+        if (cleanup && cleanup.failures.length > 0) throw instanceCleanupError(cleanup, dispose);
+        return cleanup?.outcome ?? agentCleanupOwed(["agent provider registry disposal"]);
+      },
+      run: () => (disposals = startInstanceDisposals(managedInstances.map(({ instance }) => instance))).done
+        .then((cleanup) => {
+          if (cleanup.failures.length > 0) throw instanceCleanupError(cleanup, dispose);
+          // An instance still owing work keeps the registry disposing: the next disposal calls through to it again.
+          registryStatus = cleanup.outcome ? "dispose_owed" : "disposed";
+          return cleanup.outcome;
+        })
+        .catch((error: unknown) => {
+          registryStatus = "dispose_failed";
+          throw error;
+        }),
+      begin: () => { registryStatus = "disposing"; },
+    });
   };
 
   return Object.freeze({

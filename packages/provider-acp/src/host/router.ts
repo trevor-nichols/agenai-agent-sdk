@@ -40,7 +40,6 @@ export class AcpHostRouter {
     readonly host: AcpHostFacilities;
     readonly limits: AcpProviderLimits;
     readonly stopped: AbortSignal;
-    readonly humanTimeoutMs?: () => number | undefined;
     readonly ingress: () => AcpSessionIngress | undefined;
   }) {
     this.interactions = new AcpHostInteractions(input);

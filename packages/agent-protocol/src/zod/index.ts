@@ -132,6 +132,7 @@ export {
 } from './managedContent.js';
 export {
   AgentConfigurationCatalogSchema,
+  AgentConfigurationDependentOptionsSchema,
   AgentConfigurationFieldPortableSchema,
   AgentConfigurationSelectionInputSchema,
   AgentConfigurationValueSchema,

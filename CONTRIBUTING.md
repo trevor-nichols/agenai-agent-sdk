@@ -30,7 +30,7 @@ pins deliberately with rebuilt artifact comparisons and affected qualification; 
 dependency range does not guarantee identical JavaScript output. Retain the destination's own
 lockfile and use `pnpm install --frozen-lockfile` for subsequent validation.
 
-`pnpm test:external-consumer` builds and packs all ten candidate packages, installs those tarballs in an
+`pnpm test:external-consumer` builds and packs all seventeen candidate packages, installs those tarballs in an
 independent temporary workspace, and compiles their emitted declarations. Its process fixtures
 exercise registry plans, binary/npm/uv installation, retained offline launch, permission
 continuation, session-lifetime decisions, retained startup/opening cleanup, cancellation, malformed
@@ -60,8 +60,14 @@ hosted CI success from its configured workflow; no hosted Docker result is recor
 original operation/cleanup failures and exact resource identities when changing lifecycle code.
 Recovery is cleanup-only, and uncertain command outcomes must never be replayed automatically.
 
-Current source and the published family are ten coordinated `0.4.13` packages with Agent Protocol V13,
-including history and both sandbox packages. npm `beta` and `latest` select `0.4.13` for all ten names.
+Current source has seventeen coordinated packages with Agent Protocol V14, all declaring `0.5.0`:
+the ten retained packages, `@agen-ai/provider-kit`, `@agen-ai/agent-host` and the five native providers. The
+published `0.4.14` family had fourteen names: the ten retained packages and the four controlled providers
+`@agen-ai/provider-claude`, `@agen-ai/provider-grok`, `@agen-ai/provider-opencode` and
+`@agen-ai/provider-tools`. The native providers supersede them, and `@agen-ai/provider-opencode` keeps its name
+with the native design; see [UPGRADING-TO-0.5.0.md](UPGRADING-TO-0.5.0.md). Run the
+guides' code against a matching built checkout; the [getting-started guide](docs/getting-started.md) starts with
+an offline run.
 Use the [0.4.13 upgrade guide](UPGRADING-TO-0.4.13.md) for coordinator store reporting and the
 coordinator helper rebuild, the [0.4.12 upgrade guide](UPGRADING-TO-0.4.12.md) for the Desktop
 coordinator patch and the
@@ -91,6 +97,24 @@ that qualification automatically.
 Keep changes focused and add tests for contract or lifecycle behavior. Public entrypoints are
 explicit, so a new public module also needs a deliberate package export. Avoid adding product
 identity, authorization, persistence, billing, or provider credentials to the neutral contracts.
+
+## macOS
+
+`pnpm check` passes only on Linux x86_64, where CI runs it. On macOS it stops at
+`test:sandbox-scalability:tooling`, which reads `/proc`, and the native delegation tests that
+`test:examples:native` and `test:external-consumer` run also need Linux x86_64.
+
+On macOS, `pnpm build`, `pnpm typecheck:packages` and each package suite in `test:unit` run, except
+`@agen-ai/sandbox-docker`'s. Some of its controller tests use the default `linux-x64` Docker profile,
+which refuses any controller other than Linux x86_64, so run its full suite on Linux x86_64. A few
+suites skip tests that need Linux, most visibly `@agen-ai/agent-history`'s native-store tests. Run each
+package suite on its own with a short `TMPDIR` under `/private/tmp`, which is how they are checked on
+macOS:
+
+```sh
+export TMPDIR="$(mktemp -d /private/tmp/agen.XXXXXX)"
+pnpm --filter @agen-ai/provider-codex test
+```
 
 ## How changes reach this repository
 

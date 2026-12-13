@@ -1,0 +1,109 @@
+import assert from 'node:assert/strict';
+import test, { type TestContext } from 'node:test';
+
+import { CODEX_FILE_CHANGE_TURN } from '../src/testing/fixtures/fileChangeTurn.js';
+import { CODEX_RECORDED_RELEASES, type CodexRecordedRelease } from './support/codexReleases.js';
+import { providerOutputIterator, readEventsUntil, settleWithin, waitUntil } from './support/providerExecutionReader.js';
+import { acknowledgeTurn, completeTurn, ENTRY_POINTS, lifecyclePeer, methodOf, PUBLIC_WAIT_MS, startTurn } from './support/publicLifecycleHarness.js';
+
+const CLOSE = { reason: 'other' } as const;
+const DONE = { done: true, value: undefined };
+const PROTECTED_ITEM_ID = 'test-value-0000';
+const completedMessage = CODEX_FILE_CHANGE_TURN.afterApproval.find((frame) =>
+  frame.method === 'item/completed' && frame.params.item.type === 'agentMessage');
+
+async function turnAtPublicationWarning(t: TestContext, api: typeof ENTRY_POINTS[number], release: CodexRecordedRelease) {
+  const peer = await lifecyclePeer(t, api, release, { extraSecretValues: [PROTECTED_ITEM_ID] });
+  const session = await peer.open();
+  peer.state.hook = (message, native) => {
+    if (methodOf(message) !== 'turn/start') return false;
+    acknowledgeTurn(message, native);
+    assert.ok(completedMessage?.method === 'item/completed');
+    native.push({ ...completedMessage, params: { ...completedMessage.params, item: { ...completedMessage.params.item, id: PROTECTED_ITEM_ID } } });
+    completeTurn(native);
+    return true;
+  };
+  const caller = new AbortController();
+  const { outputs } = startTurn(session, caller.signal);
+  await readEventsUntil(outputs, (event) => event.type === 'runtime.warning'
+    && event.payload.code === 'codex_credential_optional_reference_omitted', 'the warning before assistant content');
+  return { caller, session, outputs };
+}
+
+for (const release of CODEX_RECORDED_RELEASES) {
+  for (const api of ENTRY_POINTS) {
+    test(`${release} ${api} an idle plan reader returns while the native restore is held`, async (t) => {
+      const peer = await lifecyclePeer(t, api, release);
+      const session = await peer.open();
+      const restore = Promise.withResolvers<() => void>();
+      peer.state.hook = (message, native, _purpose, answer) => {
+        if (methodOf(message) === 'turn/start') {
+          acknowledgeTurn(message, native, true);
+          return true;
+        }
+        if (methodOf(message) === 'thread/settings/update') {
+          restore.resolve(answer);
+          return true;
+        }
+        return false;
+      };
+      const caller = new AbortController();
+      const { outputs } = startTurn(session, caller.signal, 'plan');
+      const reader = providerOutputIterator(outputs);
+      await readEventsUntil(outputs, (event) => event.type === 'request.opened', 'the native approval');
+      const returned = reader.return!();
+      const answer = await settleWithin(restore.promise, 'the native restore to reach Codex');
+      try {
+        assert.deepEqual(await settleWithin(returned, 'the idle reader to return before the restore reply', PUBLIC_WAIT_MS), DONE);
+        if (api === 'raw') assert.deepEqual(await reader.next(), DONE);
+      } finally {
+        answer();
+      }
+      if (api === 'raw') {
+        await waitUntil(() => peer.reports('thread/settings/update').length > 0, 'the detached restore receipt');
+        assert.deepEqual(peer.reports('thread/settings/update'), ['codex_call_answered_after_wait']);
+      }
+      assert.deepEqual(await session.close(CLOSE), undefined);
+      assert.equal(peer.writes('turn/interrupt').length, 1);
+      assert.equal(peer.writes('thread/settings/update').length, 1);
+    });
+
+    test(`${release} ${api} abort after a publication warning ends the reader before its buffered content`, async (t) => {
+      const { caller, session, outputs } = await turnAtPublicationWarning(t, api, release);
+      caller.abort();
+      await assert.rejects(providerOutputIterator(outputs).next(), { name: 'AbortError' });
+      await session.close(CLOSE);
+    });
+  }
+
+  test(`${release} raw reader retains the content behind its warning through session close`, async (t) => {
+    const { session, outputs } = await turnAtPublicationWarning(t, 'raw', release);
+    const reader = providerOutputIterator(outputs);
+    await session.close(CLOSE);
+    const content = await reader.next();
+    assert.equal(content.done, false);
+    assert.equal(content.value.kind === 'event' && content.value.event.type, 'content.delta');
+    const tail = await readEventsUntil(outputs, (event) => event.type === 'turn.completed', 'the queued native terminal');
+    assert.equal(tail.at(-1)?.type, 'turn.completed');
+    assert.deepEqual(await reader.next(), DONE);
+  });
+
+  test(`${release} raw throw ends an active reader and interrupts its native turn once`, async (t) => {
+    const peer = await lifecyclePeer(t, 'raw', release);
+    const session = await peer.open();
+    peer.state.hook = (message, native) => {
+      if (methodOf(message) !== 'turn/start') return false;
+      acknowledgeTurn(message, native, true);
+      return true;
+    };
+    const { outputs } = startTurn(session);
+    const reader = providerOutputIterator(outputs);
+    await readEventsUntil(outputs, (event) => event.type === 'request.opened', 'the native approval');
+    const failure = new Error('test reader departure');
+    await assert.rejects(reader.throw!(failure), (error) => error === failure);
+    assert.deepEqual(await reader.next(), DONE);
+    await waitUntil(() => peer.writes('turn/interrupt').length > 0, 'the interrupt on reader departure');
+    await session.close(CLOSE);
+    assert.equal(peer.writes('turn/interrupt').length, 1);
+  });
+}

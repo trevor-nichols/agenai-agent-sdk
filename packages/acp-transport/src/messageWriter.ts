@@ -8,7 +8,7 @@ import { AcpClientError } from './errors.js';
 import type { AcpMessage } from './protocol.js';
 
 export interface AcpMessageWriter {
-  readonly write: (message: AcpMessage, observeSettlement?: (settled: Promise<void>) => void) => Promise<void>;
+  readonly write: (message: AcpMessage, observeSettlement?: (settled: Promise<void>) => void, onWritten?: () => void, beforeWrite?: () => boolean) => Promise<void>;
   readonly dispose: (drainMs: number) => Promise<void>;
 }
 
@@ -22,10 +22,15 @@ export function createAcpMessageWriter(input: {
   let queue: Promise<void> = Promise.resolve();
   const activeRejectors = new Set<(error: Error) => void>();
 
-  const writeNow = (frame: Buffer, settled?: () => void): Promise<void> => new Promise((resolve, reject) => {
+  const writeNow = (frame: Buffer, settled?: () => void, onWritten?: () => void, beforeWrite?: () => boolean): Promise<void> => new Promise((resolve, reject) => {
     if (disposed) {
       settled?.();
       reject(new AcpClientError('acp_client_disposed', 'The ACP client is disposed.'));
+      return;
+    }
+    if (beforeWrite?.() === false) {
+      settled?.();
+      resolve();
       return;
     }
     let listenersAttached = true;
@@ -85,6 +90,7 @@ export function createAcpMessageWriter(input: {
       const admitted = input.writable.write(frame, (error) => {
         if (error) return;
         writeCompleted = true;
+        if (!disposed && !observed) onWritten?.();
         if (disposed) { cleanupListeners(); settled?.(); }
         else completeSuccessfulWrite();
       });
@@ -101,7 +107,7 @@ export function createAcpMessageWriter(input: {
   });
 
   const writer: AcpMessageWriter = {
-    write: (message, observeSettlement) => {
+    write: (message, observeSettlement, onWritten, beforeWrite) => {
       if (disposed) {
         return Promise.reject(new AcpClientError(
           'acp_client_disposed',
@@ -125,7 +131,7 @@ export function createAcpMessageWriter(input: {
       queuedBytes += frame.byteLength;
       const actual = observeSettlement ? Promise.withResolvers<void>() : undefined;
       if (actual) observeSettlement?.(actual.promise);
-      const operation = queue.then(() => writeNow(frame, actual?.resolve));
+      const operation = queue.then(() => writeNow(frame, actual?.resolve, onWritten, beforeWrite));
       queue = operation.then(
         () => { queuedBytes -= frame.byteLength; },
         () => { queuedBytes -= frame.byteLength; },

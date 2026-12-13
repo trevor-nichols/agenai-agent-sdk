@@ -8,9 +8,8 @@ import type { TestContext } from 'node:test';
 import type { AcpJsonObject } from '@agen-ai/acp-transport';
 import { createAgentProviderRegistry } from '@agen-ai/agent-runtime';
 import { createNodeAcpProviderDriver, type CreateNodeAcpProviderDriverOptions } from '../../src/node/index.js';
-import { assertProcessGone, context } from '../fixtures/session-interactions.js';
 import { controlledPeerExecutionBoundary } from './execution-boundary.js';
-import { hostDefinition, hostProviderKey, type HostPeerFrame } from './host-peer.js';
+import { hostDefinition, hostProviderKey, hostSessionContext, type HostPeerFrame } from './host-peer.js';
 
 interface Entry { readonly kind: string; readonly pid?: number; readonly frame?: HostPeerFrame }
 
@@ -44,13 +43,15 @@ export function hostHumanFixture(t: TestContext, cleanup: () => void) {
       const processId = entries().find((entry) => entry.kind === 'started')?.pid;
       if (processId) {
         try { process.kill(-processId, 'SIGKILL'); } catch (cause) { if (!(cause instanceof Error && 'code' in cause && cause.code === 'ESRCH')) throw cause; }
-        assertProcessGone(processId);
+        const missing = (error: unknown) => error instanceof Error && 'code' in error && error.code === 'ESRCH';
+        assert.throws(() => process.kill(processId, 0), missing);
+        assert.throws(() => process.kill(-processId, 0), missing);
       }
       rmSync(cwd, { recursive: true, force: true });
     }
   });
   return {
-    context: context(cwd),
+    context: { ...hostSessionContext(), workingDirectory: cwd },
     nativeClosed: nativeClosed.promise,
     peer: { send, wait, get frames() { return frames(); },
       request(method: string, params: AcpJsonObject, id: string | number) {
@@ -60,11 +61,11 @@ export function hostHumanFixture(t: TestContext, cleanup: () => void) {
     },
     async registered(options: Pick<CreateNodeAcpProviderDriverOptions, 'host' | 'limits'>) {
       registry = await createAgentProviderRegistry({ definitions: [hostDefinition], drivers: [createNodeAcpProviderDriver({
-        ...options, providerKey: hostProviderKey, sessionInteractions: { mapping: 'grok-folder-trust-v1' },
+        ...options, providerKey: hostProviderKey,
         executionBoundary: { reserve(input) {
           const reservation = boundary.reserve(input);
           return { start: reservation.start.bind(reservation), async release() { await reservation.release(); nativeClosed.resolve(); } };
-        } }, launch: { executable, args: ['agent', '--no-leader', 'stdio'], cwd,
+        } }, launch: { executable, cwd,
           env: { ACP_HUMAN_LOG: log, ACP_HUMAN_COMMANDS: commands }, shutdownTimeoutMs: 100 },
       })] });
       return registry;

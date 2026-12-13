@@ -1,0 +1,22 @@
+import assert from "node:assert/strict";
+import {
+  helper,
+} from "./helper.mjs";
+export * from '../shared.mjs';
+export const label = "not a specifier";
+import "yaml";
+import { remark } from "remark";
+export { toString } from "mdast-util-to-string";
+import { load, /* YAML reader */ dump } from "js-yaml";
+import {
+  marked, // Markdown renderer
+} from "marked";
+const fs = await import(`fs`);
+const late = await import("tsx");
+const chosen = await import(pathToFileURL(name).href);
+const kit = import.meta.resolve("@agen-ai/provider-kit/package.json");
+const legacy = require("semver");
+const load = createRequire(import.meta.url);
+const recorder = `
+    import { writeSync } from 'node:fs';
+`;
