@@ -14,6 +14,9 @@ import { createNodeAcpProviderDriver } from '@agen-ai/provider-acp/node';
 import { AcpInstallationError, openAcpInstallationStore, type AcpInstallationStore } from '@agen-ai/acp-registry/node';
 import { installFixture, launchEnvironment, literalArgs, prepareArtifacts, type InstalledFixture } from './installation.js';
 
+// The platform adds these to every child process; they are not inherited from the launcher.
+const PLATFORM_INJECTED_ENVIRONMENT = new Set(['__CF_USER_TEXT_ENCODING', 'UV_USE_IO_URING']);
+
 interface PeerReport {
   readonly pid: number; readonly mode: string; readonly args: readonly string[]; readonly env: Readonly<Record<string, string>>;
   readonly cwd: string; readonly methods: readonly string[]; readonly permissionResponses: readonly { id: string; result: unknown }[];
@@ -155,7 +158,7 @@ async function executeFixture(store: AcpInstallationStore, root: string, fixture
   } finally { await instance.dispose(); }
   const report = await readReport(fixture.reportPath);
   assert.deepEqual(report.args, literalArgs);
-  assert.deepEqual(report.env, launchEnvironment);
+  assert.deepEqual(Object.fromEntries(Object.entries(report.env).filter(([key]) => !PLATFORM_INJECTED_ENVIRONMENT.has(key))), launchEnvironment);
   assert.equal(report.cwd, root);
   assert.equal(report.exited, true);
   assert.throws(() => process.kill(report.pid, 0), { code: 'ESRCH' });

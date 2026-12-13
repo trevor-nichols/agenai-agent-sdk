@@ -14,10 +14,11 @@ export type GrokHistorySearchParams = Readonly<{ query: string; cwd: string; lim
 export type GrokHistoryRenameParams = GrokHistorySessionParams & Readonly<{ title: string; kind: 'build' }>;
 export type GrokHistoryDeleteParams = GrokHistorySessionParams & Readonly<{ kind: 'build' }>;
 
-/** An initialized exact Grok connection; the caller owns native work and bounded transport ingress. */
+/** An initialized Grok connection; the caller owns native work and bounded transport ingress. */
 export interface GrokHistoryConnection {
   readonly protocolProfile: 'schema-v1.23.0';
-  readonly runtimeVersion: '1.0.62';
+  /** The Grok Build release the host detected, for example its initialization's `_meta.agentVersion`. Reported, never compared. */
+  readonly runtimeVersion: string;
   readonly initialization: unknown;
   readonly resources: Readonly<{ kind: 'caller_owned'; maxInboundFrameBytes: number }>;
   listSessions(params: GrokHistoryListParams, options: AcpHistoryRequestOptions): Promise<unknown>;

@@ -73,7 +73,7 @@ export async function runSandboxBridgeExamples({ repoRoot, consumerRoot, run }) 
     assert.ok(consumer.dependencies[name]?.startsWith("file:"), "Bridge proof requires packed SDK archives");
     return [name, consumer.dependencies[name]];
   }));
-  assert.equal(manifest.dependencies["@anthropic-ai/claude-agent-sdk"], "0.3.273");
+  assert.equal(manifest.dependencies["@anthropic-ai/claude-agent-sdk"], ">=0.3.273");
   manifest.dependencies = { ...manifest.dependencies, ...packages };
   await writeFile(path.join(root, "package.json"), `${JSON.stringify(manifest, null, 2)}\n`);
   await writeFile(path.join(root, "pnpm-workspace.yaml"), "packages: []\nautoInstallPeers: false\ncatalog:\n  zod: 4.4.3\n");
@@ -84,7 +84,8 @@ export async function runSandboxBridgeExamples({ repoRoot, consumerRoot, run }) 
   const claudeGuard = path.join(root, "sandbox-bridge-guard.mjs");
   await copyFile(guard, claudeGuard);
   const claude = await runBridgeTests({ root, directory: "dist/tests", guard: claudeGuard, run, fileTests: ["credentials.test.js"] });
-  return { proof: "packed-sandbox-native-bridge-examples", grok, claude: { ...claude, sdk: "0.3.273", consumerRoot: root },
+  const { version: sdk } = JSON.parse(await readFile(path.join(root, "node_modules/@anthropic-ai/claude-agent-sdk/package.json"), "utf8"));
+  return { proof: "packed-sandbox-native-bridge-examples", grok, claude: { ...claude, sdk, consumerRoot: root },
     credentials: { shared, codex, cursor, opencode },
     examples: (await Promise.all(["grok", "claude", "credentials", "codex", "opencode", "cursor"]
       .map((directory) => exampleIdentities(consumerRoot, `examples/sandbox/${directory}`)))).flat(),

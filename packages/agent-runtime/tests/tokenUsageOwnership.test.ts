@@ -87,9 +87,10 @@ test("turn census refusal happens before announcing provider entry", async (t) =
   assert.equal(entries, 1);
 });
 
-test("operation settlement and close retire callbacks and join already entered consumers", async (t) => {
+test("operation settlement joins already entered consumers, later usage still reaches them, and close retires the callbacks", async (t) => {
   let saved: ((output: AgentProviderOutput) => Promise<void>) | undefined;
   let usage: AgentProviderOutput | undefined;
+  let later: AgentProviderOutput | undefined;
   const consuming = Promise.withResolvers<void>();
   const release = Promise.withResolvers<void>();
   const fixture = await openUsageSession({ session: (session, context) => ({
@@ -98,6 +99,7 @@ test("operation settlement and close retire callbacks and join already entered c
         input.onProviderExecutionStarted?.();
         saved = async (output) => { await input.onOutput?.(output); };
         usage = emitter(context.sessionId, input.observationTurnId).usage(snapshot("s", 0, tokens(10, 1), { view: SESSION_VIEW, scope: SESSION_SCOPE }));
+        later = emitter(context.sessionId, input.observationTurnId).usage(snapshot("s-late", 1, tokens(12, 2), { view: SESSION_VIEW, scope: SESSION_SCOPE }));
         void saved(usage);
         return { invocationId: input.invocation.invocationId, status: "completed" as const };
       },
@@ -119,10 +121,11 @@ test("operation settlement and close retire callbacks and join already entered c
   release.resolve();
   await operation;
   assert.equal(settledBeforeConsumer, false, "operation must retain its entered output callback");
-  assert.ok(saved && usage);
-  await assert.rejects(saved(usage), hasCode("invalid_operation_result"));
+  assert.ok(saved && usage && later);
+  await saved(later);
+  assert.equal(delivered, 2);
   await fixture.session.close({ reason: "idle" });
-  await assert.rejects(saved(usage), hasCode("invalid_operation_result"));
-  assert.equal(delivered, 1);
+  await assert.rejects(saved(later), hasCode("session_closed"));
+  assert.equal(delivered, 2);
   assert.equal(fixture.nativeCloses(), 1);
 });

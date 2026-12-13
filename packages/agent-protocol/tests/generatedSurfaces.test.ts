@@ -47,6 +47,7 @@ import {
   safeParseAgentTurnRunInput,
 } from '../src/public/index.js';
 import { AGENT_PROTOCOL_TEXT_MAX_LENGTH } from '../src/foundation/types.js';
+import { dependentCatalog } from './dependentOptions.fixture.js';
 import {
   eventFixtureCorpus,
   protocolTimestamp,
@@ -407,6 +408,29 @@ test('JSON Schemas compile and agree with the ordinary parsers on shared fixture
         }],
       },
       rejected: { revision: 0, fields: [] },
+    },
+    {
+      contractId: 'agenai.agent-protocol.configuration-catalog',
+      parser: safeParseAgentConfigurationCatalog,
+      accepted: dependentCatalog(),
+      rejected: {
+        revision: 1,
+        fields: [{
+          key: 'model',
+          revision: 1,
+          label: 'Model',
+          scope: 'session',
+          applicationTiming: 'next_session',
+          mutable: true,
+          fieldKind: 'single_select',
+          currentValue: 'luna',
+          options: [{
+            optionId: 'luna',
+            label: 'Luna',
+            dependentOptions: [{ fieldKey: 'reasoning_effort', options: [] }],
+          }],
+        }],
+      },
     },
     {
       contractId: 'agenai.agent-protocol.configuration-selection',
@@ -854,6 +878,9 @@ test('event JSON Schema declares residual semantic parser invariants', () => {
     'context_usage_bounds',
     'file_change_path_ordering_and_uniqueness',
     'item_detail_identification',
+    'item_final_content_position_order',
+    'item_final_content_terminal_status',
+    'item_final_content_utf8_budget',
     'non_empty_provider_refs',
     'request_semantics',
     'retry_counter_ordering',
@@ -878,7 +905,7 @@ test('event JSON Schema declares residual semantic parser invariants', () => {
     strict: true,
     validateFormats: false,
   }).compile(artifact.schema);
-  const eventWithPayload = (payload: unknown) => ({
+  const eventWithPayload = <Payload>(payload: Payload) => ({
     protocolVersion: 14,
     type: 'item.completed',
     sessionId: 'session:1',
@@ -894,6 +921,16 @@ test('event JSON Schema declares residual semantic parser invariants', () => {
   });
   assert.equal(validate(validCommand), true);
   assert.equal(safeParseAgentEvent(validCommand).success, true);
+  const finalContent = [{ streamKind: 'command_output', chunkIndex: 0, text: 'Final capture.' }];
+  const final = { ...validCommand, payload: { ...validCommand.payload, finalContent } };
+  assert.equal(validate(final), true);
+  assert.equal(validate({ ...final, type: 'item.updated' }), false);
+  assert.equal(validate({ ...final, payload: {
+    ...final.payload, finalContent: [{ streamKind: 'command_output', chunkIndex: 0, text: 'a'.repeat(4_001) }],
+  } }), false);
+  assert.equal(validate({ ...final, payload: {
+    ...final.payload, finalContent: [{ streamKind: 'command_output', text: 'Unindexed' }],
+  } }), false);
 
   for (const structurallyInvalid of [
     eventWithPayload({

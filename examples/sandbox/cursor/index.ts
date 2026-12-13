@@ -56,7 +56,7 @@ function launchCursor(sandbox: Sandbox,
   const file = credential.kind === 'auth_json';
   const process = { executable: file ? '/bin/sh' : '/opt/agenai/native/cursor-agent', cwd: sandbox.workspace,
     // The explicit `agent` command and `--` keep task text out of native subcommand and option parsing.
-    args: [...(file ? ['/opt/agenai/examples/cursor/launch-cursor.sh'] : []), 'agent', '--disable-auto-update', '--disable-project-configs', '--print', '--force', '--trust', '--output-format', 'stream-json',
+    args: [...(file ? ['/opt/agenai/examples/cursor/launch-cursor.sh'] : []), 'agent', '--print', '--force', '--trust', '--output-format', 'stream-json',
       '--model', model, '--', task],
     env: {
       HOME: '/home/sandbox', TMPDIR: '/tmp', PATH: '/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin',
@@ -65,7 +65,7 @@ function launchCursor(sandbox: Sandbox,
       XDG_CACHE_HOME: '/home/sandbox/cache', XDG_STATE_HOME: '/home/sandbox/state', XDG_RUNTIME_DIR: '/home/sandbox/runtime',
       ...(credential.kind === 'api_key' ? { CURSOR_API_KEY: credential.value }
         : credential.kind === 'auth_token' ? { CURSOR_AUTH_TOKEN: credential.value } : {}),
-      AGENT_CLI_CREDENTIAL_STORE: file ? 'file' : 'memory', DIRENV_DISABLE: '1',
+      AGENT_CLI_CREDENTIAL_STORE: file ? 'file' : 'memory',
       CURSOR_CONFIG_DIR: '/home/sandbox/cursor/config', CURSOR_DATA_DIR: '/home/sandbox/cursor/data',
       CURSOR_API_ENDPOINT: 'https://api2.cursor.sh', ...egress,
     } };
@@ -74,12 +74,12 @@ function launchCursor(sandbox: Sandbox,
     process, file: { name: 'auth.json', bytes: credential.bytes },
   });
   return Object.freeze({ reservation, preflight: Object.freeze({
-    provider: 'cursor', version: '2026.10.22-27dcf5f', transport: 'native_cli_stream_json', credentialRoute: credential.kind,
+    provider: 'cursor', transport: 'native_cli_stream_json', credentialRoute: credential.kind,
     sourceKind: credential.kind === 'api_key' ? 'explicit_api_key' : file ? 'explicit_native_auth_file' : 'explicit_account_token',
     nativeDestination: credential.kind === 'api_key' ? 'CURSOR_API_KEY' : file
       ? '/home/sandbox/.agenai-credentials/cursor/auth.json' : 'CURSOR_AUTH_TOKEN',
     httpsDestinations: destinations,
-    keyExchange: credential.kind === 'api_key' ? 'https://api2.cursor.sh:443/auth/exchange_user_api_key' : 'not_selected', endpointEvidence: credential.kind === 'api_key' ? 'observed_in_ms005_native_campaign' : 'see_handoff_for_exact_route_and_platform_evidence',
+    keyExchange: credential.kind === 'api_key' ? 'https://api2.cursor.sh:443/auth/exchange_user_api_key' : 'not_selected', endpointEvidence: credential.kind === 'api_key' ? 'observed_in_native_qualification' : 'see_handoff_for_exact_route_and_platform_evidence',
     endpointSetSufficiency: credential.kind === 'api_key' ? 'observed_for_cli_tasks_excluding_account_mcp' : 'see_handoff_for_exact_route_and_platform_evidence',
     nativeQualification: credential.kind === 'api_key' ? 'recorded_linux_x64_and_desktop_native_arm64' : 'see_handoff_for_exact_route_and_platform_evidence', preparation: 'caller_must_verify_image_binary_platform_and_empty_configuration',
   }) });

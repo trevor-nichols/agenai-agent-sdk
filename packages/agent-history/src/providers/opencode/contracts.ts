@@ -12,7 +12,8 @@ export interface CreateOpenCodeHistoryOptions {
   readonly server: Readonly<{
     baseUrl: string;
     headers?: Readonly<Record<string, string>>;
-    runtimeVersion: '2.1.2';
+    /** The OpenCode release the caller started. Reported, never compared with the server's own report. */
+    runtimeVersion: string;
   }>;
   readonly resources: Readonly<{ kind: 'caller_owned' }>;
   readonly messageType?: OpenCodeHistoryMessageType;
@@ -40,7 +41,8 @@ export interface OpenCodeMessageListInput {
 }
 
 export interface OpenCodeHistoryClient {
-  info(signal: AbortSignal): Promise<unknown>;
+  /** The release the server reported through its own info route; named in errors, never compared. */
+  readonly runtimeVersion: string;
   sessions(input: OpenCodeSessionListInput, signal: AbortSignal): Promise<unknown>;
   session(id: string, signal: AbortSignal): Promise<unknown>;
   messages(input: OpenCodeMessageListInput, signal: AbortSignal): Promise<unknown>;

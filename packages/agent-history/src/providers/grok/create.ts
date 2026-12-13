@@ -5,7 +5,7 @@ import { AgentHistoryCleanupError, AgentHistoryError } from '../../lifecycle/err
 import { parseAgentHistorySource } from '../../validation/parse.js';
 import type { CreateGrokHistoryOptions, CreateGrokHistoryProcessOptions } from './contracts.js';
 import { grokDriver } from './driver.js';
-import { assertGrokExecutable, assertGrokSandbox, captureGrokStore, grokDirectory, grokExecutablePath } from './identity.js';
+import { assertGrokSandbox, captureGrokStore, grokDirectory, grokExecutablePath } from './identity.js';
 import { parseBorrowedGrokOptions, parseGrokProcessOptions, type ResolvedGrokProcessOptions } from './options.js';
 import { GrokProcessOwner } from './process.js';
 
@@ -34,7 +34,6 @@ export async function createGrokHistoryProcess(input: CreateGrokHistoryProcessOp
   if ([nativeHome, projectPath].some((root) => temporaryRoot === root || temporaryRoot.startsWith(`${root === '/' ? '' : root}/`))) {
     throw new AgentHistoryError('invalid_input', 'Grok scratch storage must be outside the selected native home and project.');
   }
-  await assertGrokExecutable(executable);
   await assertGrokSandbox(sandboxLauncher, parsed.management.some((operation) => operation === 'rename' || operation === 'delete'));
   const store = await captureGrokStore(join(nativeHome, 'sessions'));
   const options = { ...parsed, nativeHome, executable, scope: { ...parsed.scope, projectPath },

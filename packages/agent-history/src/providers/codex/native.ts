@@ -57,14 +57,14 @@ export function captureCodexNative(value: unknown): unknown {
   }
 }
 
-function nativeError(code: number, message: string): AgentHistoryError {
+function nativeError(code: number, message: string, runtimeVersion: string): AgentHistoryError {
   if ((code === -32600 || code === -32602) && /invalid cursor|anchor.*no longer present/iu.test(message)) {
     return new AgentHistoryError('invalid_cursor', 'Codex history continuation is invalid or no longer identifies retained history.');
   }
   if (code === -32600 && /^(?:thread not loaded:|thread not found:|no rollout found for thread id )/u.test(message)) {
     return new AgentHistoryError('not_found', 'Codex saved thread is missing or unavailable.');
   }
-  if (code === -32601) return new AgentHistoryError('unsupported_scope', 'This Codex history operation is unavailable for the native store.');
+  if (code === -32601) return new AgentHistoryError('unsupported_scope', `Codex ${runtimeVersion} does not provide this history operation for the native store.`);
   if (code === -32602 || (code === -32600 && /^invalid thread id:/u.test(message))) {
     return new AgentHistoryError('invalid_input', 'Codex rejected the native history request.');
   }
@@ -90,7 +90,7 @@ export function codexRequester(connection: CodexHistoryConnection, context: Agen
     try { raw = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes)); }
     catch { throw new AgentHistoryError('native_failure', 'Codex history returned invalid UTF-8 JSON.'); }
     const envelope = parseCodexNative(envelopeSchema, captureCodexNative(raw));
-    if (envelope.error !== undefined) throw nativeError(envelope.error.code, envelope.error.message);
+    if (envelope.error !== undefined) throw nativeError(envelope.error.code, envelope.error.message, connection.runtimeVersion);
     receive?.(envelope.result);
     return envelope.result;
   } };

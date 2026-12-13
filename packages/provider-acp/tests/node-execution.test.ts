@@ -2,12 +2,13 @@ import assert from 'node:assert/strict';
 import { tmpdir } from 'node:os';
 import { setTimeout as delay } from 'node:timers/promises';
 import test from 'node:test';
-import { parseAgentConfigurationRevisionId, parseAgentInstanceId, parseAgentProviderKey, parseAgentSessionId } from '@agen-ai/agent-protocol';
+import { parseAgentConfigurationRevisionId, parseAgentInstanceId, parseAgentProviderKey, parseAgentSessionId, parseAgentTurnId } from '@agen-ai/agent-protocol';
 import { isAgentProviderSessionCleanupErrorFor } from '@agen-ai/agent-runtime';
 import { createAcpProviderDriver, type AcpConnectionFactoryContext, type AcpConnectionStreams } from '../src/index.js';
 import { createNodeAcpProviderDriver, isNodeAcpExecutionCleanupError,
   type NodeAcpExecutionBoundary, type NodeAcpExecutionInput, type NodeAcpExecutionReservation } from '../src/node/index.js';
 import { createStreamPeer } from './node-fixtures/peer.js';
+import { createHostPeer } from './node-fixtures/host-peer.js';
 
 const providerKey = parseAgentProviderKey('execution-boundary-fixture');
 const definition = { providerKey, instanceId: parseAgentInstanceId('execution-boundary:instance'), driverConfiguration: {} };
@@ -41,8 +42,7 @@ test('the Node boundary receives an immutable recipe and exact receivers before 
   assert.equal(peer.frames.filter((frame) => frame.method === 'session/new').length, 1);
 });
 
-test('selected admission rejects missing boundaries before any reservation and the root rejects Node ownership options', () => {
-  assert.throws(() => createNodeAcpProviderDriver({ providerKey, launch, sessionInteractions: { mapping: 'grok-folder-trust-v1' } }), TypeError);
+test('the injected connection constructor rejects Node execution ownership options', () => {
   let acquired = 0;
   assert.throws(() => createAcpProviderDriver({ providerKey, createConnection() { acquired += 1; throw new Error('unreachable'); },
     ...{ executionBoundary: { reserve() { acquired += 1; throw new Error('unreachable'); } } },
@@ -203,37 +203,50 @@ test('a negotiation mismatch with failed cleanup keeps the exact opening owner u
   assert.equal(second.stdout.destroyed, true);
 });
 
-test('retrying a failed release unblocks the original connection callback drain without replaying close work', { timeout: 3_000 }, async () => {
-  const peer = createStreamPeer();
+test('retrying a failed release unblocks the original connection callback drain without replaying close work', { timeout: 3_000 }, async (t) => {
+  const peer = createHostPeer();
+  peer.handle((frame) => frame.method === 'session/prompt');
+  t.after(() => peer.destroy());
   const entered = Promise.withResolvers<void>();
   const nativeStopped = Promise.withResolvers<void>();
   const failure = new Error('The first controlled shutdown failed.');
-  let releases = 0; let callbackJoined = 0;
-  const driver = createNodeAcpProviderDriver({ providerKey, launch, sessionInteractions: { mapping: 'grok-folder-trust-v1' },
+  let releases = 0;
+  let callbackJoined = 0;
+  const driver = createNodeAcpProviderDriver({
+    providerKey, launch,
+    host: { async form() {
+      entered.resolve();
+      await nativeStopped.promise;
+      callbackJoined += 1;
+      return { action: 'cancel' };
+    } },
     executionBoundary: { reserve() { return {
       start() { return peer.lease; },
       release() {
         releases += 1;
         if (releases === 1) throw failure;
-        closePeer(peer); nativeStopped.resolve();
+        peer.destroy();
+        nativeStopped.resolve();
       },
     }; } },
   });
   const instance = await driver.materialize(definition);
-  const session = await instance.adapter.createSession({ ...context(), interactions: { onRequest: async (interaction) => {
-    entered.resolve();
-    await nativeStopped.promise;
-    await interaction.terminal;
-    callbackJoined += 1;
-  } } });
-  peer.send({ jsonrpc: '2.0', id: 'execution-decision', method: '_x.ai/folder_trust/request',
-    params: { sessionId: 'native-session', cwd: tmpdir(), workspace: tmpdir(), configKinds: ['mcp'] } });
+  const session = await instance.adapter.createSession(context());
+  const turn = session.startTurn({
+    turnId: parseAgentTurnId('execution-boundary:turn'),
+    interactionMode: 'default', parts: [{ type: 'text', text: 'Request a host form.' }],
+  });
+  const consumed = (async () => { for await (const _output of turn.outputs) {} })().catch(() => undefined);
+  await peer.wait((frame) => frame.method === 'session/prompt');
+  peer.send({ jsonrpc: '2.0', id: 'execution-form', method: 'elicitation/create',
+    params: { sessionId: 'native-session', mode: 'form', message: 'Choose', requestedSchema: { type: 'object', properties: { count: { type: 'integer', minimum: 1, maximum: 3 } }, required: ['count'] } } });
   await entered.promise;
   await assert.rejects(async () => session.close({ reason: 'shutdown' }));
   assert.deepEqual([releases, callbackJoined], [1, 0]);
   await session.close({ reason: 'shutdown' });
+  await consumed;
   await instance.dispose();
   assert.deepEqual([releases, callbackJoined], [2, 1]);
   assert.equal(peer.frames.filter((frame) => frame.method === 'initialize').length, 1);
-  assert.equal(peer.frames.filter((frame) => frame.method === 'session/prompt').length, 0);
+  assert.equal(peer.frames.filter((frame) => frame.method === 'session/prompt').length, 1);
 });

@@ -1,7 +1,7 @@
 import type { AcpNotificationMessage, AcpRequestMessage, AcpResponseMessage } from "@agen-ai/acp-transport";
 
-// Unmodified frames from credential-free Grok Build 1.0.62, MS005 native r1.
-// Source: ms005-native-r1/grok-tools/case-report.json; selected nativeEvents sequences 1, 2, 4, 14, 16.
+// Selected frames from a credential-free Grok Build 1.0.62 run, with a synthetic client name and auth description.
+// The source report's native event sequences are 1, 2, 4, 14 and 16.
 // Source file SHA256: d42a855fb7f2c55c87b720abfff8db95778f11736c9435e2d5712b9f3ed72010.
 
 export const nativeInitializeRequest: AcpRequestMessage = {
@@ -11,7 +11,7 @@ export const nativeInitializeRequest: AcpRequestMessage = {
   "params": {
     "protocolVersion": 1,
     "clientInfo": {
-      "name": "agenai-ms005-native-fixture",
+      "name": "agenai-grok-example-fixture",
       "version": "1.0.0"
     },
     "clientCapabilities": {
@@ -83,7 +83,7 @@ export const nativeInitializeResponse: AcpResponseMessage = {
       {
         "id": "xai.api_key",
         "name": "xai.api_key",
-        "description": "XAI_API_KEY or api_key/env_key in config.toml"
+        "description": "Example API key authentication method"
       },
       {
         "id": "grok.com",

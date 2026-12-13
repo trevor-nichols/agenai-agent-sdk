@@ -32,6 +32,9 @@ test('tool execution supplies literal arguments and only the explicit environmen
       assert.ok(typeof encoding === 'string');
       assert.ok(process.getuid);
       assert.match(encoding, new RegExp(`^0x${process.getuid().toString(16)}:0x[0-9a-f]{1,8}:0x[0-9a-f]{1,8}$`, 'iu'));
+    } else if (process.platform === 'linux' && 'UV_USE_IO_URING' in runtimeEnvironment) {
+      // Node on Linux adds this to every child process it starts.
+      assert.deepEqual(runtimeEnvironment, { UV_USE_IO_URING: '0' });
     } else assert.deepEqual(runtimeEnvironment, {});
     const arg = 'literal;$(never-execute) $HOME';
     const result = await runAcpInstallTool({ executable: process.execPath, args: ['-e', 'process.stdout.write(JSON.stringify({argv:process.argv.slice(1),env:process.env}))', arg],

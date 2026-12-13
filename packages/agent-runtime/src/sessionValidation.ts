@@ -98,6 +98,14 @@ import type { SessionInteractionOwner } from "./sessionInteractions/lifetime.js"
 import type { AgentExecutionInputSupport } from "./executionInput/types.js";
 import { createExecutionInputCensus } from "./executionInput/lifetime.js";
 import { createSessionTokenUsageAccounting, type SessionTokenUsageAccounting } from "./usage/session.js";
+import { SESSION_STOPPED, untilStopped } from "./internal/untilStopped.js";
+import { enterCleanupAttempt, type AgentCleanupAttemptSlot } from "./cleanupAttempts.js";
+import { observeAgentAcknowledgement, observeAgentReportedExecutionStart, publishAgentApplicationCallbackDiagnostic,
+  reportAgentApplicationCallbackFailure, type ApplicationCallbackReporter } from "./internal/acknowledgementObserver.js";
+import { AgentCleanupOwedError, agentCleanupOwed, parseAgentCleanupOutcome, requireAgentCleanupComplete, type AgentCleanupOutcome } from "./cleanupOutcome.js";
+import { admitAgentDelivery, refuseAgentDelivery } from "./deliveryRefusals.js";
+import { callerSignalBeside, createAgentRuntimeSessionCloseReason } from "./sessionCloseReason.js";
+import { createAgentEventOutput } from "./outputs.js";
 import {
   admitAgentStructuredOutputTurn,
   type AgentStructuredOutputBinding,
@@ -290,6 +298,8 @@ interface AgentInteractionSequenceState {
   readonly operationResults: Map<string, AgentOperationResult>;
   readonly operationInvocations: Map<string, TrackedAgentOperationInvocation>;
   readonly collaborationNodes: Map<string, AgentCollaborationNode>;
+  readonly streamedCollaborationIds: Set<string>;
+  readonly collaborationControlNodes: Map<string, AgentCollaborationNode>;
   readonly collaborationSpawnReservations: Map<
     string,
     AgentCollaborationSpawnReservation
@@ -306,6 +316,7 @@ const TERMINAL_COLLABORATION_STATUSES = new Set([
 
 interface AgentCollaborationSpawnReservation {
   readonly parentCollaborationId?: string;
+  readonly createdAt: number;
 }
 
 interface AgentCollaborationGraphCandidate {
@@ -323,6 +334,20 @@ type AgentCollaborationGraphAdmission =
   | Readonly<{ kind: "conflict" }>
   | Readonly<{ kind: "capacity_exceeded" }>;
 
+function matchesCollaborationSpawnIdentity(
+  node: AgentCollaborationNode,
+  identity: Pick<AgentCollaborationNode,
+    "collaborationId" | "parentCollaborationId" | "rootCollaborationId" | "role" | "title" | "objective" | "createdAt">,
+): boolean {
+  return node.collaborationId === identity.collaborationId
+    && node.parentCollaborationId === identity.parentCollaborationId
+    && node.rootCollaborationId === identity.rootCollaborationId
+    && node.role === identity.role
+    && node.title === identity.title
+    && node.objective === identity.objective
+    && node.createdAt === identity.createdAt;
+}
+
 function evaluateCollaborationGraphAdmission(input: {
   readonly capability: Extract<
     AgentCapabilities["collaboration"],
@@ -334,6 +359,11 @@ function evaluateCollaborationGraphAdmission(input: {
     string,
     AgentCollaborationSpawnReservation
   >;
+  readonly stream?: {
+    readonly occurredAt: number;
+    readonly observedIds: ReadonlySet<string>;
+    readonly controlNodes: ReadonlyMap<string, AgentCollaborationNode>;
+  };
 }): AgentCollaborationGraphAdmission {
   const existing = input.nodes.get(input.candidate.collaborationId);
   if (existing !== undefined) {
@@ -405,9 +435,20 @@ function evaluateCollaborationGraphAdmission(input: {
         ([, retainedReservation]) =>
           retainedReservation.parentCollaborationId === parent.collaborationId,
       ).length;
-  const activeCount = [...input.nodes.values()].filter(
-    (node) => !TERMINAL_COLLABORATION_STATUSES.has(node.status),
-  ).length + unmaterializedReservations.length;
+  const stream = input.stream;
+  const activeCount = [...input.nodes.values()].filter((node) => {
+    const active = !TERMINAL_COLLABORATION_STATUSES.has(node.status);
+    if (stream === undefined) return active;
+    // A control may see past the queued event. Use its capacity evidence
+    // only strictly after the terminal timestamp. Within that clock tick,
+    // only an earlier stream event establishes that the node ended first.
+    if (stream.observedIds.has(node.collaborationId)) {
+      if (!active) return false;
+    } else if (Date.parse(node.createdAt) > stream.occurredAt) return false;
+    const terminalAt = stream.controlNodes.get(node.collaborationId)?.terminalAt ?? node.terminalAt;
+    return terminalAt === undefined || Date.parse(terminalAt) >= stream.occurredAt;
+  }).length + unmaterializedReservations.filter(([, pending]) =>
+    stream === undefined || pending.createdAt <= stream.occurredAt).length;
   if (
     input.nodes.size + unmaterializedReservations.length
       >= AGENT_COLLABORATION_GRAPH_LIMITS.maxNodes
@@ -507,6 +548,8 @@ function observeItemLifecycle(input: {
   }
   if (
     previous?.itemKind !== undefined
+    // A provider may learn an initially unknown item's classification on a later observation.
+    && previous.itemKind !== "unknown"
     && previous.itemKind !== event.payload.itemKind
   ) {
     invalidTurnSequence(
@@ -766,14 +809,22 @@ function observeTurnOutput(input: {
     if (invocation !== undefined) invocation.result = result;
   }
   if (input.output.event.type === "collaboration.updated") {
+    const collaborationId = input.output.event.payload.node.collaborationId;
+    const admittedNode = input.interactionState.collaborationNodes.get(collaborationId);
+    const previous = input.interactionState.streamedCollaborationIds.has(collaborationId) ? admittedNode : undefined;
     const node = validateAgentCollaborationNodeForCapabilities({
       capabilities: input.capabilities,
       isUsageScopeAdmitted: input.interactionState.tokenUsage.hasScope,
       candidate: input.output.event.payload.node,
-      previous: input.interactionState.collaborationNodes.get(
-        input.output.event.payload.node.collaborationId,
-      ),
+      previous,
     });
+    if (previous === undefined && admittedNode !== undefined && !matchesCollaborationSpawnIdentity(node, admittedNode)) {
+      throwAgentProviderContractError(
+        input.providerKey,
+        "output_collaboration_mismatch",
+        "Provider changed immutable collaboration identity.",
+      );
+    }
     const capability = input.capabilities.collaboration;
     if (capability.kind !== "supported") {
       throwAgentProviderContractError(
@@ -794,6 +845,11 @@ function observeTurnOutput(input: {
       },
       nodes: input.interactionState.collaborationNodes,
       reservations: input.interactionState.collaborationSpawnReservations,
+      stream: {
+        occurredAt: Date.parse(input.output.event.occurredAt),
+        observedIds: input.interactionState.streamedCollaborationIds,
+        controlNodes: input.interactionState.collaborationControlNodes,
+      },
     });
     if (admission.kind === "conflict") {
       throwAgentProviderContractError(
@@ -810,6 +866,7 @@ function observeTurnOutput(input: {
       );
     }
     input.interactionState.collaborationNodes.set(node.collaborationId, node);
+    input.interactionState.streamedCollaborationIds.add(node.collaborationId);
   }
   if (input.output.event.type === "resource.updated") {
     const capability = input.capabilities.generatedResources;
@@ -908,6 +965,40 @@ function observeSessionOperationOutput(input: {
     contextUsageState: input.contextUsageState,
     interactionState: input.interactionState,
   });
+}
+
+type OpenAgentItemEvent = Extract<AgentEvent, { readonly type: "item.started" | "item.updated" }>;
+
+/**
+ * Records each output an operation's application is about to receive, keeping the last snapshot of every item it saw
+ * start and not end. While one is open, the session's stop holds `complete`, which it runs once no provider output can
+ * reach the application any more, with each item still open.
+ */
+function trackOpenOperationItems(input: {
+  readonly hold: (complete: () => void) => () => void;
+  readonly complete: (item: OpenAgentItemEvent) => void;
+}): (output: AgentProviderOutput) => void {
+  const open = new Map<string, OpenAgentItemEvent>();
+  let release: (() => void) | undefined;
+  const completeOpen = (): void => {
+    release?.();
+    release = undefined;
+    const items = [...open.values()];
+    open.clear();
+    for (const item of items) input.complete(item);
+  };
+  return (output) => {
+    if (output.kind !== "event") return;
+    const { event } = output;
+    if (event.type !== "item.started" && event.type !== "item.updated" && event.type !== "item.completed") return;
+    if (event.type === "item.completed" || TERMINAL_ITEM_STATUSES.has(event.payload.status)) open.delete(event.payload.itemId);
+    else open.set(event.payload.itemId, event);
+    if (open.size > 0) release ??= input.hold(completeOpen);
+    else {
+      release?.();
+      release = undefined;
+    }
+  };
 }
 
 function trackActiveTurnOperation(
@@ -1024,6 +1115,7 @@ export function createAgentSessionValidationOwner(
   sessionId: AgentSessionId,
   structuredOutputBinding?: AgentStructuredOutputBinding,
   executionInputSupport?: AgentExecutionInputSupport,
+  reportApplicationCallbackFailure?: ApplicationCallbackReporter,
 ) {
   const providerKey = capabilities.providerKey;
   const sessionLifetime = new AbortController();
@@ -1037,6 +1129,8 @@ export function createAgentSessionValidationOwner(
     operationResults: new Map<string, AgentOperationResult>(),
     operationInvocations: new Map(),
     collaborationNodes: new Map<string, AgentCollaborationNode>(),
+    streamedCollaborationIds: new Set(),
+    collaborationControlNodes: new Map(),
     collaborationSpawnReservations: new Map(),
     generatedResources: new Map<string, AgentGeneratedResourceDescriptor>(),
     tokenUsage: createSessionTokenUsageAccounting(providerKey, sessionId),
@@ -1045,6 +1139,8 @@ export function createAgentSessionValidationOwner(
   let unusable = false;
   let closing: (() => Promise<void>) | undefined;
   let requireInputContext = () => {};
+  /** Each operation's completion of the items its application saw start and has not seen end. */
+  const openOperationItems = new Set<() => void>();
   const executionInputCensus = createExecutionInputCensus(providerKey, () => {
     unusable = true;
     queueMicrotask(() => { void closing?.().catch(() => {}); });
@@ -1092,7 +1188,7 @@ export function createAgentSessionValidationOwner(
     };
     const inFlightOperations = new Set<Promise<void>>();
     const common: Omit<Parameters<typeof createValidatedAgentTurnExecution>[0], "turnInput" | "start"> = {
-      providerKey,
+      providerKey, reportApplicationCallbackFailure, closeIssuer: sessionLifetime.signal,
       ...(executionInputSupport === undefined ? {} : { executionInputSupport }),
       executionInputCensus,
       ownsExecution: () => sessionAdmission.ownsExecution(token),
@@ -1145,12 +1241,25 @@ export function createAgentSessionValidationOwner(
     }
   };
   return {
-    sessionAdmission, sessionLifetime, contextUsageState, interactionState, outputContext, requireUsable,
+    sessionAdmission, sessionLifetime, contextUsageState, interactionState, outputContext, requireUsable, reportApplicationCallbackFailure,
     get activeTurn() { return sessionAdmission.execution; },
     get closed() { return closed; },
     get unusable() { return unusable; },
     fence() { unusable = true; },
-    stop() { unusable = true; sessionAdmission.stop(); sessionLifetime.abort(new DOMException("The provider session was closed.", "AbortError")); },
+    stop() {
+      unusable = true;
+      sessionAdmission.stop();
+      if (!sessionLifetime.signal.aborted) sessionLifetime.abort(createAgentRuntimeSessionCloseReason("The provider session was closed.", sessionLifetime.signal));
+    },
+    /** Registers an operation's completion of its open items until it releases them or the session's stop runs it. */
+    holdOpenOperationItems(complete: () => void): () => void {
+      openOperationItems.add(complete);
+      return () => { openOperationItems.delete(complete); };
+    },
+    /** Once the session stopped, no provider output reaches the application: each operation completes what it left open. */
+    completeOpenOperationItems() {
+      for (const complete of [...openOperationItems]) complete();
+    },
     completeClose() { closed = true; },
     installClose(close: () => Promise<void>) { closing = close; },
     installInputContextGuard(guard: () => void) { requireInputContext = guard; },
@@ -1177,6 +1286,18 @@ export function createAgentSessionValidationOwner(
   };
 }
 export type AgentSessionValidationOwner = ReturnType<typeof createAgentSessionValidationOwner>;
+
+/** The runtime's own fence on each session it validated: whether the session can still take new work. */
+const sessionUsability = new WeakMap<object, () => boolean>();
+
+/**
+ * Whether a session this runtime validated can still take new work: false once an operation it could not settle (an
+ * uncertain steering or request resolution, a failure after an interruption's dispatch, a stopped turn) or a close made
+ * it unusable. A session the runtime did not validate reports true.
+ */
+export function isAgentProviderSessionUsable(session: AgentProviderSession): boolean {
+  return sessionUsability.get(session)?.() ?? true;
+}
 
 export function validateAgentProviderSession(input: {
   readonly capabilities: AgentCapabilities;
@@ -1243,12 +1364,28 @@ export function validateAgentProviderSession(input: {
       "Execution input cannot enter while a session interaction remains unsettled.");
   });
   const { sessionLifetime, contextUsageState, interactionState, outputContext } = validationOwner;
-  const collaborationNodes = interactionState.collaborationNodes;
-  const collaborationSpawnReservations = interactionState.collaborationSpawnReservations;
+  const { collaborationNodes, collaborationControlNodes, collaborationSpawnReservations } = interactionState;
+  // A control can see past unread events. Only the stream advances its own
+  // baseline, while subsequent controls can use the newest observed state.
+  function currentCollaborationNode(id: string): AgentCollaborationNode | undefined {
+    const streamed = collaborationNodes.get(id);
+    const controlled = collaborationControlNodes.get(id);
+    return controlled !== undefined
+      && (streamed === undefined || Date.parse(controlled.updatedAt) >= Date.parse(streamed.updatedAt))
+      ? controlled
+      : streamed;
+  }
+  function rememberCollaborationControlNode(node: AgentCollaborationNode): void {
+    const observed = collaborationControlNodes.get(node.collaborationId);
+    if (observed === undefined || Date.parse(node.updatedAt) >= Date.parse(observed.updatedAt)) {
+      collaborationControlNodes.set(node.collaborationId, node);
+    }
+  }
   const requireUsable = () => { input.sessionInteractionOwner?.requireUsable(); validationOwner.requireUsable(); };
   const environment = validateAgentEnvironmentObservationPort({ providerKey, capability: capabilities.environment.session,
     port: input.candidate.environment, signal: sessionLifetime.signal });
-  let closePromise: Promise<void> | null = null;
+  const closeAttempt: AgentCleanupAttemptSlot = { current: null };
+  let closePhase = "provider close";
   let providerClosed = false;
   const delegateProviderMutation = async <Result>(input: {
     readonly operation: AgentProviderDelegatedOperation;
@@ -1264,6 +1401,9 @@ export function validateAgentProviderSession(input: {
     let callbacksOpen = true;
     const callbacks = new Set<Promise<void>>();
     let callbackFailure: { readonly cause: unknown } | undefined;
+    const detachedRefusals = new WeakSet<object>();
+    /** The runtime refused an output, or a callback, because the session stopped: the application never accepted it. */
+    let refusedByStop = false;
     let capacityCleanupStarted = false;
     const closeOnUsageCapacity = (cause: unknown): void => {
       if (capacityCleanupStarted || !(cause instanceof AgentProviderContractError) || cause.code !== "usage_capacity_exceeded") return;
@@ -1272,42 +1412,66 @@ export function validateAgentProviderSession(input: {
       // A failed close remains owned for explicit retry, without replacing the delegated error.
       void closeOwned({ reason: "error" }, false).catch(() => {});
     };
+    /** The runtime's refusal because the session stopped: it ends the operation as the close did, wherever it is raised. */
+    const stoppedRefusal = (): AgentProviderContractError => {
+      refusedByStop = true;
+      const refusal = refuseAgentDelivery(new AgentProviderContractError(providerKey, "session_closed",
+        "The session closed before the application accepted this output.", { cause: sessionLifetime.signal.reason }));
+      detachedRefusals.add(refusal);
+      return refusal;
+    };
     const requireCallbackOwner = (): void => {
       if (!callbacksOpen) throwAgentProviderContractError(providerKey, "invalid_operation_result",
         "Provider operation callback has already settled.");
+      if (sessionLifetime.signal.aborted) throw stoppedRefusal();
+      // Past the stop, `requireUsable` raises only refusals it creates: a stored failure stops the session first.
       requireUsable();
     };
     const onProviderExecutionStarted = (): void => {
-      requireCallbackOwner();
-      if (executionStarted) {
-        throwAgentProviderContractError(
-          providerKey,
-          "invalid_operation_result",
-          "Provider reported operation execution more than once.",
-        );
-      }
-      input.observer?.();
-      executionStarted = true;
-    };
-    const onOutput = (candidate: unknown): Promise<void> => {
-      const callback = (async () => {
+      admitAgentDelivery(() => {
         requireCallbackOwner();
-        if (!executionStarted) {
+        if (executionStarted) {
           throwAgentProviderContractError(
             providerKey,
             "invalid_operation_result",
-            "Provider emitted operation output before reporting execution start.",
+            "Provider reported operation execution more than once.",
           );
         }
+      });
+      executionStarted = true;
+      observeAgentReportedExecutionStart(() => input.observer?.(), providerKey, validationOwner.reportApplicationCallbackFailure);
+    };
+    // Output of a started execution reaches the application until the session stops, even after the operation settled
+    // or another operation left the session unusable: only new execution needs a usable session.
+    const onOutput = (candidate: unknown): Promise<void> => {
+      let entered = false;
+      const callback = (async () => {
+        admitAgentDelivery(() => {
+          if (sessionLifetime.signal.aborted) throw stoppedRefusal();
+          if (!executionStarted) {
+            throwAgentProviderContractError(
+              providerKey,
+              "invalid_operation_result",
+              "Provider emitted operation output before reporting execution start.",
+            );
+          }
+        });
+        entered = true;
         await input.observeOutput?.(candidate);
       })();
       callbacks.add(callback);
+      // The runtime's own refusal always reaches the provider; an entered callback's outcome does until the session
+      // stops, and is settled first, so a failure that stops the session below still reaches it as that failure. One
+      // the stop detached is refused, never acknowledged: the application had not accepted it.
+      const delivered = entered ? untilStopped(callback, sessionLifetime.signal).then((outcome) => {
+        if (outcome === SESSION_STOPPED) throw stoppedRefusal();
+      }) : callback;
       void callback.then(() => { callbacks.delete(callback); }, (cause: unknown) => {
         callbacks.delete(callback);
         callbackFailure ??= { cause };
         closeOnUsageCapacity(cause);
       });
-      return callback;
+      return delivered;
     };
     try {
       requireUsable();
@@ -1319,7 +1483,7 @@ export function validateAgentProviderSession(input: {
       }
       finally {
         callbacksOpen = false;
-        await Promise.allSettled(callbacks);
+        await untilStopped(Promise.allSettled(callbacks), sessionLifetime.signal);
       }
       if (callbackFailure !== undefined) throw callbackFailure.cause;
       if (!executionStarted) {
@@ -1329,8 +1493,17 @@ export function validateAgentProviderSession(input: {
           "Provider completed an operation without reporting execution start.",
         );
       }
-      return input.validate(candidate);
+      if (!refusedByStop) return input.validate(candidate);
     } catch (error) {
+      // Once the stop refused an output or a callback, the session's close ended the operation, whatever the provider
+      // then throws, and the application's action did not fail. So did a provider that passes the close on, the reason
+      // its signal aborted with included. Only when this operation's own capacity failure began the close does that
+      // failure stay its outcome.
+      const closeReason = sessionLifetime.signal.aborted ? new WeakSet([sessionLifetime.signal.reason as object]) : undefined;
+      const passedOnClose = closeReason !== undefined && carriesOneOf(error, closeReason);
+      if (((refusedByStop || passedOnClose) && !capacityCleanupStarted) || carriesOneOf(error, detachedRefusals)) {
+        throw sessionLifetime.signal.reason;
+      }
       if (!executionStarted) throw error;
       validationOwner.fence();
       closeOnUsageCapacity(error);
@@ -1340,6 +1513,9 @@ export function validateAgentProviderSession(input: {
         error,
       );
     }
+    // The provider completed after the runtime refused one of its outputs because the session stopped: the application
+    // never accepted that output, so the session's close ended the operation.
+    throw sessionLifetime.signal.reason;
   };
 
   const startTurn = (turnInput: AgentProviderStartTurnInput) => {
@@ -1395,6 +1571,7 @@ export function validateAgentProviderSession(input: {
               throwAgentProviderContractError(providerKey, "active_turn_mismatch",
                 "Provider interruption does not identify an active turn.");
             }
+            interruptionInput.onProviderExecutionStarted?.();
             const settleActiveInterruption = trackActiveTurnOperation(
               targetedActiveTurn,
             );
@@ -1413,13 +1590,12 @@ export function validateAgentProviderSession(input: {
                   outputContext(parsed.turnId),
                 );
               } catch (error) {
-                suspendedRequests.withdraw();
                 validationOwner.fence();
                 throw error;
-              }
-              if (result.status === "failed") {
+              } finally {
+                // Only the execution's native observations settle its requests.
                 suspendedRequests.restore();
-              } else suspendedRequests.withdraw();
+              }
               // Dispatch acceptance does not retire the live stream or synthesize native completion.
               return result;
             } finally {
@@ -1470,6 +1646,7 @@ export function validateAgentProviderSession(input: {
               parts: content.parts,
               providerKey,
             });
+            steeringInput.onProviderExecutionStarted?.();
             const targetedActiveTurn = validationOwner.activeTurn;
             const settleSteering = trackActiveTurnOperation(targetedActiveTurn);
             try {
@@ -1588,8 +1765,9 @@ export function validateAgentProviderSession(input: {
             requireUsable();
             throwIfAgentOperationAborted(operationInput.signal);
             const settle = validationOwner.sessionAdmission.trackOperation();
-            const signal = operationInput.signal === undefined ? sessionLifetime.signal
-              : AbortSignal.any([operationInput.signal, sessionLifetime.signal]);
+            const callerSignal = operationInput.signal;
+            const signal = callerSignal === undefined ? sessionLifetime.signal
+              : callerSignalBeside(callerSignal, [sessionLifetime.signal], sessionLifetime.signal);
             operationInput = { ...operationInput, signal };
             try {
               let invocation: AgentOperationInvocation;
@@ -1679,6 +1857,19 @@ export function validateAgentProviderSession(input: {
                 invocation.invocationId,
                 trackedInvocation,
               );
+              const report = validationOwner.reportApplicationCallbackFailure;
+              // An item the provider can no longer end ends as canceled, with the details the application last received.
+              const receive = operationInput.onOutput === undefined ? undefined : trackOpenOperationItems({
+                hold: validationOwner.holdOpenOperationItems,
+                complete(item) {
+                  const completion = createAgentEventOutput({ ...item, type: "item.completed",
+                    occurredAt: new Date().toISOString(), payload: { ...item.payload, status: "canceled" } });
+                  void (async () => operationInput.onOutput?.(completion))().catch(() => {
+                    if (report === undefined) publishAgentApplicationCallbackDiagnostic("runtime_completion_rejected", "onOutput", providerKey);
+                    else reportAgentApplicationCallbackFailure(report, "onOutput");
+                  });
+                },
+              });
               try {
                 const result = await delegateProviderMutation({
                   operation: "invoke_operation",
@@ -1694,22 +1885,30 @@ export function validateAgentProviderSession(input: {
                         : { signal: operationInput.signal }),
                     }),
                   observeOutput: async (candidate) => {
-                    const output = validateAgentProviderOutputForContext(
-                      candidate as AgentProviderOutput,
-                      {
-                        ...outputContext(observationTurnId),
-                        operationInvocationId: invocation.invocationId,
-                      },
-                    );
-                    observeSessionOperationOutput({
-                      capabilities,
-                      providerKey,
-                      output,
-                      state: observationState,
-                      contextUsageState,
-                      interactionState,
+                    const output = admitAgentDelivery(() => {
+                      const validated = validateAgentProviderOutputForContext(
+                        candidate as AgentProviderOutput,
+                        {
+                          ...outputContext(observationTurnId),
+                          operationInvocationId: invocation.invocationId,
+                        },
+                      );
+                      observeSessionOperationOutput({
+                        capabilities,
+                        providerKey,
+                        output: validated,
+                        state: observationState,
+                        contextUsageState,
+                        interactionState,
+                      });
+                      return validated;
                     });
-                    await operationInput.onOutput?.(output);
+                    receive?.(output);
+                    const delivered = (async () => operationInput.onOutput?.(output))();
+                    const observed = report === undefined ? delivered : delivered.catch(() => {
+                      reportAgentApplicationCallbackFailure(report, "onOutput");
+                    });
+                    await (callerSignal === undefined ? observed : untilStopped(observed, callerSignal));
                   },
                   validate: (candidate) => {
                     const result = validateAgentOperationResultTransition({
@@ -1804,7 +2003,7 @@ export function validateAgentProviderSession(input: {
             }
             const observedParent = spawn.parentCollaborationId === undefined
               ? undefined
-              : collaborationNodes.get(spawn.parentCollaborationId);
+              : currentCollaborationNode(spawn.parentCollaborationId);
             const admission = evaluateCollaborationGraphAdmission({
               capability,
               candidate: {
@@ -1816,7 +2015,7 @@ export function validateAgentProviderSession(input: {
                   : { parentCollaborationId: spawn.parentCollaborationId }),
                 active: true,
               },
-              nodes: collaborationNodes,
+              nodes: new Map([...collaborationNodes].map(([id, node]) => [id, currentCollaborationNode(id) ?? node])),
               reservations: collaborationSpawnReservations,
             });
             if (admission.kind === "conflict") {
@@ -1837,6 +2036,7 @@ export function validateAgentProviderSession(input: {
             collaborationSpawnReservations.set(
               spawn.collaborationId,
               Object.freeze({
+                createdAt: Date.parse(spawn.createdAt),
                 ...(spawn.parentCollaborationId === undefined
                   ? {}
                   : { parentCollaborationId: spawn.parentCollaborationId }),
@@ -1860,16 +2060,9 @@ export function validateAgentProviderSession(input: {
                     isUsageScopeAdmitted: interactionState.tokenUsage.hasScope,
                     candidate,
                   });
-                  if (
-                    node.collaborationId !== spawn.collaborationId
-                    || node.parentCollaborationId !== spawn.parentCollaborationId
-                    || node.role !== spawn.role
-                    || node.title !== spawn.title
-                    || node.objective !== spawn.objective
-                    || node.createdAt !== spawn.createdAt
-                    || node.rootCollaborationId
-                      !== (parent?.rootCollaborationId ?? spawn.collaborationId)
-                  ) {
+                  if (!matchesCollaborationSpawnIdentity(node, {
+                    ...spawn, rootCollaborationId: parent?.rootCollaborationId ?? spawn.collaborationId,
+                  })) {
                     return throwAgentProviderContractError(
                       providerKey,
                       "output_collaboration_mismatch",
@@ -1879,7 +2072,10 @@ export function validateAgentProviderSession(input: {
                   return node;
                 },
               });
-              collaborationNodes.set(node.collaborationId, node);
+              if (!collaborationNodes.has(node.collaborationId)) {
+                collaborationNodes.set(node.collaborationId, node);
+              }
+              rememberCollaborationControlNode(node);
               collaborationSpawnReservations.delete(spawn.collaborationId);
               return node;
             } catch (error) {
@@ -1907,7 +2103,7 @@ export function validateAgentProviderSession(input: {
               );
             }
             const capability = capabilities.collaboration;
-            const previous = collaborationNodes.get(control.collaborationId);
+            const previous = currentCollaborationNode(control.collaborationId);
             if (
               capability.kind !== "supported"
               || !capability.controlActions.includes(control.action)
@@ -1974,7 +2170,7 @@ export function validateAgentProviderSession(input: {
                 return validated;
               },
             });
-            collaborationNodes.set(node.collaborationId, node);
+            rememberCollaborationControlNode(node);
             return node;
           },
         });
@@ -2085,37 +2281,83 @@ export function validateAgentProviderSession(input: {
           },
         });
 
-  const closeOwned = (closeInput: AgentProviderCloseSessionInput, explicit: boolean): Promise<void> => {
-    if (validationOwner.closed && !input.sessionInteractionOwner) return Promise.resolve();
-    if (!input.sessionInteractionOwner && closePromise) return closePromise;
-    throwIfAgentOperationAborted(closeInput.signal);
-    validateCloseReason(closeInput.reason);
-    validationOwner.fence();
-    validationOwner.stop();
-    input.hostBindingLease?.stop();
-    const closingTurn = validationOwner.activeTurn;
-    closingTurn?.owner.stop(new DOMException("The provider session was closed.", "AbortError"), "closed");
-    const cleanup = async (): Promise<void> => {
-      if (!providerClosed) {
-        await input.candidate.close(closeInput);
+  // The provider observes one shared wait. An abort releases only the caller that supplied it.
+  const closeCallers: CloseCallers = { waiting: 0, observation: undefined };
+
+  const closeOwned = (closeInput: AgentProviderCloseSessionInput, explicit: boolean): Promise<AgentCleanupOutcome> => {
+    const { signal, ...providerClose } = closeInput;
+    const callerWait = explicit ? waitForCloseCaller(closeCallers, signal) : (attempt: Promise<AgentCleanupOutcome>) => attempt;
+    if (validationOwner.closed && !input.sessionInteractionOwner) return callerWait(Promise.resolve(undefined));
+    const owedNow = () => agentCleanupOwed([`session close: ${closePhase}`]);
+    // A call that would start an attempt checks its own input; one that joins an attempt under way never does.
+    const validate = () => {
+      throwIfAgentOperationAborted(signal);
+      validateCloseReason(closeInput.reason);
+    };
+    let closingTurn: AgentSessionValidationOwner["activeTurn"] = null;
+    let firstRun = true;
+    const cleanup = async (): Promise<AgentCleanupOutcome> => {
+      // An automatic close's first run waits as the runtime's own, until an explicit caller that joined it leaves, so
+      // that caller's departure reaches the provider through the same observation.
+      let ownWait = firstRun && !explicit;
+      const trackWait = firstRun || closeCallers.waiting > 0;
+      firstRun = false;
+      while (!providerClosed) {
+        closePhase = "provider close";
+        const observer = trackWait ? new AbortController() : undefined;
+        let outcome: AgentCleanupOutcome;
+        try {
+          // Native cleanup begins with a live observer even if everyone left during the stop.
+          const work = input.candidate.close(observer ? { ...providerClose, signal: observer.signal } : providerClose);
+          closeCallers.observation = observer;
+          if (closeCallers.waiting === 0 && !ownWait) observer?.abort();
+          ownWait = false;
+          outcome = parseAgentCleanupOutcome(providerKey, await work);
+        } catch (error) {
+          if (!observer?.signal.aborted || error !== observer.signal.reason) throw error;
+          outcome = owedNow();
+        } finally {
+          closeCallers.observation = undefined;
+        }
+        if (outcome) {
+          // A caller may have joined after the previous wait departed. Rejoin through the provider's cleanup owner.
+          if (observer?.signal.aborted && closeCallers.waiting > 0) continue;
+          return outcome;
+        }
         providerClosed = true;
       }
+      closePhase = "session work";
       await input.sessionInteractionOwner?.join();
       await closingTurn?.owner.join();
       await validationOwner.sessionAdmission.joinOperations();
+      closePhase = "host binding release";
       await input.hostBindingLease?.release();
       validationOwner.completeClose();
+      closingTurn?.owner.confirmSessionClosed();
+      return undefined;
     };
-    if (input.sessionInteractionOwner) return input.sessionInteractionOwner.close(cleanup, explicit);
-    closePromise = Promise.resolve().then(cleanup).finally(() => { closePromise = null; });
-    return closePromise;
+    const stop = () => {
+      validationOwner.fence();
+      closingTurn ??= validationOwner.activeTurn;
+      validationOwner.stop();
+      input.hostBindingLease?.stop();
+      closingTurn?.owner.stop(createAgentRuntimeSessionCloseReason("The provider session was closed.", sessionLifetime.signal), "closed");
+      validationOwner.completeOpenOperationItems();
+    };
+    // A caller that already left takes nothing from the attempt, so the interaction failure stays for one that waits.
+    return callerWait(input.sessionInteractionOwner
+      ? input.sessionInteractionOwner.close(cleanup, explicit && !signal?.aborted, stop, validate)
+      : enterCleanupAttempt(closeAttempt, { validate, expired: owedNow, run: cleanup, begin: stop }));
   };
 
-  const close = (closeInput: AgentProviderCloseSessionInput): Promise<void> => closeOwned(closeInput, true);
-  validationOwner.installClose(() => closeOwned({ reason: "error" }, false));
-  input.sessionInteractionOwner?.installClose(() => closeOwned({ reason: "error" }, false));
+  const close = (closeInput: AgentProviderCloseSessionInput): Promise<AgentCleanupOutcome> => closeOwned(closeInput, true);
+  const automaticClose = () => closeOwned({ reason: "error" }, false).then((outcome) => {
+    if (outcome) throw new AgentCleanupOwedError(outcome);
+  });
+  validationOwner.installClose(automaticClose);
+  input.sessionInteractionOwner?.installClose(automaticClose);
 
-  return Object.freeze({
+  const validated: AgentProviderSession = Object.freeze({
     binding,
     ...(approvalPolicy === undefined ? {} : { approvalPolicy }),
     startTurn,
@@ -2129,6 +2371,68 @@ export function validateAgentProviderSession(input: {
     generatedResources,
     close,
   });
+  sessionUsability.set(validated, () => {
+    try {
+      requireUsable();
+      return true;
+    } catch {
+      return false;
+    }
+  });
+  return validated;
+}
+
+/** The explicit close callers still waiting on a session's shared close attempt, and the provider's one observation of it. */
+interface CloseCallers {
+  waiting: number;
+  observation: AbortController | undefined;
+}
+
+/**
+ * One explicit close caller's own wait. It starts before the caller enters or joins the session's shared close attempt,
+ * so the provider's close begins observed, and returns how the caller receives that attempt. Only this caller's signal
+ * ends this wait: its abort rejects the caller at once with the signal's reason, while the attempt runs on within its
+ * step's deadline and the remaining callers wait for its outcome. When the last caller leaves, the provider's shared
+ * observation ends. A caller whose signal had already aborted has no wait to keep: it still enters, joining an attempt
+ * under way without changing it, and rejects at once with its reason, whatever the attempt or a completed close returns.
+ */
+function waitForCloseCaller(callers: CloseCallers, signal: AbortSignal | undefined):
+  (attempt: Promise<AgentCleanupOutcome>) => Promise<AgentCleanupOutcome> {
+  if (signal?.aborted) {
+    let reason: unknown;
+    try { throwIfAgentOperationAborted(signal); } catch (error) { reason = error; }
+    return (attempt) => {
+      void attempt.catch(() => {});
+      return Promise.reject(reason);
+    };
+  }
+  callers.waiting += 1;
+  const departed = signal && Promise.withResolvers<never>();
+  let waiting = true;
+  const leave = () => {
+    if (!waiting) return;
+    waiting = false;
+    signal?.removeEventListener("abort", abort);
+    callers.waiting -= 1;
+    if (callers.waiting === 0) callers.observation?.abort();
+  };
+  const abort = () => {
+    leave();
+    try { throwIfAgentOperationAborted(signal); } catch (error) { departed?.reject(error); }
+  };
+  signal?.addEventListener("abort", abort, { once: true });
+  return (attempt) => (departed ? new Promise<AgentCleanupOutcome>((resolve, reject) => {
+    attempt.then(resolve, reject);
+    departed.promise.then(resolve, reject);
+  }) : attempt).finally(leave);
+}
+
+/** Whether `error`, its causes or its aggregated errors hold one of `values`, by identity. */
+function carriesOneOf(error: unknown, values: WeakSet<object>, depth = 0): boolean {
+  if (error === null || typeof error !== "object" || depth > 8) return false;
+  if (values.has(error)) return true;
+  if (error instanceof AggregateError && error.errors.some((entry: unknown) => carriesOneOf(entry, values, depth + 1))) return true;
+  return error instanceof Error && carriesOneOf(error.cause, values, depth + 1);
 }
 
 export async function closeRejectedAgentProviderSession(
@@ -2147,28 +2451,31 @@ export async function closeRejectedAgentProviderSession(
       if (typeof session.close !== "function") {
         throw new TypeError("Rejected provider session has no callable close port.");
       }
-      await session.close({ reason: "contract_rejected" });
+      const closed = await session.close({ reason: "contract_rejected" });
+      const providerKey = opening?.providerKey ?? hostBinding?.providerKey;
+      if (providerKey !== undefined) requireAgentCleanupComplete(parseAgentCleanupOutcome(providerKey, closed));
+      else if (closed !== undefined) throw new Error("Rejected provider session cleanup is still owed.");
       providerClosed = true;
     }
     await interactions?.join();
     await hostBinding?.lease.release();
   };
+  const closeAgain = async () => { if (interactions) requireAgentCleanupComplete(await interactions.close(cleanup, false)); else await cleanup(); };
   try {
-    if (interactions) await interactions.close(cleanup, false);
-    else await cleanup();
+    await closeAgain();
   } catch (cleanupError) {
     if (hostBinding) {
       const retained = createAgentHostBindingCleanupError({
         providerKey: hostBinding.providerKey,
         lease: hostBinding.lease,
         errors: [error, cleanupError],
-        retryCleanup: () => interactions ? interactions.close(cleanup, false) : cleanup(),
+        retryCleanup: closeAgain,
       });
       throw opening ? associateAgentSessionCleanupError(retained, opening.input) : retained;
     }
     if (opening) throw associateAgentSessionCleanupError(new AgentProviderSessionCleanupError({
       providerKey: opening.providerKey, errors: [error, cleanupError],
-      retryCleanup: () => interactions ? interactions.close(cleanup, false) : cleanup(),
+      retryCleanup: closeAgain,
     }), opening.input);
     throw new AggregateError(
       [error, cleanupError],
@@ -2188,39 +2495,46 @@ function bindingTracker(input: {
   readonly observer: AgentSessionBindingCreatedObserver;
   readonly sourceBinding?: AgentSessionBinding;
   readonly interactions?: SessionInteractionOwner;
+  readonly reportApplicationCallbackFailure?: ApplicationCallbackReporter | undefined;
 }): BindingTracker {
   let observed: AgentSessionBinding | null = null;
   return {
     observe(candidate) {
-      if (observed) {
-        throwAgentProviderContractError(
-          input.providerKey,
-          "binding_callback_repeated",
-          "Provider reported session binding creation more than once.",
-        );
-      }
-      let binding: AgentSessionBinding;
-      try {
-        binding = parseAgentSessionBinding(candidate);
-      } catch {
-        throwAgentProviderContractError(
-          input.providerKey,
-          "invalid_binding",
-          "Provider reported an invalid binding.",
-        );
-      }
-      if (
-        input.sourceBinding &&
-        matchesAgentSessionBinding(binding, input.sourceBinding)
-      ) {
-        throwAgentProviderContractError(
-          input.providerKey,
-          "branch_binding_reused",
-          "Provider branch reused its source binding.",
-        );
-      }
+      const binding = admitAgentDelivery(() => {
+        if (observed) {
+          throwAgentProviderContractError(
+            input.providerKey,
+            "binding_callback_repeated",
+            "Provider reported session binding creation more than once.",
+          );
+        }
+        let parsed: AgentSessionBinding;
+        try {
+          parsed = parseAgentSessionBinding(candidate);
+        } catch {
+          throwAgentProviderContractError(
+            input.providerKey,
+            "invalid_binding",
+            "Provider reported an invalid binding.",
+          );
+        }
+        if (
+          input.sourceBinding &&
+          matchesAgentSessionBinding(parsed, input.sourceBinding)
+        ) {
+          throwAgentProviderContractError(
+            input.providerKey,
+            "branch_binding_reused",
+            "Provider branch reused its source binding.",
+          );
+        }
+        return parsed;
+      });
       observed = binding;
-      try { input.interactions?.bind(); input.observer(binding); }
+      try {
+        input.interactions?.bind();
+        return observeAgentAcknowledgement(() => input.observer(binding), input.providerKey, "onBindingCreated", input.reportApplicationCallbackFailure);
+      }
       catch (cause) { input.interactions?.fail(cause); throw cause; }
     },
     requireMatch(binding) {
@@ -2259,6 +2573,7 @@ export async function openIdentityCreatingAgentProviderSession(input: {
   const tracker = bindingTracker({
     providerKey: input.capabilities.providerKey,
     observer: input.observer,
+    reportApplicationCallbackFailure: input.validationOwner?.reportApplicationCallbackFailure,
     ...(input.sessionInteractionOwner === undefined ? {} : { interactions: input.sessionInteractionOwner }),
     ...(input.sourceBinding === undefined
       ? {}

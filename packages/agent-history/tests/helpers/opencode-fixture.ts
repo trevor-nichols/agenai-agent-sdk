@@ -1,7 +1,7 @@
 import { spawn } from 'node:child_process';
 import { createHash, randomBytes } from 'node:crypto';
 import { createReadStream } from 'node:fs';
-import { mkdir, mkdtemp, readFile, rm } from 'node:fs/promises';
+import { mkdir, mkdtemp, rm } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
@@ -53,15 +53,7 @@ export async function openCodeFileSha256(path: string): Promise<string> {
 export async function resolveOpenCodeFixtureExecutable(): Promise<string> {
   const require = createRequire(import.meta.url);
   const wrapperPath = require.resolve('@opencode/cli/package.json');
-  const wrapper: unknown = JSON.parse(await readFile(wrapperPath, 'utf8'));
-  if (!record(wrapper) || wrapper.version !== OPENCODE_NATIVE_VERSION) {
-    throw new Error('Native fixtures require exact @opencode/cli 2.1.2.');
-  }
   const manifestPath = createRequire(wrapperPath).resolve('@opencode/cli-linux-x64-baseline/package.json');
-  const manifest: unknown = JSON.parse(await readFile(manifestPath, 'utf8'));
-  if (!record(manifest) || manifest.version !== OPENCODE_NATIVE_VERSION) {
-    throw new Error('Native fixtures require exact @opencode/cli-linux-x64-baseline 2.1.2.');
-  }
   return join(dirname(manifestPath), 'bin', 'opencode');
 }
 

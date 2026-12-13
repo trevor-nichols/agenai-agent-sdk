@@ -163,17 +163,12 @@ test('OpenCode unexpected HTTP 200 and cancellation after PATCH entry cannot fab
   }
 });
 
-test('OpenCode construction verifies the supplied server compatibility before admitting history reads', { timeout: 10000 }, async (t) => {
-  for (const fixture of [
-    { body: { version: '2.1.3', pid: process.pid, urls: [], paths: { tmp: '/synthetic/server-tmp' } }, error: 'unsupported_scope' },
-    { body: { pid: process.pid, urls: [], paths: { tmp: '/synthetic/server-tmp' } }, error: 'native_failure' },
-  ]) {
-    const server = await createOpenCodeHttpPeer((_request, response) => openCodeJson(response, fixture.body));
-    t.after(() => server.close());
-    await assert.rejects(createOpenCodeHistory(options(server.endpoint)), code(fixture.error));
-    assert.deepEqual(server.requests.map((request) => ({ method: request.method, path: request.path })), [{ method: 'GET', path: '/api/info' }]);
-    assert.equal(server.pendingRequests, 0);
-  }
+test('OpenCode construction refuses an unreadable server identity before admitting history reads', { timeout: 10000 }, async (t) => {
+  const server = await createOpenCodeHttpPeer((_request, response) => openCodeJson(response, { pid: process.pid, urls: [], paths: { tmp: '/synthetic/server-tmp' } }));
+  t.after(() => server.close());
+  await assert.rejects(createOpenCodeHistory(options(server.endpoint)), code('native_failure'));
+  assert.deepEqual(server.requests.map((request) => ({ method: request.method, path: request.path })), [{ method: 'GET', path: '/api/info' }]);
+  assert.equal(server.pendingRequests, 0);
   const cancelled = Promise.withResolvers<void>();
   const stalled = await createOpenCodeHttpPeer((_request, response) => {
     response.once('close', () => cancelled.resolve());

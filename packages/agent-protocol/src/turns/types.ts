@@ -208,6 +208,25 @@ export interface AgentContextUsage {
   readonly compaction?: AgentContextCompactionPressure;
 }
 
+export const AGENT_ITEM_FINAL_CONTENT_BYTES_LIMIT = 1_048_576;
+export const AGENT_ITEM_FINAL_CONTENT_CHUNKS_LIMIT = 1_024;
+export const AGENT_ITEM_FINAL_CONTENT_TRUNCATION_MARKER = '…';
+
+/** An authoritative final value, in order by stream kind, native part number and zero-based chunk index. */
+export interface AgentItemFinalContent {
+  readonly streamKind: AgentContentStreamKind;
+  readonly partIndex?: number;
+  readonly chunkIndex: number;
+  readonly text: string;
+}
+
+type AgentItemFinalContentPart = Pick<AgentItemFinalContent, 'streamKind' | 'partIndex'>;
+
+export function compareAgentItemFinalContentParts(left: AgentItemFinalContentPart, right: AgentItemFinalContentPart): number {
+  if (left.streamKind !== right.streamKind) return left.streamKind < right.streamKind ? -1 : 1;
+  return (left.partIndex ?? -1) - (right.partIndex ?? -1);
+}
+
 export interface AgentItemSnapshotBase {
   readonly itemId: AgentItemId;
   readonly status: AgentItemStatus;
@@ -404,6 +423,11 @@ export type AgentItemSnapshot =
   | AgentReviewItemSnapshot
   | AgentContextCompactionItemSnapshot
   | AgentUnknownItemSnapshot;
+
+export type AgentItemCompletedSnapshot = AgentItemSnapshot & Readonly<{
+  /** Final display content when the native result diverges. The live deltas remain in the event history. */
+  finalContent?: readonly AgentItemFinalContent[];
+}>;
 
 export interface AgentPlanStep {
   readonly stepId: string;

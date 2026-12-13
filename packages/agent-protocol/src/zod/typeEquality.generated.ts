@@ -11,7 +11,7 @@ import type { AgentArtifactDescriptor } from '../artifacts/types.js';
 import type { AgentApprovalCapability, AgentCapabilities } from '../capabilities/types.js';
 import type { AgentCollaborationControlInput, AgentCollaborationNode, AgentCollaborationSpawnInput } from '../collaboration/types.js';
 import type { AgentCommandCatalog, AgentCommandDescriptor } from '../commands/types.js';
-import type { AgentConfigurationCatalog, AgentConfigurationSelectionInput } from '../configuration/types.js';
+import type { AgentConfigurationCatalog, AgentConfigurationDependentOptions, AgentConfigurationSelectionInput } from '../configuration/types.js';
 import type { AgentEffectiveContentCatalog, AgentEffectiveContentDescriptor } from '../effectiveContent/types.js';
 import type { AgentEnvironmentCapability, AgentEnvironmentInvalidation, AgentEnvironmentSnapshot } from '../environment/types.js';
 import type { AgentEvent } from '../events/types.js';
@@ -33,7 +33,7 @@ import { AgentArtifactDescriptorSchema } from './artifacts.js';
 import { AgentApprovalCapabilitySchema, AgentCapabilitiesSchema } from './capabilities.js';
 import { AgentCollaborationControlInputSchema, AgentCollaborationNodeSchema, AgentCollaborationSpawnInputSchema } from './collaboration.js';
 import { AgentCommandCatalogSchema, AgentCommandDescriptorSchema } from './commands.js';
-import { AgentConfigurationCatalogSchema, AgentConfigurationSelectionInputSchema } from './configuration.js';
+import { AgentConfigurationCatalogSchema, AgentConfigurationDependentOptionsSchema, AgentConfigurationSelectionInputSchema } from './configuration.js';
 import { AgentEffectiveContentCatalogSchema, AgentEffectiveContentDescriptorSchema } from './effectiveContent.js';
 import { AgentEnvironmentCapabilitySchema, AgentEnvironmentInvalidationSchema, AgentEnvironmentSnapshotSchema } from './environment.js';
 import { AgentEventSchema } from './events.js';
@@ -171,6 +171,8 @@ export type AgentProtocolSchemaTypeAssertions = readonly [
   Assert<Extends<AgentManagedContentDescriptor, z.output<typeof AgentManagedContentDescriptorSchema>>>,
   Assert<Extends<z.output<typeof AgentConfigurationCatalogSchema>, AgentConfigurationCatalog>>,
   Assert<Extends<AgentConfigurationCatalog, z.output<typeof AgentConfigurationCatalogSchema>>>,
+  Assert<Extends<z.output<typeof AgentConfigurationDependentOptionsSchema>, AgentConfigurationDependentOptions>>,
+  Assert<Extends<AgentConfigurationDependentOptions, z.output<typeof AgentConfigurationDependentOptionsSchema>>>,
   Assert<Extends<z.output<typeof AgentConfigurationSelectionInputSchema>, AgentConfigurationSelectionInput>>,
   Assert<Extends<AgentConfigurationSelectionInput, z.output<typeof AgentConfigurationSelectionInputSchema>>>,
   Assert<Extends<z.output<typeof AgentIntegrationCatalogSchema>, AgentIntegrationCatalog>>,

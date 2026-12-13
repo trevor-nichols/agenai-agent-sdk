@@ -1,0 +1,49 @@
+{
+  "schemaVersion": 1,
+  "provider": "opencode",
+  "runtimeVersion": "1.18.18",
+  "sdkVersion": "1.18.18",
+  "evidenceLevel": "exact_tag_source_not_live_account",
+  "sourceTag": "v1.18.18",
+  "sourceRepository": "https://github.com/anomalyco/opencode",
+  "sourcePaths": [
+    "packages/console/app/src/routes/zen/go/v1/usage.ts",
+    "packages/console/core/src/subscription.ts",
+    "packages/console/core/src/util/date.ts"
+  ],
+  "connection": {
+    "providerId": "opencode-go",
+    "origin": "https://opencode.ai",
+    "basePath": "/zen/go/v1",
+    "usageMethod": "GET",
+    "usagePath": "/zen/go/v1/usage",
+    "credential": "same_go_api_key_as_execution",
+    "consoleOAuthIsGoIdentity": false,
+    "responseContainsAccountIdentity": false,
+    "credentialOwner": "host_gateway"
+  },
+  "normalization": {
+    "completeness": "rolling_weekly_monthly_domain",
+    "percentUnit": "floored_and_capped_percent_0_to_100",
+    "rollingDurationHours": null,
+    "weeklyPeriod": "monday_utc_to_monday_utc",
+    "monthlyPeriod": "subscription_anniversary_utc_clamped_to_month",
+    "resetPrecision": "server_computed_estimate",
+    "sourceObservationTimestamp": null,
+    "fallbackBalanceAvailability": "unknown",
+    "rateLimitedMeansExecutionBlocked": false
+  },
+  "examples": {
+    "usage": {
+      "usage": {
+        "rolling": { "status": "ok", "percent": 24, "resetsAt": "2026-09-07T22:00:00.000Z" },
+        "weekly": { "status": "rate-limited", "percent": 100, "resetsAt": "2026-09-14T00:00:00.000Z" },
+        "monthly": { "status": "ok", "percent": 41, "resetsAt": "2026-09-30T17:30:00.000Z" }
+      }
+    },
+    "missingEntitlement": {
+      "status": 403,
+      "errorType": "EntitlementError"
+    }
+  }
+}

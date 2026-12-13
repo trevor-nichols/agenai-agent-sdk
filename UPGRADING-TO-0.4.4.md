@@ -487,7 +487,7 @@ CLI. The helper preserves pages/coverage and closes its source. Its structural s
 IDs, titles, text, paths and cursors; the reusable result retains actual records for the caller.
 Browsing requires no runtime session or execution turn.
 
-MS009 compiled and executed the unchanged examples from eight temporary development-version
+The installed native-history qualification compiled and executed the unchanged examples from eight temporary development-version
 0.4.3 archives across eight isolated compositions. That proof did not publish history and does not
 identify the newly packed 0.4.4 bytes. The earlier history/generation candidate separately passed a clean matching
 eight-package 0.4.4 installed-consumer check, including the history and generation examples.

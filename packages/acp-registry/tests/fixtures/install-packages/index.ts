@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { mkdir, mkdtemp, readFile, rm } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, realpath, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -36,7 +36,7 @@ export interface PackageFixtureOptions {
 }
 
 export async function packageContext(kind: 'npx' | 'uvx', options: PackageFixtureOptions = {}) {
-  const root = await mkdtemp(join(tmpdir(), 'acp-packages-test-'));
+  const root = await realpath(await mkdtemp(join(tmpdir(), 'acp-packages-test-')));
   const payloadRoot = join(root, 'payload');
   const workRoot = join(root, 'work');
   await mkdir(payloadRoot); await mkdir(workRoot);

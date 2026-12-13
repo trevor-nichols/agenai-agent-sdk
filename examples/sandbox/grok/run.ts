@@ -84,6 +84,7 @@ export async function runSandboxGrokTurn(sandbox: Sandbox, input: SandboxGrokTur
   const abort = () => { active = false; integration?.files.revoke(); void cleanup().catch(() => {}); };
   signal?.addEventListener('abort', abort, { once: true });
   let stopReason: string | undefined;
+  let agentVersion: string | undefined;
   let failed = false;
   try {
     signal?.throwIfAborted();
@@ -125,10 +126,12 @@ export async function runSandboxGrokTurn(sandbox: Sandbox, input: SandboxGrokTur
     const initialized = object(await request('initialize', { protocolVersion: 1,
       clientInfo: { name: 'agenai-sandbox-grok-example', version: '1.0.0' }, clientCapabilities: { ...files.capabilities } }));
     const authMethods = initialized?.authMethods;
-    if (object(initialized?._meta)?.agentVersion !== '1.0.62' || !Array.isArray(authMethods)
+    const meta = object(initialized?._meta);
+    if (meta?.grokShell !== true || !Array.isArray(authMethods)
       || !authMethods.some((method) => object(method)?.id === (preflight.credentialRoute === 'api_key' ? 'xai.api_key' : 'cached_token'))) {
-      throw new Error('Unexpected native Grok version or auth route.');
+      throw new Error('Unexpected native Grok identity or auth route.');
     }
+    agentVersion = reportedVersion(meta.agentVersion);
     const session = object(await request('session/new', { cwd: sandbox.workspace, mcpServers: [],
       _meta: { clientFsRead: true, clientFsWrite: grant.kind === 'read_write', clientTerminal: false } }));
     if (typeof session?.sessionId !== 'string' || object(session.models)?.currentModelId !== 'grok-build-0.1') {
@@ -150,7 +153,13 @@ export async function runSandboxGrokTurn(sandbox: Sandbox, input: SandboxGrokTur
   if (failed || writeFailed || observerFailed || transportFailed || stopReason === undefined) {
     throw new SandboxGrokRunError(signal?.aborted ? 'cancelled' : 'execution_failed', cleanup);
   }
-  return Object.freeze({ preflight, stopReason, updates, permissionSelections });
+  return Object.freeze({ preflight, stopReason, updates, permissionSelections, ...(agentVersion === undefined ? {} : { agentVersion }) });
+}
+
+/** The release Grok reports in its initialization; it is returned to the caller and never decides admission. */
+function reportedVersion(value: AcpJsonValue | undefined): string | undefined {
+  return typeof value === 'string' && value !== '' && value.length <= 160 && value === value.trim() && !/[\p{Cc}\p{Cf}]/u.test(value)
+    ? value : undefined;
 }
 
 function object(value: AcpJsonValue | undefined): AcpJsonObject | undefined {

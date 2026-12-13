@@ -1,6 +1,6 @@
 {
   "name": "@agen-ai/agent-history",
-  "version": "0.4.14",
+  "version": "0.5.0",
   "private": false,
   "description": "Provider-neutral native conversation catalogs, transcripts, search and explicit saved-session management.",
   "type": "module",
@@ -65,19 +65,19 @@
   },
   "devDependencies": {
     "@agen-ai/acp-transport": "workspace:^",
-    "@anthropic-ai/claude-agent-sdk": "0.3.306",
-    "@cursor/sdk": "1.0.40",
-    "@openai/codex": "0.163.0",
-    "@opencode/cli": "2.1.2",
-    "@opencode/client": "2.1.2",
-    "@xai-official/grok": "1.0.62",
+    "@anthropic-ai/claude-agent-sdk": ">=0.3.306",
+    "@cursor/sdk": ">=1.0.40",
+    "@openai/codex": ">=0.163.0",
+    "@opencode/cli": ">=2.1.2",
+    "@opencode/client": ">=2.1.2",
+    "@xai-official/grok": ">=1.0.62",
     "tsup": "^8.5.0"
   },
   "peerDependencies": {
     "@agen-ai/acp-transport": "workspace:^",
-    "@anthropic-ai/claude-agent-sdk": "0.3.306",
-    "@cursor/sdk": "1.0.40",
-    "@opencode/client": "2.1.2"
+    "@anthropic-ai/claude-agent-sdk": ">=0.3.306",
+    "@cursor/sdk": ">=1.0.40",
+    "@opencode/client": ">=2.1.2"
   },
   "peerDependenciesMeta": {
     "@agen-ai/acp-transport": {

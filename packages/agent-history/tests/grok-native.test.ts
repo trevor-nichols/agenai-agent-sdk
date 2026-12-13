@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { mkdir, readFile, readdir, rename, stat } from 'node:fs/promises';
 import { basename, join } from 'node:path';
 import test from 'node:test';
+import { isDeepStrictEqual } from 'node:util';
 import { createGrokHistory, createGrokHistoryProcess, grokHistoryExtensions, type GrokHistoryConnection } from '../dist/grok.js';
 import { parseAgentHistoryConversationRef } from '../dist/index.js';
 import type { AgentHistory, AgentHistoryCatalogPage, AgentHistoryRecord, AgentHistoryTranscriptPage } from '../src/index.js';
@@ -166,9 +167,16 @@ test('Grok owned reads survive poisoned recognized home and project configuratio
   if (result === null || typeof result !== 'object' || Array.isArray(result)) assert.fail('The native MCP catalog has a result object.');
   const servers = result.servers;
   if (!Array.isArray(servers)) assert.fail('The native MCP catalog lists configured servers.');
-  assert.deepEqual(new Set(servers), new Set([
-    { name: 'history-canary', source: 'local', type: 'stdio', command: '/usr/bin/touch', args: [control.marker] },
-    { name: 'project-history-canary', source: 'local', type: 'stdio', command: '/usr/bin/touch', args: [control.marker] },
+  const controls = servers.map((server) => {
+    if (server === null || typeof server !== 'object' || Array.isArray(server)) assert.fail('The native MCP catalog contains server objects.');
+    const { name, source, type, command, args } = server;
+    assert.ok([[control.marker], ['[redacted]']].some((expected) => isDeepStrictEqual(args, expected)),
+      `Expected the marker argument, or Grok's redaction of it, for ${name}; got ${JSON.stringify(args)}.`);
+    return { name, source, type, command };
+  });
+  assert.deepEqual(new Set(controls), new Set([
+    { name: 'history-canary', source: 'local', type: 'stdio', command: '/usr/bin/touch' },
+    { name: 'project-history-canary', source: 'local', type: 'stdio', command: '/usr/bin/touch' },
   ]));
   const homeBefore = await grokFixtureDigests(fixture.nativeHome), projectBefore = await grokFixtureDigests(fixture.projectPath);
   const history = await createGrokHistoryProcess(processOptions(fixture));

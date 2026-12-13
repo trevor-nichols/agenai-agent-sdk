@@ -19,6 +19,7 @@ export const AGENT_CONFIGURATION_OPTIONS_MAX_LENGTH = 100;
 export const AGENT_CONFIGURATION_LABEL_MAX_LENGTH = 200;
 export const AGENT_CONFIGURATION_DESCRIPTION_MAX_LENGTH = 2_000;
 export const AGENT_CONFIGURATION_TEXT_VALUE_MAX_LENGTH = 4_000;
+export const AGENT_CONFIGURATION_DEPENDENT_OPTIONS_MAX_LENGTH = 5_000;
 
 export type AgentConfigurationFieldKind =
   (typeof AGENT_CONFIGURATION_FIELD_KINDS)[number];
@@ -27,10 +28,24 @@ export type AgentConfigurationScope =
 export type AgentConfigurationApplicationTiming =
   (typeof AGENT_CONFIGURATION_APPLICATION_TIMINGS)[number];
 
-export interface AgentConfigurationSelectOption {
+/** An option as one dependent field offers it while the controlling option is selected. */
+export interface AgentConfigurationOptionDescriptor {
   readonly optionId: string;
   readonly label: string;
-  readonly description?: string;
+  /** Parsing keeps an explicitly present `undefined`, so a present key may hold it. */
+  readonly description?: string | undefined;
+}
+
+/** The complete menu of one dependent field while the owning option of its controlling field is selected. */
+export interface AgentConfigurationDependentOptions {
+  readonly fieldKey: string;
+  readonly options: readonly AgentConfigurationOptionDescriptor[];
+  /** The harness's advertised default for this option, when it reports one; always one of `options`. */
+  readonly defaultOptionId?: string | undefined;
+}
+
+export interface AgentConfigurationSelectOption extends AgentConfigurationOptionDescriptor {
+  readonly dependentOptions?: readonly AgentConfigurationDependentOptions[] | undefined;
 }
 
 interface AgentConfigurationFieldBase {
