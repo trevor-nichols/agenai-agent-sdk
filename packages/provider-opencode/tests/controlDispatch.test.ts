@@ -154,7 +154,9 @@ test('close withdraws an entry even while steering has its own DELETE in flight'
     }
     return fetch(input, init);
   };
-  const harness = await createOpenCodeAttachHarness({ steered: true, events: [[...answering,
+  // `completed` needs OpenCode's acknowledgment consumed before the execution's end (an attached event alone could be a
+  // peer's), so the end follows the activity read the interrupt makes once it consumed the acknowledgment.
+  const harness = await createOpenCodeAttachHarness({ steered: true, interruptEventsAfterActiveRead: true, events: [[...answering,
     { gate: 'steer', event: { type: 'session.inbox.enqueued', data: { sessionID: root, inboxID: firstSteer, item: { type: 'user' } } } },
     { gate: 'interrupt', event: { type: 'session.execution.interrupted', data: { sessionID: root } } },
   ]] }, { options: { fetch: delayCancel } });
