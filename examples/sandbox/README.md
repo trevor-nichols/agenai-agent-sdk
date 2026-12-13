@@ -1,7 +1,7 @@
 # Explicit sandbox workflows
 
-Current example source targets coordinated **0.4.14**; use the matching
-`v0.4.14` examples. Earlier published releases retain their own tagged examples.
+Current example source targets coordinated **0.5.0**; run it from this built checkout, or after
+publication from the matching `v0.5.0` tag. Earlier published releases retain their own tagged examples.
 The [administrative recovery runbook](recovery/README.md) covers the exact native-arm64
 uncertain-create recovery composition and caller-owned graceful lifecycle.
 The [concurrency workflow](concurrency/README.md) runs two coordinated Desktop members and a
@@ -18,10 +18,10 @@ two-turn controlled ACP example; internal and external APFS each passed all 183 
 skips. Pinned Grok 1.0.62 passed version/hash and eager initialization only. Desktop live files
 have [separate native results](HANDOFF.md#desktop-live-files-native-campaigns-2026-10-26).
 Current source also admits opt-in `preserve_internal` on both Desktop profiles; the separate
-[MS004 r2 campaigns](HANDOFF.md#desktop-preserving-transfer-native-campaigns-2026-10-27)
+[r2 preserving-transfer campaigns](HANDOFF.md#desktop-preserving-transfer-native-campaigns-2026-10-27)
 passed all 136 cases per profile across both APFS roots and workspace layouts, with complete
 cleanup and 230 final-empty scopes each, on the recorded archive/controller/helper tuple.
-Desktop restricted HTTPS has the [separate MS005 N12/R2 record](HANDOFF.md#desktop-restricted-https-native-campaigns-2026-10-27). Mac datasets, large-workspace
+Desktop restricted HTTPS has the [separate N12/R2 record](HANDOFF.md#desktop-restricted-https-native-campaigns-2026-10-27). Mac datasets, large-workspace
 scale and Battle Bots/Electron integration remain unqualified. Supplied API-key native tasks have
 the separate [0.4.6 credential record](HANDOFF.md#credential-reuse-native-campaigns-2026-10-28).
 
@@ -33,7 +33,10 @@ logins, start a login flow, select a funding route or synchronize refreshed toke
 Each example constructs its environment from fixed recipe values and one captured
 credential; there is no ambient environment merge or automatic fallback.
 
-| Example | Selected native composition | Supplied route |
+The recipes pin no harness version and disable no native feature. Each recorded campaign
+covers the versions it names below; newer releases run unchanged.
+
+| Example | Recorded native composition (newer releases run) | Supplied route |
 | --- | --- | --- |
 | [Claude](claude/README.md) | Agent SDK 0.3.273 / Code 2.1.273 | Explicit Anthropic API key, existing OAuth token or selected native saved account |
 | [Codex](codex/README.md) | Codex 0.163.0 CLI `exec` | Explicit OpenAI API key or caller-selected ChatGPT-native `auth.json`, with access-only or quiescent refresh ownership |
@@ -95,8 +98,8 @@ completion or entered-write/process cancellation, stopped preserving export and 
 It requires explicit caller backend/images/prepared authority, request policy, owned host
 destination and recovery persistence. It supplies no provider/account or business-policy defaults.
 The portable consumer compiles the same entrypoint used by the generic platform `combined` row.
-Desktop MS006 native N2 and Rosetta R1 each passed thirteen installed cases and 62 final-empty
-scopes on packed-ms006-r3. Real Linux x64 R1 passed eleven combined cases and fresh eighteen-case
+Desktop native N2 and Rosetta R1 each passed thirteen installed cases and 62 final-empty
+scopes on the archived r3 package set. Real Linux x64 R1 passed eleven combined cases and fresh eighteen-case
 live-file and 68-case preserving-transfer rows, with complete row cleanup. Fresh Linux network R1
 separately passed 46 network/recovery cases and 378 independent absence observations on the current
 installed candidate. Exact identities are in the [combined record](HANDOFF.md#desktop-and-linux-combined-native-campaigns-2026-10-27).
@@ -257,9 +260,9 @@ Both packed consumer profiles also compile the sandbox example modules into the 
 
 [`policy.ts`](policy.ts) supplies explicit resource, tmpfs, network, execution, startup/cleanup and stream policy, plus fixed transfer working buffers. [`configuration.ts`](configuration.ts) validates the caller's endpoint, manifest and output inputs. The Docker constructor receives the example's canonical owned output directory as its explicit `spillDirectory`; anonymous metadata files are created there and unlinked before data is written. The SDK does not choose a spill directory from environment or home paths. Transfer quotas are separate caller choices and do not establish a workspace disk quota. Docker controller access remains powerful host authority. The guest receives neither its socket nor host mounts. The ACP bridge returns an empty host facility object; this example grants no host filesystem, terminal, browser, MCP or runtime host-binding authority. Separately supplied host callbacks, MCP servers or runtime host bindings retain their caller's authority rather than becoming guest effects.
 
-Two separately selected consumer examples extend that composition. The [Grok client](grok/README.md) uses the public ACP transport directly and grants bounded guest filesystem callbacks to one native session and active turn. It supports a custom client without requiring `provider-acp`. The [Claude example](claude/README.md) implements the exact SDK 0.3.273 spawn contract and admits a closed guest-native configuration. Both are copied example source, not new package entrypoints. Their defaults do not enable arbitrary controller callbacks.
+Two separately selected consumer examples extend that composition. The [Grok client](grok/README.md) uses the public ACP transport directly and grants bounded guest filesystem callbacks to one native session and active turn. It supports a custom client without requiring `provider-acp`. The [Claude example](claude/README.md) relocates the installed Agent SDK's own spawn into the guest, passing the SDK's arguments and variables through and keeping Claude Code's native configuration. Both are copied example source, not new package entrypoints. Their defaults do not enable arbitrary controller callbacks.
 
-Claude has a private example workspace with its own exact dependency tuple; the history package's independent SDK 0.3.306 qualification is unchanged. In the standalone checkout, `pnpm test:examples:sandbox-bridges` runs the hermetic example tests. The packed consumer compiles Grok under `platform-dist/examples/sandbox/grok` and creates a separate `claude-bridge-consumer` with the packed sandbox/validation archives and exact Claude SDK. Its bridge tests prohibit process and network operations. Those tests establish composition behavior; actual pinned native tool, authentication and platform checks require their separately retained campaigns.
+Claude has a private example workspace whose SDK dependency is a `>=0.3.273` range; the history package's independent SDK peer (`>=0.3.306`) is separate. In the standalone checkout, `pnpm test:examples:sandbox-bridges` runs the hermetic example tests. The packed consumer compiles Grok under `platform-dist/examples/sandbox/grok` and creates a separate `claude-bridge-consumer` with the packed sandbox/validation archives and the Claude SDK. Its bridge tests prohibit process and network operations. Those tests establish composition behavior; native tool, authentication and platform checks belong to their separately retained campaigns, which cover the versions they name.
 
 The smoke example deliberately selects `execution: { kind: "deadline", timeoutMs: 60_000 }`. That finite budget starts when its process startup enters. Applications choose their own execution lifetime:
 

@@ -60,6 +60,32 @@ test("steering delivers once across policy revisions and rechecks control author
   assert.equal(harness.provider.calls.turns.length, 1);
 });
 
+test("accepted steering retains its provisional receipt without replay or a recovery fence", { timeout: 10_000 }, async (t) => {
+  const entered = deferred<void>();
+  const finish = deferred<void>();
+  const harness = await createExecutionHarness({ provider: { fakeOptions: { steeringResult: { status: "accepted" } },
+    transformSession(session, context) { return { ...session, startTurn: mapTurnOutputs(session, async function* (input) {
+      yield createAgentEventOutput({ ...eventBase(context, input.turnId), type: "turn.started", payload: {} });
+      entered.resolve();
+      await finish.promise;
+      yield createAgentEventOutput({ ...eventBase(context, input.turnId), type: "turn.completed", payload: { structuredOutput: { kind: "not_requested" }, outcome: "completed" } });
+    }) }; },
+  } });
+  t.after(async () => { finish.resolve(); await harness.close(); });
+  const admitted = await harness.spawn();
+  await entered.promise;
+  const input = { operationId: randomUUID(), taskId: admitted.taskId, mode: "steer" as const,
+    input: textInput(), target: harness.target.reference, expectedPolicyRevision: 1 };
+  const receipt = await harness.client.send(input);
+  assert.equal(receipt.status, "accepted");
+  assert.deepEqual(await harness.client.send(input), { ...receipt, duplicate: true });
+  assert.equal(harness.provider.fake.snapshot().steeringInputs.length, 1);
+  assert.equal((await harness.client.send({ ...input, operationId: randomUUID() })).status, "accepted");
+  finish.resolve();
+  const settled = await harness.client.wait({ taskId: admitted.taskId, timeoutMs: 1_000 });
+  assert.equal(settled.task.runs.items[0]?.outcome?.kind, "succeeded");
+});
+
 test("unsupported steering rejects without creating a queued fallback", { timeout: 10_000 }, async (t) => {
   const entered = deferred<void>();
   const finish = deferred<void>();

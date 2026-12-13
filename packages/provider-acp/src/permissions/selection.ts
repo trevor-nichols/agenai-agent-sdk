@@ -56,7 +56,7 @@ function menuSignature(value: unknown): AcpPermissionMenuSignature {
 export function resolveAcpPermissionMapping(value: unknown): AcpPermissionMappingSelection {
   if (value === undefined) return Object.freeze({ mapping: 'once-only-v1' });
   const selection = selectionObject(value, ['mapping', 'agentInfo', 'menus']);
-  if (selection.mapping === 'once-only-v1' || selection.mapping === 'grok-build-1.0.50-edit-remembrance-v1') {
+  if (selection.mapping === 'once-only-v1') {
     selectionObject(value, ['mapping']);
     return Object.freeze({ mapping: selection.mapping });
   }
@@ -78,9 +78,6 @@ export function acpPermissionCapability(selection: AcpPermissionMappingSelection
   const once = { persistence: 'once', scopeKinds: ['exact_action'] } as const;
   if (selection.mapping === 'once-only-v1') {
     return { kind: 'supported', modes: [once], providerManagedRemembrance: false };
-  }
-  if (selection.mapping === 'grok-build-1.0.50-edit-remembrance-v1') {
-    return { kind: 'supported', modes: [once], providerManagedRemembrance: true };
   }
   const options = selection.menus.flatMap((menu) => menu.options);
   const precise = options.some((option) => option.kind === 'allow_once' || option.kind === 'reject_once');

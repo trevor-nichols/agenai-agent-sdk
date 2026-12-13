@@ -168,8 +168,9 @@ test('authentication reconnect after session release fails without acquiring or 
 for (const ending of ['interrupt', 'reader abandonment'] as const) {
   test(`${ending} retains ordinary execution semantics and stops the same sandbox at SDK close`, { timeout: 3_000 }, async (t) => {
     const peer = acpPeer({ onPrompt(peer) { peer.permission('pending-permission'); } });
-    const { physical, sandbox, recipes } = await acpSandbox(peer);
-    t.after(() => sandbox.destroy());
+    const stopGate = gate();
+    const { physical, sandbox, recipes } = await acpSandbox(peer, { stopGate: stopGate.promise });
+    t.after(() => { stopGate.resolve(); return sandbox.destroy(); });
     const registry = await createAgentProviderRegistry({ drivers: [driver(sandbox)], definitions: [definition] });
     t.after(() => registry.dispose());
     const session = await registry.requireInstance(definition.instanceId).adapter.createSession(sessionInput(sandbox));
@@ -186,9 +187,11 @@ for (const ending of ['interrupt', 'reader abandonment'] as const) {
       assert.ok(reader.return);
       await reader.return();
       await physical.stopping.promise;
-      assert.throws(() => session.startTurn(turnInput('after-abandonment')), { code: 'session_closed' });
+      assert.throws(() => session.startTurn(turnInput('after-abandonment')), { code: 'session_unusable' });
     }
+    stopGate.resolve();
     await session.close({});
+    assert.throws(() => session.startTurn(turnInput('after-close')), { code: 'session_closed' });
     await registry.dispose();
     assert.deepEqual([recipes.length, physical.stopAttempts, physical.destroyAttempts], [1, 1, 0]);
     assert.deepEqual([...physical.resources], ['storage']);

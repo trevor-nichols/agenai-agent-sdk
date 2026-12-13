@@ -1,0 +1,32 @@
+{
+ "recorded": {
+  "bundled": "2.1.328"
+ },
+ "version": {
+  "bundled": "2.1.328 (Claude Code)\n"
+ },
+ "help": {
+  "bundled": "Usage: claude [options] [command] [prompt]\n\nA synthetic stand-in for the Claude Code CLI help, for offline tests.\n\nArguments:\n  prompt                                Text for the session\n\nOptions:\n  -h, --help                            Print this help\n  --permission-mode <mode>              Permission mode to use for the session\n                                        (choices: \"acceptEdits\", \"auto\",\n                                        \"bypassPermissions\", \"manual\",\n                                        \"dontAsk\", \"plan\")\n  -v, --version                         Print the version\n\nCommands:\n  auth                                  Sign-in commands\n"
+ },
+ "authHelp": {
+  "login": "Usage: claude auth login [options]\n\nSign in with the synthetic CLI\n\nOptions:\n  --claudeai       Use Claude subscription (default)\n  --console        Use Anthropic Console (API usage billing) instead of Claude\n                   subscription\n  -h, --help       Print this help\n  --sso            Log in with SSO\n",
+  "status": "Usage: claude auth status [options]\n\nPrint the synthetic sign-in state\n\nOptions:\n  -h, --help  Print this help\n  --json      Print JSON (default)\n  --text      Print text\n",
+  "logout": "Usage: claude auth logout [options]\n\nSign out of the synthetic CLI\n\nOptions:\n  -h, --help  Print this help\n",
+  "auth": "Usage: claude auth [options] [command]\n\nSign-in commands of the synthetic CLI\n\nOptions:\n  -h, --help        Print this help\n\nCommands:\n  help [command]    Print help for a command\n  login [options]   Sign in\n  logout            Sign out\n  status [options]  Print the sign-in state\n"
+ },
+ "authStatus": {
+  "loggedOut": {
+   "exitCode": 1,
+   "stdout": "{\n  \"loggedIn\": false,\n  \"authMethod\": \"none\",\n  \"apiProvider\": \"firstParty\",\n  \"analyticsDisabled\": false,\n  \"projectsDirectory\": \"/home/user/.claude-empty/projects\",\n  \"configDirectory\": \"/home/user/.claude-empty\",\n  \"loginExpiresAt\": null,\n  \"consoleProfileSignInOffered\": true\n}\n"
+  },
+  "apiKey": {
+   "exitCode": 0,
+   "stdout": "{\n  \"loggedIn\": true,\n  \"authMethod\": \"api_key\",\n  \"apiProvider\": \"firstParty\",\n  \"analyticsDisabled\": false,\n  \"projectsDirectory\": \"/home/user/.claude-empty/projects\",\n  \"configDirectory\": \"/home/user/.claude-empty\",\n  \"loginExpiresAt\": null,\n  \"consoleProfileSignInOffered\": true,\n  \"apiKeySource\": \"ANTHROPIC_API_KEY\"\n}\n"
+  },
+  "subscription": {
+   "exitCode": 0,
+   "source": "shape of the owner's claude 2.1.325 status with every account value replaced",
+   "stdout": "{\n  \"loggedIn\": true,\n  \"authMethod\": \"claude.ai\",\n  \"apiProvider\": \"firstParty\",\n  \"analyticsDisabled\": false,\n  \"projectsDirectory\": \"/home/user/.claude/projects\",\n  \"configDirectory\": \"/home/user/.claude\",\n  \"loginExpiresAt\": \"2026-12-02T06:52:01.732Z\",\n  \"consoleProfileSignInOffered\": true,\n  \"email\": \"user@example.com\",\n  \"orgId\": \"00000000-0000-4000-8000-0000000000aa\",\n  \"orgName\": \"Example Org\",\n  \"subscriptionType\": \"pro\",\n  \"storedClaudeAiLogin\": true,\n  \"planTier\": \"pro\"\n}\n"
+  }
+ }
+}

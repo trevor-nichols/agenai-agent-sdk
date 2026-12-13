@@ -43,6 +43,13 @@ import {
   type AgentApprovalPolicy,
   type AgentApprovalPolicySupport,
   type AgentSessionApprovalPolicy,
+  type AgentAuthenticationInput,
+  type AgentAuthenticationInteraction,
+  type AgentAuthenticationState,
+  type AgentInstanceAuthenticationStatePort,
+  type AgentInstanceConfigurationPort,
+  type AgentProviderAuthentication,
+  type MaterializedAgentProviderInstance,
 } from "../src/index.js";
 import { generateObject, type AgentGenerateObjectInput } from "../src/generation/index.js";
 
@@ -260,3 +267,35 @@ void missingQuotaQuery;
 // @ts-expect-error Query plus observation requires both callable methods.
 const missingQuotaObserver: AgentAccountQuotaPort = { kind: "query_and_observe", query: () => { throw new Error("unused"); } };
 void missingQuotaObserver;
+
+const startCancelOnly: AgentProviderAuthentication = {
+  kind: "supported",
+  async *start() {},
+  cancel: () => ({ status: "canceled" }),
+};
+void startCancelOnly;
+
+// @ts-expect-error Unsupported authentication exposes no sign-out.
+const unsupportedSignOut: AgentProviderAuthentication = { kind: "unsupported", signOut: () => ({ status: "completed" }) };
+void unsupportedSignOut;
+
+// @ts-expect-error The host never collects a secret through a login interaction.
+const credentialsInteraction: AgentAuthenticationInteraction = { kind: "credentials", fields: ["apiKey"] };
+void credentialsInteraction;
+
+// @ts-expect-error Login input is terminal data only.
+const secretInput: AgentAuthenticationInput = { kind: "api_key", data: "sk-live" };
+void secretInput;
+
+const signedIn: AgentAuthenticationState = { status: "authenticated", checkedAt: "2026-08-04T00:00:00.000Z" as AgentAuthenticationState["checkedAt"], method: "harness_login" };
+// @ts-expect-error Authentication state carries no credential.
+const tokenState: AgentAuthenticationState = { ...signedIn, token: "sk-live" };
+void tokenState;
+
+function instancePorts(instance: MaterializedAgentProviderInstance) {
+  instance.configuration satisfies AgentInstanceConfigurationPort | undefined;
+  instance.authenticationState satisfies AgentInstanceAuthenticationStatePort | undefined;
+  // @ts-expect-error A narrowed input capability is read against the declared one.
+  void instance.configuration?.readInputCapability?.({});
+}
+void instancePorts;

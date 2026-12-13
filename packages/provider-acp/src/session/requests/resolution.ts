@@ -33,7 +33,7 @@ export function resolveAcpRequest(
   return { status: 'delivered' };
 }
 
-function requestUnavailable(): AgentRequestResolutionResult {
+export function requestUnavailable(): AgentRequestResolutionResult {
   return { status: 'rejected', requestState: 'unavailable', error: {
     category: 'invalid_request', code: 'acp_request_not_pending',
     message: 'The ACP request callback is no longer available.', recovery: { kind: 'none' },

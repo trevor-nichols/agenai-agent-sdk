@@ -1,0 +1,99 @@
+{
+  "schemaVersion": 1,
+  "provider": "grok-build",
+  "runtimeVersion": "1.0.13",
+  "evidenceLevel": "exact_binary_synthetic_gateway_and_developer_control",
+  "sourceCommitClaim": "5e9a58528b76b6128ee610059d79aecaa71b9b8d",
+  "binarySha256": "edf79521581bb5e6b95abef848491a6a742e860da3e237ebe86a280d30dce4c1",
+  "corroboratingSourceVersion": "1.0.16",
+  "corroboratingSourceCommit": "a549186d9d39311f2d3ee4208db62af8c65aa476",
+  "queryMethod": "_x.ai/billing",
+  "queryCompleteness": "current_billing_configuration",
+  "connection": {
+    "currentManagedApi": "inapplicable",
+    "requiredIssuer": "https://auth.x.ai",
+    "issuerStringIsAccountAuthority": false,
+    "providerReceives": "synthetic_marker_and_synthetic_userid_only",
+    "hostOwns": "real_bearer_and_userid",
+    "hostReplaces": [
+      "authorization",
+      "x-userid"
+    ],
+    "fixedUpstream": "https://cli-chat-proxy.grok.com",
+    "path": "/v1/billing?format=credits",
+    "controlProbeUsedRealCredentials": false,
+    "modelSubmissions": 0
+  },
+  "normalization": {
+    "nestedFields": "camelCase",
+    "observedOuterSubscriptionTier": "subscription_tier",
+    "moneyWire": "signed_integer_val",
+    "absentProtoScalarValue": 0,
+    "moneyUnitSource": "corroborating_1.0.16_USD_cents",
+    "exactMoneyUnitQualified": false,
+    "negativeBalanceDisplay": "do_not_infer_absolute_value",
+    "sourceRevision": null
+  },
+  "examples": {
+    "syntheticGatewayInput": {
+      "config": {
+        "creditUsagePercent": 37.5,
+        "currentPeriod": {
+          "type": "weekly",
+          "start": "2026-09-07T00:00:00Z",
+          "end": "2026-09-14T00:00:00Z"
+        },
+        "monthlyLimit": {},
+        "used": {
+          "val": 123
+        },
+        "onDemandCap": {
+          "val": 0
+        },
+        "onDemandUsed": {
+          "val": -7
+        },
+        "prepaidBalance": {},
+        "isUnifiedBillingUser": true
+      }
+    },
+    "exactNativeOutput": {
+      "config": {
+        "creditUsagePercent": 37.5,
+        "currentPeriod": {
+          "type": "weekly",
+          "start": "2026-09-07T00:00:00Z",
+          "end": "2026-09-14T00:00:00Z"
+        },
+        "monthlyLimit": {
+          "val": 0
+        },
+        "used": {
+          "val": 123
+        },
+        "onDemandCap": {
+          "val": 0
+        },
+        "onDemandUsed": {
+          "val": -7
+        },
+        "prepaidBalance": {
+          "val": 0
+        },
+        "isUnifiedBillingUser": true
+      }
+    },
+    "developerShape": {
+      "config": {
+        "creditUsagePercent": 24,
+        "currentPeriod": {
+          "type": "USAGE_PERIOD_TYPE_WEEKLY",
+          "start": "2026-09-07T00:00:00Z",
+          "end": "2026-09-14T00:00:00Z"
+        },
+        "isUnifiedBillingUser": true
+      },
+      "subscription_tier": "synthetic_subscription"
+    }
+  }
+}

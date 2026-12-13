@@ -14,6 +14,7 @@ import {
   AGENT_PROTOCOL_TURN_INPUT_CONTENT_BYTES_LIMIT,
   parseAgentArtifactId,
   parseAgentApprovalOptionId,
+  parseAgentCollaborationId,
   parseAgentCapabilities,
   parseAgentConfigurationRevisionId,
   parseAgentGeneratedResourceDescriptor,
@@ -33,6 +34,7 @@ import {
   parseAgentSessionDecisionRequest,
   parseAgentTurnId,
   type AgentCapabilities,
+  type AgentCollaborationNode,
   type AgentIsoDateTime,
   type AgentRequest,
   type AgentSessionConfiguration,
@@ -61,6 +63,7 @@ import {
 } from "../src/index.js";
 import { validateAgentGeneratedResourceForCapabilities } from "../src/interactionValidation.js";
 import { createFakeAgentProvider } from "../src/testing/index.js";
+import { ACKNOWLEDGEMENT_CHANNEL, collectDiagnostics } from "./fixtures/diagnostics.js";
 import { deferred } from "./fixtures/hostBindings/harness.js";
 
 const providerKey = parseAgentProviderKey("contract-fixture");
@@ -717,9 +720,10 @@ test("selectable configuration kinds and catalog selections are enforced before 
   await instance.dispose();
 });
 
-test("a failed execution-start observer preserves the pre-delegation error and session", async () => {
-  const fake = createFakeAgentProvider();
+test("a failed observer of a reported execution start is the application's, and the provider's selection completes", async (t) => {
+  const fake = createFakeAgentProvider({ providerKey: "selection-observer-failure" });
   const instance = await fake.driver.materialize(fake.definition);
+  t.after(async () => { await instance.dispose(); });
   const validated = validateAgentProviderAdapter(
     instance.capabilities,
     instance.adapter,
@@ -740,8 +744,6 @@ test("a failed execution-start observer preserves the pre-delegation error and s
     onBindingCreated: () => undefined,
   });
   const configurationControl = opened.configuration;
-  assert.equal(configurationControl.kind, "selectable");
-  if (configurationControl.kind !== "selectable") return;
   const selection = {
     key: "model",
     expectedCatalogRevision: 1,
@@ -749,25 +751,35 @@ test("a failed execution-start observer preserves the pre-delegation error and s
     value: { fieldKind: "single_select" as const, optionId: "fake-model-2" },
   };
   const observerFailure = new Error("durable execution-start receipt failed");
+  const diagnostics = collectDiagnostics(ACKNOWLEDGEMENT_CHANNEL);
+  t.after(() => { diagnostics.stop(); });
+  const expected = { code: "sync_acknowledgement_threw", observer: "onProviderExecutionStarted", providerKey: fake.definition.providerKey };
 
-  await assert.rejects(
-    async () => configurationControl.applyConfigurationSelection({
-      selection,
-      onProviderExecutionStarted: () => {
-        throw observerFailure;
-      },
-    }),
-    (error: unknown) => error === observerFailure,
-  );
-  assert.deepEqual(fake.snapshot().configurationRevisions, []);
+  try {
+    assert.equal(configurationControl.kind, "selectable");
+    // The provider's start report committed the start before the observer ran; its throw never reaches the provider.
+    assert.deepEqual(
+      await configurationControl.applyConfigurationSelection({
+        selection,
+        onProviderExecutionStarted: () => {
+          throw observerFailure;
+        },
+      }),
+      { status: "completed", outputs: [] },
+    );
+    assert.deepEqual(fake.snapshot().configurationRevisions, ["1:model"]);
+    await diagnostics.waitFor(expected);
 
-  assert.deepEqual(
-    await configurationControl.applyConfigurationSelection({ selection }),
-    { status: "completed", outputs: [] },
-  );
-  assert.deepEqual(fake.snapshot().configurationRevisions, ["1:model"]);
-  await opened.close({ reason: "idle" });
-  await instance.dispose();
+    assert.deepEqual(
+      await configurationControl.applyConfigurationSelection({ selection }),
+      { status: "completed", outputs: [] },
+    );
+    assert.deepEqual(fake.snapshot().configurationRevisions, ["1:model", "1:model"]);
+  } finally {
+    await opened.close({ reason: "idle" });
+  }
+  await diagnostics.drainQueuedDelivery();
+  assert.deepEqual(diagnostics.messages, [expected]);
 });
 
 test("adapter validation requires the binding callback exactly once", async () => {
@@ -1167,48 +1179,6 @@ test("provider output cannot exceed declared event, item, artifact, or request c
         }),
     },
     {
-      name: "mcp_item_started",
-      capabilities,
-      output: (turnId) =>
-        createAgentEventOutput({
-          ...eventBase(turnId, occurredAt),
-          type: "item.started",
-          payload: {
-            itemId: parseAgentItemId("contract-mcp-started"),
-            itemKind: "mcp_tool_call",
-            status: "in_progress",
-          },
-        }),
-    },
-    {
-      name: "mcp_item_updated",
-      capabilities,
-      output: (turnId) =>
-        createAgentEventOutput({
-          ...eventBase(turnId, occurredAt),
-          type: "item.updated",
-          payload: {
-            itemId: parseAgentItemId("contract-mcp-updated"),
-            itemKind: "mcp_tool_call",
-            status: "in_progress",
-          },
-        }),
-    },
-    {
-      name: "mcp_item_completed",
-      capabilities,
-      output: (turnId) =>
-        createAgentEventOutput({
-          ...eventBase(turnId, occurredAt),
-          type: "item.completed",
-          payload: {
-            itemId: parseAgentItemId("contract-mcp-completed"),
-            itemKind: "mcp_tool_call",
-            status: "completed",
-          },
-        }),
-    },
-    {
       name: "subagent_item_started",
       capabilities,
       output: (turnId) =>
@@ -1337,6 +1307,55 @@ test("provider output cannot exceed declared event, item, artifact, or request c
     );
     await opened.close({ reason: "contract_rejected" });
   }
+});
+
+test("native MCP tool items do not require Workspaces-managed integrations", async () => {
+  assert.equal(capabilities.integrations.kind, "unsupported");
+  const occurredAt = parseAgentIsoDateTime("2026-08-04T00:00:00.000Z");
+  const itemId = parseAgentItemId("contract-native-mcp");
+  const validated = validateAgentProviderAdapter(
+    capabilities,
+    adapter((input) => {
+      const opened = session({
+        startTurn: fixtureTurn(async function* (turnInput) {
+          const base = eventBase(turnInput.turnId, occurredAt);
+          yield createAgentEventOutput({ ...base, type: "turn.started", payload: {} });
+          for (const [type, status] of [["item.started", "in_progress"], ["item.updated", "in_progress"], ["item.completed", "completed"]] as const) {
+            yield createAgentEventOutput({
+              ...base,
+              type,
+              payload: { itemId, itemKind: "mcp_tool_call", status, details: { serverName: "docs", toolName: "search" } },
+            });
+          }
+          yield createAgentEventOutput({
+            ...base,
+            type: "turn.completed",
+            payload: { structuredOutput: { kind: "not_requested" }, outcome: "completed" },
+          });
+        }),
+      });
+      input.onBindingCreated(opened.binding);
+      return opened;
+    }),
+  );
+  const opened = await validated.createSession({
+    sessionId,
+    workingDirectory: "/host/session",
+    configuration,
+    onBindingCreated: () => undefined,
+  });
+  const outputs = await collectOutputs(opened.startTurn({
+    turnId: parseAgentTurnId("contract-native-mcp-turn"),
+    interactionMode: "default",
+    parts: [{ type: "text", text: "Call a native MCP tool." }],
+  }).outputs);
+  assert.deepEqual(
+    outputs.flatMap((output) => output.kind === "event" && output.event.type.startsWith("item.")
+      ? [[output.event.type, "itemKind" in output.event.payload ? output.event.payload.itemKind : undefined]]
+      : []),
+    [["item.started", "mcp_tool_call"], ["item.updated", "mcp_tool_call"], ["item.completed", "mcp_tool_call"]],
+  );
+  await opened.close({ reason: "idle" });
 });
 
 test("generated-resource inspection returns only exact owned artifact candidates", async () => {
@@ -1969,6 +1988,282 @@ test("interaction observations enforce per-turn bounds and forward-only lifecycl
       scenario.name,
     );
     await opened.close({ reason: "contract_rejected" });
+  }
+});
+
+test("only an open unknown item can acquire a different classification", async (t) => {
+  const turnId = parseAgentTurnId("turn:item-classification");
+  const itemId = parseAgentItemId("item:classification");
+  const base = eventBase(turnId, parseAgentIsoDateTime("2026-08-04T00:00:00.000Z"));
+  const start = (itemKind: "unknown" | "assistant_message") => createAgentEventOutput({
+    ...base, type: "item.started", payload: { itemId, itemKind, status: "in_progress" },
+  });
+  const end = (itemKind: "unknown" | "assistant_message" | "reasoning") => createAgentEventOutput({
+    ...base, type: "item.completed", payload: { itemId, itemKind, status: "completed" },
+  });
+  const scenarios = [
+    { name: "open unknown becomes assistant", allowed: true, observations: [start("unknown"), end("assistant_message")] },
+    { name: "known kind changes to another kind", observations: [start("assistant_message"), end("reasoning")] },
+    { name: "known kind reverts to unknown", observations: [start("assistant_message"), end("unknown")] },
+    { name: "terminal unknown cannot change", observations: [start("unknown"), end("unknown"), end("assistant_message")] },
+    { name: "unknown cannot be started again", observations: [start("unknown"), start("assistant_message")] },
+  ];
+  for (const scenario of scenarios) await t.test(scenario.name, async () => {
+    const validated = validateAgentProviderAdapter(capabilities, adapter((input) => {
+      const opened = session({ startTurn: fixtureTurn(async function* () {
+        yield createAgentEventOutput({ ...base, type: "turn.started", payload: {} });
+        yield* scenario.observations;
+        yield createAgentEventOutput({ ...base, type: "turn.completed",
+          payload: { outcome: "completed", structuredOutput: { kind: "not_requested" } } });
+      }) });
+      input.onBindingCreated(opened.binding);
+      return opened;
+    }));
+    const opened = await validated.createSession({ sessionId, workingDirectory: "/host/session", configuration,
+      onBindingCreated: () => undefined });
+    try {
+      const output = collectOutputs(opened.startTurn({
+        turnId, interactionMode: "default", parts: [{ type: "text", text: "Observe native item classification." }],
+      }).outputs);
+      if (scenario.allowed) assert.deepEqual((await output).slice(1, -1), scenario.observations);
+      else await assert.rejects(output, (error: unknown) =>
+        error instanceof AgentProviderContractError && error.code === "invalid_turn_sequence");
+    } finally { await opened.close({ reason: "idle" }); }
+  });
+});
+
+test("collaboration display fields can receive further masking with an advancing timestamp", async (t) => {
+  const turnId = parseAgentTurnId("turn:collaboration-masking");
+  const occurredAt = parseAgentIsoDateTime("2026-08-04T00:00:00.000Z");
+  const later = parseAgentIsoDateTime("2026-08-04T00:00:00.001Z");
+  const id = parseAgentCollaborationId("collaboration:worker");
+  const original: AgentCollaborationNode = {
+    collaborationId: id, rootCollaborationId: id, role: "reviewer", status: "running",
+    title: "Worker fixture-key", objective: "Review fixture-key and [REDACTED].",
+    createdAt: occurredAt, updatedAt: occurredAt, usage: { kind: "unavailable" },
+  };
+  const mask = { title: "Worker [REDACTED]", objective: "Review [REDACTED] and [REDACTED]." };
+  const configured = parseAgentCapabilities({
+    ...capabilities,
+    collaboration: { kind: "supported", roles: ["reviewer"], controlActions: ["inspect"],
+      maxDepth: 2, maxChildrenPerNode: 1, maxActiveNodes: 2 },
+  });
+  const scenarios: readonly { name: string; changes: Partial<AgentCollaborationNode>; code?: string }[] = [
+    { name: "further masking", changes: mask },
+    { name: "changed ordinary title", changes: { ...mask, title: "Other [REDACTED]" }, code: "output_collaboration_mismatch" },
+    { name: "unmasked existing placeholder", changes: { objective: "Review fixture-key and exposed." }, code: "output_collaboration_mismatch" },
+    { name: "masking without advancing time", changes: { ...mask, updatedAt: occurredAt }, code: "invalid_collaboration_transition" },
+    { name: "changed node creation time", changes: { ...mask, createdAt: later }, code: "output_collaboration_mismatch" },
+  ];
+  for (const scenario of scenarios) await t.test(scenario.name, async () => {
+    const next = { ...original, updatedAt: later, ...scenario.changes };
+    const base = eventBase(turnId, occurredAt);
+    const validated = validateAgentProviderAdapter(configured, adapter((input) => {
+      const opened = session({
+        collaboration: { kind: "supported", spawnCollaboration: async () => original, controlCollaboration: async () => next },
+        startTurn: fixtureTurn(async function* () {
+          yield createAgentEventOutput({ ...base, type: "turn.started", payload: {} });
+          yield createAgentEventOutput({ ...base, type: "collaboration.updated", payload: { node: original } });
+          yield createAgentEventOutput({ ...base, occurredAt: later, type: "collaboration.updated", payload: { node: next } });
+          yield createAgentEventOutput({ ...base, occurredAt: later, type: "turn.completed",
+            payload: { outcome: "completed", structuredOutput: { kind: "not_requested" } } });
+        }),
+      });
+      input.onBindingCreated(opened.binding);
+      return opened;
+    }));
+    const opened = await validated.createSession({ sessionId, workingDirectory: "/host/session", configuration,
+      onBindingCreated: () => undefined });
+    try {
+      const output = collectOutputs(opened.startTurn({
+        turnId, interactionMode: "default", parts: [{ type: "text", text: "Observe collaboration labels." }],
+      }).outputs);
+      if (!scenario.code) assert.deepEqual((await output).flatMap((entry) =>
+        entry.kind === "event" && entry.event.type === "collaboration.updated" ? [entry.event.payload.node] : []),
+      [original, next]);
+      else await assert.rejects(output, (error: unknown) =>
+        error instanceof AgentProviderContractError && error.code === scenario.code);
+    } finally { await opened.close({ reason: "idle" }); }
+  });
+});
+
+test("collaboration controls preserve unread stream updates and still validate identity", async (t) => {
+  const turnId = parseAgentTurnId("turn:collaboration-unread");
+  const at = (index: number) => parseAgentIsoDateTime(`2026-08-04T00:00:00.00${index}Z`);
+  const id = parseAgentCollaborationId("collaboration:unread-worker");
+  const initial: AgentCollaborationNode = {
+    collaborationId: id, rootCollaborationId: id, role: "reviewer", status: "running",
+    title: "Worker", objective: "Review the fixture", usage: { kind: "unavailable" },
+    createdAt: at(0), updatedAt: at(0),
+  };
+  const intermediate = [1, 2].map((index) => ({
+    ...initial, progress: `Update ${index}`, updatedAt: at(index),
+  }));
+  const scenarios = ["inspect", "stop", "invalid inspect", "regressing stream", "spawn", "invalid first spawn update"] as const;
+  for (const scenario of scenarios) await t.test(scenario, async () => {
+    const spawning = scenario === "spawn" || scenario === "invalid first spawn update";
+    const final: AgentCollaborationNode = {
+      ...initial, status: scenario === "stop" ? "canceled" : "completed",
+      updatedAt: at(4), terminalAt: at(4),
+      outcome: scenario === "stop" ? { kind: "canceled", reason: "user_requested" } : { kind: "completed" },
+    };
+    const snapshot: AgentCollaborationNode = scenario === "stop"
+      ? final : { ...initial, progress: "Current update", updatedAt: at(3) };
+    const nodeOutput = (node: AgentCollaborationNode) => createAgentEventOutput({
+      ...eventBase(turnId, node.updatedAt), type: "collaboration.updated", payload: { node },
+    });
+    const prepared = [nodeOutput(scenario === "invalid first spawn update" ? { ...initial, title: "Different worker" } : initial), ...intermediate.map(nodeOutput),
+      ...(scenario === "regressing stream" ? [nodeOutput({ ...initial, progress: "Regressed", updatedAt: at(1) })] : []),
+      nodeOutput(final)];
+    const configured = parseAgentCapabilities({
+      ...capabilities,
+      collaboration: { kind: "supported", roles: ["reviewer"], controlActions: ["spawn", "stop", "inspect"],
+        maxDepth: 2, maxChildrenPerNode: 1, maxActiveNodes: 2 },
+    });
+    const validated = validateAgentProviderAdapter(configured, adapter((input) => {
+      const opened = session({
+        collaboration: { kind: "supported", async spawnCollaboration({ onProviderExecutionStarted }) {
+          onProviderExecutionStarted?.();
+          return snapshot;
+        },
+          async controlCollaboration({ onProviderExecutionStarted }) {
+            onProviderExecutionStarted?.();
+            return scenario === "invalid inspect" ? { ...snapshot, title: "Different worker" } : snapshot;
+          } },
+        startTurn: fixtureTurn(async function* () {
+          yield createAgentEventOutput({ ...eventBase(turnId, at(0)), type: "turn.started", payload: {} });
+          yield* prepared;
+          yield createAgentEventOutput({ ...eventBase(turnId, at(5)), type: "turn.completed",
+            payload: { outcome: "completed", structuredOutput: { kind: "not_requested" } } });
+        }),
+      });
+      input.onBindingCreated(opened.binding);
+      return opened;
+    }));
+    const opened = await validated.createSession({ sessionId, workingDirectory: "/host/session", configuration,
+      onBindingCreated() {} });
+    try {
+      const reader = opened.startTurn({
+        turnId, interactionMode: "default", parts: [{ type: "text", text: "Review the fixture." }],
+      }).outputs[Symbol.asyncIterator]();
+      assert.equal((await reader.next()).value?.event?.type, "turn.started");
+      assert.equal(opened.collaboration.kind, "supported");
+      if (spawning) {
+        assert.deepEqual(await opened.collaboration.spawnCollaboration({ spawn: {
+          collaborationId: id, role: initial.role, title: initial.title,
+          objective: initial.objective, createdAt: initial.createdAt,
+        } }), snapshot);
+        if (scenario === "invalid first spawn update") {
+          await assert.rejects(reader.next(), /immutable collaboration identity/);
+          return;
+        }
+      }
+      assert.deepEqual((await reader.next()).value, prepared[0]);
+      const control = async () => opened.collaboration.kind === "supported"
+        ? opened.collaboration.controlCollaboration({ control: scenario === "stop"
+          ? { action: "stop", collaborationId: id, reason: "user_requested" }
+          : { action: "inspect", collaborationId: id } })
+        : assert.fail("Expected collaboration controls");
+      if (scenario === "invalid inspect") {
+        await assert.rejects(control, (error: unknown) => error instanceof AgentProviderDelegatedOperationError
+          && error.cause instanceof AgentProviderContractError && error.cause.code === "output_collaboration_mismatch");
+        return;
+      }
+      if (!spawning) assert.deepEqual(await control(), snapshot);
+      for (const update of prepared.slice(1, 3)) assert.deepEqual((await reader.next()).value, update);
+      if (scenario === "regressing stream") {
+        await assert.rejects(reader.next(), /immutable collaboration identity/);
+      } else {
+        assert.deepEqual((await reader.next()).value, nodeOutput(final));
+        assert.equal((await reader.next()).value?.event?.type, "turn.completed");
+        assert.equal((await reader.next()).done, true);
+      }
+    } finally { await opened.close({ reason: "idle" }); }
+  });
+});
+
+test("collaboration capacity follows native order across queued updates and control results", async (t) => {
+  const turnId = parseAgentTurnId("turn:collaboration-capacity");
+  const at = (index: number) => parseAgentIsoDateTime(`2026-08-04T00:00:00.00${index}Z`);
+  const running = (name: string, index: number): AgentCollaborationNode => {
+    const id = parseAgentCollaborationId(`collaboration:${name}`);
+    return { collaborationId: id, rootCollaborationId: id, role: "reviewer", title: name,
+      objective: "Review the fixture.", status: "running", createdAt: at(index),
+      updatedAt: at(index), usage: { kind: "unavailable" } };
+  };
+  const completed = (node: AgentCollaborationNode, index: number): AgentCollaborationNode => ({
+    ...node, status: "completed", updatedAt: at(index), terminalAt: at(index), outcome: { kind: "completed" },
+  });
+  const update = (node: AgentCollaborationNode) => createAgentEventOutput({
+    ...eventBase(turnId, node.updatedAt), type: "collaboration.updated", payload: { node },
+  });
+  const scenarios = ["stop", "queued", "overlap", "completed spawn overlap", "future stop",
+    "same-time overlap", "same-time ordered end"] as const;
+  for (const maxActiveNodes of [1, 2, 4]) for (const scenario of scenarios) {
+    await t.test(`${scenario} at capacity ${maxActiveNodes}`, async () => {
+      const stopping = scenario === "stop" || scenario === "future stop";
+      const overlap = scenario === "overlap" || scenario === "completed spawn overlap";
+      const sameTime = scenario === "same-time overlap" || scenario === "same-time ordered end";
+      const a = running("a", 1), b = running("b", 3), startedC = running("c", overlap ? 2 : 5);
+      const c = scenario === "completed spawn overlap" ? completed(startedC, 5) : startedC;
+      const endedA: AgentCollaborationNode = stopping
+        ? { ...completed(a, scenario === "future stop" ? 5 : 2), status: "canceled", outcome: { kind: "canceled", reason: "user_requested" } }
+        : completed(a, sameTime ? 3 : 2);
+      const entered = Array.from({ length: maxActiveNodes - 1 }, (_, index) => update(running(`filler-${index}`, 0)));
+      entered.push(update(a));
+      const queued = scenario === "same-time overlap"
+        ? [update(b), update(endedA), update(completed(b, 4))]
+        : [...(stopping ? [] : [update(endedA)]), update(b), update(completed(b, 4))];
+      if (scenario === "queued") queued.push(update(c), update(completed(c, 6)));
+      const terminal = createAgentEventOutput({ ...eventBase(turnId, at(7)), type: "turn.completed",
+        payload: { outcome: "completed", structuredOutput: { kind: "not_requested" } } });
+      const configured = parseAgentCapabilities({ ...capabilities, collaboration: {
+        kind: "supported", roles: ["reviewer"], controlActions: ["spawn", "stop", "inspect"],
+        maxDepth: 2, maxChildrenPerNode: 1, maxActiveNodes,
+      } });
+      const validated = validateAgentProviderAdapter(configured, adapter((input) => {
+        const opened = session({
+          collaboration: { kind: "supported",
+            async spawnCollaboration({ onProviderExecutionStarted }) { onProviderExecutionStarted?.(); return c; },
+            async controlCollaboration({ onProviderExecutionStarted }) { onProviderExecutionStarted?.(); return endedA; },
+          },
+          startTurn: fixtureTurn(async function* () {
+            yield createAgentEventOutput({ ...eventBase(turnId, at(0)), type: "turn.started", payload: {} });
+            yield* entered;
+            yield* queued;
+            yield terminal;
+          }),
+        });
+        input.onBindingCreated(opened.binding);
+        return opened;
+      }));
+      const opened = await validated.createSession({ sessionId, workingDirectory: "/host/session", configuration, onBindingCreated() {} });
+      try {
+        const reader = opened.startTurn({ turnId, interactionMode: "default", parts: [{ type: "text", text: "Review the fixture." }] })
+          .outputs[Symbol.asyncIterator]();
+        assert.equal((await reader.next()).value?.event?.type, "turn.started");
+        for (const event of entered) assert.deepEqual((await reader.next()).value, event);
+        const collaboration = opened.collaboration;
+        assert(collaboration.kind === "supported");
+        const control = stopping
+          ? { action: "stop", collaborationId: a.collaborationId, reason: "user_requested" } as const
+          : { action: "inspect", collaborationId: a.collaborationId } as const;
+        assert.deepEqual(await collaboration.controlCollaboration({ control }), endedA);
+        if (!stopping && !sameTime) {
+          assert.deepEqual(await collaboration.spawnCollaboration({ spawn: { collaborationId: c.collaborationId, role: c.role,
+            title: c.title, objective: c.objective, createdAt: c.createdAt } }), c);
+        }
+        if (overlap || scenario === "future stop" || scenario === "same-time overlap") {
+          if (overlap) assert.deepEqual((await reader.next()).value, queued[0]);
+          await assert.rejects(reader.next(), (error: unknown) =>
+            error instanceof AgentProviderContractError && error.code === "output_capability_mismatch");
+          return;
+        }
+        for (const event of queued) assert.deepEqual((await reader.next()).value, event);
+        assert.deepEqual((await reader.next()).value, terminal);
+        assert.equal((await reader.next()).done, true);
+      } finally { await opened.close({ reason: "idle" }); }
+    });
   }
 });
 

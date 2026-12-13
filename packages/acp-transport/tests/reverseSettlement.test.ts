@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { setImmediate as nextTurn } from 'node:timers/promises';
 import test from 'node:test';
 
-import { AcpRequestError, type AcpReverseRequestContext } from '../src/index.js';
+import { AcpRequestError, AcpRpcHandlerError, type AcpReverseRequestContext } from '../src/index.js';
 import { heldPeer } from './fixtures/heldPeer.js';
 import { withTestDeadline } from './harness.js';
 
@@ -25,9 +25,11 @@ test('reverse settlement spans the original handler and actual response write be
     const entered = Promise.withResolvers<AcpReverseRequestContext>();
     const answer = Promise.withResolvers<void>();
     const contexts: AcpReverseRequestContext[] = [];
+    const written: AcpReverseRequestContext['id'][] = [];
     const peer = heldPeer(t, { ...profile, limits: { maxInboundRequestConcurrency: 1 },
       reverseRequestHandlers: { 'fs/read_text_file': async (context) => {
         contexts.push(context); entered.resolve(context);
+        context.onResponseWritten?.(() => { written.push(context.id); });
         await answer.promise;
         return { content: 'The exact native file.' };
       } },
@@ -47,10 +49,12 @@ test('reverse settlement spans the original handler and actual response write be
     assert.deepEqual(response.message, { jsonrpc: '2.0', id: 'original', result: { content: 'The exact native file.' } });
     await nextTurn();
     assert.equal(settled, false);
+    assert.deepEqual(written, []);
     peer.send(read('write-overflow'));
     assert.equal(contexts.length, 1);
     response.finish();
     await withTestDeadline(context.settled, 1_000);
+    assert.deepEqual(written, ['original']);
     const writeOverflow = await withTestDeadline(peer.nextWrite(), 1_000);
     assert.deepEqual(writeOverflow.message, capacityError('write-overflow'));
     writeOverflow.finish();
@@ -61,6 +65,28 @@ test('reverse settlement spans the original handler and actual response write be
     reused.finish();
     await withTestDeadline(contexts[1]!.settled, 1_000);
     assert.equal(settled, true);
+  });
+});
+
+test('only the handler’s explicit error reply counts as written, including on an active write failure', async (t) => {
+  for (const kind of ['explicit error', 'fallback error', 'write failure'] as const) await t.test(kind, async (t) => {
+    const entered = Promise.withResolvers<AcpReverseRequestContext>();
+    let observed = 0;
+    const peer = heldPeer(t, { ...profiles[1], reverseRequestHandlers: { 'fs/read_text_file': (context) => {
+      entered.resolve(context);
+      context.onResponseWritten?.(() => { observed += 1; });
+      if (kind === 'fallback error') throw new Error('Handler failed without choosing a reply.');
+      throw new AcpRpcHandlerError(-32_800, 'Request cancelled');
+    } } });
+    peer.send(read('error'));
+    const context = await withTestDeadline(entered.promise, 1_000);
+    const response = await withTestDeadline(peer.nextWrite(), 1_000);
+    assert.deepEqual(response.message, { jsonrpc: '2.0', id: 'error', error: kind === 'fallback error'
+      ? { code: -32603, message: 'Internal error' } : { code: -32800, message: 'Request cancelled' } });
+    assert.equal(observed, 0);
+    response.finish(kind === 'write failure' ? new Error('The response failed to write.') : undefined);
+    await withTestDeadline(context.settled, 1_000);
+    assert.equal(observed, kind === 'explicit error' ? 1 : 0);
   });
 });
 
@@ -119,10 +145,12 @@ test('reverse settlement remains pending across zero-drain disposal until the ac
     const entered = Promise.withResolvers<AcpReverseRequestContext>();
     const callback = Promise.withResolvers<void>();
     let fatalCalls = 0;
+    let observed = 0;
     const peer = heldPeer(t, { schemaProfile: 'schema-v1.23.0', schemaChannel: 'stable', limits: { shutdownDrainMs: 0 },
       onFatalError() { fatalCalls += 1; },
       reverseRequestHandlers: { 'fs/read_text_file': async (context) => {
         entered.resolve(context);
+        context.onResponseWritten?.(() => { observed += 1; });
         if (obligation === 'handler') await callback.promise;
         return { content: 'A response whose actual owner must settle.' };
       } },
@@ -145,6 +173,7 @@ test('reverse settlement remains pending across zero-drain disposal until the ac
     await nextTurn();
     assert.equal(settled, true);
     assert.equal(fatalCalls, 0);
+    assert.equal(observed, 0);
     assert.equal(peer.stdin.listenerCount('error'), 0);
     assert.equal(peer.stdin.listenerCount('close'), 0);
     if (obligation === 'handler') assert.equal(peer.stdin.writableLength, 0);

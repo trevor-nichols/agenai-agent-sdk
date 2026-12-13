@@ -21,7 +21,7 @@ async function downloadPinnedGzip(input: NativePreparationInput, path: string): 
   const artifact = input.candidate.upstreamArtifact;
   const url = new URL(artifact.url);
   if (url.origin !== 'https://storage.googleapis.com' || url.username || url.password || url.hash
-    || url.pathname !== '/grok-build-public-artifacts/cli/grok-1.0.50-linux-x86_64.gz' || url.search) {
+    || url.pathname !== `/grok-build-public-artifacts/cli/grok-${input.candidate.native.version}-linux-x86_64.gz` || url.search) {
     throw new Error('Native download is outside the exact approved artifact route.');
   }
   const timeout = AbortSignal.timeout(120_000);
@@ -156,10 +156,10 @@ export async function installRegistryExecutable(input: NativePreparationInput): 
     const decoded = join(directory.path, 'decoded.bin');
     await downloadPinnedGzip(input, compressed);
     await transformGzip(input, compressed, decoded);
-    const artifactUrl = 'https://qualification.invalid/grok-1.0.50-linux-x86_64.bin';
+    const artifactUrl = `https://qualification.invalid/grok-${input.candidate.native.version}-linux-x86_64.bin`;
     const snapshot = parseAcpRegistrySnapshot({
       source: { namespace: 'native-qualification', kind: 'local', channel: 'stable',
-        location: 'grok-1.0.50-transformed-binary:1', profile: 'published-v1' },
+        location: `grok-${input.candidate.native.version}-transformed-binary:1`, profile: 'published-v1' },
       content: JSON.stringify({ version: '1.0.0', agents: [{ id: 'grok-local-transformed',
         name: 'Grok local transformed binary', version: input.candidate.native.version,
         description: 'An explicitly local pinned gzip-to-raw native qualification distribution.',

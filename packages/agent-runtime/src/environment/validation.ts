@@ -2,8 +2,6 @@
 //                validation.ts - Environment port shape, scope, and lifecycle enforcement
 // ------------------------------------------------------------------------------------------------
 
-import path from "node:path";
-
 import {
   AGENT_ENVIRONMENT_DOMAINS,
   parseAgentEnvironmentId,
@@ -25,7 +23,10 @@ import {
   throwIfAgentOperationAborted,
   type MaybePromise,
 } from "../foundation.js";
+import { containAsyncAcknowledgement } from "../internal/acknowledgementObserver.js";
+import { isCanonicalAbsolutePath } from "../internal/canonicalPath.js";
 import { containsAgentControlCharacter } from "../internal/controlCharacters.js";
+import { callerSignalBeside } from "../sessionCloseReason.js";
 import type {
   AgentEnvironmentDiscoveryInput,
   AgentEnvironmentDiscoveryWatchInput,
@@ -180,8 +181,7 @@ function parseCanonicalWorkingDirectory(value: unknown): string {
     typeof value !== "string"
     || value.length < 1
     || value.length > 4_096
-    || !path.isAbsolute(value)
-    || path.normalize(value) !== value
+    || !isCanonicalAbsolutePath(value)
     || containsAgentControlCharacter(value)
   ) {
     throw new TypeError(
@@ -538,11 +538,7 @@ function createWatchIterator<Input extends {
   declaredDomains: readonly AgentEnvironmentDomain[],
 ): AsyncIterator<AgentEnvironmentInvalidation> {
   const controller = new AbortController();
-  const signal = AbortSignal.any([
-    lifetimeSignal,
-    watchInput.signal,
-    controller.signal,
-  ]);
+  const signal = callerSignalBeside(watchInput.signal, [lifetimeSignal, controller.signal], lifetimeSignal);
   const state: IteratorState<Input> = {
     providerKey,
     controller,
@@ -645,16 +641,13 @@ function wrapRead<
 }): (value: Input) => Promise<AgentEnvironmentSnapshot> {
   return async (rawInput: Input): Promise<AgentEnvironmentSnapshot> => {
     const parsedInput = input.parseInput(rawInput);
-    const signal = AbortSignal.any([
-      input.lifetimeSignal,
-      parsedInput.signal,
-    ]);
+    const signal = callerSignalBeside(parsedInput.signal, [input.lifetimeSignal], input.lifetimeSignal);
     throwIfAgentOperationAborted(signal);
     const {
       onProviderExecutionStarted,
       ...providerInput
     } = parsedInput;
-    onProviderExecutionStarted?.();
+    containAsyncAcknowledgement(onProviderExecutionStarted?.(), input.providerKey, "onProviderExecutionStarted");
     const candidate = input.declaredRead.call(input.receiver, {
       ...providerInput,
       signal,

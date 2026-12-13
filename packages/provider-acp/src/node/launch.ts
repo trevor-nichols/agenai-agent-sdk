@@ -1,7 +1,6 @@
 import path from 'node:path';
 import { AcpProviderConnectionError } from '../connection/errors.js';
-import type { CreateNodeAcpProviderDriverOptions, NodeAcpLaunchOptions } from './contracts.js';
-import type { AcpSessionInteractionSelection } from '../sessionInteractions/contracts.js';
+import type { NodeAcpLaunchOptions } from './contracts.js';
 import type { NodeAcpExecutionInput } from './execution/types.js';
 
 export type ResolvedNodeAcpLaunch = NodeAcpExecutionInput;
@@ -39,22 +38,4 @@ export function resolveNodeAcpLaunch(launch: NodeAcpLaunchOptions): ResolvedNode
     env: Object.freeze({ ...env }),
     shutdownTimeoutMs,
   });
-}
-
-export function resolveNodeAcpSessionInteractions(
-  options: CreateNodeAcpProviderDriverOptions,
-  launch: ResolvedNodeAcpLaunch,
-): AcpSessionInteractionSelection | undefined {
-  const selection = options.sessionInteractions;
-  if (selection === undefined && !Object.hasOwn(options, 'sessionInteractions')) return undefined;
-  if (!selection || typeof selection !== 'object' || Array.isArray(selection)
-    || Reflect.ownKeys(selection).length !== 1 || !Object.hasOwn(selection, 'mapping')
-    || !['grok-folder-trust-v1', 'grok-build-1.0.60-session-requests-v1'].includes(selection.mapping)) {
-    throw new TypeError('ACP session interaction selection must name the supported mapping without additional fields.');
-  }
-  if (launch.args.length !== 3 || launch.args[0] !== 'agent'
-    || launch.args[1] !== '--no-leader' || launch.args[2] !== 'stdio') {
-    throw new TypeError('Selected Grok session mappings require exact direct arguments: agent --no-leader stdio.');
-  }
-  return Object.freeze({ mapping: selection.mapping });
 }

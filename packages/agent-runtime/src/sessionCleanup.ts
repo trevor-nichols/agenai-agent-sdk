@@ -3,6 +3,7 @@
 // ------------------------------------------------------------------------------------------------
 
 import { AgentProviderSessionCleanupError } from "./contractErrors.js";
+import { inspectProviderValue } from "./providerValues.js";
 import type { AgentProviderSessionContext } from "./sessions.js";
 
 const openingOwners = new WeakMap<AgentProviderSessionCleanupError, object>();
@@ -23,5 +24,6 @@ export function isAgentProviderSessionCleanupErrorFor(
   error: unknown,
   openingInput: object,
 ): error is AgentProviderSessionCleanupError {
-  return error instanceof AgentProviderSessionCleanupError && openingOwners.get(error) === openingInput;
+  return inspectProviderValue(() => error instanceof AgentProviderSessionCleanupError, false)
+    && openingOwners.get(error as AgentProviderSessionCleanupError) === openingInput;
 }

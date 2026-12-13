@@ -4,7 +4,7 @@ import type { AgentHistoryMutationOperation } from '../../contracts/index.js';
 import { terminateProcessGroup, waitForGroupExit } from '../process/group.js';
 import type { GrokHistoryConnection, GrokManagementConnection } from './contracts.js';
 import { grokHistoryExtensions } from './extensions.js';
-import { assertGrokInitialization, GROK_RAW_BYTES } from './native.js';
+import { GROK_RAW_BYTES, readGrokInitialization } from './native.js';
 
 export async function openGrokTransport(child: ChildProcess, management: readonly AgentHistoryMutationOperation[] = []) {
   if (!child.stdout || !child.stdin || !child.stderr) throw new AgentHistoryError('native_failure', 'Grok history requires owned process pipes.');
@@ -40,8 +40,9 @@ export async function openGrokTransport(child: ChildProcess, management: readonl
     async initialize(signal: AbortSignal, timeoutMs: number): Promise<GrokHistoryConnection & GrokManagementConnection> {
       const initialization = await request(() => standard.initialize({ protocolVersion: 1, clientCapabilities: {},
         clientInfo: { name: 'agenai-history', version: '0.4.4' } }, { signal, timeoutMs }));
-      assertGrokInitialization(initialization);
-      return { protocolProfile: 'schema-v1.23.0', runtimeVersion: '1.0.62', initialization,
+      const { agentVersion } = readGrokInitialization(initialization);
+      if (agentVersion === undefined) throw new AgentHistoryError('unsupported_scope', 'Grok Build initialization did not report its release.');
+      return { protocolProfile: 'schema-v1.23.0', runtimeVersion: agentVersion, initialization,
         resources: { kind: 'caller_owned', maxInboundFrameBytes: GROK_RAW_BYTES },
         listSessions: (params, options) => request(() => standard.listSessions(params, options)),
         sessionState: (params, options) => request(() => client.request('_x.ai/session/state', params, options)),

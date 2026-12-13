@@ -49,8 +49,8 @@ applications must decide what their own output should disclose.
 
 ## Explicit Claude local source
 
-Install the exact optional `@anthropic-ai/claude-agent-sdk@0.3.306` peer before
-using this entrypoint. The supported resource policy requires Linux and an
+Install the optional `@anthropic-ai/claude-agent-sdk` peer (recorded against
+0.3.306; newer releases run) before using this entrypoint. The supported resource policy requires Linux and an
 explicit executable `prlimit`. All three directories must already exist. Choose
 a disposable or otherwise intended native configuration; the source descriptor
 reports the native storage effects. No home directory discovery, authentication

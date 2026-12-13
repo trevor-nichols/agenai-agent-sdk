@@ -1,0 +1,3664 @@
+{
+ "recordedWith": "opencode 2.2.5",
+ "scenario": "compaction",
+ "events": [
+  {
+   "gate": "compact",
+   "event": {
+    "id": "evt_1eeb553300021UfgLLZM3Z6ygr",
+    "created": 1795006223152,
+    "type": "session.inbox.enqueued",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "inboxID": "msg_1eeb55330001taur5PMTjENqKC",
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "item": {
+      "type": "compaction",
+      "payload": {},
+      "delivery": "steer"
+     }
+    },
+    "durable": {
+     "aggregateID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "seq": 171,
+     "version": 1
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb553310013nvF5hJ4OMlKP0",
+    "created": 1795006223153,
+    "type": "project.updated",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "id": "b2b557d38eb22b0f1383cb73f67e688c0c46c65b",
+     "canonical": "/srv/agenai/workspace",
+     "vcs": "git",
+     "time": {
+      "created": 1795005792689,
+      "updated": 1795005792689,
+      "active": 1795006223153
+     },
+     "sandboxes": []
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb55331002wXhhBJddZ8OYFL",
+    "created": 1795006223153,
+    "type": "session.execution.started",
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK"
+    },
+    "durable": {
+     "aggregateID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "seq": 172,
+     "version": 1
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb553330013PtAdzJHBCqFXn",
+    "created": 1795006223155,
+    "type": "session.inbox.delivered",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "inboxID": "msg_1eeb55330001taur5PMTjENqKC"
+    },
+    "durable": {
+     "aggregateID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "seq": 173,
+     "version": 1
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb55333002RBQxvgrCNkO2R6",
+    "created": 1795006223155,
+    "type": "session.compaction.started",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "reason": "manual",
+     "inputID": "msg_1eeb55330001taur5PMTjENqKC"
+    },
+    "durable": {
+     "aggregateID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "seq": 174,
+     "version": 1
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb557bb0011gozNjCfIFbWFE",
+    "created": 1795006224315,
+    "type": "session.compaction.delta",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "text": "##"
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb557bb002G6VSG6uiYIGKFy",
+    "created": 1795006224315,
+    "type": "session.compaction.delta",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "text": " Objective"
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb557bb003GWT0LJVSHbvQ9F",
+    "created": 1795006224315,
+    "type": "session.compaction.delta",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "text": "\n"
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb557bc001c6nZSsl3yuxjTL",
+    "created": 1795006224316,
+    "type": "session.compaction.delta",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "text": "-"
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb557bc002E73Rq2OPUnrc0H",
+    "created": 1795006224316,
+    "type": "session.compaction.delta",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "text": " Report"
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb557cf001t9AARD0Z1TJ2n9",
+    "created": 1795006224335,
+    "type": "session.compaction.delta",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "text": " the"
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb557cf002aqLbcABpTiBn2b",
+    "created": 1795006224335,
+    "type": "session.compaction.delta",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "text": " results"
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb55810001n8KxNa5ccHdFA0",
+    "created": 1795006224400,
+    "type": "session.compaction.delta",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "text": " of"
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb55818001Ppc3yU7zbsl4vh",
+    "created": 1795006224408,
+    "type": "session.compaction.delta",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "text": " the"
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb5581f001XpRnxEQlCtbAaL",
+    "created": 1795006224415,
+    "type": "session.compaction.delta",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "text": " parallel"
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb55820001WBTb1KH4DDwAaS",
+    "created": 1795006224416,
+    "type": "session.compaction.delta",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "text": " Git"
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb55820002uAokZXT52hwdKr",
+    "created": 1795006224416,
+    "type": "session.compaction.delta",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "text": " status"
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb55820003qnqCLCKEpHxNIW",
+    "created": 1795006224416,
+    "type": "session.compaction.delta",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "text": " and"
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb55820004qY4vKWHXTL8fZr",
+    "created": 1795006224416,
+    "type": "session.compaction.delta",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "text": " `"
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb5584c001ZxOdjJzliXC33X",
+    "created": 1795006224460,
+    "type": "session.compaction.delta",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "text": "subtract"
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb5584c00251MG3M7p2jWt7H",
+    "created": 1795006224460,
+    "type": "session.compaction.delta",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "text": "`"
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb5584e001IuRzh24L7KTNqe",
+    "created": 1795006224462,
+    "type": "session.compaction.delta",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "text": " lookup"
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb5584e002megSU1LcQCo6pg",
+    "created": 1795006224462,
+    "type": "session.compaction.delta",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "text": ".\n\n"
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb5584e003e3a7DFrAhvGUwG",
+    "created": 1795006224462,
+    "type": "session.compaction.delta",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "text": "##"
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb5584e00431AgJq7XbaJx06",
+    "created": 1795006224462,
+    "type": "session.compaction.delta",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "text": " Requirements"
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb558590011bDWr24PRiBUWK",
+    "created": 1795006224473,
+    "type": "session.compaction.delta",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "text": "\n"
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb55871001zshRKj9x3d3bM3",
+    "created": 1795006224497,
+    "type": "session.compaction.delta",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "text": "-"
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb558760012JHVtlKEB1Oj6p",
+    "created": 1795006224502,
+    "type": "session.compaction.delta",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "text": " “"
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb5587c001Bgmw6py4qtVfo8",
+    "created": 1795006224508,
+    "type": "session.compaction.delta",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "text": "Two"
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb55892001HZF2x77hgVa6Jj",
+    "created": 1795006224530,
+    "type": "session.compaction.delta",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "text": " things"
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb5589b001pdi047jZtvE8Zh",
+    "created": 1795006224539,
+    "type": "session.compaction.delta",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "text": " in"
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb558a5001M4g91W3qmEQ3od",
+    "created": 1795006224549,
+    "type": "session.compaction.delta",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "text": " parallel"
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb558b50017vdygKPDsDbFXb",
+    "created": 1795006224565,
+    "type": "session.compaction.delta",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "text": ","
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb558d8001Of6DDuJDNWHa0g",
+    "created": 1795006224600,
+    "type": "session.compaction.delta",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "text": " then"
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb558d8002NqN40T8XQ5CWeu",
+    "created": 1795006224600,
+    "type": "session.compaction.delta",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "text": " stop"
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb558e4001lj97bHTrpuIKYO",
+    "created": 1795006224612,
+    "type": "session.compaction.delta",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "text": ":"
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb558e4002Avf7sf3yNbSLJ5",
+    "created": 1795006224612,
+    "type": "session.compaction.delta",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "text": " ("
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb558f3001GmUAMFfkxOP98p",
+    "created": 1795006224627,
+    "type": "session.compaction.delta",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "text": "a"
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb558f3002SPg3PQ7IZbRg57",
+    "created": 1795006224627,
+    "type": "session.compaction.delta",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "text": ")"
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb5590a001Kb3DaZ6Y3AbGzx",
+    "created": 1795006224650,
+    "type": "session.compaction.delta",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "text": " launch"
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb5590d001ZPxFPU8BfCLU5f",
+    "created": 1795006224653,
+    "type": "session.compaction.delta",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "text": " the"
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb5590d002jB9UE0IO1x7H6X",
+    "created": 1795006224653,
+    "type": "session.compaction.delta",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "text": " general"
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb55919001i7VcnrZ3dtxfPT",
+    "created": 1795006224665,
+    "type": "session.compaction.delta",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "text": " sub"
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb5592b001lEF2z3vnIfkRmB",
+    "created": 1795006224683,
+    "type": "session.compaction.delta",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "text": "agent"
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb5592b002ae6dA75g3IK7RN",
+    "created": 1795006224683,
+    "type": "session.compaction.delta",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "text": " and"
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb55940001a18o6mkBSXDSl2",
+    "created": 1795006224704,
+    "type": "session.compaction.delta",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "text": " tell"
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb55999001sbi0AEwvaI7aZb",
+    "created": 1795006224793,
+    "type": "session.compaction.delta",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "text": " it"
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb55999002sQOITmyfGOgXck",
+    "created": 1795006224793,
+    "type": "session.compaction.delta",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "text": " to"
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb559990034ywjQ5EXYnIUCA",
+    "created": 1795006224793,
+    "type": "session.compaction.delta",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "text": " run"
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb55999004TYPQ64KaokIseg",
+    "created": 1795006224793,
+    "type": "session.compaction.delta",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "text": " the"
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb5599b001IMDyphSY9cywgU",
+    "created": 1795006224795,
+    "type": "session.compaction.delta",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "text": " shell"
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb5599b002U8WdXWW4P2YKgd",
+    "created": 1795006224795,
+    "type": "session.compaction.delta",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "text": " command"
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb5599b003JFHCmeHUho38eS",
+    "created": 1795006224795,
+    "type": "session.compaction.delta",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "text": " `"
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb5599b004jlJqAoEVX53Bpd",
+    "created": 1795006224795,
+    "type": "session.compaction.delta",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "text": "git"
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb559a00016d37vx7Bjz5qbD",
+    "created": 1795006224800,
+    "type": "session.compaction.delta",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "text": " status"
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb559b4001Ga3Oqwgklh3nae",
+    "created": 1795006224820,
+    "type": "session.compaction.delta",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "text": " --"
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb559b4002JQ3umqo1rz5b33",
+    "created": 1795006224820,
+    "type": "session.compaction.delta",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "text": "short"
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb559c5001H66djvbkjMdY0E",
+    "created": 1795006224837,
+    "type": "session.compaction.delta",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "text": "`"
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb559d0001saY1i5QwwYIfDc",
+    "created": 1795006224848,
+    "type": "session.compaction.delta",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "text": " and"
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb559e2001KlT1VyRbmfjeGw",
+    "created": 1795006224866,
+    "type": "session.compaction.delta",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "text": " report"
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb559e2002zCyAMnjCyHtvtd",
+    "created": 1795006224866,
+    "type": "session.compaction.delta",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "text": " the"
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb559f3001svI4EYde5wGzyi",
+    "created": 1795006224883,
+    "type": "session.compaction.delta",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "text": " output"
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb559fb001SUJjoF7wrJqdwe",
+    "created": 1795006224891,
+    "type": "session.compaction.delta",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "text": " in"
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb559ff0017LyAgIb6tLUvZT",
+    "created": 1795006224895,
+    "type": "session.compaction.delta",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "text": " one"
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb55a0f001qRe7jkNJFzljy4",
+    "created": 1795006224911,
+    "type": "session.compaction.delta",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "text": " line"
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb55a240012A1Mqbrcs6zLU0",
+    "created": 1795006224932,
+    "type": "session.compaction.delta",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "text": ";"
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb55a240027hQyMm4tovd95a",
+    "created": 1795006224932,
+    "type": "session.compaction.delta",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "text": " ("
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb55a2e001fylEL0LVBGqEOl",
+    "created": 1795006224942,
+    "type": "session.compaction.delta",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "text": "b"
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb55a47001Ext1kt5QcP7yyZ",
+    "created": 1795006224967,
+    "type": "session.compaction.delta",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "text": ")"
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb55a470022KpUSSA3NqMZ95",
+    "created": 1795006224967,
+    "type": "session.compaction.delta",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "text": " launch"
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb55a55001EojhEOi8bJWaoX",
+    "created": 1795006224981,
+    "type": "session.compaction.delta",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "text": " the"
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb55a61001s7K5xpinTjtwO3",
+    "created": 1795006224993,
+    "type": "session.compaction.delta",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "text": " n"
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb55a62001E5JXetb3Ke3AQU",
+    "created": 1795006224994,
+    "type": "session.compaction.delta",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "text": "ester"
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb55a6a001qJ0nn8AYam1cmD",
+    "created": 1795006225002,
+    "type": "session.compaction.delta",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "text": " sub"
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb55a86001oVpnwG5w7YzdN1",
+    "created": 1795006225030,
+    "type": "session.compaction.delta",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "text": "agent"
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb55a97001uP1M9YtlK6pPB4",
+    "created": 1795006225047,
+    "type": "session.compaction.delta",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "text": " and"
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb55a97002TilvSedNCbWplx",
+    "created": 1795006225047,
+    "type": "session.compaction.delta",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "text": " ask"
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb55aa8001iaBg2gCVN75JZU",
+    "created": 1795006225064,
+    "type": "session.compaction.delta",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "text": " it"
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb55aa8002o20D7o3lzl98xn",
+    "created": 1795006225064,
+    "type": "session.compaction.delta",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "text": " to"
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb55abb001HF2hsVjxmBG16f",
+    "created": 1795006225083,
+    "type": "session.compaction.delta",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "text": " find"
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb55ac5001SU94ozzfA3qHyO",
+    "created": 1795006225093,
+    "type": "session.compaction.delta",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "text": " which"
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb55ac5002XRaqmeoW78jMJb",
+    "created": 1795006225093,
+    "type": "session.compaction.delta",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "text": " file"
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb55ad90015RN3aBDNx94iXn",
+    "created": 1795006225113,
+    "type": "session.compaction.delta",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "text": " defines"
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb55aea001XQcVQ97dozbdkC",
+    "created": 1795006225130,
+    "type": "session.compaction.delta",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "text": " subtract"
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb55afa001XjHlk6ULMqLUms",
+    "created": 1795006225146,
+    "type": "session.compaction.delta",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "text": "."
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb55afa002Qxa1Rf8FFSGusg",
+    "created": 1795006225146,
+    "type": "session.compaction.delta",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "text": " Report"
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb55afa0038RXYYLD46BCvIL",
+    "created": 1795006225146,
+    "type": "session.compaction.delta",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "text": " both"
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb55b0d001cCmHqWDDLJnIIE",
+    "created": 1795006225165,
+    "type": "session.compaction.delta",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "text": " results"
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb55b18001NIixtrs6YDa6Cy",
+    "created": 1795006225176,
+    "type": "session.compaction.delta",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "text": " in"
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb55b1c001DJuexv6znmslbo",
+    "created": 1795006225180,
+    "type": "session.compaction.delta",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "text": " two"
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb55b29001GrqswXAmFpmEPm",
+    "created": 1795006225193,
+    "type": "session.compaction.delta",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "text": " short"
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb55b3a001KsPascNwEpjQWY",
+    "created": 1795006225210,
+    "type": "session.compaction.delta",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "text": " lines"
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb55b470013klCJRMqUnNgNS",
+    "created": 1795006225223,
+    "type": "session.compaction.delta",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "text": ".”\n\n"
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb55b50001WGYaB3P32PdJqG",
+    "created": 1795006225232,
+    "type": "session.compaction.delta",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "text": "##"
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb55b53001nb8NG3a4OOnS5J",
+    "created": 1795006225235,
+    "type": "session.compaction.delta",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "text": " Work"
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb55ba6001oCQiCyO3K9wA3k",
+    "created": 1795006225318,
+    "type": "session.compaction.delta",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "text": " State"
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb55ba60024FpWpl5JWTmOqL",
+    "created": 1795006225318,
+    "type": "session.compaction.delta",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "text": "\n"
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb55ba6003rbIwR2vpBI6ZmG",
+    "created": 1795006225318,
+    "type": "session.compaction.delta",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "text": "###"
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb55ba6004e4a2kesRsHz780",
+    "created": 1795006225318,
+    "type": "session.compaction.delta",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "text": " Completed"
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb55ba6005DnVgNqQBq48y8J",
+    "created": 1795006225318,
+    "type": "session.compaction.delta",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "text": "\n"
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb55ba6006qFKnK3WQSQxN5G",
+    "created": 1795006225318,
+    "type": "session.compaction.delta",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "text": "-"
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb55ba700198MLr9pTv70TPs",
+    "created": 1795006225319,
+    "type": "session.compaction.delta",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "text": " La"
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb55bb2001AUNdWABpY1Z4rA",
+    "created": 1795006225330,
+    "type": "session.compaction.delta",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "text": "unched"
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb55bb2002nyS7zVoq2jLgkc",
+    "created": 1795006225330,
+    "type": "session.compaction.delta",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "text": " both"
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb55bc3001AG97fU6OLkeInT",
+    "created": 1795006225347,
+    "type": "session.compaction.delta",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "text": " sub"
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb55bd10011IIL2CaYBC02fH",
+    "created": 1795006225361,
+    "type": "session.compaction.delta",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "text": "agents"
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb55bd4001BqkzoCYMytnrBB",
+    "created": 1795006225364,
+    "type": "session.compaction.delta",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "text": " in"
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb55be4001P5XrvjHZcg2N30",
+    "created": 1795006225380,
+    "type": "session.compaction.delta",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "text": " parallel"
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb55bf2001aAjiSBAaAG7xpR",
+    "created": 1795006225394,
+    "type": "session.compaction.delta",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "text": ";"
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb55c0c001tVg8B4pr09Equm",
+    "created": 1795006225420,
+    "type": "session.compaction.delta",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "text": " n"
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb55c0c002bS8ACV2qqCiylu",
+    "created": 1795006225420,
+    "type": "session.compaction.delta",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "text": "ester"
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb55c12001nRSsfOt4G2Oj1k",
+    "created": 1795006225426,
+    "type": "session.compaction.delta",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "text": " found"
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb55c1f001gWnTtvEG9BF4bx",
+    "created": 1795006225439,
+    "type": "session.compaction.delta",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "text": " `"
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb55c27001pE1WdJ2E91uO8p",
+    "created": 1795006225447,
+    "type": "session.compaction.delta",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "text": "subtract"
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb55c3b001EqnpaifkB6La7b",
+    "created": 1795006225467,
+    "type": "session.compaction.delta",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "text": "`"
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb55c3e001ICiCTwZZUWZou9",
+    "created": 1795006225470,
+    "type": "session.compaction.delta",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "text": " at"
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb55c470013riZ6z0RCQhMk2",
+    "created": 1795006225479,
+    "type": "session.compaction.delta",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "text": " `"
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb55c56001aIpJCjHZxwDZno",
+    "created": 1795006225494,
+    "type": "session.compaction.delta",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "text": "src"
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb55c56002IxZSVAleUfqqDC",
+    "created": 1795006225494,
+    "type": "session.compaction.delta",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "text": "/math"
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb55c69001tf0NBtXWwlZzsK",
+    "created": 1795006225513,
+    "type": "session.compaction.delta",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "text": ".ts"
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb55c79001stzOCbAp5NwC4q",
+    "created": 1795006225529,
+    "type": "session.compaction.delta",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "text": ":"
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb55c7a001CebHgkIqGCWVww",
+    "created": 1795006225530,
+    "type": "session.compaction.delta",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "text": "5"
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb55c87001FNistrTvN4IbJo",
+    "created": 1795006225543,
+    "type": "session.compaction.delta",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "text": "`.\n"
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb55c96001uj8OLuDlLqDf6a",
+    "created": 1795006225558,
+    "type": "session.compaction.delta",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "text": "-"
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb55ca5001tlyTqqJxldQULQ",
+    "created": 1795006225573,
+    "type": "session.compaction.delta",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "text": " Added"
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb55caa001opIu1ZtMwGqagp",
+    "created": 1795006225578,
+    "type": "session.compaction.delta",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "text": " exported"
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb55cb9001RbK74xa9nItZsf",
+    "created": 1795006225593,
+    "type": "session.compaction.delta",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "text": " `"
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb55cc3001ukKlMmkQ7JnxRn",
+    "created": 1795006225603,
+    "type": "session.compaction.delta",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "text": "subtract"
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb55cd1001OKdc9v2my61Pea",
+    "created": 1795006225617,
+    "type": "session.compaction.delta",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "text": "`"
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb55cd40016gj5d9EuLkaJEg",
+    "created": 1795006225620,
+    "type": "session.compaction.delta",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "text": " earlier"
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb55cec001jN8x0SKFoEqC8B",
+    "created": 1795006225644,
+    "type": "session.compaction.delta",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "text": ";"
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb55cf700179LFIvz4Lyq5V0",
+    "created": 1795006225655,
+    "type": "session.compaction.delta",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "text": " no"
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb55cf7002VRTi8J7X517jBq",
+    "created": 1795006225655,
+    "type": "session.compaction.delta",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "text": " commit"
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb55cfe001v7tV9suqPcqC7C",
+    "created": 1795006225662,
+    "type": "session.compaction.delta",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "text": " was"
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb55d0d001Az2jJG9mEXQmV2",
+    "created": 1795006225677,
+    "type": "session.compaction.delta",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "text": " made"
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb55d20001KBzvIgOgSq0wK0",
+    "created": 1795006225696,
+    "type": "session.compaction.delta",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "text": " by"
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb55d200026PNiUPphL2e1Nd",
+    "created": 1795006225696,
+    "type": "session.compaction.delta",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "text": " the"
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb55d33001eYNup4Hm2wO7TJ",
+    "created": 1795006225715,
+    "type": "session.compaction.delta",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "text": " assistant"
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb55d33002ePbsXQhTFYb1HI",
+    "created": 1795006225715,
+    "type": "session.compaction.delta",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "text": ".\n"
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb55d3f001X3NMWL6PR4j6FX",
+    "created": 1795006225727,
+    "type": "session.compaction.delta",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "text": "-"
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb55d4e0017dWvGYpgsdnpUZ",
+    "created": 1795006225742,
+    "type": "session.compaction.delta",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "text": " Delivered"
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb55d5f001mNcQDj4IDsf7QQ",
+    "created": 1795006225759,
+    "type": "session.compaction.delta",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "text": " the"
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb55d5f00248zCqEULr1siXg",
+    "created": 1795006225759,
+    "type": "session.compaction.delta",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "text": " requested"
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb55da7001WEg4PFoW9SHRWT",
+    "created": 1795006225831,
+    "type": "session.compaction.delta",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "text": " `"
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb55da8001UqNDY6fWz6w5Rn",
+    "created": 1795006225832,
+    "type": "session.compaction.delta",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "text": "multiply"
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb55da8002csJrdCY0UYdhUk",
+    "created": 1795006225832,
+    "type": "session.compaction.delta",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "text": "`"
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb55da8003TGzXV1Dr3sVzzz",
+    "created": 1795006225832,
+    "type": "session.compaction.delta",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "text": " and"
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb55da8004keSl8z81fZCKWh",
+    "created": 1795006225832,
+    "type": "session.compaction.delta",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "text": " unit"
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb55da8005MWBsC5vGbH7EYV",
+    "created": 1795006225832,
+    "type": "session.compaction.delta",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "text": "-test"
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb55dae001O5k3YEi67Jjv9D",
+    "created": 1795006225838,
+    "type": "session.compaction.delta",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "text": " plan"
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb55dbe001AyMYfANIX6nHE6",
+    "created": 1795006225854,
+    "type": "session.compaction.delta",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "text": " without"
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb55dc2001Ks6ktJi3VjauzP",
+    "created": 1795006225858,
+    "type": "session.compaction.delta",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "text": " editing"
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb55dcf001knfMsVZx8I6tnp",
+    "created": 1795006225871,
+    "type": "session.compaction.delta",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "text": " project"
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb55ddc001BcXMO6acUqpEhk",
+    "created": 1795006225884,
+    "type": "session.compaction.delta",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "text": " files"
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb55dea001ovVXeKhBSMibAm",
+    "created": 1795006225898,
+    "type": "session.compaction.delta",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "text": ".\n\n"
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb55dec0012mrN424h6xKoJ2",
+    "created": 1795006225900,
+    "type": "session.compaction.delta",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "text": "###"
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb55df9001XqI81bLYKf00PV",
+    "created": 1795006225913,
+    "type": "session.compaction.delta",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "text": " Block"
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb55e0600124OGwjbL1JLPFu",
+    "created": 1795006225926,
+    "type": "session.compaction.delta",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "text": "ed"
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb55e13001jiznYuqc2GZBug",
+    "created": 1795006225939,
+    "type": "session.compaction.delta",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "text": "\n"
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb55e24001PU1SM7REe7Igo9",
+    "created": 1795006225956,
+    "type": "session.compaction.delta",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "text": "-"
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb55e27001JnuD85gCiO9gtN",
+    "created": 1795006225959,
+    "type": "session.compaction.delta",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "text": " General"
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb55e3c0017FXdbrwmHJOY6q",
+    "created": 1795006225980,
+    "type": "session.compaction.delta",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "text": " sub"
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb55e3d001daicCAnX29VcT3",
+    "created": 1795006225981,
+    "type": "session.compaction.delta",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "text": "agent"
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb55e4a0016Q3YTC2VQCCDI5",
+    "created": 1795006225994,
+    "type": "session.compaction.delta",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "text": " returned"
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb55e55001QYPi7wnIr5fm3Y",
+    "created": 1795006226005,
+    "type": "session.compaction.delta",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "text": " `"
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb55e640011BKH3fhqGj204E",
+    "created": 1795006226020,
+    "type": "session.compaction.delta",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "text": "ab"
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb55e67001I6KTzhbmGmX7Y4",
+    "created": 1795006226023,
+    "type": "session.compaction.delta",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "text": "orted"
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb55e74001zDYiBf6cKAm50C",
+    "created": 1795006226036,
+    "type": "session.compaction.delta",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "text": "`"
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb55e81001jZOSFLtvvKl42Q",
+    "created": 1795006226049,
+    "type": "session.compaction.delta",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "text": " with"
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb55e920016CtfPKhTak8GSc",
+    "created": 1795006226066,
+    "type": "session.compaction.delta",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "text": " `"
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb55e95001ayvhmrUTggirVK",
+    "created": 1795006226069,
+    "type": "session.compaction.delta",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "text": "Tool"
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb55ea6001GbIIK02xLyYJ40",
+    "created": 1795006226086,
+    "type": "session.compaction.delta",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "text": " execution"
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb55eb1001lyodTv4ogk4tua",
+    "created": 1795006226098,
+    "type": "session.compaction.delta",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "text": " interrupted"
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb55eb4001EfdeBlcOvZh3X5",
+    "created": 1795006226100,
+    "type": "session.compaction.delta",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "text": "`;"
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb55ec7001gBcjS5J74MdeCC",
+    "created": 1795006226119,
+    "type": "session.compaction.delta",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "text": " no"
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb55ed4001yhOLbamZgtKX9N",
+    "created": 1795006226132,
+    "type": "session.compaction.delta",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "text": " Git"
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb55ed7001uIupAVEU7bsX4a",
+    "created": 1795006226135,
+    "type": "session.compaction.delta",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "text": " status"
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb55ee4001Tk6IL7uv6N25BH",
+    "created": 1795006226149,
+    "type": "session.compaction.delta",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "text": " output"
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb55efa001oJHZlw2aUq8y0N",
+    "created": 1795006226170,
+    "type": "session.compaction.delta",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "text": " was"
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb55efb001qfsgt4Q4dhYVkr",
+    "created": 1795006226171,
+    "type": "session.compaction.delta",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "text": " received"
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb55f06001Tjv7W3qCO5S0TZ",
+    "created": 1795006226182,
+    "type": "session.compaction.delta",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "text": ".\n"
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb55f16001bmLENlBaZsuv2J",
+    "created": 1795006226198,
+    "type": "session.compaction.delta",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "text": "-"
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb55f19001kPHGXPZhGepjhG",
+    "created": 1795006226201,
+    "type": "session.compaction.delta",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "text": " Earlier"
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb55f27001GEHdC30fgKlosv",
+    "created": 1795006226215,
+    "type": "session.compaction.delta",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "text": " `"
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb55f36001TaMEyzNl04Y958",
+    "created": 1795006226230,
+    "type": "session.compaction.delta",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "text": "notes"
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb55f380018PXRnRIhaxaXPy",
+    "created": 1795006226232,
+    "type": "session.compaction.delta",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "text": ".md"
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb55f49001qMk7pQq4pxtCCl",
+    "created": 1795006226249,
+    "type": "session.compaction.delta",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "text": "`"
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb55f59001rq2h2nv8zqXLMx",
+    "created": 1795006226265,
+    "type": "session.compaction.delta",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "text": " creation"
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb55f59002cmvpgeU05amMyD",
+    "created": 1795006226265,
+    "type": "session.compaction.delta",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "text": " was"
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb55f67001LzGbSBj53T4Qux",
+    "created": 1795006226279,
+    "type": "session.compaction.delta",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "text": " declined"
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb55fb4001pPfd4XAQzcZdCf",
+    "created": 1795006226356,
+    "type": "session.compaction.delta",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "text": " with"
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb55fb40024niZ9jXkdPee9c",
+    "created": 1795006226356,
+    "type": "session.compaction.delta",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "text": " `"
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb55fb4003IgCiwjWIcj6R85",
+    "created": 1795006226356,
+    "type": "session.compaction.delta",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "text": "Not"
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb55fb4004KjCKiyxmecXCjU",
+    "created": 1795006226356,
+    "type": "session.compaction.delta",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "text": " now"
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb55fb40055IsBhYPpD7Y5Qp",
+    "created": 1795006226356,
+    "type": "session.compaction.delta",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "text": "`;"
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb55fb6001pmM21pGDmNl4Rq",
+    "created": 1795006226358,
+    "type": "session.compaction.delta",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "text": " the"
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb55fb6002hlKMZlprloh51E",
+    "created": 1795006226358,
+    "type": "session.compaction.delta",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "text": " file"
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb55fbc001DivArzBRMZCcrq",
+    "created": 1795006226364,
+    "type": "session.compaction.delta",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "text": " was"
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb55fcd001veTrSRXMvFk94s",
+    "created": 1795006226381,
+    "type": "session.compaction.delta",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "text": " not"
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb55fde001JKYllm5BQuilzQ",
+    "created": 1795006226398,
+    "type": "session.compaction.delta",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "text": " created"
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb55fde0027FZk8h726qpm75",
+    "created": 1795006226398,
+    "type": "session.compaction.delta",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "text": ".\n\n"
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb55feb001D6OvhLBb46NaoE",
+    "created": 1795006226411,
+    "type": "session.compaction.delta",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "text": "##"
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb55fff001Qvj1BZTkSJfKcB",
+    "created": 1795006226431,
+    "type": "session.compaction.delta",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "text": " Next"
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb56002001DP99x0kSoLMK9B",
+    "created": 1795006226434,
+    "type": "session.compaction.delta",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "text": " Move"
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb56014001ZceYrkX3hjPfO1",
+    "created": 1795006226452,
+    "type": "session.compaction.delta",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "text": "\n"
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb56014002QbwQcuZIqTWirK",
+    "created": 1795006226452,
+    "type": "session.compaction.delta",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "text": "1"
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb56024001XGGp5XazjyFo7H",
+    "created": 1795006226468,
+    "type": "session.compaction.delta",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "text": "."
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb56033001WtXqIdDLU3D4fG",
+    "created": 1795006226483,
+    "type": "session.compaction.delta",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "text": " Report"
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb56033002bmoFY60aCmG7QL",
+    "created": 1795006226483,
+    "type": "session.compaction.delta",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "text": " the"
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb560470011Xmu74EqrRBJXw",
+    "created": 1795006226503,
+    "type": "session.compaction.delta",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "text": " interrupted"
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb5604f00160b8ebgCjZY1Pj",
+    "created": 1795006226511,
+    "type": "session.compaction.delta",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "text": " Git"
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb56060001XXn6qDbmNhsnD4",
+    "created": 1795006226528,
+    "type": "session.compaction.delta",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "text": " status"
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb56060002f05NU7sTXE1Lt4",
+    "created": 1795006226528,
+    "type": "session.compaction.delta",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "text": " check"
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb5606e001RSADuS6mmhchte",
+    "created": 1795006226542,
+    "type": "session.compaction.delta",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "text": " and"
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb5607a001p4KcfxNLfNP2vd",
+    "created": 1795006226554,
+    "type": "session.compaction.delta",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "text": " the"
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb56089001mCIrfc3qL5Va1q",
+    "created": 1795006226569,
+    "type": "session.compaction.delta",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "text": " `"
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb5608d001cjjdmXJmtrNZAY",
+    "created": 1795006226573,
+    "type": "session.compaction.delta",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "text": "subtract"
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb5609a0015dexWrQg7jMuPw",
+    "created": 1795006226586,
+    "type": "session.compaction.delta",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "text": "`"
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb560a5001unOAmiQzShIHRu",
+    "created": 1795006226597,
+    "type": "session.compaction.delta",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "text": " location"
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb560b8001LfIGnf9EboDBIX",
+    "created": 1795006226616,
+    "type": "session.compaction.delta",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "text": " in"
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb560b80023KiqBxDyzKy8Jn",
+    "created": 1795006226616,
+    "type": "session.compaction.delta",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "text": " two"
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb560c7001SsYYlpWKn7McuS",
+    "created": 1795006226631,
+    "type": "session.compaction.delta",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "text": " short"
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb560d6001txQSuxrF0Up425",
+    "created": 1795006226646,
+    "type": "session.compaction.delta",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "text": " lines"
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb560e9001RhN6ZQwHVWwcFF",
+    "created": 1795006226665,
+    "type": "session.compaction.delta",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "text": ","
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb560eb001XIstEmcYsm8cwZ",
+    "created": 1795006226667,
+    "type": "session.compaction.delta",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "text": " then"
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb560fa001T3Td9dtzV9SGlN",
+    "created": 1795006226682,
+    "type": "session.compaction.delta",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "text": " stop"
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb560fa002S4BHozwSr4Z1DO",
+    "created": 1795006226682,
+    "type": "session.compaction.delta",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "text": ".\n\n"
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb5610a001E9WHf9h2Z3YTUC",
+    "created": 1795006226698,
+    "type": "session.compaction.delta",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "text": "##"
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb56116001kV6ShH11BDGwnf",
+    "created": 1795006226710,
+    "type": "session.compaction.delta",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "text": " Relevant"
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb56125001vtE6l9WTQoIdjv",
+    "created": 1795006226725,
+    "type": "session.compaction.delta",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "text": " Files"
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb56128001Kc2iIb8x53w6LX",
+    "created": 1795006226728,
+    "type": "session.compaction.delta",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "text": "\n"
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb56136001zsvRNuLgnFG6MY",
+    "created": 1795006226742,
+    "type": "session.compaction.delta",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "text": "-"
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb5614400167Umvjk50E3GpU",
+    "created": 1795006226756,
+    "type": "session.compaction.delta",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "text": " `"
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb56147001f7auj8o4ng7GHc",
+    "created": 1795006226759,
+    "type": "session.compaction.delta",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "text": "src"
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb56156001FdLZtQ3D3AKEs9",
+    "created": 1795006226774,
+    "type": "session.compaction.delta",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "text": "/math"
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb56164001JFRLChgIGi1p9v",
+    "created": 1795006226788,
+    "type": "session.compaction.delta",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "text": ".ts"
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb56168001dsxsMr921gydiP",
+    "created": 1795006226792,
+    "type": "session.compaction.delta",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "text": "`:"
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb56175001ZTqdx8Oi2aCw9k",
+    "created": 1795006226805,
+    "type": "session.compaction.delta",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "text": " Defines"
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb561c0001TH21OaRivtVWoT",
+    "created": 1795006226880,
+    "type": "session.compaction.delta",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "text": " `"
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb561c00023ALE8HNOCRckbk",
+    "created": 1795006226880,
+    "type": "session.compaction.delta",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "text": "add"
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb561c00037Ka6vLdZVuwAMI",
+    "created": 1795006226880,
+    "type": "session.compaction.delta",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "text": "`"
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb561c0004MiMYHu1oEV1VSY",
+    "created": 1795006226880,
+    "type": "session.compaction.delta",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "text": " at"
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb561c0005wjqxByPZYNWq5W",
+    "created": 1795006226880,
+    "type": "session.compaction.delta",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "text": " line"
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb561c20010HgdufOOcEyHdH",
+    "created": 1795006226882,
+    "type": "session.compaction.delta",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "text": " "
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb561c3001XumKhl63lUQcOB",
+    "created": 1795006226883,
+    "type": "session.compaction.delta",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "text": "1"
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb561d20011gNd9Msli8AxRu",
+    "created": 1795006226898,
+    "type": "session.compaction.delta",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "text": " and"
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb561e2001Bim6kYvj9mm14m",
+    "created": 1795006226914,
+    "type": "session.compaction.delta",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "text": " `"
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb561e2002ae3C9aZXBt99eW",
+    "created": 1795006226914,
+    "type": "session.compaction.delta",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "text": "subtract"
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb561f2001pBOwkNnoZETgD2",
+    "created": 1795006226930,
+    "type": "session.compaction.delta",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "text": "`"
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb561ff00123ChfBKHOizKvr",
+    "created": 1795006226943,
+    "type": "session.compaction.delta",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "text": " at"
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb5620c001wQMv1MU5j4YyHF",
+    "created": 1795006226956,
+    "type": "session.compaction.delta",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "text": " line"
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb5620e001hOpXXRuUm1lf89",
+    "created": 1795006226958,
+    "type": "session.compaction.delta",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "text": " "
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb5621c001er31dcjuYmeUdg",
+    "created": 1795006226972,
+    "type": "session.compaction.delta",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "text": "5"
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb562290017PLw4ejyeBkWNO",
+    "created": 1795006226985,
+    "type": "session.compaction.delta",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "text": "."
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb562a7001UQXeF94kDGY6eS",
+    "created": 1795006227111,
+    "type": "session.usage.updated",
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "cost": 0.147674,
+     "tokens": {
+      "input": 45544,
+      "output": 1529,
+      "reasoning": 0,
+      "cache": {
+       "read": 68391,
+       "write": 14219
+      }
+     }
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb562a7002wpiTMCmRt0dE7d",
+    "created": 1795006227111,
+    "metadata": {
+     "keepID": "msg_1eeb45216001vEkfqx8aWib1jT"
+    },
+    "type": "session.compaction.ended",
+    "location": {
+     "directory": "/srv/agenai/workspace"
+    },
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "reason": "manual",
+     "model": {
+      "id": "gpt-6.2-sol",
+      "providerID": "openai"
+     },
+     "text": "## Objective\n- Report the results of the parallel Git status and `subtract` lookup.\n\n## Requirements\n- “Two things in parallel, then stop: (a) launch the general subagent and tell it to run the shell command `git status --short` and report the output in one line; (b) launch the nester subagent and ask it to find which file defines subtract. Report both results in two short lines.”\n\n## Work State\n### Completed\n- Launched both subagents in parallel; nester found `subtract` at `src/math.ts:5`.\n- Added exported `subtract` earlier; no commit was made by the assistant.\n- Delivered the requested `multiply` and unit-test plan without editing project files.\n\n### Blocked\n- General subagent returned `aborted` with `Tool execution interrupted`; no Git status output was received.\n- Earlier `notes.md` creation was declined with `Not now`; the file was not created.\n\n## Next Move\n1. Report the interrupted Git status check and the `subtract` location in two short lines, then stop.\n\n## Relevant Files\n- `src/math.ts`: Defines `add` at line 1 and `subtract` at line 5.",
+     "tokens": {
+      "input": 2251,
+      "output": 253,
+      "reasoning": 0,
+      "cache": {
+       "read": 5159,
+       "write": 782
+      }
+     },
+     "cost": 0.0095029
+    },
+    "durable": {
+     "aggregateID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "seq": 176,
+     "version": 1
+    }
+   }
+  },
+  {
+   "event": {
+    "id": "evt_1eeb562aa001rHUZpovATqMBzF",
+    "created": 1795006227114,
+    "type": "session.execution.succeeded",
+    "data": {
+     "sessionID": "ses_e11507e3bffeNR1Ayg6XRkz7OK"
+    },
+    "durable": {
+     "aggregateID": "ses_e11507e3bffeNR1Ayg6XRkz7OK",
+     "seq": 177,
+     "version": 1
+    }
+   }
+  }
+ ]
+}

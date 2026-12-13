@@ -18,9 +18,9 @@ function code(expected: string) {
   return (error: unknown) => typeof error === 'object' && error !== null && 'code' in error && error.code === expected;
 }
 
-function port(handler: (request: CodexHistoryRequest, context: CodexHistoryRequestContext) => Uint8Array | Promise<Uint8Array>) {
+function port(handler: (request: CodexHistoryRequest, context: CodexHistoryRequestContext) => Uint8Array | Promise<Uint8Array>, runtimeVersion = '0.163.0') {
   const trace: CodexHistoryRequest[] = [];
-  const connection: CodexHistoryConnection = { runtimeVersion: '0.163.0', request: async (request, context) => {
+  const connection: CodexHistoryConnection = { runtimeVersion, request: async (request, context) => {
     trace.push(structuredClone(request));
     assert.equal(context.maxResponseBytes, 2_097_152);
     assert.equal(context.signal.aborted, false);
@@ -96,6 +96,59 @@ test('Codex management dispatches only after quiescent scope checks and preserve
   await assert.rejects(lookup(history)({ conversation: ref(history) }), code('native_failure'));
   assert.equal(receipt.status, 'applied');
 });
+
+for (const fixture of [
+  { version: '0.163.0', restored: [threadId] },
+  { version: '0.174.0', restored: [threadId, otherThreadId] },
+]) {
+  test(`Codex ${fixture.version} restore requires descendant acceptance before native dispatch`, async (t) => {
+    const archived = new Set([threadId, otherThreadId]);
+    const active = new Set<string>();
+    const native = port((request) => {
+      if (request.method === 'thread/read') return response({ thread: nativeThread({ status: { type: 'notLoaded' } }) });
+      if (request.method === 'thread/list') {
+        const ids = [...(request.params.archived ? archived : active)];
+        const [id, next] = request.params.cursor === undefined ? ids : ids.slice(1);
+        return response({
+          data: id === undefined ? [] : [nativeThread({ id, parentThreadId: id === otherThreadId ? threadId : null })],
+          nextCursor: next === undefined ? null : 'restore-next',
+        });
+      }
+      assert.deepEqual(request, { method: 'thread/unarchive', params: { threadId } });
+      for (const id of fixture.restored) {
+        assert.equal(archived.delete(id), true);
+        active.add(id);
+      }
+      return response({ thread: { id: threadId } });
+    }, fixture.version);
+    const history = createCodexHistory({ ...options(native.connection), management: ['restore'] });
+    t.after(() => history.close());
+    const { restore } = history;
+    if (restore.status !== 'supported') assert.fail('Restore was explicitly selected.');
+    const conversation = ref(history);
+    const refused = await restore.apply({ conversation, acceptEffects: { ...restore.descriptor.effects, descendants: 'none' } });
+    assert.equal(refused.status, 'not_applied');
+    assert.equal(refused.reason.code, 'effects_not_accepted');
+    assert.deepEqual(native.trace, []);
+    assert.deepEqual([...archived], [threadId, otherThreadId]);
+
+    const receipt = await restore.apply({ conversation, acceptEffects: { ...restore.descriptor.effects, descendants: 'descendants' } });
+    assert.deepEqual(receipt, { status: 'applied', ref: conversation });
+    assert.deepEqual(native.trace, [
+      { method: 'thread/read', params: { threadId, includeTurns: false } },
+      { method: 'thread/unarchive', params: { threadId } },
+    ]);
+    const listIds = async (filter: 'exclude' | 'only') =>
+      (await catalog(history)({ archived: filter, limit: 2 })).items.map(({ ref }) => ref.conversationId);
+    const parentOnly = fixture.version === '0.163.0';
+    const restoredActiveIds = await listIds('exclude');
+    const remainingArchivedIds = await listIds('only');
+    t.diagnostic(`Codex ${fixture.version} active parent/child IDs = ${JSON.stringify(restoredActiveIds)}`);
+    t.diagnostic(`Codex ${fixture.version} archived parent/child IDs = ${JSON.stringify(remainingArchivedIds)}`);
+    assert.deepEqual(restoredActiveIds, parentOnly ? [threadId] : [threadId, otherThreadId]);
+    assert.deepEqual(remainingArchivedIds, parentOnly ? [otherThreadId] : []);
+  });
+}
 
 test('Codex missing, foreign and active prechecks remain not applied without dispatching a native mutator', async (t) => {
   for (const fixture of [

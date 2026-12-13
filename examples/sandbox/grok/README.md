@@ -4,9 +4,12 @@ This example composes public `@agen-ai/sandbox` live files with the public
 `@agen-ai/acp-transport` custom client. It adds no provider implementation,
 vendor dependency, host filesystem access or product session identifiers to
 the sandbox package. `createSandboxAcpIntegration(sandbox)` still returns an
-empty host-facility object. The native qualification selects Grok Build
-1.0.62 and the transport's explicit modern stable `schema-v1.23.0` profile,
-matching that native version's separately recorded public qualification.
+empty host-facility object. The native qualification was recorded against Grok
+Build 1.0.62 with the transport's explicit modern stable `schema-v1.23.0`
+profile; newer Grok releases run unchanged.
+
+The tests include recorded Grok Build ACP frames. Grok Build text in those frames is distributed
+under Apache-2.0. See the [Grok Build third-party notice](../../../packages/provider-grok-build/fixtures/NOTICE.md).
 
 `createSandboxGrokClient` is a small filesystem assembly with a required
 consumer-owned `onSessionUpdate` observer. It delivers each complete,
@@ -191,7 +194,7 @@ the transport correctly closed with `acp_notification_handler_missing`.
 Both supported pinned schema profiles accepted the exact retained command
 catalog, including its nullable inputs and metadata. No parser or native
 field was changed to resolve that failure. The assembly's regression
-replays unmodified initialization, session creation and command-catalog
+replays sanitized initialization, session creation and command-catalog
 frames from that attempt, checks complete observer delivery, and exercises
 a separately labelled synthetic configuration continuation. Selecting the
 modern profile aligns the recorded 1.0.62 tuple; it is not evidence that the
@@ -211,20 +214,20 @@ is presented as additional native evidence.
 
 ## Explicit API-key and saved-account launch
 
-[`reserveSandboxGrok`](launch.ts) adds the selected Grok Build `1.0.62`
-(`1474f9cbdd91`) API-key route. It accepts a closed explicit
+[`reserveSandboxGrok`](launch.ts) adds a Grok Build API-key route, recorded against `1.0.62`
+(`1474f9cbdd91`). It accepts a closed explicit
 `credential: { kind: 'api_key', value }` and exact
 `guestExecutable: '/opt/agenai/native/grok'`. Only that key enters `XAI_API_KEY`.
 It neither reads host environment credentials nor accepts a caller environment, endpoint,
 ambient saved-login object or auth-provider program. The secret-free `preflight` reports fixed
-provider/version/transport, source kind, native destination and candidate HTTPS endpoints;
+provider/transport, source kind, native destination and candidate HTTPS endpoints;
 `nativeQualification` and `endpointEvidence` retain static labels from the historical predecessor.
 They do not attest caller images or authentication. The [0.4.6 follow-up](../HANDOFF.md#credential-reuse-native-campaigns-2026-10-28)
 separately records the direct API-key file task and cancellation after observed native entry on
 its exact Linux x64 and Desktop native arm64 inputs, with explicit Engine 404 cleanup evidence.
 
-Prepare and independently verify an immutable Linux image with the matching native
-executable/platform/digest and complete runtime closure before constructing the sandbox.
+Prepare and independently verify an immutable Linux image with the native executable for
+its platform and complete runtime closure before constructing the sandbox.
 Install these two nonsecret source assets read-only at exactly these guest paths:
 
 | Source asset | Prepared guest path |
@@ -240,7 +243,7 @@ has no image attestation API; these are the caller's preparation/admission oblig
 
 The process recipe invokes the fixed shell asset without caller shell arguments. Under the
 one reserved process, it refuses root or an existing `GROK_HOME`, creates
-`$HOME/grok` with mode 0700, copies the exact nonsecret config with mode 0600, restores the previous
+`$HOME/grok` with mode 0700, copies the nonsecret model configuration with mode 0600, restores the previous
 umask, then `exec`s the native executable with
 `agent --no-leader --model grok-build-0.1 stdio`. Native stdin remains ACP and is untouched by
 preparation. No gateway, secret config text, runtime controller callback or second reservation
@@ -250,9 +253,10 @@ In key mode the fixed launcher completes `[model."grok-build-0.1"]` to `env_key 
 `api_backend = "chat_completions"` and `base_url = "https://api.x.ai/v1"`.
 There is no `api_key` or `auth_provider_command`. Fresh home removes the saved-session
 competitor; the explicit per-model env binding selects this key ahead of a general fallback.
-Updates, telemetry, trace upload, auto-wake, Claude/Cursor imports and unneeded native
-integrations are disabled by fixed environment/config. Neither recipe nor assets accept
-arbitrary config or endpoint replacement.
+The configuration only selects and defines `grok-build-0.1`; Grok's updater, telemetry,
+folder trust, auto-wake, subagents, memory, goals, retries and Claude/Cursor imports keep
+their native defaults. The environment only sizes Grok's worker threads for the sandbox.
+Neither recipe nor assets accept arbitrary config or endpoint replacement.
 
 ```ts
 import { runSandboxGrokTurn, SandboxGrokRunError } from './grok/index.js';
@@ -290,7 +294,9 @@ key validity or billing route. The caller owns explicit egress and spend limits.
 [`runSandboxGrokTurn`](run.ts) is a concrete single-turn lifecycle using the original custom
 ACP assembly. It retains stable `schema-v1.23.0`, standard unknown-extension policy,
 `sandbox-grok:` host IDs, one ACP stdout/stderr owner and the existing bounded file scope.
-The native version and selected session model are checked before the prompt. File access
+Grok identity (`_meta.grokShell: true`), the selected auth route and the selected session
+model are checked before the prompt; the reported `_meta.agentVersion` is returned as
+`agentVersion` and never decides admission. File access
 requires the explicit supported live-file grant. A permission can select only the one current
 offered `allow_once` option after the caller's synchronous policy approves; it never selects
 persistent approval, another session's request or a request outside the active turn. It caps
@@ -332,4 +338,4 @@ The same credential works in `runSandboxGrokTurn`'s `launch` input. Key reservat
 
 Only the caller-selected private file is read. The source remains unchanged; private guest state is excluded from workspace export. For explicit `lineage: 'caller_quiescent'`, stop all other consumers of the copied rotating lineage; that variant retains native refresh authority. A native refresh can invalidate the original snapshot. Neither variant writes back or synchronizes host credentials. Interactive browser/device sign-in, custom OIDC configuration and external auth-provider programs are not performed by this recipe.
 
-The exact 1.0.62 binary has selected a synthetic account from `GROK_AUTH_PATH` and sent it to `/v1/chat/completions` on the subscription proxy in an offline controlled endpoint probe. That proves native selection and routing only. The separate [authentication parity record](../HANDOFF.md#authentication-parity-native-campaigns-2026-10-28) records real API-key and existing-account normal tasks and entered cancellation on Linux x64 and native-arm64 Docker Desktop. Its account rows select `access_token_only`; refreshable `caller_quiescent` copies are not live-qualified. Preflight points to the exact route and platform record and does not attest the current credential.
+The recorded 1.0.62 binary has selected a synthetic account from `GROK_AUTH_PATH` and sent it to `/v1/chat/completions` on the subscription proxy in an offline controlled endpoint probe. That proves native selection and routing only. The separate [authentication parity record](../HANDOFF.md#authentication-parity-native-campaigns-2026-10-28) records real API-key and existing-account normal tasks and entered cancellation on Linux x64 and native-arm64 Docker Desktop. Its account rows select `access_token_only`; refreshable `caller_quiescent` copies are not live-qualified. Preflight points to the exact route and platform record and does not attest the current credential.

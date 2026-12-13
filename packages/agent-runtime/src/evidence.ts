@@ -2,8 +2,6 @@
 //                evidence.ts - Bounded redacted provider data - Dependencies: agent protocol
 // ------------------------------------------------------------------------------------------------
 
-import { isDeepStrictEqual } from "node:util";
-
 import {
   AGENT_PROTOCOL_JSON_BYTES_LIMIT,
   AGENT_PROTOCOL_JSON_KEY_MAX_LENGTH,
@@ -15,6 +13,7 @@ import {
 import { parseAgentBoundedText } from "./foundation.js";
 import { containsAgentControlCharacter } from "./internal/controlCharacters.js";
 import { serializedAgentJsonValueBytes } from "./internal/serializedJsonBytes.js";
+import { isStructurallyEqual } from "./internal/structuralEquality.js";
 
 // ------------------------------------------------------------------------------------------------
 //                Bounds and Contracts
@@ -385,7 +384,7 @@ export function validateBoundedAgentProviderData(
     throw new TypeError("Bounded provider data is invalid.");
   }
   const data = parseAgentJsonValue(input.data);
-  if (!isDeepStrictEqual(data, redactAgentProviderData(data))) {
+  if (!isStructurallyEqual(data, redactAgentProviderData(data))) {
     throw new TypeError(
       "Bounded provider data must be canonically normalized and redacted.",
     );
@@ -462,7 +461,7 @@ export function createAgentProviderRequestContext(
       "Provider request context exceeds its transport byte limit.",
     );
   }
-  if (!isDeepStrictEqual(bounded.data, canonical)) {
+  if (!isStructurallyEqual(bounded.data, canonical)) {
     throw new TypeError(
       "Provider request context must be JSON-safe and require no redaction or structural truncation.",
     );

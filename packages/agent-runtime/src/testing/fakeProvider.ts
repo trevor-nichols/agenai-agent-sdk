@@ -31,6 +31,7 @@ import {
   type AgentRequest,
   type AgentRequestResolution,
   type AgentSessionBinding,
+  type AgentSessionConfiguration,
   type AgentSessionId,
   type AgentTurnId,
 } from "@agen-ai/agent-protocol";
@@ -57,6 +58,15 @@ import type {
   AgentTurnSteeringResult,
 } from "../sessions.js";
 import { throwIfAgentOperationAborted } from "../foundation.js";
+import {
+  createFakeAuthenticationHub,
+  type FakeAgentAuthenticationControl,
+  type FakeAgentAuthenticationOptions,
+  type FakeAgentAuthenticationSnapshot,
+  type FakeInstanceAuthentication,
+  FakeAgentAuthenticationError,
+} from "./fakeAuthentication.js";
+import { FAKE_USAGE_VIEW, fakeConfigurationCatalog, fakeDependentConfigurationCatalog, fakeUsageObservation } from "./fakeCatalogs.js";
 
 // ------------------------------------------------------------------------------------------------
 //                Fixture Contracts
@@ -69,10 +79,18 @@ export interface FakeAgentProviderOptions {
   readonly now?: () => string;
   readonly steeringResult?: AgentTurnSteeringResult;
   readonly accountQuota?: AgentAccountQuotaPort;
+  /** Selectable fakes publish their session catalog before any session unless this is `false`. */
+  readonly instanceConfiguration?: false;
+  /** Offers per-model reasoning efforts and lists the model and effort selected at session opening. */
+  readonly dependentOptions?: true;
+  /** Real fake-harness sign-in; its flows replace the capabilities' authentication declaration. */
+  readonly authentication?: FakeAgentAuthenticationOptions;
+  /** Declares one authoritative per-turn view and reports 12 input and 4 output tokens each turn. */
+  readonly tokenUsage?: true;
 }
 
 export type FakeAgentSteeringInput = Readonly<
-  Omit<AgentProviderSteerTurnInput, "signal">
+  Omit<AgentProviderSteerTurnInput, "signal" | "onProviderExecutionStarted">
 >;
 
 export interface FakeAgentProviderSnapshot {
@@ -89,12 +107,15 @@ export interface FakeAgentProviderSnapshot {
   readonly environmentReadIds: readonly string[];
   readonly environmentInvalidationIds: readonly string[];
   readonly closeCounts: Readonly<Record<string, number>>;
+  readonly sessionConfigurations: Readonly<Record<string, AgentSessionConfiguration>>;
+  readonly authentication: FakeAgentAuthenticationSnapshot;
 }
 
 export interface FakeAgentProvider {
   readonly driver: AgentProviderDriver;
   readonly definition: AgentProviderInstanceDefinition;
   readonly capabilities: AgentCapabilities;
+  readonly authentication: FakeAgentAuthenticationControl;
   readonly snapshot: () => FakeAgentProviderSnapshot;
 }
 
@@ -113,6 +134,7 @@ interface MutableFakeState {
   readonly environmentReadIds: string[];
   readonly environmentInvalidationIds: string[];
   readonly closeCounts: Map<string, number>;
+  readonly sessionConfigurations: Map<string, AgentSessionConfiguration>;
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -412,6 +434,8 @@ function fakeSession(input: {
   readonly binding: AgentSessionBinding;
   readonly now: () => AgentIsoDateTime;
   readonly steeringResult: AgentTurnSteeringResult;
+  readonly reportsUsage: boolean;
+  readonly configurationCatalog: typeof fakeDependentConfigurationCatalog;
 }): AgentProviderSession {
   const pendingRequests = new Map<
     string,
@@ -479,6 +503,13 @@ function fakeSession(input: {
           streamKind: "assistant_text",
           delta: "Deterministic fake output.",
         },
+      });
+    }
+    if (input.reportsUsage) {
+      yield createAgentEventOutput({
+        ...eventBase(input.context.sessionId, turnInput.turnId, occurredAt),
+        type: "usage.observed",
+        payload: fakeUsageObservation(turnInput.turnId),
       });
     }
 
@@ -588,23 +619,7 @@ function fakeSession(input: {
             kind: "selectable",
             listConfiguration: async (listInput = {}) => {
               throwIfAgentOperationAborted(listInput.signal);
-              return {
-                revision: 1,
-                fields: [{
-                  key: "model",
-                  revision: 1,
-                  label: "Model",
-                  scope: "session",
-                  applicationTiming: "next_session",
-                  mutable: true,
-                  fieldKind: "single_select",
-                  currentValue: "fake-model",
-                  options: [
-                    { optionId: "fake-model", label: "Fake model" },
-                    { optionId: "fake-model-2", label: "Fake model 2" },
-                  ],
-                }],
-              };
+              return input.configurationCatalog(input.context.configuration);
             },
             applyConfigurationSelection: async (configurationInput) => {
               throwIfAgentOperationAborted(configurationInput.signal);
@@ -762,15 +777,22 @@ function fakeAdapter(input: {
   readonly capabilities: AgentCapabilities;
   readonly now: () => AgentIsoDateTime;
   readonly steeringResult: AgentTurnSteeringResult;
+  readonly reportsUsage: boolean;
+  readonly authentication: FakeInstanceAuthentication | undefined;
+  readonly configurationCatalog: typeof fakeDependentConfigurationCatalog;
 }): AgentProviderAdapter {
   const open = (
     context: AgentProviderSessionContext,
     binding: AgentSessionBinding,
-  ): AgentProviderSession => fakeSession({ ...input, context, binding });
+  ): AgentProviderSession => {
+    input.state.sessionConfigurations.set(context.sessionId, context.configuration);
+    return fakeSession({ ...input, context, binding });
+  };
 
   return {
     createSession(createInput) {
       throwIfAgentOperationAborted(createInput.signal);
+      input.authentication?.assertSignedIn();
       input.state.createdSessionIds.push(createInput.sessionId);
       const binding = sessionBinding(input.state, createInput.sessionId);
       createInput.onBindingCreated(binding);
@@ -781,6 +803,7 @@ function fakeAdapter(input: {
           kind: "supported",
           resumeSession(resumeInput) {
             throwIfAgentOperationAborted(resumeInput.signal);
+            input.authentication?.assertSignedIn();
             input.state.resumedSessionIds.push(resumeInput.sessionId);
             return open(resumeInput, resumeInput.binding);
           },
@@ -792,6 +815,7 @@ function fakeAdapter(input: {
             kind: "through_turn",
             branchSession(branchInput) {
               throwIfAgentOperationAborted(branchInput.signal);
+              input.authentication?.assertSignedIn();
               input.state.branchedSessionIds.push(branchInput.sessionId);
               const binding = sessionBinding(
                 input.state,
@@ -802,7 +826,7 @@ function fakeAdapter(input: {
             },
           }
         : { kind: "unsupported" },
-    authentication:
+    authentication: input.authentication?.adapter ?? (
       input.capabilities.authentication.kind === "supported"
         ? {
             kind: "supported",
@@ -811,7 +835,7 @@ function fakeAdapter(input: {
             },
             cancel: async () => completedResult(),
           }
-        : { kind: "unsupported" },
+        : { kind: "unsupported" }),
   };
 }
 
@@ -828,9 +852,24 @@ export function createFakeAgentProvider(
   const instanceId = parseAgentInstanceId(
     options.instanceId ?? "fake-instance:primary",
   );
-  const capabilities = parseAgentCapabilities(
-    options.capabilities ?? defaultCapabilities(providerKey),
-  );
+  const baseCapabilities = options.capabilities ?? defaultCapabilities(providerKey);
+  const declaredCapabilities = options.tokenUsage === undefined
+    ? baseCapabilities
+    : {
+        ...baseCapabilities,
+        tokenUsage: {
+          kind: "supported" as const,
+          views: [{ view: FAKE_USAGE_VIEW, scopeKind: "turn", reportedCounters: ["inputTokens", "outputTokens"], attribution: ["model"] }],
+        },
+      };
+  const capabilities = parseAgentCapabilities(options.authentication === undefined
+    ? declaredCapabilities
+    : {
+        ...declaredCapabilities,
+        authentication: options.authentication.flows.length === 0
+          ? { kind: "unsupported" }
+          : { kind: "supported", flows: [...options.authentication.flows] },
+      });
   if (capabilities.providerKey !== providerKey) {
     throw new TypeError("Fake provider capabilities must match providerKey.");
   }
@@ -838,6 +877,7 @@ export function createFakeAgentProvider(
     parseAgentIsoDateTime(options.now?.() ?? "2026-08-04T00:00:00.000Z");
   const steeringResult = options.steeringResult ??
     Object.freeze({ status: "delivered" as const });
+  const configurationCatalog = options.dependentOptions === true ? fakeDependentConfigurationCatalog : fakeConfigurationCatalog;
   const state: MutableFakeState = {
     materializationCount: 0,
     instanceDisposeCount: 0,
@@ -853,36 +893,63 @@ export function createFakeAgentProvider(
     environmentReadIds: [],
     environmentInvalidationIds: [],
     closeCounts: new Map(),
+    sessionConfigurations: new Map(),
   };
+  const authenticationHub = createFakeAuthenticationHub();
 
   const driver = defineAgentProviderDriver({
     providerKey,
     supportsMultipleInstances: true,
-    parseConfiguration(input) {
+    parseConfiguration(input): Readonly<Record<string, unknown>> {
       if (input === null || typeof input !== "object" || Array.isArray(input)) {
         throw new TypeError("Fake driver configuration must be an object.");
       }
       return Object.freeze({ ...input });
     },
-    createInstance({ instanceId: createdInstanceId }) {
+    createInstance({ instanceId: createdInstanceId, configuration }) {
       state.materializationCount += 1;
       let disposed = false;
+      const apiKey = typeof configuration.apiKey === "string" && configuration.apiKey.length > 0
+        ? configuration.apiKey
+        : undefined;
+      const authentication = options.authentication === undefined
+        ? undefined
+        : authenticationHub.instance({ options: options.authentication, apiKey, now });
       return {
         instanceId: createdInstanceId,
         capabilities,
-        adapter: fakeAdapter({ state, capabilities, now, steeringResult }),
+        adapter: fakeAdapter({ state, capabilities, now, steeringResult, authentication, configurationCatalog, reportsUsage: options.tokenUsage === true }),
+        ...(capabilities.configuration.kind === "selectable" && options.instanceConfiguration !== false
+          ? {
+              configuration: {
+                listConfiguration: async (listInput = {}) => {
+                  throwIfAgentOperationAborted(listInput.signal);
+                  return configurationCatalog();
+                },
+              },
+            }
+          : {}),
+        ...(authentication === undefined ? {} : { authenticationState: authentication.state }),
         environment: fakeDiscoveryEnvironment(
           state,
           capabilities.environment.instance,
         ),
         accountQuota: options.accountQuota ?? { kind: "unsupported" },
         checkReadiness: () =>
-          createAgentProviderReadiness({
-            status: "ready",
-            checkedAt: now(),
-            version: "1.0.0-fake",
-            diagnostics: { deterministic: true },
-          }),
+          options.authentication?.requireCredentials && !authentication?.signedIn()
+            ? createAgentProviderReadiness({
+                status: "missing_credentials",
+                checkedAt: now(),
+                version: "1.0.0-fake",
+                reason: new FakeAgentAuthenticationError().agentError,
+                diagnostics: { deterministic: true },
+              })
+            : createAgentProviderReadiness({
+                status: "ready",
+                checkedAt: now(),
+                version: "1.0.0-fake",
+                diagnostics: { deterministic: true },
+              }),
         dispose: async () => {
           if (disposed) return;
           disposed = true;
@@ -900,6 +967,7 @@ export function createFakeAgentProvider(
       driverConfiguration: Object.freeze({}),
     }),
     capabilities,
+    authentication: authenticationHub.control,
     snapshot: () =>
       Object.freeze({
         materializationCount: state.materializationCount,
@@ -919,6 +987,8 @@ export function createFakeAgentProvider(
           ...state.environmentInvalidationIds,
         ]),
         closeCounts: Object.freeze(Object.fromEntries(state.closeCounts)),
+        sessionConfigurations: Object.freeze(Object.fromEntries(state.sessionConfigurations)),
+        authentication: authenticationHub.snapshot(),
       }),
   });
 }

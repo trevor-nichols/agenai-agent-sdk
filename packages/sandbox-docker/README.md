@@ -1,6 +1,6 @@
 # @agen-ai/sandbox-docker
 
-Explicit local Docker Engine resources for `@agen-ai/sandbox`, in coordinated `0.4.14`. It implements bounded provisioning, binary process streams, file import, terminal compute removal, retained file export and cleanup-only recovery, with opt-in Linux and explicitly prepared Desktop restricted HTTPS infrastructure. The optional `@agen-ai/sandbox/acp` bridge composes process streams with the public Node ACP provider. Read the [0.4.14 upgrade guide](../../UPGRADING-TO-0.4.14.md) when upgrading the complete SDK family.
+Explicit local Docker Engine resources for `@agen-ai/sandbox`, in coordinated `0.5.0`. It implements bounded provisioning, binary process streams, file import, terminal compute removal, retained file export and cleanup-only recovery, with opt-in Linux and explicitly prepared Desktop restricted HTTPS infrastructure. The optional `@agen-ai/sandbox/acp` bridge composes process streams with the public Node ACP provider. Read the [0.5.0 upgrade guide](../../UPGRADING-TO-0.5.0.md) when upgrading the complete SDK family.
 
 The preceding `0.4.13` coordinator correction distinguishes an absent coordinator store from a corrupt one; its [upgrade guide](../../UPGRADING-TO-0.4.13.md) retains the explicit coordinator-helper preparation requirement. Earlier `0.4.11` added bounded CONNECT User-Agent admission, and `0.4.10` introduced administrative uncertain-create recovery while preserving original-owner cleanup retry. Existing helper images require explicit rebuilding according to their corresponding migration guides; updating npm packages does not rebuild them.
 
@@ -37,7 +37,7 @@ Image environment metadata may omit those entries or declare their exact values.
 
 ## Restricted HTTPS egress
 
-Restricted mode is opt-in on `linux-x64` and both admitted Apple Virtualization Desktop profiles, with explicitly prepared helper images and an original platform-matching route-authority handle. Desktop additionally requires the exact Darwin host observer, native arm64 VM observer and captured deployment assertions described below. The installed 0.4.5 r5 candidate passed the 46-case MS002 r3 campaign on Linux x64, Node 24.18.0 and rootful Docker Engine 29.1.3/API 1.52, with controller and daemon on the same host under caller-owned route quiescence. The [qualification scope](#qualification-scope) separates this infrastructure proof from the independently qualified native client and API-key compositions; success applies only to their recorded tuples.
+Restricted mode is opt-in on `linux-x64` and both admitted Apple Virtualization Desktop profiles, with explicitly prepared helper images and an original platform-matching route-authority handle. Desktop additionally requires the exact Darwin host observer, native arm64 VM observer and captured deployment assertions described below. The installed 0.4.5 r5 candidate passed the 46-case r3 restricted-networking and recovery campaign on Linux x64, Node 24.18.0 and rootful Docker Engine 29.1.3/API 1.52, with controller and daemon on the same host under caller-owned route quiescence. The [qualification scope](#qualification-scope) separates this infrastructure proof from the independently qualified native client and API-key compositions; success applies only to their recorded tuples.
 
 The explicit `/node` entrypoint prepares a fresh helper build context and constructs Linux observation authority. Imports perform no image build, pull or command. Preparation writes the shipped compiled helper closure, its SHA-256 manifest and a fixed Dockerfile; it executes no Docker command:
 
@@ -112,7 +112,7 @@ The `/node` entrypoint exposes inert `createDockerDesktopRouteAuthority`, `prepa
 
 Host preparation copies the fixed Darwin C/header sources and emits literal compiler argument recipes for an explicitly identified Clang executable, SDK and deployment target. It records source hashes, repeats the arm64 build with the same executable basename and includes comparison/hash/signature-inspection commands. VM preparation copies the fixed Linux C source and compiled controller closure into a pinned arm64 Dockerfile. Its controller accepts only ordered heartbeats, one bounded observation and stop; stop joins the native child. The emitted recipes require explicit caller execution. Preparation never compiles, signs, pulls, runs Docker, changes host settings or acquires privileges.
 
-Both Desktop workload profiles derive native Linux arm64 filesystem, egress and observer helper architectures independently from workload architecture. The Rosetta workload remains amd64. Current source admits explicit Desktop live-file grants with a configured filesystem helper and per-transfer confined link preservation. Desktop restricted networking has separate MS005 N12/R2 qualification below; individual live-file, preserving-transfer and network records retain their exact artifact scopes. MS006 N2/R1 separately passed the generic combined workflow on the recorded r3 composition.
+Both Desktop workload profiles derive native Linux arm64 filesystem, egress and observer helper architectures independently from workload architecture. The Rosetta workload remains amd64. Current source admits explicit Desktop live-file grants with a configured filesystem helper and per-transfer confined link preservation. The separate N12/R2 Desktop restricted-HTTPS qualification appears below. Each live-file, preserving-transfer and network record keeps its exact artifact scope. Desktop N2/R1 passed the generic combined workflow on a separate r3 package set.
 
 Desktop construction selects `kind: 'local_docker_desktop'`, the exact Desktop profile and
 `engine: { endpoint, id }`, `stability: 'caller_owned_quiescence'` and
@@ -135,11 +135,11 @@ observer is a distinct non-root network-observation helper with its own bounded 
 it grants no guest route, socket, filesystem callback or host PID authority. Cleanup uses exact
 original checkpoints without needing a healthy route observation or a live Darwin executable.
 
-The accepted Desktop MS005 N12/R2 campaigns each pass 26 installed cases and 98 final-empty
-scopes on their exact `packed-ms005-r8` IPv4-only tuple. Their full identities, limits and
+The Desktop N12/R2 restricted-HTTPS campaigns each passed 26 installed cases and 98 final-empty
+scopes on the archived r8 IPv4-only tuple. Their full identities, limits and
 failed-attempt disposition are recorded in the standalone handoff under
 "Desktop restricted-HTTPS native campaigns (2026-10-27)". Native HTTP 302, bulk tunnel
-backpressure and reachable IPv6-service isolation remain separate. Combined behavior has its own MS006 record below.
+backpressure and reachable IPv6-service isolation remain separate. The combined workflow has its own record below.
 
 ## Concurrent Desktop members
 
@@ -183,7 +183,7 @@ The standalone [concurrency example](../../examples/sandbox/concurrency/README.m
 
 ### Administrative uncertain-create recovery
 
-The public `/node` API exports `prepareDockerDesktopRecoveryHelper` and `createDockerDesktopRecoveryController`, introduced in published `0.4.10`. MS004 passed installed original recovery and a separate-process clean reopen on the exact native-arm64 M3/macOS 26.5.1, Node 24.18.0, stock Docker Desktop 4.54.0/build 212467, Engine 29.1.2/de45c2a/API 1.52 and Linux 6.12.54-linuxkit tuple. The admitted profile is `stock-desktop-4.54.0-engine-29.1.2-native-arm64-v1`, with `/Applications/Docker.app`, Apple Virtualization and the original persistent Engine store. The [public qualification record](../../examples/sandbox/HANDOFF.md#administrative-uncertain-create-recovery-2026-11-02) identifies the exact r8 archive, observer and evidence limits. This result does not qualify Rosetta recovery, other Docker builds or arbitrary replacement helpers. Published `0.4.9` remains unchanged. Coordinated `0.4.14` retains this controller and its separate original qualification scope.
+The public `/node` API exports `prepareDockerDesktopRecoveryHelper` and `createDockerDesktopRecoveryController`, introduced in published `0.4.10`. The installed administrative recovery qualification passed original recovery and a separate-process clean reopen on the exact native-arm64 M3/macOS 26.5.1, Node 24.18.0, stock Docker Desktop 4.54.0/build 212467, Engine 29.1.2/de45c2a/API 1.52 and Linux 6.12.54-linuxkit tuple. The admitted profile is `stock-desktop-4.54.0-engine-29.1.2-native-arm64-v1`, with `/Applications/Docker.app`, Apple Virtualization and the original persistent Engine store. The [public qualification record](../../examples/sandbox/HANDOFF.md#administrative-uncertain-create-recovery-2026-11-02) identifies the exact r8 archive, observer and evidence limits. This result does not qualify Rosetta recovery, other Docker builds or arbitrary replacement helpers. Published `0.4.9` remains unchanged. The published `0.4.14` release retained this controller and its original qualification scope.
 
 Follow the [operator runbook](../../examples/sandbox/recovery/README.md) with the original coordinator options, original prepared coordinator executable, original member configurations and a separately prepared recovery observer. Preparation writes fixed packaged sources and an offline compiler recipe; the caller explicitly builds and verifies it. Imports and controller construction acquire no authority and run no Docker lifecycle command. `open({ expectedGeneration })` takes the original exclusive claim and validates the canonical original generation. Canonical storage follows the OS account database, not `HOME`; copied journals and replacement accounts do not stand in for that authority.
 
@@ -193,7 +193,7 @@ Reconcile the latest SDK-returned records with each member's own original config
 
 ## Live workspace files
 
-Live access requires an explicitly prepared filesystem helper image and a request grant of `policy.files: { kind: 'read_only' | 'read_write' }` on any of the three admitted profiles. The helper image must match the profile's native helper architecture. Omission remains disabled and acquires no filesystem helper. Backend configuration supplies the facility; it does not enable the request grant. The earlier Linux consumer-capabilities MS003 repaired installed r7 campaign passed 29 live-files cases on its retained tuple. The separate Desktop capability MS003 native N7 and Rosetta R2 campaigns each passed 18 installed cases with complete cleanup on their exact packed-r2 tuple. Neither the earlier Mac baseline nor Linux evidence qualifies changed Desktop payloads. See [qualification scope](#qualification-scope).
+Live access requires an explicitly prepared filesystem helper image and a request grant of `policy.files: { kind: 'read_only' | 'read_write' }` on any of the three admitted profiles. The helper image must match the profile's native helper architecture. Omission remains disabled and acquires no filesystem helper. Backend configuration supplies the facility; it does not enable the request grant. The earlier Linux installed r7 qualification passed 29 live-file cases on its retained tuple. The separate Desktop live-file campaigns for native N7 and Rosetta R2 each passed 18 installed cases with complete cleanup on their exact packed-r2 tuple. Neither the earlier Mac baseline nor Linux evidence qualifies changed Desktop payloads. See [qualification scope](#qualification-scope).
 
 The public `/node` entrypoint writes a fresh context from five shipped C/header assets and a fixed offline static-compiler recipe:
 
@@ -346,25 +346,25 @@ Drain outstanding 0.4.4/v2 resources using their matching retained 0.4.4 control
 
 The retained 0.4.8 `packed-candidate-r2` archives passed all 51 coordinated native Desktop rows. Native arm64 pairs passed all 27 lifecycle, isolation, fault and recovery cases. Rosetta pairs and both mixed role orders passed the four workflow and four control-loss cases each. Existing Desktop live-file, restricted-HTTPS and combined rows passed again on both profiles, and the real Linux x64 regression passed 143 cases. The handoff records the exact tuple, carried results and limits under "Concurrent Desktop coordination native campaigns (2026-10-31)"; Desktop preserving transfers keep their earlier record. The subsequent 2026-11-01 freshness-watchdog, work-scope settlement, fenced-cleanup settlement and helper pre-start closure repairs have source regression coverage; those changed runtime bytes have no new native campaign qualification.
 
-The earlier Linux consumer-capabilities MS003 repaired installed r7 campaign passed all 29 live-file cases, covering FS01–FS07, the combined eight-role topology, changed/unknown write effects, native publication behind a withheld acknowledgement and fresh-process cleanup after controller SIGKILL. Its exact helper binary SHA-256 is `467e80d77d52cecb4dcd4072db9f27fa4630eb0087b14f5a05dfd21da70c7e6f`, on Linux x64, Node 24.18.0 and rootful Engine 29.1.3/API 1.52. An independent audit verified exact resource absence and available PID/start identities. This retained tuple does not qualify subsequent changed artifacts or symbolic-link transfers; MS004's installed r3 candidate separately passed 23 native transfer cases, including binary/executable/raw-link round trips on both workspace layouts, actual empty-workspace admission, repeated regular imports, maximum PAX metadata, hardlink/FIFO rejection, subtree confinement and live no-follow. Its independent audit confirmed 91 resource references absent and 70 available PID/start identities gone (deduplicated per case). These reports retain their exact artifact scope; Desktop preserving transfers have the separate native record below. The following MS002 and 0.4.4 results retain their original source/artifact identities.
+The earlier Linux installed r7 qualification passed all 29 live-file cases, covering FS01–FS07, the combined eight-role topology, changed/unknown write effects, native publication behind a withheld acknowledgement and fresh-process cleanup after controller SIGKILL. Its exact helper binary SHA-256 is `467e80d77d52cecb4dcd4072db9f27fa4630eb0087b14f5a05dfd21da70c7e6f`, on Linux x64, Node 24.18.0 and rootful Engine 29.1.3/API 1.52. An independent audit verified exact resource absence and available PID/start identities. This retained tuple does not qualify subsequent changed artifacts or symbolic-link transfers. The installed r3 preserving-transfer candidate separately passed 23 native transfer cases, including binary/executable/raw-link round trips on both workspace layouts, actual empty-workspace admission, repeated regular imports, maximum PAX metadata, hardlink/FIFO rejection, subtree confinement and live no-follow. Its independent audit confirmed 91 resource references absent and 70 available PID/start identities gone (deduplicated per case). These reports retain their exact artifact scope; Desktop preserving transfers have the separate native record below. The following restricted-networking and 0.4.4 results retain their original source/artifact identities.
 
-The separate Desktop live-file native campaigns used the packed MS003 r2 candidate.
+The separate Desktop live-file native campaigns used the packed r2 live-file candidate.
 Its 18-case row includes healthy read/write backpressure beyond the full 60-second control lease,
 control loss and natural lease expiry while the original controller is paused with its attachment
 open. Positive expiry cleanup must resume that same controller for fencing, stop/export and
 destruction. The unprivileged mount-crossing fixture is explicitly unsupported. Both profiles use
 the same prepared native arm64 helper at UID/GID 1000:1000 with a 1-second heartbeat; the Rosetta
 workload remains amd64. The standalone handoff records exact artifacts and case scope.
-Desktop capability MS003 N7 and Rosetta R2 each passed all 18 cases with complete case cleanup.
+Desktop native N7 and Rosetta R2 each passed all 18 cases with complete case cleanup.
 Each observer was removed after 43 final-empty scopes: 19 compute, 18 filesystem and six
 qualification sentinels. Prepared guest/observer images were removed and borrowed images
 preserved.
 This live-file row does not qualify restricted HTTPS or preserving
 transfers or add a model, account, billing or application claim.
 
-Desktop MS004 native N2 and AVF/Rosetta R1 each passed all 136 installed preserving-transfer
-cases on the exact `packed-ms004-r2` tuple: D08 round trips (12), D09 admission/confinement (84)
-and D10 host failures (40), across internal/external APFS and baseline/private-live layouts.
+Desktop native N2 and AVF/Rosetta R1 each passed all 136 installed preserving-transfer
+cases on the exact r2 package set across internal and external APFS and both workspace layouts. The cases
+covered 12 round trips, 84 admission and confinement checks, and 40 host failures.
 Coverage includes actual empty-workspace admission, raw targets and inert links/cycles, rejection
 of escapes/bounds, no-follow behavior, source mutation detection, cancellation, APFS native
 representation limits with separate positive controls, and original directory-cleanup-owner retries.
@@ -377,35 +377,35 @@ complete applicability.
 Original N1 remains failed at 124/136 on r1; later error observations do not reconstruct its missing
 original exception. Fresh Linux r2 builds/typechecks and 253 Docker, 70 neutral and 73 tooling
 tests are source/unit proof, not fresh native Linux qualification. Historical Linux scope remains
-unchanged. Restricted HTTPS has the separate MS005 record below; no provider/account, product or fleet
+unchanged. Restricted HTTPS has the separate network record below; no provider/account, product or fleet
 qualification is added.
 
-Desktop MS005 native N12 and Rosetta R2 each passed all 26 restricted-HTTPS/recovery cases with
-complete cleanup and 98 final-empty scopes on the exact packed-ms005-r8 composition described
-above. MS005 Linux source R3 and installed native R6 separately retain the same r8 archive vector;
+Desktop native N12 and Rosetta R2 each passed all 26 restricted-HTTPS/recovery cases with
+complete cleanup and 98 final-empty scopes on the exact r8 composition described above. The Linux source R3 and installed native R6 verification
+records retain the same r8 archive set.
 R6 passed 46 restricted-network/recovery cases and 378 independent absence observations. This
 component evidence retains its original scope; reuse requires exact unchanged runtime/controller
 applicability, independently of new archive hashes.
 
 The [public combined example](../../examples/sandbox/combined/README.md) separately passed Desktop
-MS006 native N2 and AVF/Rosetta R1 on `packed-ms006-r3`: thirteen cases and 62 final-empty scopes
+native N2 and AVF/Rosetta R1 on the archived r3 package set: thirteen cases and 62 final-empty scopes
 per profile, with complete row cleanup. The same installed public workflow passed eleven combined
-cases on real Linux x64 MS006 R1; its fresh live-files and preserving-transfer rows passed eighteen
+cases on Linux x64 R1; its fresh live-files and preserving-transfer rows passed eighteen
 and 68 cases, with 43/115/41 final-empty scopes for live/link/combined respectively. Normal and
 entered-write cancellation flows join every writer before exact linked export. Seven controller-crash
 cuts, fresh-process original/settled checkpoint recovery and same-owner lost-delete-acknowledgement
 retry converge without replay. A stable isolated sibling is established before restricted authority
 capture and survives the restricted owner’s destruction. The [combined handoff](../../examples/sandbox/HANDOFF.md#desktop-and-linux-combined-native-campaigns-2026-10-27)
-records exact tuples, archives and compiled modules. Fresh MS006 Linux network R1 separately passed
+records exact tuples, archives and compiled modules. A separate Linux network run passed
 46 network/recovery cases and 378 independent absence observations against the same installed
 candidate and current controller sources. No publication, account, product or fleet admission follows.
 
-The installed 0.4.5 r5 candidate passed all 46 cases of the MS002 r3 restricted-network/recovery campaign: eight network cases, two admission/identity cases, 28 checkpoint failures, seven lost-create responses and one controller SIGKILL with fresh-process cleanup recovery. Its exact composition is Linux x64, Node 24.18.0 and rootful Docker Engine 29.1.3/API 1.52, with controller and daemon on the same host under caller-owned route quiescence. N01–N05 and R01–R03 passed; R04 covers compute/broker/relay writers and their owned readers. Live filesystem and authentication writers, native-agent proxy/account behavior, Docker Desktop and uncontrolled host routing remain outside this proof. Reachable host/LAN, publicly numbered local and sibling controls establish actual forbidden-destination reachability; metadata and IPv6 address cases establish address denial without asserting remote service availability. The campaign used no credentials or model calls.
+The installed 0.4.5 r5 candidate passed all 46 cases of the r3 restricted-networking and recovery campaign: eight network cases, two admission/identity cases, 28 checkpoint failures, seven lost-create responses and one controller SIGKILL with fresh-process cleanup recovery. Its exact composition is Linux x64, Node 24.18.0 and rootful Docker Engine 29.1.3/API 1.52, with controller and daemon on the same host under caller-owned route quiescence. N01–N05 and R01–R03 passed; R04 covers compute/broker/relay writers and their owned readers. Live filesystem and authentication writers, native-agent proxy/account behavior, Docker Desktop and uncontrolled host routing remain outside this proof. Reachable host/LAN, publicly numbered local and sibling controls establish actual forbidden-destination reachability; metadata and IPv6 address cases establish address denial without asserting remote service availability. The campaign used no credentials or model calls.
 
-Independent cleanup auditing across r1/r2/r3 found all 628 exact resource references absent and all 158 readable writer identities gone. The SIGKILL case separately proves its five observed compute/helper writers and original controller gone, seven-role absence, duplicate cleanup and borrowed-image preservation. Original r1/r2 failures remain retained; qualification-observer repairs preceded the full r3 rerun, with no SDK payload change after r5. The source authority retains the exact MS002 validation and production evidence. Independent Bugbot and exact prepared-image disposal passed before archival; publication remains separate. Private evidence paths are not shipped package dependencies.
+Independent cleanup auditing across r1/r2/r3 found all 628 exact resource references absent and all 158 readable writer identities gone. The SIGKILL case separately proves its five observed compute/helper writers and original controller gone, seven-role absence, duplicate cleanup and borrowed-image preservation. Original r1/r2 failures remain retained; qualification-observer repairs preceded the full r3 rerun, with no SDK payload change after r5. The retained qualification evidence includes the exact validation and production records. Independent review and verified disposal of the prepared images passed before archival.
 
 The unchanged installed consumer examples separately passed four native scripted tool/cancellation
-cases (MS005) and four real API-key tool/cancellation cases (MS006) on Linux x64 / Node 24.18.0 /
+cases and four real API-key tool/cancellation cases on Linux x64 / Node 24.18.0 /
 Engine 29.1.3 API 1.52. The selected tuples are Claude SDK 0.3.273 / Code 2.1.273 with
 `claude-haiku-4-5-20251001`, and Grok Build 1.0.62 with `grok-build-0.1` through stable ACP
 `schema-v1.23.0`. Actual tools, known artifacts, separate homes/workspaces and observed children
@@ -454,8 +454,7 @@ references and four known PID/start identities were absent; both compute scopes 
 their final cgroups absent. These Mac
 results do not qualify native model/account behavior, Battle Bots/Electron integration, datasets
 or large-workspace scale. Current Desktop live-file campaigns use the separate candidate recorded
-above. Restricted HTTPS has the separate MS005 record, and preserving transfers have the
-separate MS004 native record above.
+above. Restricted HTTPS and preserving transfers each have a separate native qualification record above.
 The standalone export's `examples/sandbox/HANDOFF.md` records all ten archive
 hashes and exact source/prepared image IDs; earlier Linux evidence retains its original identities.
 

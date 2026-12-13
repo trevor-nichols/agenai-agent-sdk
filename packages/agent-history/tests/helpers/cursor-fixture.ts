@@ -1,12 +1,10 @@
 import { createHash } from 'node:crypto';
 import { createReadStream } from 'node:fs';
-import { mkdir, mkdtemp, open, readFile, readdir, rm } from 'node:fs/promises';
+import { mkdir, mkdtemp, open, readdir, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
-export const CURSOR_NATIVE_VERSION = '1.0.40';
-export const CURSOR_ESM_SHA256 = 'fa955abb770bd70961ce878e184adf431b3bf6ba034f8ffce69ff2104b2a5bfe';
 export const CURSOR_FIXTURE_IDS = {
   alpha: 'agent-ms006-alpha', beta: 'agent-ms006-beta', empty: 'agent-ms006-empty',
   foreign: 'agent-ms006-foreign', missing: 'agent-ms006-missing', oversized: 'agent-ms006-oversized',
@@ -32,21 +30,14 @@ export interface CursorFixture {
   cleanup(): Promise<void>;
 }
 
-function record(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-
 export async function cursorFileSha256(path: string): Promise<string> {
   const digest = createHash('sha256');
   for await (const chunk of createReadStream(path)) digest.update(chunk);
   return digest.digest('hex');
 }
 
-export async function resolveCursorFixtureSdkEntry(): Promise<string> {
-  const entry = fileURLToPath(import.meta.resolve('@cursor/sdk'));
-  const manifest: unknown = JSON.parse(await readFile(join(dirname(entry), '..', '..', 'package.json'), 'utf8'));
-  if (!record(manifest) || manifest.version !== CURSOR_NATIVE_VERSION) throw new Error('Native fixture requires exact @cursor/sdk 1.0.40.');
-  return entry;
+export function resolveCursorFixtureSdkEntry(): string {
+  return fileURLToPath(import.meta.resolve('@cursor/sdk'));
 }
 
 function varint(value: number): Buffer {
@@ -98,8 +89,7 @@ async function checkpoint(store: Awaited<ReturnType<typeof nativeStore>>['store'
 
 /** Synthetic native SDK store setup; no Agent.create, resume, send, model or IDE-store access. */
 export async function createCursorFixture(options: { backend: 'jsonl' | 'sqlite'; label?: string; sdkEntry?: string; seed?: boolean }): Promise<CursorFixture> {
-  const sdkEntry = options.sdkEntry ?? await resolveCursorFixtureSdkEntry();
-  if (await cursorFileSha256(sdkEntry) !== CURSOR_ESM_SHA256) throw new Error('Cursor fixture SDK entry differs from qualified 1.0.40 bytes.');
+  const sdkEntry = options.sdkEntry ?? resolveCursorFixtureSdkEntry();
   const root = await mkdtemp(join(tmpdir(), 'agent-cursor-history-'));
   const storeRoot = join(root, 'store'), temporaryRoot = join(root, 'workers');
   const projectPath = join(root, 'project'), otherProjectPath = join(root, 'other-project');

@@ -30,7 +30,8 @@ export interface CodexHistoryRequestContext {
 
 /** An initialized local app-server port. The host owns correlation, ingress and native workload limits. */
 export interface CodexHistoryConnection {
-  readonly runtimeVersion: '0.163.0';
+  /** The Codex release the host detected, for example from its app-server `initialize` user agent. Reported, never compared. */
+  readonly runtimeVersion: string;
   /** Return one correlated JSON-RPC response as UTF-8 bytes, including its result or error envelope. */
   request(request: CodexHistoryRequest, context: CodexHistoryRequestContext): Promise<Uint8Array>;
 }

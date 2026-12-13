@@ -2,8 +2,10 @@
 //                mapping-probe.ts - Native request construction against a bounded loopback fixture
 // ------------------------------------------------------------------------------------------------
 
+import { execFile } from 'node:child_process';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
+import { promisify } from 'node:util';
 import {
   parseAgentConfigurationRevisionId, parseAgentInstanceId, parseAgentSessionId, parseAgentTurnId,
   type AgentConfigurationSelectionInput,
@@ -17,6 +19,7 @@ const fakeApiKey = 'native-loopback-fixture-no-account-authority';
 const responseText = 'NATIVE_LOOPBACK_MAPPING_OK';
 const maximumRequestBytes = 1_048_576;
 const maximumInferenceRequests = 4;
+const runFile = promisify(execFile);
 
 export interface NativeGrokModelFixture {
   readonly id: 'grok-4.3';
@@ -41,7 +44,10 @@ export interface NativeGrokRequestProjection {
 export interface NativeGrokMappingProof {
   readonly format: 'grok-native-loopback-request-v1';
   readonly scope: 'pinned_native_request_builder_with_fake_api_key';
+  /** Measured from the leased executable that ran, which may not be the candidate it was leased for. */
   readonly native: { readonly bytes: number; readonly sha256: string };
+  /** The release that executable reports through `--version`; reported, never compared. */
+  readonly reportedVersion?: string;
   readonly allocationId: string;
   readonly fixture: NativeGrokModelFixture;
   readonly environmentOverrides: readonly ['GROK_XAI_API_BASE_URL', 'XAI_API_KEY'];
@@ -139,6 +145,15 @@ function respondInference(response: ServerResponse, endpoint: NativeGrokRequestP
   response.end(events.map((event) => `data: ${JSON.stringify(event)}\n\n`).join('') + 'data: [DONE]\n\n');
 }
 
+async function reportedVersion(allocation: NativeProcessAllocation, signal: AbortSignal | undefined): Promise<string | undefined> {
+  try {
+    const { stdout } = await runFile(allocation.launch.executable, ['--version'], { cwd: allocation.workingDirectory,
+      ...(allocation.launch.env === undefined ? {} : { env: allocation.launch.env }), timeout: 5_000, killSignal: 'SIGKILL',
+      maxBuffer: 4_096, ...(signal === undefined ? {} : { signal }) });
+    return /\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.-]+)?/u.exec(stdout)?.[0];
+  } catch { return undefined; }
+}
+
 function safeFailure(error: unknown): string {
   if (error instanceof Error && /^mapping_[a-z_]+$/u.test(error.message)) return error.message;
   if (error !== null && typeof error === 'object' && 'code' in error && typeof error.code === 'string'
@@ -159,11 +174,9 @@ export async function probeNativeGrokStandardMapping(input: {
   readonly fixture: NativeGrokModelFixture;
   readonly signal?: AbortSignal;
 }): Promise<NativeGrokMappingProof> {
-  const { candidate, executable, allocation } = input;
+  const { executable, allocation } = input;
   const proposedFixture = input.fixture;
-  if (candidate.native.version !== '1.0.50' || candidate.native.sha256 !== executable.identity.sha256
-    || candidate.native.bytes !== executable.identity.bytes || allocation.launch.executable !== executable.executable
-    || allocation.role !== 'comparison' || proposedFixture.id !== 'grok-4.3' || proposedFixture.object !== 'model'
+  if (allocation.launch.executable !== executable.executable || allocation.role !== 'comparison' || proposedFixture.id !== 'grok-4.3' || proposedFixture.object !== 'model'
     || proposedFixture.context_length !== 1_000_000 || proposedFixture.capabilities.default_reasoning_effort !== 'low'
     || proposedFixture.capabilities.reasoning_effort.join(',') !== 'none,low,medium,high,xhigh'
     || proposedFixture.aliases.join(',') !== 'grok-4.3-latest'
@@ -174,6 +187,8 @@ export async function probeNativeGrokStandardMapping(input: {
       default_reasoning_effort: 'low' }), aliases: Object.freeze(['grok-4.3-latest'] as const) });
   input.signal?.throwIfAborted();
   await executable.assertUnchanged();
+  const version = await reportedVersion(allocation, input.signal);
+  input.signal?.throwIfAborted();
   const stop = new AbortController();
   const signal = input.signal ? AbortSignal.any([input.signal, stop.signal]) : stop.signal;
   const timer = setTimeout(() => stop.abort(new Error('mapping_fixture_deadline')), 30_000);
@@ -321,8 +336,8 @@ export async function probeNativeGrokStandardMapping(input: {
       && (entry.service_tier === undefined || entry.service_tier === 'default'))
     ? 'verified_request_default' : 'unverified';
   return Object.freeze({ format: 'grok-native-loopback-request-v1', scope: 'pinned_native_request_builder_with_fake_api_key',
-    native: Object.freeze({ bytes: candidate.native.bytes, sha256: candidate.native.sha256 }),
-    allocationId: allocation.allocationId, fixture, environmentOverrides: ['GROK_XAI_API_BASE_URL', 'XAI_API_KEY'] as const,
+    native: Object.freeze({ bytes: executable.identity.bytes, sha256: executable.identity.sha256 }),
+    ...(version === undefined ? {} : { reportedVersion: version }), allocationId: allocation.allocationId, fixture, environmentOverrides: ['GROK_XAI_API_BASE_URL', 'XAI_API_KEY'] as const,
     credential: 'constant_fake_key_no_account_authority', inferenceOrigin: 'explicit_loopback_fixture', realModelInference: false,
     modelsRequests, nonInference404Responses, requests: Object.freeze(requests), selections: Object.freeze(selections), providerExecutionStarted,
     inferenceRequestLimit: maximumInferenceRequests, explicitSdkTurns,

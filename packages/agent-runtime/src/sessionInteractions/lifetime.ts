@@ -1,6 +1,10 @@
 import type { AgentError, AgentProviderKey, AgentSessionId } from "@agen-ai/agent-protocol";
 import { AgentProviderContractError, AgentProviderSessionCleanupError } from "../contractErrors.js";
+import { AgentCleanupOwedError, requireAgentCleanupComplete, type AgentCleanupOutcome } from "../cleanupOutcome.js";
 import type { MaybePromise } from "../foundation.js";
+import { enterCleanupAttempt, type AgentCleanupAttemptSlot } from "../cleanupAttempts.js";
+import { admitAgentDelivery } from "../deliveryRefusals.js";
+import { createAgentRuntimeSessionCloseReason } from "../sessionCloseReason.js";
 import type { AgentSessionAdmission } from "../sessionAdmission.js";
 import type { AgentSessionValidationOwner } from "../sessionValidation.js";
 import type { AgentNativeContinuationContext, AgentNativeContinuationSupport } from "../nativeContinuations/types.js";
@@ -15,13 +19,6 @@ type OwnerState = "opening" | "open" | "mutation-fenced" | "stopping" | "cleanup
 export function sessionInteractionError(code: string, message: string, uncertain = false): AgentError {
   return Object.freeze({ category: uncertain ? "unknown" : "invalid_request", code, message,
     recovery: Object.freeze({ kind: uncertain ? "unknown" : "none" }) });
-}
-
-export function waitForInteractionWork<Result>(work: Promise<Result>, timeoutMs: number): Promise<Result> {
-  return new Promise((resolve, reject) => {
-    const timer = setTimeout(() => reject(new Error("Session interaction cleanup did not finish before its deadline.")), timeoutMs);
-    work.then((result) => { clearTimeout(timer); resolve(result); }, (error) => { clearTimeout(timer); reject(error); });
-  });
 }
 
 export class SessionInteractionOwner {
@@ -40,10 +37,9 @@ export class SessionInteractionOwner {
   private resolveFailure!: (cause: unknown) => void;
   private removeOpeningAbort: () => void = () => {};
   private automaticClose: (() => Promise<void>) | undefined;
-  private cleanupAttempt: Promise<void> | null = null;
-  private cleanupDeadline = 0;
+  private readonly cleanupAttempt: AgentCleanupAttemptSlot = { current: null };
   private cleanupComplete = false;
-  private retainedCleanup: (() => MaybePromise<void>) | undefined;
+  private retainedCleanup: (() => MaybePromise<AgentCleanupOutcome | void>) | undefined;
   private cleanupFailure: { readonly cause: unknown } | undefined;
   private adopted = false;
   private bound = false;
@@ -168,7 +164,10 @@ export class SessionInteractionOwner {
     return this.bound && this.nativeSupport.kind === "supported" && this.nativeSupport.mappings.some((entry) => entry.openingOperation === this.operation && entry.requestKind === kind && (entry.timing !== "after_open_return" || this.returned));
   }
   bind(): void {
-    this.requireUsable(); this.bound = true;
+    // A stored failure is never the runtime's refusal: it can be the application's own abort reason or error.
+    if (this.fatal) throw this.fatal.cause;
+    admitAgentDelivery(() => this.requireUsable());
+    this.bound = true;
     if (this.associationTimer) clearTimeout(this.associationTimer);
     this.prebindingCount = 0; this.prebindingBytes = 0;
     this.presentWaiting();
@@ -180,7 +179,11 @@ export class SessionInteractionOwner {
   async cleanupFailedPreparation(): Promise<void> {
     if (this.cleanupComplete) return;
     // Failed preparation allocation belongs to the original opening or adopted native owner.
-    if (this.retainedCleanup) return this.close(this.retainedCleanup, false);
+    if (this.retainedCleanup) {
+      const outcome = await this.close(this.retainedCleanup, false);
+      if (outcome) throw new AgentCleanupOwedError(outcome);
+      return;
+    }
     if (this.automaticClose) return this.automaticClose();
     throw new Error("Opening cleanup has not acquired its native session owner.");
   }
@@ -230,7 +233,8 @@ export class SessionInteractionOwner {
     if (this.state !== "closed" && this.state !== "cleanup-pending") this.state = "stopping";
     this.stoppedExecution ??= this.validationOwner.activeTurn;
     this.validationOwner.stop();
-    this.stoppedExecution?.owner.stop(new DOMException("The session interaction owner was stopped.", "AbortError"));
+    this.stoppedExecution?.owner.stop(createAgentRuntimeSessionCloseReason("The session interaction owner was stopped.",
+      this.validationOwner.sessionLifetime.signal));
     this.removeOpeningAbort();
     if (this.associationTimer) clearTimeout(this.associationTimer);
     this.presentWaiting();
@@ -245,20 +249,39 @@ export class SessionInteractionOwner {
     await this.stoppedExecution?.owner.join();
   }
 
-  close(cleanup: () => MaybePromise<void>, explicit: boolean): Promise<void> {
-    this.retainedCleanup ??= cleanup;
-    this.stop();
-    if (!this.cleanupComplete && !this.cleanupAttempt) {
-      this.state = "cleanup-pending";
-      this.cleanupDeadline = Date.now() + this.limits.cleanupTimeoutMs;
-      const attempt = Promise.resolve().then(cleanup).then(() => { this.cleanupComplete = true; this.state = "closed"; });
-      this.cleanupAttempt = attempt;
-      void attempt.then(() => { if (this.cleanupAttempt === attempt) this.cleanupAttempt = null; },
-        (cause) => { this.cleanupFailure = { cause }; if (this.cleanupAttempt === attempt) this.cleanupAttempt = null; });
-    }
-    const actual = this.cleanupAttempt ?? Promise.resolve();
-    return waitForInteractionWork(actual, this.cleanupComplete ? this.limits.cleanupTimeoutMs
-      : Math.max(0, this.cleanupDeadline - Date.now())).then(() => {
+  /**
+   * `run` is the attempt's cleanup and `validate` checks a call that would start one: a call that fails it gets its own
+   * error, and nothing of its input is kept. Only a call that starts an attempt keeps its `run`, which a cleanup error's
+   * retry runs again. `begin`, the session's stop, runs with this owner's once the attempt is published, so a close
+   * either stop reenters joins it; the deadline is the step's, armed before them.
+   */
+  close(run: () => MaybePromise<AgentCleanupOutcome | void>, explicit: boolean, begin: () => void = () => {}, validate?: () => void): Promise<AgentCleanupOutcome> {
+    let refused = false;
+    // Work the cleanup still owes keeps it pending, so the next close runs it again.
+    return enterCleanupAttempt(this.cleanupAttempt, {
+      ...(validate === undefined ? {} : { validate: () => {
+        try { validate(); } catch (error) { refused = true; throw error; }
+      } }),
+      deadlineMs: this.limits.cleanupTimeoutMs,
+      expired: () => { throw new Error("Session interaction cleanup did not finish before its deadline."); },
+      run: this.cleanupComplete ? null : () => {
+        this.retainedCleanup = run;
+        return Promise.resolve().then(run).then((outcome): AgentCleanupOutcome => {
+          if (outcome) return outcome;
+          this.cleanupComplete = true;
+          this.state = "closed";
+          return undefined;
+        }, (cause: unknown) => {
+          this.cleanupFailure = { cause };
+          throw cause;
+        });
+      },
+      begin: () => {
+        if (!this.cleanupComplete) this.state = "cleanup-pending";
+        this.stop();
+        begin();
+      },
+    }).then((outcome) => {
       if (explicit && this.fatal && !this.fatal.observed) {
         this.fatal.observed = true;
         if (this.cleanupFailure) throw new AggregateError([this.fatal.cause, this.cleanupFailure.cause],
@@ -266,11 +289,15 @@ export class SessionInteractionOwner {
         throw this.fatal.cause;
       }
       if (explicit) this.cleanupFailure = undefined;
+      return outcome;
     }, (cleanupError) => {
+      // The step starts an attempt's cleanup as the call enters: an attempt that failed kept the validated one it ran.
+      const retried = this.retainedCleanup;
+      if (refused || retried === undefined) throw cleanupError;
       const causes: unknown[] = [cleanupError];
       if (explicit && this.fatal && !this.fatal.observed) { this.fatal.observed = true; causes.unshift(this.fatal.cause); }
       throw new AgentProviderSessionCleanupError({ providerKey: this.providerKey, errors: causes,
-        retryCleanup: () => this.close(cleanup, true) });
+        retryCleanup: () => this.close(retried, true).then(requireAgentCleanupComplete) });
     });
   }
 }

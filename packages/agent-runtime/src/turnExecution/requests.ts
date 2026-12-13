@@ -9,7 +9,6 @@ export interface PendingAgentRequest {
 
 export interface SuspendedAgentTurnRequests {
   readonly restore: () => void;
-  readonly withdraw: () => void;
 }
 
 type RequestEligibility =
@@ -94,11 +93,6 @@ export function createAgentTurnRequestAdmission(input: Readonly<{
         settled = true;
         for (const entry of affected) entry.suspensions.delete(token);
         restoreReadyRequest();
-      },
-      withdraw(): void {
-        if (settled) return;
-        settled = true;
-        withdraw();
       },
     };
   };

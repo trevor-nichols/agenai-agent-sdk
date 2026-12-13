@@ -9,6 +9,7 @@ import {
   AGENT_PROTOCOL_ID_MAX_LENGTH,
   agentProtocolSerializedJsonBytes,
   parseAgentArtifactId,
+  parseAgentProviderRefs,
   type AgentJsonValue,
 } from "@agen-ai/agent-protocol";
 
@@ -16,6 +17,7 @@ import {
   AgentArtifactCandidateError,
   createAgentAuthenticationOutput,
   createAgentArtifactCandidate,
+  createAgentArtifactOutput,
   createAgentEventOutput,
   createAgentEvidenceOutput,
   createAgentProviderEvidence,
@@ -701,6 +703,19 @@ test("event outputs reject Agent V4 and malformed V5 item variants before yieldi
   ]) {
     assert.throws(() => createAgentEventOutput(event), TypeError);
   }
+});
+
+test("artifact output keeps its provider references after validation", () => {
+  const descriptor = { artifactId: parseAgentArtifactId("artifact:child-plan"), kind: "plan" as const,
+    displayName: "Child plan" };
+  const candidate = { descriptor, source: { kind: "bytes" as const, bytes: new TextEncoder().encode("# Child plan") },
+    delivery: "required_before_reference" as const };
+  const providerRefs = parseAgentProviderRefs({ conversationId: "child-conversation", itemId: "child-plan-tool" });
+  const guarded = createAgentArtifactOutput(candidate, { providerRefs });
+  assert.deepEqual(validateAgentProviderOutput(guarded), guarded);
+  assert.deepEqual(guarded.providerRefs, providerRefs);
+  assert(!Object.hasOwn(createAgentArtifactOutput(candidate), "providerRefs"));
+  assert.throws(() => validateAgentProviderOutput({ ...guarded, providerRefs: { conversationId: " " } }));
 });
 
 test("byte artifact candidates are immutable, integrity checked, and enriched", () => {

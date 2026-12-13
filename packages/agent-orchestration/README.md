@@ -1,9 +1,10 @@
 # @agen-ai/agent-orchestration
 
 Optional managed delegation for applications using the AgenAI coding-agent SDK, at coordinated
-release version `0.4.3`. This package sits above
-`@agen-ai/agent-runtime`. Core runtime consumers do not depend on it. Current source uses Agent
-Protocol V12; published `0.4.1` uses V11 and the earlier `0.4.0` release uses V10. Managed store
+release version `0.5.0`. This package sits above
+`@agen-ai/agent-runtime`. Core runtime consumers do not depend on it. It uses Agent Protocol V14,
+which `0.4.14` introduced; releases `0.4.4` through `0.4.13` use V13, published `0.4.3` and `0.4.2`
+use V12, `0.4.1` uses V11 and the earlier `0.4.0` release uses V10. Managed store
 contract is 4; the reference SQLite format remains 3; retained historical requests cannot reconstruct live reply authority.
 
 External stores must implement the contract-4 transitions, including exact request retirement
@@ -92,6 +93,17 @@ The application mapping contains a complete `AgentSessionConfiguration` and an o
 applicable; they must not mutate the parent or a shared instance. Certified standard mode requires
 an explicit setting or immutable host attestation that rules out ambient fast mode.
 
+Put a model and its dependent options, such as a reasoning effort, in the opening configuration.
+The coordinator passes the opening configuration to the adapter as it is; check it first with
+`safeParseAgentSessionConfigurationFor` from `@agen-ai/agent-protocol`, as `@agen-ai/agent-host`
+does. `beforeFirstTurn` selections are applied one at a time, each validated against the catalog
+the session lists at that step, so a dependent value must be offered by the model in effect then:
+the model's selection comes first. A model without dependent options uses the field's own options,
+and an otherwise valid selection may keep the field's current value even when the current model's
+menu omits it, though that value must still be one of the field's options. With a provider that
+advances its revisions on every change, such as Claude Code, a second precomputed selection carries
+stale revisions and is refused before it is dispatched.
+
 ## Validation and limits
 
 Parsers copy and freeze accepted inert data. Invalid input raises `DelegationValidationError`
@@ -148,8 +160,9 @@ the next output; slow observers read the retained projection and never consume t
 `send` distinguishes `steer` (supported active-turn delivery), `next_turn` (one explicitly queued
 follow-up) and `follow_up` (a new run after completion). Native resume requires current host
 permission and the exact retained conversation binding; unsupported continuation never falls back
-to an unrelated new conversation. Uncertain steering retires the session and remains recovery
-required even if a later terminal event arrives. Cancellation is a request until provider terminal
+to an unrelated new conversation. An `accepted` steer has been dispatched and can still be waiting
+for native confirmation. Reusing its operation ID returns the same receipt. Uncertain steering
+retires the session and remains recovery required even if a later terminal event arrives. Cancellation is a request until provider terminal
 evidence confirms it; a cancellation race does not overwrite a completed result.
 
 Managed selection changes prevent new inputs and queued starts. They do not interrupt an already

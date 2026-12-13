@@ -9,7 +9,7 @@ async function findExecutable(name: string): Promise<string> {
     if (!directory) continue;
     const candidate = join(directory, name);
     try { await access(candidate, constants.X_OK); return await realpath(candidate); }
-    catch (error) { if (!['ENOENT', 'EACCES', 'ENOTDIR'].includes((error as NodeJS.ErrnoException).code ?? '')) throw error; }
+    catch (error) { if (!['ENOENT', 'EACCES', 'ENOTDIR', 'ELOOP', 'ENAMETOOLONG'].includes((error as NodeJS.ErrnoException).code ?? '')) throw error; }
   }
   throw new Error(`The real offline installation fixture requires ${name} on the test host PATH.`);
 }

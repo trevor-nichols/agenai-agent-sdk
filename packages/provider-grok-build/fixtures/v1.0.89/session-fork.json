@@ -1,0 +1,31 @@
+{
+  "recordedWith": "Grok Build 1.0.89",
+  "sessionInfo": [
+    { "result": { "sessionId": "fork-parent", "cwd": "{{WORKSPACE}}", "turnIndex": 0 } },
+    { "result": { "sessionId": "fork-parent", "cwd": "{{WORKSPACE}}", "turnIndex": 1 } },
+    { "result": { "sessionId": "fork-parent", "cwd": "{{WORKSPACE}}", "turnIndex": 2 } }
+  ],
+  "fork": {
+    "method": "_x.ai/session/fork",
+    "params": {
+      "sourceSessionId": "fork-parent",
+      "sourceCwd": "{{WORKSPACE}}",
+      "newCwd": "{{WORKSPACE}}/child-workspace",
+      "targetPromptIndex": 0
+    },
+    "result": {
+      "newSessionId": "fork-child",
+      "chatMessagesCopied": 5,
+      "updatesCopied": 3,
+      "planStateCopied": false,
+      "newCwd": "{{WORKSPACE}}/child-workspace",
+      "parentSessionId": "fork-parent"
+    }
+  },
+  "load": {
+    "cwd": "{{WORKSPACE}}/child-workspace",
+    "mcpServers": [],
+    "sessionId": "fork-child"
+  },
+  "replayedPromptIndexes": [0]
+}

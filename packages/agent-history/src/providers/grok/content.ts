@@ -1,18 +1,26 @@
+import { createHash } from 'node:crypto';
 import { z } from 'zod/v4';
 import type { AgentHistoryContent, AgentHistoryOmission } from '../../contracts/index.js';
 import { AgentHistoryError } from '../../lifecycle/errors.js';
 import { queryDigest } from '../../pagination/cursor.js';
 import { captureHistoryData } from '../../validation/bounds.js';
 import { parseAgentHistoryRecord } from '../../validation/parse.js';
-import { AgentHistoryContentSchema } from '../../validation/records.js';
+import { AgentHistoryContentSchema, HistoryNativeIdSchema } from '../../validation/records.js';
 import { GrokEnvelopeSchema, GrokUpdateParamsSchema, parseGrokNative } from './native.js';
 
 const text = z.object({ type: z.literal('text'), text: z.string() });
 const link = z.object({ type: z.literal('resource_link'), uri: z.string().min(1), name: z.string().optional(), mimeType: z.string().optional() });
 const image = z.object({ type: z.literal('image'), data: z.string(), mimeType: z.string().min(1), uri: z.string().min(1).nullable().optional() });
-const tool = z.object({ toolCallId: z.string().min(1).max(512), title: z.string().min(1).max(512), rawInput: z.unknown().optional() });
-const toolUpdate = z.object({ toolCallId: z.string().min(1).max(512), status: z.enum(['pending', 'in_progress', 'completed', 'failed']).nullable().optional(),
+// ACP types a tool call id as any string.
+const tool = z.object({ toolCallId: z.string(), title: z.string().min(1).max(512), rawInput: z.unknown().optional() });
+const toolUpdate = z.object({ toolCallId: z.string(), status: z.enum(['pending', 'in_progress', 'completed', 'failed']).nullable().optional(),
   content: z.array(z.unknown()).max(1000).nullable().optional() });
+
+/** Grok's id when history can carry it, otherwise `grok-tool-sha256-<hex>` of its JSON text: the Grok provider's form for an id without a supplied credential. */
+function grokCallId(native: string): string {
+  if (HistoryNativeIdSchema.safeParse(native).success) return native;
+  return `grok-tool-sha256-${createHash('sha256').update(JSON.stringify(native)).digest('hex')}`;
+}
 
 function content(value: unknown, omissions: Set<AgentHistoryOmission>): AgentHistoryContent {
   const block = parseGrokNative(z.object({ type: z.string().min(1).max(256) }), value);
@@ -62,13 +70,13 @@ export function projectGrokUpdate(value: unknown, sessionId: string) {
     case 'tool_call': {
       const parsed = parseGrokNative(tool, update);
       if (parsed.title.length > 256) { record = unknown(); break; }
-      record = parseAgentHistoryRecord({ ...base, kind: 'tool_call', callId: parsed.toolCallId, name: parsed.title,
+      record = parseAgentHistoryRecord({ ...base, kind: 'tool_call', callId: grokCallId(parsed.toolCallId), name: parsed.title,
         ...(parsed.rawInput === undefined ? {} : { arguments: parsed.rawInput }) });
       break;
     }
     case 'tool_call_update': {
       const parsed = parseGrokNative(toolUpdate, update);
-      record = { ...base, kind: 'tool_result', callId: parsed.toolCallId,
+      record = { ...base, kind: 'tool_result', callId: grokCallId(parsed.toolCallId),
         outcome: parsed.status === 'completed' ? 'succeeded' : parsed.status === 'failed' ? 'failed' : 'unknown',
         content: (parsed.content ?? []).map((part) => {
           const wrapped = z.object({ type: z.literal('content'), content: z.unknown() }).safeParse(part);

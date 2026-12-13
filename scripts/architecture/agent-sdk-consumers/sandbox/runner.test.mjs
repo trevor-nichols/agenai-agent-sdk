@@ -4,7 +4,7 @@
 
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, realpath, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import test from "node:test";
@@ -40,7 +40,7 @@ test("real packed lane rejects ambiguous consumer selection before reading infra
 });
 
 test("installed selection rejects an incomplete SDK set without changing the selected directory", async (t) => {
-  const root = await mkdtemp(path.join(tmpdir(), "sandbox-installed-admission-"));
+  const root = await realpath(await mkdtemp(path.join(tmpdir(), "sandbox-installed-admission-")));
   t.after(() => rm(root, { recursive: true, force: true }));
   await mkdir(path.join(root, "consumer"));
   const manifest = `${JSON.stringify({ dependencies: { "@agen-ai/sandbox": "file:/tmp/sandbox.tgz" } })}\n`;
@@ -50,6 +50,6 @@ test("installed selection rejects an incomplete SDK set without changing the sel
   });
   assert.ifError(result.error);
   assert.equal(result.status, 1);
-  assert.match(result.stderr, /complete matching fourteen-package SDK set/u);
+  assert.match(result.stderr, /complete matching 17-package SDK set/u);
   assert.equal(await readFile(path.join(root, "consumer/package.json"), "utf8"), manifest);
 });
