@@ -13,7 +13,7 @@ import {
 } from "@agen-ai/agent-protocol";
 
 import {
-  AgentProviderDelegatedOperationError, createAgentEventOutput, throwIfAgentOperationAborted,
+  AgentProviderDelegatedOperationError, createAgentEventOutput, getAgentProviderNativeTurnOutputEnd, throwIfAgentOperationAborted,
   type AgentProviderOutput, type AgentProviderResolveRequestInput, type AgentProviderSession,
   type AgentProviderStartTurnInput, type AgentProviderTurnExecution, type AgentProviderTurnInterruptionResult,
   type AgentRequestResolutionResult,
@@ -32,6 +32,72 @@ const request: AgentRequest = {
 const resolution: AgentRequestResolution = { requestKind: "approval", requestId, disposition: "selected", optionId };
 const refusal: AgentError = { category: "permission", code: "native_refusal", message: "The callback refused this answer.", recovery: { kind: "none" } };
 const turnInput: AgentProviderStartTurnInput = { turnId, interactionMode: "default", parts: [{ type: "text", text: "Exercise the live turn." }] };
+
+test("the host output observer requires the exact entered runtime execution", async () => {
+  const { harness } = await scenario();
+  const session = await harness.open("create");
+  const controller = new AbortController();
+  const execution = session.startTurn({ ...turnInput, signal: controller.signal });
+  assert.equal(getAgentProviderNativeTurnOutputEnd({ ...execution }), undefined);
+  assert.equal(getAgentProviderNativeTurnOutputEnd({ ...execution, outputs: {
+    [Symbol.asyncIterator]: () => execution.outputs[Symbol.asyncIterator](),
+  } }), undefined);
+  const end = getAgentProviderNativeTurnOutputEnd(execution);
+  assert.ok(end);
+  let settled = false;
+  void end.then(() => { settled = true; });
+  controller.abort();
+  await assert.rejects(execution.outputs[Symbol.asyncIterator]().next(), { name: "AbortError" });
+  await session.close({ reason: "idle" });
+  assert.equal(settled, false);
+  await harness.registry.dispose();
+});
+
+for (const readFailed of [false, true]) {
+  test(`the host output observer distinguishes return after ${readFailed ? "a failed pull" : "suspension"}`, async () => {
+    const releaseEntered = deferred<void>();
+    const release = deferred<void>();
+    const binding = makeBinding({ async release() {
+      releaseEntered.resolve();
+      await release.promise;
+    } });
+    let candidate!: AgentProviderTurnExecution;
+    const harness = await createHarness({ transformSession(session, context) {
+      return { ...session, startTurn(input) {
+        candidate = {
+          turnId: input.turnId,
+          outputs: (async function* () {
+            yield createAgentEventOutput({ protocolVersion: 14, sessionId: context.sessionId, turnId: input.turnId,
+              occurredAt: parseAgentIsoDateTime("2026-10-12T00:00:00.000Z"), type: "turn.started", payload: {} });
+            throw new Error("Native output failed.");
+          })(),
+          async resolveRequest() { return { status: "delivered" }; },
+        };
+        return candidate;
+      } };
+    } });
+    const session = await harness.open("create", binding.binding);
+    const execution = session.startTurn(turnInput);
+    const output = execution.outputs[Symbol.asyncIterator]();
+    assert.equal((await output.next()).done, false);
+    assert.equal(getAgentProviderNativeTurnOutputEnd(candidate), undefined);
+    const end = getAgentProviderNativeTurnOutputEnd(execution);
+    assert.ok(end);
+    let settled = false;
+    void end.then(() => { settled = true; });
+    if (readFailed) await assert.rejects(output.next(), /Native output failed/);
+    const close = Promise.resolve(session.close({ reason: "idle" }));
+    try {
+      await releaseEntered.promise;
+      assert.equal(settled, !readFailed);
+    } finally {
+      release.resolve();
+      await close;
+      await harness.registry.dispose();
+    }
+    await end;
+  });
+}
 
 async function scenario(options: Readonly<{
   request?: AgentRequest;
@@ -135,6 +201,8 @@ test("A01: unrelated output arrives before any answer and the request remains an
   assert.equal(readerSettled, false);
   assert.deepEqual(await execution.resolveRequest({ resolution }), { status: "delivered" });
   assert.deepEqual(fixture.answers.map((answer) => answer.resolution), [resolution]);
+  assert.equal(fixture.answers[0]?.callerSignal, null);
+  assert.ok(fixture.answers[0]?.signal instanceof AbortSignal);
   assert.deepEqual([fixture.starts(), fixture.produced(), readerSettled], [1, 5, false]);
 
   fixture.terminal.resolve();
@@ -144,6 +212,33 @@ test("A01: unrelated output arrives before any answer and the request remains an
   assert.deepEqual([fixture.starts(), fixture.produced(), fixture.answers.length], [1, 6, 1]);
   await session.close({ reason: "idle" });
   await fixture.harness.registry.dispose();
+});
+
+test("a turn's and an answer's execution-start observers that return a rejected promise fail neither, and no rejection goes unhandled", async (t) => {
+  const unhandled: unknown[] = [];
+  const collect = (reason: unknown) => { unhandled.push(reason); };
+  process.on("unhandledRejection", collect);
+  t.after(() => { process.off("unhandledRejection", collect); });
+  const fixture = await scenario({ answer: () => Promise.resolve({ status: "delivered" }) });
+  const session = await fixture.harness.open("create");
+  const observed: string[] = [];
+  const rejects = (name: string) => () => {
+    observed.push(name);
+    return Promise.reject(new Error(`The application's ${name} observer rejected.`));
+  };
+  const execution = session.startTurn({ ...turnInput, onProviderExecutionStarted: rejects("turn") });
+  const iterator = await openedRequest(execution);
+  const answer = execution.resolveRequest({ resolution, onProviderExecutionStarted: rejects("answer") });
+  await iterator.next();
+  await iterator.next();
+  assert.deepEqual(await answer, { status: "delivered" });
+  fixture.terminal.resolve();
+  await drain(iterator);
+  await session.close({ reason: "idle" });
+  await fixture.harness.registry.dispose();
+  // A rejection nothing handled is reported once the turn that made it ends.
+  await setImmediate();
+  assert.deepEqual({ observed, unhandled }, { observed: ["turn", "answer"], unhandled: [] });
 });
 
 test("A03/A04/A06: direct request answer overlaps the original pressured output and claims once", async () => {
@@ -353,6 +448,68 @@ test("A09/A10: aborting the final receipt wait lets the consumer close its nativ
   assert.throws(() => session.startTurn(turnInput), hasContractCode("session_closed"));
 });
 
+test("returning between turn reads leaves native close owned by the session", async () => {
+  const entered = deferred<void>();
+  const finish = deferred<void>();
+  let nativeClosed = false;
+  const fixture = await scenario({ nativeClose: async () => {
+    entered.resolve();
+    await finish.promise;
+    nativeClosed = true;
+  } });
+  const session = await fixture.harness.open("create");
+  const reader = session.startTurn(turnInput).outputs[Symbol.asyncIterator]();
+  assert.equal((await reader.next()).done, false);
+  const returning = reader.return?.();
+  await entered.promise;
+  const closing = session.close({ reason: "shutdown" });
+  try {
+    assert.deepEqual(await Promise.race([returning, setImmediate("still waiting")]), { done: true, value: undefined });
+    assert.deepEqual(await reader.next(), { done: true, value: undefined });
+    assert.equal(nativeClosed, false);
+    assert.equal(await Promise.race([closing, setImmediate("still closing")]), "still closing");
+  } finally {
+    finish.resolve();
+    await closing;
+    await fixture.harness.registry.dispose();
+  }
+  assert.equal(nativeClosed, true);
+});
+
+test("throwing into a pending turn reader releases it while joined close retains native cleanup", async (t) => {
+  const entered = deferred<void>();
+  const finish = deferred<void>();
+  let closes = 0;
+  const fixture = await scenario({ nativeClose: async () => {
+    closes += 1;
+    entered.resolve();
+    await finish.promise;
+  } });
+  t.after(async () => { finish.resolve(); await fixture.harness.registry.dispose(); });
+  const session = await fixture.harness.open("create");
+  const signal = new AbortController();
+  const execution = session.startTurn({ ...turnInput, signal: signal.signal });
+  const reader = execution.outputs[Symbol.asyncIterator]();
+  for (let index = 0; index < 5; index += 1) assert.equal((await reader.next()).done, false);
+  const pending = reader.next();
+  const cause = new Error("The turn reader left.");
+  const done = { done: true, value: undefined };
+  assert.ok(reader.throw);
+  const throwing = assert.rejects(reader.throw(cause), (error: unknown) => error === cause);
+  const closing = session.close({ reason: "shutdown" });
+  await entered.promise;
+  assert.deepEqual(await Promise.race([Promise.all([pending, throwing]), setImmediate("still waiting")]), [done, undefined]);
+  assert.deepEqual(await reader.next(), done);
+  assert.equal(signal.signal.aborted, false);
+  const nativeEnd = getAgentProviderNativeTurnOutputEnd(execution)!;
+  assert.equal(await Promise.race([nativeEnd.then(() => "closed"), setImmediate("still closing")]), "still closing");
+  assert.equal(await Promise.race([closing, setImmediate("still closing")]), "still closing");
+  finish.resolve();
+  assert.equal(await closing, undefined);
+  await nativeEnd;
+  assert.equal(closes, 1);
+});
+
 test("A09: reserved abort/return releases without native entry; entered abort and duplicate ownership are fenced", async () => {
   const fixture = await scenario();
   const session = await fixture.harness.open("create");
@@ -371,6 +528,7 @@ test("A09: reserved abort/return releases without native entry; entered abort an
   await assert.rejects(iterator.next(), hasContractCode("concurrent_turn"));
   assert.equal((await first).done, false);
   await iterator.return?.();
+  await session.close({ reason: "shutdown" });
   assert.throws(() => session.startTurn(turnInput), hasContractCode("session_closed"));
   assert.equal(fixture.starts(), 1);
   await fixture.harness.registry.dispose();
@@ -520,7 +678,7 @@ test("A08/A09: steering refuses an unstarted reservation and enters during the f
   }
 });
 
-test("A08/A04: concurrent pending refusal is restored only after failed interruption in either completion order", async (t) => {
+test("A08/A04: a concurrent pending refusal is answerable again after interruption dispatch in either completion order", async (t) => {
   for (const outcome of ["failed", "accepted"] as const) {
     for (const order of ["response first", "interruption first"] as const) await t.test(`${outcome}, ${order}`, async () => {
       const acknowledgment = deferred<AgentRequestResolutionResult>();
@@ -563,13 +721,8 @@ test("A08/A04: concurrent pending refusal is restored only after failed interrup
         assert.deepEqual(await answer, refused);
       }
       assert.deepEqual([fixture.produced(), fixture.answers.length, interruptCount], [3, 1, 1]);
-      if (outcome === "failed") {
-        assert.deepEqual(await execution.resolveRequest({ resolution }), { status: "delivered" });
-        assert.deepEqual(fixture.answers.map((input) => input.resolution), [resolution, resolution]);
-      } else {
-        await assert.rejects(execution.resolveRequest({ resolution }), hasContractCode("request_resolution_mismatch"));
-        assert.deepEqual(fixture.answers.map((input) => input.resolution), [resolution]);
-      }
+      assert.deepEqual(await execution.resolveRequest({ resolution }), { status: "delivered" });
+      assert.deepEqual(fixture.answers.map((input) => input.resolution), [resolution, resolution]);
       fixture.terminal.resolve();
       assert.deepEqual((await drain(iterator)).map((output) => output.kind === "event" ? output.event.type : output.kind),
         ["turn.state_changed", "content.delta", "turn.completed"]);
@@ -580,7 +733,7 @@ test("A08/A04: concurrent pending refusal is restored only after failed interrup
   }
 });
 
-test("A08: overlapping interruptions restore only after every refusal and any acceptance prevents revival", async (t) => {
+test("A08: overlapping interruptions keep the native prompt after every dispatch settles", async (t) => {
   for (const outcomes of [["failed", "failed"], ["accepted", "failed"], ["failed", "accepted"]] as const) await t.test(outcomes.join(" then "), async () => {
     const receipts = [deferred<AgentProviderTurnInterruptionResult>(), deferred<AgentProviderTurnInterruptionResult>()] as const;
     let interruptCount = 0;
@@ -607,13 +760,8 @@ test("A08: overlapping interruptions restore only after every refusal and any ac
     assert.equal(fixture.answers.length, 0);
     receipts[1].resolve(secondResult);
     assert.deepEqual(await second, secondResult);
-    if (outcomes.every((status) => status === "failed")) {
-      assert.deepEqual(await execution.resolveRequest({ resolution }), { status: "delivered" });
-      assert.deepEqual(fixture.answers.map((input) => input.resolution), [resolution]);
-    } else {
-      await assert.rejects(execution.resolveRequest({ resolution }), hasContractCode("request_resolution_mismatch"));
-      assert.equal(fixture.answers.length, 0);
-    }
+    assert.deepEqual(await execution.resolveRequest({ resolution }), { status: "delivered" });
+    assert.deepEqual(fixture.answers.map((input) => input.resolution), [resolution]);
     fixture.terminal.resolve();
     await drain(iterator);
     assert.deepEqual([fixture.starts(), fixture.produced(), interruptCount], [1, 6, 2]);

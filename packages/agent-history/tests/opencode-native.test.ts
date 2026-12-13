@@ -4,12 +4,11 @@ import { parseAgentProviderConversationId } from '@agen-ai/agent-protocol';
 import { createOpenCodeHistory } from '../dist/opencode.js';
 import type { AgentHistory, AgentHistoryCatalogPage, AgentHistoryConversationRef, AgentHistoryListInput,
   AgentHistoryRecord, AgentHistorySearchPage, AgentHistoryTranscriptPage } from '../src/index.js';
-import { createOpenCodeFixture, openCodeFileSha256, OPENCODE_LINUX_X64_SHA256,
-  resolveOpenCodeFixtureExecutable, type OpenCodeFixture } from './helpers/opencode-fixture.js';
+import { createOpenCodeFixture, resolveOpenCodeFixtureExecutable, type OpenCodeFixture } from './helpers/opencode-fixture.js';
 import { createOpenCodeHttpPeer } from './helpers/opencode-http-peer.js';
 
 const nativeOptions = { timeout: 60000,
-  skip: process.platform === 'linux' && process.arch === 'x64' ? false : 'Native OpenCode fixtures require the qualified Linux x64 baseline 2.1.2 runtime.' };
+  skip: process.platform === 'linux' && process.arch === 'x64' ? false : 'Native OpenCode fixtures require the Linux x64 baseline runtime.' };
 
 function ref(history: AgentHistory, id: string): AgentHistoryConversationRef {
   return { source: { providerKey: history.source.providerKey, sourceId: history.source.sourceId, generation: history.source.generation },
@@ -129,9 +128,7 @@ async function readAll(history: AgentHistory, id: string) {
 }
 
 test('OpenCode V2 native APIs preserve scoped catalog filters, mixed transcript order and borrowed server lifetime', nativeOptions, async (t) => {
-  const executable = await resolveOpenCodeFixtureExecutable();
-  assert.equal(await openCodeFileSha256(executable), OPENCODE_LINUX_X64_SHA256);
-  const fixture = await createOpenCodeFixture(executable);
+  const fixture = await createOpenCodeFixture(await resolveOpenCodeFixtureExecutable());
   t.after(() => fixture.cleanup());
   const peer = await createOpenCodeHttpPeer(async (request, response) => {
     const upstream = await fetch(`${fixture.endpoint}${request.url}`, { headers: fixture.headers });

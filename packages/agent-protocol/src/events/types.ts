@@ -22,6 +22,7 @@ import type {
   AgentContentStreamKind,
   AgentContextUsage,
   AgentDiffSummary,
+  AgentItemCompletedSnapshot,
   AgentItemSnapshot,
   AgentPlanStep,
   AgentTurnCompletedPayload,
@@ -109,7 +110,7 @@ export type AgentItemUpdatedEvent = AgentTurnEventBase<
 
 export type AgentItemCompletedEvent = AgentTurnEventBase<
   'item.completed',
-  AgentItemSnapshot
+  AgentItemCompletedSnapshot
 >;
 
 export type AgentContentDeltaEvent = AgentTurnEventBase<

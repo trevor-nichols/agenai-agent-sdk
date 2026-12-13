@@ -4,7 +4,7 @@ import { AgentHistoryCleanupError } from '../../lifecycle/errors.js';
 import { parseAgentHistorySource } from '../../validation/parse.js';
 import type { CreateCodexHistoryOptions, CreateCodexHistoryProcessOptions } from './contracts.js';
 import { codexDriver } from './driver.js';
-import { assertCodexExecutable, codexDirectory, codexExecutablePath } from './identity.js';
+import { codexDirectory, codexExecutablePath } from './identity.js';
 import { parseBorrowedCodexOptions, parseCodexProcessOptions, type ResolvedCodexHistoryOptions } from './options.js';
 import { CodexProcessOwner } from './process.js';
 
@@ -34,7 +34,6 @@ export async function createCodexHistoryProcess(input: CreateCodexHistoryProcess
   const sandboxLauncher = await codexExecutablePath(parsed.resources.sandboxLauncher);
   const scope = parsed.scope.kind === 'project'
     ? { ...parsed.scope, projectPath: await codexDirectory(parsed.scope.projectPath) } : parsed.scope;
-  await assertCodexExecutable(executable);
   const options = { ...parsed, configHome, executable, scope,
     resources: { ...parsed.resources, temporaryRoot, resourceLauncher, sandboxLauncher } };
   const descriptor = source(options, 'owned');

@@ -33,13 +33,10 @@ import { negotiatedEnvelope } from './connection/negotiation.js';
 import { assertAcpMcpSupport, supportsAcpSessionMcpBinding } from './mcp.js';
 import { createAcpProviderSession, type AcpOpenedProviderSession } from './session/create.js';
 import { AcpSessionResources } from './session/resources.js';
-import type { AcpSessionInteractionSelection } from './sessionInteractions/contracts.js';
 import { awaitHost, hostDeadline } from './host/lifecycle.js';
 import type { NodeAcpExecutionOwner } from './node/execution/owner.js';
 import { isNodeAcpExecutionCleanupError, NodeAcpExecutionCleanupError } from './node/execution/errors.js';
 import type { AcpPermissionMappingSelection } from './permissions/contracts.js';
-import type { AcpStructuredOutputMappingSelection } from './structuredOutput/mapping.js';
-import { controlledGrokError, GROK_CONTROLLED_CWD, type ResolvedNodeAcpProtocolDialect } from './node/protocolDialect.js';
 
 export async function createAcpProviderInstance(input: {
   readonly providerKey: AgentProviderKey;
@@ -53,10 +50,7 @@ export async function createAcpProviderInstance(input: {
   readonly host: AcpHostFacilities;
   readonly mcpServers: readonly AcpStandardMcpServer[];
   readonly permissionMapping: AcpPermissionMappingSelection;
-  readonly structuredOutputMapping?: AcpStructuredOutputMappingSelection;
   readonly sessionMcpBinding?: AcpSessionMcpBindingOptions;
-  readonly sessionInteractions?: AcpSessionInteractionSelection;
-  readonly protocolDialect?: ResolvedNodeAcpProtocolDialect;
 }): Promise<MaterializedAgentProviderInstance> {
   const lifetime = new AbortController();
   const executions = new Set<NodeAcpExecutionOwner>();
@@ -75,9 +69,6 @@ export async function createAcpProviderInstance(input: {
       limits: input.limits, usedStreams: input.usedStreams,
       configuration: input.configuration, authentication: input.authentication, host: input.host,
       permissionMapping: input.permissionMapping,
-      ...(input.structuredOutputMapping ? { structuredOutputMapping: input.structuredOutputMapping } : {}),
-      ...(input.sessionInteractions ? { sessionInteractions: input.sessionInteractions } : {}),
-      ...(input.protocolDialect ? { protocolDialect: input.protocolDialect } : {}),
     });
   };
   let eager: AcpInitializedConnection | undefined = await connect(lifetime.signal);
@@ -87,8 +78,7 @@ export async function createAcpProviderInstance(input: {
   try {
     assertAcpMcpSupport(input.mcpServers, negotiated);
     methods = selectedAuthenticationMethods(negotiated, input.authentication, input.host);
-    capabilities = acpProviderCapabilities(input.providerKey, negotiated, input.configuration, [...methods.keys()], input.sessionInteractions,
-      input.permissionMapping, input.structuredOutputMapping, input.protocolDialect !== undefined);
+    capabilities = acpProviderCapabilities(input.providerKey, negotiated, input.configuration, [...methods.keys()], input.permissionMapping);
   } catch (cause) {
     if (eager.execution?.cleanupFailure) throw eager.execution.retainedError(cause, eager.execution.cleanupFailure.error);
     try { await eager.close(); } catch (cleanupError) {
@@ -105,7 +95,6 @@ export async function createAcpProviderInstance(input: {
   const pending = new Set<Promise<AgentProviderSession>>();
   let disposePromise: Promise<void> | undefined;
   let disposeDeadline = 0;
-  let controlledCreateEntered = false;
   const cleanupPending = () => [...resources].some((resource) => resource.cleanupPending)
     || [...executions].some((execution) => execution.cleanupPending);
   const bindingSupported = supportsAcpSessionMcpBinding(input.sessionMcpBinding, negotiated);
@@ -115,10 +104,7 @@ export async function createAcpProviderInstance(input: {
     await connection.close();
     connections.delete(connection);
   };
-  const closeConnection = async (connection: AcpInitializedConnection): Promise<void> => {
-    await connection.close();
-    if (input.sessionInteractions) connections.delete(connection);
-  };
+  const closeConnection = (connection: AcpInitializedConnection) => connection.close();
   const acquire = async (signal: AbortSignal) => {
     const reserved = eager;
     eager = undefined;
@@ -126,7 +112,6 @@ export async function createAcpProviderInstance(input: {
     connections.add(connection);
     try {
       throwIfAgentOperationAborted(signal);
-      if (input.sessionInteractions && connection.stopped.aborted) throw connection.stopped.reason;
       if (negotiatedEnvelope(connection.negotiated) !== envelope) {
         throw new AcpProviderConnectionError('acp_provider_negotiation_changed', 'The ACP peer changed its initialized behavior envelope.');
       }
@@ -156,21 +141,8 @@ export async function createAcpProviderInstance(input: {
   const open = async (context: AgentProviderCreateSessionInput | AgentProviderResumeSessionInput, resume: boolean): Promise<AgentProviderSession> => {
     throwIfAgentOperationAborted(context.signal);
     throwIfAgentOperationAborted(lifetime.signal);
-    if (input.protocolDialect) {
-      if (resume || controlledCreateEntered) throw controlledGrokError(input.providerKey, 'approval_policy_unavailable',
-        'The controlled Grok dialect admits one fresh native create.');
-      if (context.workingDirectory !== GROK_CONTROLLED_CWD || context.configuration.kind !== 'managed'
-        || context.hostBinding !== undefined || context.interactions !== undefined) throw controlledGrokError(input.providerKey,
-        'approval_policy_configuration_forbidden', 'The controlled Grok session requires its fixed cwd and managed configuration without optional bindings.');
-    }
     if ('output' in context && context.output !== undefined) throw new AgentProviderContractError(input.providerKey,
-      capabilities.turns.structuredOutput.kind === 'unsupported' ? 'structured_output_unsupported' : 'structured_output_scope_mismatch',
-      'ACP structured output is accepted only when starting a turn.');
-    if (input.sessionInteractions?.mapping === 'grok-folder-trust-v1' && resume) throw new AgentProviderContractError(input.providerKey,
-      'session_interactions_unsupported', 'The selected ACP session interaction mapping supports creation only.');
-    if (input.sessionInteractions && (input.sessionInteractions.mapping === 'grok-folder-trust-v1' || resume)
-      && context.interactions === undefined) throw new AgentProviderContractError(input.providerKey,
-      'invalid_session_interaction', 'The selected ACP session interaction mapping requires a handler before opening.');
+      'structured_output_unsupported', 'The generic ACP driver does not support structured output.');
     if (authentication.active) throw new AcpProviderConnectionError('acp_authentication_active', 'Authentication owns the ACP instance.');
     if (authentication.cleanupPending) throw new AcpProviderConnectionError('acp_authentication_cleanup_pending', 'Authentication terminal cleanup must complete before session mutation.');
     if (cleanupPending()) throw new AcpProviderConnectionError('acp_session_cleanup_pending', 'Session resource cleanup must complete before session mutation.');
@@ -189,7 +161,6 @@ export async function createAcpProviderInstance(input: {
       throw new AcpProviderConnectionError('acp_provider_session_duplicate', 'The instance already owns this session identity.');
     }
     creatingIds.add(parsed.sessionId);
-    if (input.protocolDialect) controlledCreateEntered = true;
     const signal = context.signal ? AbortSignal.any([context.signal, lifetime.signal]) : lifetime.signal;
     const operation = (async () => {
       let connection: AcpInitializedConnection | undefined;
@@ -197,10 +168,6 @@ export async function createAcpProviderInstance(input: {
       let opened: AcpOpenedProviderSession | undefined;
       try {
         connection = await acquire(signal);
-        if (context.interactions) {
-          connection.sessionInteractions?.prepareOpening({ sessionId: parsed.sessionId, workingDirectory: context.workingDirectory,
-            interactions: context.interactions, signal });
-        }
         const ownedConnection = connection;
         resource = new AcpSessionResources({ instanceId: input.instanceId,
           context: { ...context, sessionId: parsed.sessionId, configuration: parsed.configuration, signal },
@@ -217,8 +184,7 @@ export async function createAcpProviderInstance(input: {
           context: { ...context, sessionId: parsed.sessionId, configuration: parsed.configuration, signal },
           openingInput: context,
           ...(parsed.operation === 'resume' ? { resume: { binding: parsed.binding,
-            method: input.sessionInteractions?.mapping === 'grok-build-1.0.60-session-requests-v1'
-              ? 'session/load' as const : sessionCapabilities?.resume != null ? 'session/resume' as const : 'session/load' as const } } : {}),
+            method: sessionCapabilities?.resume != null ? 'session/resume' as const : 'session/load' as const } } : {}),
           mcpServers,
           connection, capabilities, limits: input.limits, now,
           permissionMapping: input.permissionMapping,
@@ -226,7 +192,6 @@ export async function createAcpProviderInstance(input: {
           closeResources,
         });
         throwIfAgentOperationAborted(signal);
-        if (context.interactions) connection.sessionInteractions?.adopt();
         sessions.set(parsed.sessionId, opened.session);
         return opened.session;
       } catch (cause) {
@@ -251,16 +216,6 @@ export async function createAcpProviderInstance(input: {
   };
 
   const adapter: AgentProviderAdapter = Object.freeze({
-      ...(input.sessionInteractions ? { sessionInteractions: Object.freeze({ kind: 'supported' as const,
-        mappings: input.sessionInteractions.mapping === 'grok-folder-trust-v1'
-          ? Object.freeze([Object.freeze({ openingOperation: 'create' as const, requestKind: 'decision' as const })] as const)
-          : Object.freeze([Object.freeze({ openingOperation: 'resume' as const, requestKind: 'plan_review' as const })] as const),
-        producerOwnership: 'exclusive' as const, humanWait: Object.freeze(['bounded', 'until_withdrawn_or_closed'] as const) }) } : {}),
-      ...(input.sessionInteractions?.mapping === 'grok-build-1.0.60-session-requests-v1' ? {
-        nativeContinuations: Object.freeze({ kind: 'supported' as const, producerOwnership: 'exclusive' as const,
-          mappings: Object.freeze([Object.freeze({ openingOperation: 'resume' as const,
-            requestKind: 'plan_review' as const, timing: 'after_open_return' as const })] as const) }),
-      } : {}),
       hostBinding: bindingSupported
         ? Object.freeze({ kind: 'supported' as const, toolTransport: 'mcp' as const, instructionPlacements: Object.freeze(['tool_context' as const]) })
         : Object.freeze({ kind: 'unsupported' as const }),
@@ -292,11 +247,6 @@ export async function createAcpProviderInstance(input: {
         disposePromise = Promise.resolve().then(async () => {
           const failures = new Set<unknown>();
           const closingConnections = new Set(connections);
-          if (input.sessionInteractions) for (const connection of closingConnections) {
-            const reason: unknown = connection.stopped.reason;
-            if (connection.stopped.aborted && reason instanceof Error
-              && !(reason instanceof AcpProviderConnectionError && reason.reasonCode === 'acp_provider_connection_closed')) failures.add(reason);
-          }
           const closing = await Promise.allSettled([
             authentication.close(),
             ...[...sessions.values()].map((session) => session.close({ reason: 'shutdown' })),
@@ -313,7 +263,7 @@ export async function createAcpProviderInstance(input: {
         }).catch((error) => { disposePromise = undefined; throw error; });
         lifetime.abort(new AcpProviderConnectionError('acp_provider_instance_disposed', 'The ACP instance was disposed.'));
       }
-      if (input.sessionInteractions || input.connectionSource.kind === 'reserved') {
+      if (input.connectionSource.kind === 'reserved') {
         const deadline = hostDeadline(new AbortController().signal, Math.max(0, disposeDeadline - Date.now()));
         return awaitHost(disposePromise, deadline.signal).finally(() => deadline.close());
       }

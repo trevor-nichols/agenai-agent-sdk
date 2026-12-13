@@ -18,6 +18,8 @@ export interface AcpReverseRequestContext {
   readonly signal: AbortSignal;
   /** Fulfills after this handler and its actual response write settle. Observe without awaiting inside the handler. */
   readonly settled: Promise<void>;
+  /** Registers an observer for the successful write of this handler's exact reply. Transport fallback errors do not invoke it. */
+  readonly onResponseWritten?: (observer: () => void) => void;
 }
 
 export type AcpReverseRequestHandler = (
@@ -43,6 +45,10 @@ export interface AcpRequestDispatchContext {
 
 export type AcpUnknownExtensionPolicy = 'reject' | 'standard';
 
+export type AcpUnmatchedResponsePolicy = 'fatal' | 'ignore';
+export type AcpAdditiveInbound = 'envelope_field' | 'notification_method' | 'notification_variant' | 'response_variant' | 'prompt_stop_reason'
+  | 'reverse_request_variant' | 'reverse_method';
+
 export interface CreateAcpClientOptions {
   readonly stdout: Readable;
   readonly stdin: Writable;
@@ -51,6 +57,26 @@ export interface CreateAcpClientOptions {
   readonly schemaProfile?: AcpSchemaProfile;
   /** Defaults to reject; standard ignores unknown extension notifications and rejects their requests. */
   readonly unknownExtensionPolicy?: AcpUnknownExtensionPolicy;
+  /** Opt in to ignoring additive session/update kinds. Known payloads stay schema-validated. */
+  readonly unknownSessionUpdates?: 'ignore' | 'fatal';
+  readonly onUnknownSessionUpdate?: () => void;
+  /** Permit additive enum values and nested discriminator tags in otherwise valid session updates. */
+  readonly additiveSessionUpdateVariants?: Readonly<{ onAccepted: () => void }>;
+  /** Called without native content when standard policy ignores an extension notification. */
+  readonly onUnknownExtensionNotification?: () => void;
+  /** Opt in to ignoring well-formed additive ACP notification methods. */
+  readonly additiveNotificationMethods?: Readonly<{ onIgnored: () => void }>;
+  /** Accept a new session/prompt stop reason when the rest of the response validates. */
+  readonly additivePromptStopReasons?: Readonly<{ onAccepted: () => void }>;
+  /** Opt in to additive shapes of all inbound standard messages and method-not-found for new reverse methods. */
+  readonly additiveInboundMessages?: Readonly<{
+    onAccepted: (kind: AcpAdditiveInbound) => void;
+  }>;
+  /**
+   * Defaults to fatal; ignore drops a response whose ID matches no pending request and records it in
+   * `diagnostics()`. A response colliding with a reserved inbound request ID stays fatal.
+   */
+  readonly unmatchedResponses?: AcpUnmatchedResponsePolicy;
   readonly outboundRequestIdPrefix?: string;
   readonly limits?: Partial<AcpProtocolLimits>;
   readonly reverseRequestHandlers?: Readonly<Record<string, AcpReverseRequestHandler>>;
@@ -63,8 +89,12 @@ export interface CreateAcpClientOptions {
 
 interface AcpRequestContextOptions {
   readonly signal?: AbortSignal;
-  /** Runs synchronously after local admission and immediately before the transport write. */
+  /** Runs synchronously after local admission, before enqueueing the transport write. */
   readonly onRequestDispatch?: (context: AcpRequestDispatchContext) => void;
+  /** Runs synchronously at the head of the write queue, immediately before writing to stdin.
+   * Throwing rejects only this request and sends no frame. Opting in also skips a queued request
+   * that has already expired or been aborted before reaching the writer. */
+  readonly onBeforeWrite?: (context: AcpRequestDispatchContext) => void;
   /** Runs synchronously after response validation, before promise settlement and the next frame. */
   readonly onResponseReceived?: (response: AcpResponseReceived) => void;
 }
@@ -86,6 +116,7 @@ export interface AcpClient {
     options?: AcpRequestOptions,
   ) => Promise<AcpJsonValue>;
   readonly notify: (method: string, params: AcpJsonValue) => Promise<void>;
+  /** Redacted stderr lines, then the transport's own notes; empty once the client closes. */
   readonly diagnostics: () => readonly string[];
   readonly closed: Promise<AcpClientCloseResult>;
   readonly dispose: () => Promise<void>;

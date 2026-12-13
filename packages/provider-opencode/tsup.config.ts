@@ -1,7 +1,7 @@
 import { defineConfig } from 'tsup';
 
 export default defineConfig({
-  entry: ['src/**/*.ts', '!src/**/*.d.ts', '!src/**/*.test.ts'],
+  entry: ['src/**/*.ts', 'src/testing/*.js', '!src/**/*.d.ts', '!src/**/*.test.ts'],
   format: ['esm'],
   sourcemap: false,
   dts: false,

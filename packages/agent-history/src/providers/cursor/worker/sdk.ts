@@ -2,20 +2,17 @@ import { AgentHistoryError } from '../../../lifecycle/errors.js';
 import type { CursorHistorySdk } from '../native.js';
 import type { CursorWorkerRequest } from './protocol.js';
 
-function member(value: unknown, name: string): unknown {
-  if ((value === null || typeof value !== 'object') && typeof value !== 'function') {
-    throw new AgentHistoryError('native_failure', 'Cursor SDK history interface is unavailable.');
-  }
-  return Reflect.get(value, name);
-}
-
-function call(value: unknown, name: string): (args: readonly unknown[]) => unknown {
-  const method = member(value, name);
-  if (typeof method !== 'function') throw new AgentHistoryError('native_failure', 'Cursor SDK history interface is unavailable.');
-  return (args) => Reflect.apply(method, value, args);
-}
-
-export async function connectCursorSdk(native: unknown, sqlite: unknown, request: CursorWorkerRequest): Promise<CursorHistorySdk> {
+export async function connectCursorSdk(native: unknown, sqlite: unknown, request: CursorWorkerRequest, version: string): Promise<CursorHistorySdk> {
+  const unavailable = () => new AgentHistoryError('unsupported_scope', `Cursor SDK ${version} does not provide the local history interface this reader uses.`);
+  const member = (value: unknown, name: string): unknown => {
+    if ((value === null || typeof value !== 'object') && typeof value !== 'function') throw unavailable();
+    return Reflect.get(value, name);
+  };
+  const call = (value: unknown, name: string): (args: readonly unknown[]) => unknown => {
+    const method = member(value, name);
+    if (typeof method !== 'function') throw unavailable();
+    return (args) => Reflect.apply(method, value, args);
+  };
   if (request.source.scope.kind !== 'project') throw new AgentHistoryError('unsupported_scope', 'Cursor local history requires one explicit project.');
   const agent = member(native, 'Agent');
   const list = call(agent, 'list'), get = call(agent, 'get'), listRuns = call(agent, 'listRuns'), getRun = call(agent, 'getRun');
@@ -24,7 +21,7 @@ export async function connectCursorSdk(native: unknown, sqlite: unknown, request
   let store: unknown;
   if (request.store.kind === 'jsonl') {
     const constructor = member(native, 'JsonlLocalAgentStore');
-    if (typeof constructor !== 'function') throw new AgentHistoryError('native_failure', 'Cursor JSONL store interface is unavailable.');
+    if (typeof constructor !== 'function') throw unavailable();
     store = Reflect.construct(constructor, [request.store.path]);
   } else {
     store = await call(member(sqlite, 'SqliteLocalAgentStore'), 'open')([

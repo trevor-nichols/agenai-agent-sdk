@@ -56,7 +56,7 @@ export interface DelegationAdmissionReceipt {
 
 export type DelegationSendReceipt =
   | Readonly<{ status: "queued"; admission: DelegationAdmissionReceipt; duplicate: boolean }>
-  | Readonly<{ status: "delivered" | "rejected" | "delivery_uncertain"; operationId: string; taskId: string; runId: string; duplicate: boolean }>;
+  | Readonly<{ status: "delivered" | "accepted" | "rejected" | "delivery_uncertain"; operationId: string; taskId: string; runId: string; duplicate: boolean }>;
 
 export interface DelegationCancelReceipt {
   readonly status: "requested" | "confirmed" | "recovery_required";

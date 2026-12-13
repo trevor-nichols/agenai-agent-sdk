@@ -1,0 +1,29 @@
+{
+  "notifications": [
+    { "method": "account/rateLimits/updated", "params": { "rateLimits": { "limitId": "codex", "primary": { "usedPercent": 31 } } } },
+    { "method": "configWarning", "params": { "summary": "Project config disabled at /workspace/private/.codex", "details": null, "path": "/workspace/private/.codex/config.toml", "range": null } },
+    { "method": "thread/started", "params": { "thread": { "id": "thread-1" } } },
+    { "method": "thread/status/changed", "params": { "threadId": "thread-1", "status": { "type": "active", "activeFlags": ["waitingOnApproval"] } } },
+    { "method": "thread/settings/updated", "params": { "threadId": "thread-1", "threadSettings": { "activePermissionProfile": null, "approvalPolicy": "on-request", "approvalsReviewer": "user", "collaborationMode": {}, "cwd": "/workspace", "effort": "low", "model": "gpt-5.6-sol", "modelProvider": "openai", "multiAgentMode": "explicitRequestOnly", "personality": "pragmatic", "sandboxPolicy": {}, "serviceTier": null, "summary": null } } },
+    { "method": "turn/started", "params": { "threadId": "thread-1", "turn": { "id": "turn-1" } } },
+    { "method": "item/started", "params": { "threadId": "thread-1", "turnId": "turn-1", "item": { "id": "user-1", "type": "userMessage", "status": "inProgress" } } },
+    { "method": "item/agentMessage/delta", "params": { "threadId": "thread-1", "turnId": "turn-1", "itemId": "message-1", "delta": "Hello, 世界 👋" } },
+    { "method": "item/reasoning/summaryTextDelta", "params": { "threadId": "thread-1", "turnId": "turn-1", "itemId": "reasoning-1", "delta": "Inspecting the repository." } },
+    { "method": "item/reasoning/textDelta", "params": { "threadId": "thread-1", "turnId": "turn-1", "itemId": "reasoning-1", "delta": "private reasoning" } },
+    { "method": "item/plan/delta", "params": { "threadId": "thread-1", "turnId": "turn-1", "itemId": "plan-1", "delta": "Run the focused tests." } },
+    { "method": "item/commandExecution/outputDelta", "params": { "threadId": "thread-1", "turnId": "turn-1", "itemId": "command-1", "delta": "tests passed\n" } },
+    { "method": "item/fileChange/patchUpdated", "params": { "threadId": "thread-1", "turnId": "turn-1", "itemId": "file-1", "changes": [{ "path": "/workspace/private.ts", "kind": "update", "diff": "@@ -1 +1 @@\n-secret\n+replacement" }] } },
+    { "method": "turn/plan/updated", "params": { "threadId": "thread-1", "turnId": "turn-1", "explanation": "Implementation plan", "plan": [{ "id": "step-1", "step": "Update mapper", "status": "completed" }] } },
+    { "method": "turn/diff/updated", "params": { "threadId": "thread-1", "turnId": "turn-1", "diff": "diff --git a/a.ts b/a.ts\n--- a/a.ts\n+++ b/a.ts\n@@ -1 +1 @@\n-old\n+new secret-token" } },
+    { "method": "hook/started", "params": { "threadId": "thread-1", "turnId": "turn-1", "run": { "id": "hook-1", "eventName": "quality", "status": "running", "statusMessage": "Checking quality" } } },
+    { "method": "item/mcpToolCall/progress", "params": { "threadId": "thread-1", "turnId": "turn-1", "itemId": "mcp-1", "message": "Reading files" } },
+    { "method": "thread/tokenUsage/updated", "params": { "threadId": "thread-1", "turnId": "turn-1", "tokenUsage": { "total": { "totalTokens": 42, "inputTokens": 30, "cachedInputTokens": 0, "outputTokens": 12, "reasoningOutputTokens": 0 }, "last": { "totalTokens": 12, "inputTokens": 8, "cachedInputTokens": 0, "outputTokens": 4, "reasoningOutputTokens": 0 }, "modelContextWindow": 1000 } } },
+    { "method": "warning", "params": { "threadId": "thread-1", "turnId": "turn-1", "code": "rate_notice", "message": "Provider warning" } },
+    { "method": "model/rerouted", "params": { "threadId": "thread-1", "turnId": "turn-1", "fromModel": "requested", "toModel": "fallback", "reason": "availability", "token": "secret-token" } },
+    { "method": "turn/completed", "params": { "threadId": "thread-1", "turn": { "id": "turn-1", "status": "completed" } } }
+  ],
+  "requests": [
+    { "id": "approval-1", "method": "item/commandExecution/requestApproval", "params": { "threadId": "thread-1", "turnId": "turn-1", "itemId": "command-1", "reason": "Run tests?", "availableDecisions": ["accept", { "acceptWithExecpolicyAmendment": { "execpolicy_amendment": ["pnpm", "test"] } }, { "applyNetworkPolicyAmendment": { "network_policy_amendment": { "host": "registry.npmjs.org" } } }, "decline"], "apiKey": "secret-value" } },
+    { "id": "input-1", "method": "item/tool/requestUserInput", "params": { "threadId": "thread-1", "turnId": "turn-1", "itemId": "tool-1", "questions": [{ "id": "project", "header": "Project", "question": "Choose a project", "isOther": true, "isSecret": false, "options": [{ "label": "AgenAI", "description": "Use the main project" }, { "label": "Demo", "description": "Use the demo project" }] }] } }
+  ]
+}

@@ -4,7 +4,7 @@
 
 import { createHash, randomUUID } from 'node:crypto';
 import { constants, type Stats } from 'node:fs';
-import { chmod, lstat, mkdir, mkdtemp, open, realpath, rm, writeFile } from 'node:fs/promises';
+import { chmod, lstat, mkdir, mkdtemp, open, realpath, rm } from 'node:fs/promises';
 import { dirname, isAbsolute, join, resolve } from 'node:path';
 import type {
   NativeAllocationInput, NativeConfigurationFileRecord, NativeExecutableLease,
@@ -14,8 +14,6 @@ import type {
 export type * from './launch-contracts.js';
 
 const MiB = 1_024 * 1_024;
-const scannerKeys = ['CURSOR', 'CLAUDE'].flatMap((source) =>
-  ['SKILLS', 'RULES', 'AGENTS', 'MCPS', 'HOOKS'].map((kind) => `GROK_${source}_${kind}_ENABLED`));
 const ancestorInputs = ['AGENTS.md', 'CLAUDE.md', 'GEMINI.md', '.grok', '.cursor', '.claude',
   '.agents', '.mcp.json', '.envrc', 'grok.toml', '.grok.toml'];
 
@@ -209,8 +207,6 @@ export async function allocateNativeProcess(input: NativeAllocationInput): Promi
       .map((name) => [name, join(directory.path, name)]));
     for (const path of Object.values(paths)) await mkdir(path, { mode: 0o700 });
     await inspectLoadingBoundary(paths.work!);
-    const configPath = join(paths.grok!, 'config.toml');
-    await writeFile(configPath, '[cli]\nauto_update = false\n', { flag: 'wx', mode: 0o600 });
     const key = await input.credential(input.signal);
     input.signal?.throwIfAborted();
     if (key !== undefined && (typeof key !== 'string' || !key.trim() || key.length > 16_384 || /[\0\r\n]/u.test(key))) {
@@ -220,15 +216,12 @@ export async function allocateNativeProcess(input: NativeAllocationInput): Promi
       PATH: '/usr/bin:/bin', LANG: 'C.UTF-8', LC_ALL: 'C.UTF-8',
       HOME: paths.home!, GROK_HOME: paths.grok!, XDG_CONFIG_HOME: paths.config!, XDG_DATA_HOME: paths.data!,
       XDG_CACHE_HOME: paths.cache!, XDG_STATE_HOME: paths.state!, XDG_RUNTIME_DIR: paths.runtime!,
-      TMPDIR: paths.tmp!, TMP: paths.tmp!, TEMP: paths.tmp!, GROK_DISABLE_AUTOUPDATER: '1',
-      ...Object.fromEntries(scannerKeys.map((name) => [name, '0'])),
+      TMPDIR: paths.tmp!, TMP: paths.tmp!, TEMP: paths.tmp!,
       ...(key === undefined ? {} : { XAI_API_KEY: key }),
     });
     const configurationFilesSnapshot = async (): Promise<readonly NativeConfigurationFileRecord[]> => {
-      const config = await inspectNativeFile({ path: configPath, maxBytes: MiB });
-      const records: NativeConfigurationFileRecord[] = [...await inspectLoadingBoundary(paths.work!),
-        { location: 'GROK_HOME/config.toml', kind: 'file', ...config }];
-      for (const name of ['skills', 'agents', 'hooks', 'rules', 'mcp.json', 'requirements.toml']) {
+      const records: NativeConfigurationFileRecord[] = [...await inspectLoadingBoundary(paths.work!)];
+      for (const name of ['config.toml', 'skills', 'agents', 'hooks', 'rules', 'mcp.json', 'requirements.toml']) {
         const path = join(paths.grok!, name);
         const present = await exists(path);
         if (!present) records.push({ location: `GROK_HOME/${name}`, kind: 'absent' });

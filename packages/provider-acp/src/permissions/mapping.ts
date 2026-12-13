@@ -11,17 +11,7 @@ interface NativePermissionOption extends AcpPermissionOptionSignature {
 export interface MappedPermissionOptions {
   readonly options: readonly AgentApprovalOption[];
   readonly nativeOptions: ReadonlyMap<string, string>;
-  readonly warning?: Readonly<{ code: string; message: string }>;
 }
-
-const GROK_EDIT_MENU: AcpPermissionMenuSignature = {
-  toolKind: 'edit',
-  options: [
-    { optionId: 'allow-edits-session', kind: 'allow_always' },
-    { optionId: 'allow-once', kind: 'allow_once' },
-    { optionId: 'reject-once', kind: 'reject_once' },
-  ],
-};
 
 function unsupportedConsequence(): never {
   throw new AcpProviderSessionError('acp_permission_consequence_unsupported', 'The selected ACP permission mapping does not represent this complete native menu.');
@@ -60,31 +50,13 @@ function assertCompleteChoiceFields(params: AcpJsonObject, options: readonly Nat
   }
 }
 
-function qualifiedGrokEdit(tool: AcpJsonObject, options: readonly NativePermissionOption[]): boolean {
-  const input = tool.rawInput;
-  if (input === null || typeof input !== 'object' || Array.isArray(input)) return false;
-  return matchesMenu(GROK_EDIT_MENU, tool, options)
-    && Object.keys(input).length === 5
-    && typeof input.file_path === 'string' && input.file_path.length > 0
-    && typeof input.old_string === 'string' && typeof input.new_string === 'string'
-    && input.variant === 'SearchReplace' && input.replace_all === false;
-}
-
 export function mapAcpPermissionOptions(selection: AcpPermissionMappingSelection, params: AcpJsonObject): MappedPermissionOptions {
   const native = readNativeOptions(params);
   const tool = nativeObject(params.toolCall, 'permission tool');
-  let complete = false;
-  let fallback = false;
-  if (selection.mapping === 'declared-complete-consequences-v1') {
+  const complete = selection.mapping === 'declared-complete-consequences-v1';
+  if (complete) {
     assertCompleteChoiceFields(params, native);
     if (!selection.menus.some((menu) => matchesMenu(menu, tool, native))) unsupportedConsequence();
-    complete = true;
-  } else if (selection.mapping === 'grok-build-1.0.50-edit-remembrance-v1') {
-    if (tool.kind === 'edit') {
-      assertCompleteChoiceFields(params, native);
-      if (!qualifiedGrokEdit(tool, native)) unsupportedConsequence();
-      complete = true;
-    } else fallback = true;
   }
   const nativeOptions = new Map<string, string>();
   const options: AgentApprovalOption[] = [];
@@ -108,15 +80,7 @@ export function mapAcpPermissionOptions(selection: AcpPermissionMappingSelection
     });
   }
   if (options.length === 0) {
-    if (fallback) unsupportedConsequence();
     throw new AcpProviderSessionError('acp_permission_persistence_unsupported', 'ACP offered no supported once-only permission choice.');
   }
-  return {
-    options,
-    nativeOptions,
-    ...(fallback ? { warning: {
-      code: 'acp_permission_remembrance_unmapped',
-      message: 'The selected ACP profile does not map remembered choices for this action. Only once-only choices are available.',
-    } } : {}),
-  };
+  return { options, nativeOptions };
 }

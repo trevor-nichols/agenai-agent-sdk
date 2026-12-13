@@ -1,0 +1,128 @@
+import { mcp, provider, secret, ordinary, embedded, writtenSecret, writtenScheme, masked, registerReviewCases, type ProxySite } from './support/credentialReview37B.js';
+
+registerReviewCases([
+  ...([['MCP header', mcp], ['provider API key', provider]] as const).flatMap(([label, config]) => [
+    { label: `an environment substitution in the ${label} does not turn a raw default into an independent credential`,
+      written: JSON.stringify(config('{env:BUILD_INPUT}')), report: config(embedded), env: { BUILD_INPUT: embedded }, say: ordinary, want: ordinary },
+    { label: `a file substitution in the ${label} keeps the default inside the raw value`,
+      written: JSON.stringify(config('{file:./fixture-input}')), report: config(embedded), files: { 'work/fixture-input': embedded }, say: ordinary, want: ordinary },
+  ]),
+  { label: 'the provider report retains the origin of its inline API key even when the configuration report arrives later',
+    written: JSON.stringify(provider('{env:BUILD_INPUT}')), report: provider(embedded), env: { BUILD_INPUT: embedded },
+    providers: { data: [{ id: 'fixture', integrationID: 'fixture', name: 'Fixture', activation: 'enabled', settings: { apiKey: embedded } }] },
+    configReads: [{ delayMs: 200 }], say: ordinary, want: ordinary },
+  { label: 'HTTP Authorization protects the token after ApiKey at the floor', report: mcp('ApiKey inventory'), say: 'inventory', want: masked },
+  { label: 'HTTP Proxy-Authorization protects the token after ApiKey at the floor', report: mcp('ApiKey inventory', 'Proxy-Authorization'),
+    say: 'inventory', want: masked },
+  { label: 'X-Auth-Mode uses the single-token length floor', report: mcp('ApiKey inventory', 'X-Auth-Mode'), say: 'inventory', want: 'inventory' },
+  { label: 'X-Auth-Token admits Token followed by a long token', report: mcp(`Token ${secret}`, 'X-Auth-Token'), say: secret, want: masked },
+  ...['inline', 'project'].map((mode) => ({ label: `a noncanonical JSON header token in ${mode} configuration stays protected`,
+    written: JSON.stringify(mcp('Bearer ' + secret)).replace(secret, writtenSecret), report: mcp('Bearer ' + secret),
+    project: mode === 'project', say: writtenSecret, want: masked })),
+  { label: 'the written Authorization scheme supplies no token characters in a percent-encoded header',
+    env: { OTEL_EXPORTER_OTLP_HEADERS: 'Authorization=%53ignature%20Signatur' }, say: '%53ignatur', want: '%53ignatur' },
+  { label: 'a credential-named variable has a protected default under a noncredential header',
+    report: mcp('prefix-${API_KEY:-test-value-0000-x}', 'X-Release-Version'), say: 'test-value-0000-x', want: masked },
+  { label: 'a written credential-named default stays protected beside a native substitution',
+    report: mcp('prefix-${API_KEY:-test-value-0000-x}-suffix', 'X-Release-Version'),
+    written: JSON.stringify(mcp('prefix-${API_KEY:-test-value-0000-x}-{env:BUILD_INPUT}', 'X-Release-Version')),
+    env: { BUILD_INPUT: 'suffix' }, say: 'test-value-0000-x', want: masked },
+  { label: 'a credential-named header default excludes the bare reference spelling',
+    report: mcp('prefix-${API_KEY:-test-value-0000-x}', 'X-Release-Version'), say: '${API_KEY}', want: '${API_KEY}' },
+  { label: 'a substitution inside a mixed npm field is protected by itself',
+    files: { 'home/.npmrc': '//localhost/:_authToken=prefix-${BUILD_INPUT}-suffix\n' },
+    env: { BUILD_INPUT: 'test-value-0000-inner' }, say: 'test-value-0000-inner', want: masked },
+  { label: 'a decoded inherited proxy password is raw even when it looks like a reference',
+    env: { HTTPS_PROXY: 'http://fixture:%24%7BTEST_NAME_0000%7D@127.0.0.1:1' }, say: '${TEST_NAME_0000}', want: masked },
+  { label: 'a percent-written inherited proxy password shares its decoded classification',
+    env: { HTTPS_PROXY: 'http://fixture:N%65gotiate@127.0.0.1:1' }, say: 'N%65gotiate', want: 'N%65gotiate' },
+  { label: 'a quoted npm field protects its exact JSON spelling',
+    files: { 'home/.npmrc': `//localhost/:_authToken="${writtenSecret}"\n` }, say: writtenSecret, want: masked },
+  { label: 'the written spelling of a public Google token field stays public',
+    files: { 'home/.config/gcloud/application_default_credentials.json': `{"type":"authorized_user","client_id":"fake","client_secret":"fake","refresh_token":"${writtenScheme}"}` },
+    say: writtenScheme, want: writtenScheme },
+  { label: 'the written spelling of a public Claude API key field stays public',
+    files: { 'home/.claude.json': `{"primaryApiKey":"${writtenScheme}"}` }, say: writtenScheme, want: writtenScheme },
+  { label: 'verbatim JSON insertion carries the decoded exemption back to the raw environment spelling',
+    written: JSON.stringify(mcp('{env:BUILD_INPUT}')), env: { BUILD_INPUT: writtenScheme }, report: mcp('Negotiate'),
+    say: writtenScheme, want: writtenScheme },
+  ...['MCP environment', 'Claude settings environment', 'service environment'].map((store) => {
+    const scheme = 'AWS4-HMAC-SHA256';
+    const env = { MATRIX_TOKEN: `${scheme} test-value-0000` };
+    const files = store === 'MCP environment' ? { 'home/.claude.json': JSON.stringify({ mcpServers: { fixture: { env } } }) }
+      : { [store === 'service environment' ? 'home/.config/opencode/service.json' : 'home/.claude/settings.json']: JSON.stringify({ env }) };
+    return { label: `${store} keeps a cut before the scheme token visible`, files, say: scheme, want: scheme, continuation: '' };
+  }),
+  ...['127.0.0.1', '${MATRIX_HOST}'].flatMap((host) => [
+    { label: `npm proxy keeps a literal bare-dollar password protected with hostname ${host}`,
+      files: { 'home/.npmrc': `proxy=http://fixture:$PUBLIC_VARIABLE@${host}:1\n` }, env: { MATRIX_HOST: '127.0.0.1' },
+      say: '$PUBLIC_VARIABLE', want: masked },
+    { label: `npm proxy protects its JSON-over-percent password spelling with hostname ${host}`,
+      files: { 'home/.npmrc': `proxy="http://fixture:${String.raw`test-value-0000\u00252fexample`}@${host}:1"\n` },
+      env: { MATRIX_HOST: '127.0.0.1' }, say: String.raw`test-value-0000\u00252fexample`, want: masked },
+    { label: `npm proxy leaves an unresolved braced reference visible with hostname ${host}`,
+      files: { 'home/.npmrc': `proxy=http://fixture:\${PUBLIC_VARIABLE}@${host}:1\n` }, env: { MATRIX_HOST: '127.0.0.1' },
+      say: '${PUBLIC_VARIABLE}', want: '${PUBLIC_VARIABLE}' },
+  ]),
+  { label: 'npm proxy protects percent-decoded literal braces that npm never expands',
+    files: { 'home/.npmrc': 'proxy=http://fixture:%24%7BPUBLIC_VARIABLE%7D@127.0.0.1:1\n' },
+    say: '${PUBLIC_VARIABLE}', want: masked },
+  ...['//localhost/:_authToken', '//localhost/:_auth', '//localhost/:_password', 'key', 'otp'].flatMap((key) => [
+    { label: `npm ${key} protects a literal bare-dollar value`,
+      files: { 'home/.npmrc': `${key}=$TEST_VALUE_0000\n` }, say: '$TEST_VALUE_0000', want: masked },
+    { label: `npm ${key} leaves an unresolved braced reference visible`,
+      files: { 'home/.npmrc': `${key}=\${TEST_VALUE_0000}\n` }, say: '${TEST_VALUE_0000}', want: '${TEST_VALUE_0000}' },
+  ]),
+  { label: 'npm environment fields also expand only braced names',
+    env: { npm_config_otp: '${TEST_VALUE_0000}' }, say: '${TEST_VALUE_0000}', want: '${TEST_VALUE_0000}' },
+  { label: 'npm protects a substitution in the proxy password by itself',
+    files: { 'home/.npmrc': 'proxy=http://fixture:prefix-${MATRIX_INPUT}-suffix@localhost:1\n' },
+    env: { MATRIX_INPUT: 'test-value-0000-inner' }, say: 'test-value-0000-inner', want: masked },
+  { label: 'npm leaves a substitution in the proxy username visible',
+    files: { 'home/.npmrc': 'proxy=http://${MATRIX_INPUT}:test-value-0000-password@localhost:1\n' },
+    env: { MATRIX_INPUT: 'test-value-0000-user' }, say: 'test-value-0000-user', want: 'test-value-0000-user' },
+  { label: 'npm protects only the password bytes of a substitution that supplies a whole proxy URL',
+    files: { 'home/.npmrc': 'proxy=${MATRIX_PROXY}\n' },
+    env: { MATRIX_PROXY: 'http://test-value-0000-user:test-value-0000-pass@localhost:1' },
+    say: 'http://test-value-0000-user:test-value-0000-pass@localhost:1',
+    want: 'http://test-value-0000-user:[REDACTED]@localhost:1' },
+  { label: 'npm keeps a raw reference-shaped password substitution protected on its own',
+    files: { 'home/.npmrc': 'proxy=http://fixture:prefix-${MATRIX_INPUT}-suffix@localhost:1\n' },
+    env: { MATRIX_INPUT: '${TEST_VALUE_0000}' }, say: '${TEST_VALUE_0000}', want: masked },
+  ...([
+    ['npm proxy', (url) => ({ files: { 'home/.npmrc': `proxy="${url}"\n` } })],
+    ['Claude settings proxy', (url) => ({ files: { 'home/.claude/settings.json': `{"env":{"HTTPS_PROXY":"${url}"}}` } })],
+    ['Claude handoff proxy', (url) => ({ files: { 'work/host.json': `{"pid":${process.pid},"procStart":1,"env":{"HTTPS_PROXY":"${url}"}}` },
+      env: { CLAUDE_CODE_HOST_CREDS_FILE: 'host.json' } })],
+  ] satisfies readonly ProxySite[]).flatMap(([label, proxy]) => ['http:///', 'http:/', 'http:', 'fixture://', 'http://ignored@', String.raw`http:\\\\`].map((prefix) => {
+    const say = String.raw`test-value-0000\u002dend`;
+    return { label: `${label} maps its written password in a ${prefix} URL`, ...proxy(`${prefix}fixture:${say}@localhost:1`), say, want: masked };
+  })),
+  { label: 'a settings proxy maps the source spelling through whitespace removed by the URL parser',
+    files: { 'home/.claude/settings.json': String.raw`{"env":{"HTTPS_PROXY":"http:///fixture:test-value-0000\t\u002dend@localhost:1"}}` },
+    say: String.raw`test-value-0000\t\u002dend`, want: masked },
+  { label: 'a settings proxy maps the written password when percent decoding fails',
+    files: { 'home/.claude/settings.json': String.raw`{"env":{"HTTPS_PROXY":"http:///fixture:test-value-0000\u003a%ZZ@localhost:1"}}` },
+    say: String.raw`test-value-0000\u003a%ZZ`, want: masked },
+  ...([
+    ['Claude host handoff', { 'work/host.json': JSON.stringify({ env: { MATRIX_TOKEN: 'AWS4-HMAC-SHA256 test-value-0000' },
+      expiresAt: null, pid: 4242, procStart: 1 }) }, { CLAUDE_CODE_HOST_CREDS_FILE: 'host.json' }],
+    ['OpenCode auth metadata', { 'home/.local/share/opencode/auth.json': JSON.stringify({ fixture: { type: 'api',
+      metadata: { matrixToken: 'AWS4-HMAC-SHA256 test-value-0000' } } }) }, {}],
+  ] as const).map(([label, files, env]) => ({
+    label: `${label} keeps a cut before the scheme token visible`, files, env,
+    say: 'AWS4-HMAC-SHA256', want: 'AWS4-HMAC-SHA256', continuation: '',
+  })),
+  ...['Token', 'ApiKey', 'Api-Key', 'Api-Token'].flatMap((scheme) => {
+    const exactly16 = 'test-value-00000';
+    const short = exactly16.slice(1);
+    return [
+      { label: `X-Release-Version admits the registered ${scheme} token at 16 characters`,
+        report: mcp(`${scheme} ${exactly16}`, 'X-Release-Version'), say: exactly16, want: masked },
+      { label: `X-Release-Version leaves a short ${scheme} token visible`,
+        report: mcp(`${scheme} ${short}`, 'X-Release-Version'), say: short, want: short },
+      { label: `X-Release-Version leaves the lower-case ${scheme} spelling visible`,
+        report: mcp(`${scheme.toLowerCase()} ${exactly16}`, 'X-Release-Version'), say: exactly16, want: exactly16 },
+    ];
+  }),
+]);

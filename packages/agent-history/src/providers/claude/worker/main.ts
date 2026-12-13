@@ -29,15 +29,15 @@ async function assertResourcePolicy(): Promise<void> {
 }
 
 async function loadSdk(): Promise<ClaudeHistorySdk> {
-  const entry = await inspectClaudeSdk();
-  const sdk: unknown = await import(entry);
+  const installation = await inspectClaudeSdk();
+  const sdk: unknown = await import(installation.entry);
   if (sdk === null || typeof sdk !== 'object'
     || !('listSessions' in sdk) || typeof sdk.listSessions !== 'function'
     || !('getSessionInfo' in sdk) || typeof sdk.getSessionInfo !== 'function'
     || !('getSessionMessages' in sdk) || typeof sdk.getSessionMessages !== 'function'
     || !('renameSession' in sdk) || typeof sdk.renameSession !== 'function'
     || !('deleteSession' in sdk) || typeof sdk.deleteSession !== 'function') {
-    throw new AgentHistoryError('native_failure', 'The qualified Claude history helper interface is unavailable.');
+    throw new AgentHistoryError('unsupported_scope', `Claude Agent SDK ${installation.version} does not provide the session helpers this reader uses.`);
   }
   const list = sdk.listSessions, info = sdk.getSessionInfo, messages = sdk.getSessionMessages;
   const rename = sdk.renameSession, remove = sdk.deleteSession;

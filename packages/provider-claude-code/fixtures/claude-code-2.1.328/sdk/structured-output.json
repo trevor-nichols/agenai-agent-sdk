@@ -1,0 +1,1244 @@
+{
+ "scenario": "structured-output",
+ "recorded": {
+  "sdk": "0.3.328"
+ },
+ "events": [
+  {
+   "t": 0,
+   "kind": "options",
+   "options": {
+    "cwd": "/workspace/project",
+    "tools": {
+     "type": "preset",
+     "preset": "claude_code"
+    },
+    "systemPrompt": {
+     "type": "preset",
+     "preset": "claude_code"
+    },
+    "permissionMode": "default",
+    "model": "haiku",
+    "forwardSubagentText": true,
+    "includePartialMessages": true,
+    "includeHookEvents": true,
+    "maxBudgetUsd": 0.75,
+    "outputFormat": {
+     "type": "json_schema",
+     "schema": {
+      "type": "object",
+      "properties": {
+       "capital": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "capital"
+      ],
+      "additionalProperties": false
+     }
+    }
+   },
+   "envNames": [
+    "ANTHROPIC_API_KEY",
+    "CLAUDE_AGENT_SDK_VERSION",
+    "HOME",
+    "LANG",
+    "NODE_DISABLE_COMPILE_CACHE",
+    "NODE_PATH",
+    "PATH",
+    "SHELL",
+    "TERM",
+    "TMPDIR",
+    "USER"
+   ]
+  },
+  {
+   "t": 382,
+   "kind": "client",
+   "action": "startup",
+   "ms": 382
+  },
+  {
+   "t": 382,
+   "kind": "client",
+   "action": "push_user",
+   "message": {
+    "type": "user",
+    "uuid": "00000000-0000-4000-8000-000000000001",
+    "session_id": "",
+    "parent_tool_use_id": null,
+    "message": {
+     "role": "user",
+     "content": [
+      {
+       "type": "text",
+       "text": "Give the capital of France."
+      }
+     ]
+    }
+   }
+  },
+  {
+   "t": 383,
+   "kind": "message",
+   "message": {
+    "type": "system",
+    "subtype": "hook_started",
+    "hook_id": "00000000-0000-4000-8000-000000000002",
+    "hook_name": "SessionStart:startup",
+    "hook_event": "SessionStart",
+    "uuid": "00000000-0000-4000-8000-000000000003",
+    "session_id": "00000000-0000-4000-8000-000000000004"
+   }
+  },
+  {
+   "t": 383,
+   "kind": "message",
+   "message": {
+    "type": "system",
+    "subtype": "hook_response",
+    "hook_id": "00000000-0000-4000-8000-000000000002",
+    "hook_name": "SessionStart:startup",
+    "hook_event": "SessionStart",
+    "output": "session-start-hook\n",
+    "stdout": "session-start-hook\n",
+    "stderr": "",
+    "exit_code": 0,
+    "outcome": "success",
+    "uuid": "00000000-0000-4000-8000-000000000005",
+    "session_id": "00000000-0000-4000-8000-000000000004"
+   }
+  },
+  {
+   "t": 388,
+   "kind": "message",
+   "message": {
+    "type": "command_lifecycle",
+    "command_uuid": "00000000-0000-4000-8000-000000000001",
+    "state": "queued",
+    "uuid": "00000000-0000-4000-8000-000000000006",
+    "session_id": "00000000-0000-4000-8000-000000000004"
+   }
+  },
+  {
+   "t": 389,
+   "kind": "message",
+   "message": {
+    "type": "command_lifecycle",
+    "command_uuid": "00000000-0000-4000-8000-000000000001",
+    "state": "started",
+    "uuid": "00000000-0000-4000-8000-000000000007",
+    "session_id": "00000000-0000-4000-8000-000000000004"
+   }
+  },
+  {
+   "t": 410,
+   "kind": "message",
+   "message": {
+    "type": "system",
+    "subtype": "init",
+    "cwd": "/workspace/project",
+    "session_id": "00000000-0000-4000-8000-000000000004",
+    "tools": [
+     "Task",
+     "AskUserQuestion",
+     "Bash",
+     "CronCreate",
+     "CronDelete",
+     "CronList",
+     "DesignSync",
+     "Edit",
+     "EnterPlanMode",
+     "EnterWorktree",
+     "ExitPlanMode",
+     "ExitWorktree",
+     "ListAgents",
+     "Monitor",
+     "NotebookEdit",
+     "PushNotification",
+     "Read",
+     "ReportFindings",
+     "ScheduleWakeup",
+     "SendMessage",
+     "Skill",
+     "StructuredOutput",
+     "TaskStop",
+     "ToolSearch",
+     "WebFetch",
+     "WebSearch",
+     "Workflow",
+     "Write"
+    ],
+    "mcp_servers": [
+     {
+      "name": "spike-echo",
+      "status": "pending",
+      "source": "project"
+     }
+    ],
+    "model": "claude-haiku-5-5",
+    "permissionMode": "default",
+    "slash_commands": [
+     "fixture-7e51e8f3",
+     "fixture-a77de8a6",
+     "fixture-4f7db886",
+     "fixture-ca837db8",
+     "fixture-8af245ed",
+     "fixture-a12dd3a7",
+     "fixture-0b8e9e99",
+     "fixture-717d32bb",
+     "fixture-e55dea01",
+     "fixture-4bb24efc",
+     "fixture-bbb0c082",
+     "fixture-72f4be89",
+     "fixture-254637f7",
+     "fixture-fa70c7f1",
+     "fixture-f1864d86",
+     "fixture-acba2551",
+     "fixture-de62b253",
+     "fixture-7e1197fa",
+     "fixture-3ec7e611",
+     "fixture-8c70b25c",
+     "fixture-0a1b2d01",
+     "fixture-5a99bd65",
+     "fixture-913a4cb9",
+     "fixture-74284d9d",
+     "compact",
+     "fixture-b79606fb",
+     "fixture-097539e1",
+     "fixture-ea7792a2",
+     "fixture-a4f12c38",
+     "fixture-115dc360",
+     "fixture-c51faa14",
+     "fixture-c9ff04e5",
+     "fixture-bb54068a",
+     "fixture-10182ab8",
+     "fixture-d942f648",
+     "fixture-9372c470",
+     "fixture-abce9328",
+     "fixture-c94eb2af",
+     "fixture-4fdb14bd",
+     "fixture-1fc500b9",
+     "fixture-9e84869d",
+     "fixture-078bdee8",
+     "fixture-0a4e4c29",
+     "fixture-7f1fe30e",
+     "fixture-a3a6e0df",
+     "fixture-874b3105",
+     "fixture-0304523e",
+     "fixture-906a4faa",
+     "fixture-173b0c08",
+     "fixture-f96e1eaf",
+     "fixture-e72b49f1"
+    ],
+    "terminal_slash_commands": [
+     "fixture-72f4be89",
+     "fixture-74284d9d",
+     "fixture-c51faa14",
+     "fixture-4fdb14bd"
+    ],
+    "apiKeySource": "ANTHROPIC_API_KEY",
+    "claude_code_version": "2.1.328",
+    "output_style": "default",
+    "agents": [
+     "fixture-c857d09d",
+     "fixture-3b73900b",
+     "general-purpose",
+     "fixture-fa8ed0bd",
+     "reviewer",
+     "fixture-7150d1ed"
+    ],
+    "skills": [
+     "fixture-7e51e8f3",
+     "fixture-a77de8a6",
+     "fixture-4f7db886",
+     "fixture-ca837db8",
+     "fixture-8af245ed",
+     "fixture-a12dd3a7",
+     "fixture-0b8e9e99",
+     "fixture-717d32bb",
+     "fixture-e55dea01",
+     "fixture-4bb24efc",
+     "fixture-bbb0c082",
+     "fixture-72f4be89",
+     "fixture-254637f7",
+     "fixture-fa70c7f1",
+     "fixture-f1864d86",
+     "fixture-acba2551",
+     "fixture-de62b253",
+     "fixture-7e1197fa"
+    ],
+    "plugins": [
+     {
+      "name": "fixture-61d33d4d",
+      "path": "builtin",
+      "source": "fixture-61d33d4d@builtin"
+     },
+     {
+      "name": "fixture-c3be2a6c",
+      "path": "builtin",
+      "source": "fixture-c3be2a6c@builtin"
+     },
+     {
+      "name": "fixture-a72cc1f1",
+      "path": "builtin",
+      "source": "fixture-a72cc1f1@builtin"
+     },
+     {
+      "name": "fixture-804ebd68",
+      "path": "builtin",
+      "source": "fixture-804ebd68@builtin"
+     }
+    ],
+    "capabilities": [
+     "interrupt_receipt_v1",
+     "interrupt_cancel_queued_v1",
+     "interrupt_send_now_v1",
+     "interrupt_requeue_taken_v1",
+     "msg_lifecycle_v1",
+     "request_marker_lists_v1",
+     "ask_user_question_unanswered_v1",
+     "lifecycle_wakeup_source_v1",
+     "sdk_mcp_tools_list_changed",
+     "sdk_mcp_manifests",
+     "mcp_read_resource_v1",
+     "mcp_tool_ui_meta_v1",
+     "ui_surface_v1",
+     "mcp_call_result_not_for_model_v1",
+     "mcp_call_check_permissions_v1",
+     "voice_call_talk_line_v1",
+     "withdrawn_files_note_v2",
+     "ui_pane_widget_v1",
+     "reload_plugins_refuse_if_busy_v1",
+     "silent_resend_files_v1"
+    ],
+    "analytics_disabled": false,
+    "product_feedback_disabled": false,
+    "uuid": "00000000-0000-4000-8000-000000000008",
+    "memory_paths": {
+     "auto": "/home/user/.claude/projects/-workspace-project/memory/"
+    },
+    "original_cwd": "/workspace/project",
+    "additional_directories": [],
+    "messaging_socket_path": "/tmp/cc-socks/1000.sock",
+    "fast_mode_state": "off",
+    "fast_mode_disabled_reason": "sdk_opt_in_required",
+    "per_turn_effort_active": true,
+    "ultrathink_available": false,
+    "ultrathink_typed_raises": false,
+    "view_mode": "default",
+    "user_message_uuids": [
+     "00000000-0000-4000-8000-000000000001"
+    ]
+   }
+  },
+  {
+   "t": 413,
+   "kind": "message",
+   "message": {
+    "type": "system",
+    "subtype": "status",
+    "status": "requesting",
+    "session_id": "00000000-0000-4000-8000-000000000004",
+    "uuid": "00000000-0000-4000-8000-000000000009",
+    "user_message_uuids": [
+     "00000000-0000-4000-8000-000000000001"
+    ]
+   }
+  },
+  {
+   "t": 1210,
+   "kind": "message",
+   "message": {
+    "type": "stream_event",
+    "event": {
+     "type": "message_start",
+     "message": {
+      "model": "claude-haiku-5-5",
+      "id": "msg_fake0001",
+      "type": "message",
+      "role": "assistant",
+      "content": [],
+      "container": null,
+      "stop_reason": null,
+      "stop_sequence": null,
+      "stop_details": null,
+      "usage": {
+       "input_tokens": 2,
+       "cache_creation_input_tokens": 20063,
+       "cache_read_input_tokens": 0,
+       "cache_creation": {
+        "ephemeral_5m_input_tokens": 20063,
+        "ephemeral_1h_input_tokens": 0
+       },
+       "output_tokens": 1,
+       "service_tier": "standard",
+       "inference_geo": "global",
+       "speed": "standard"
+      },
+      "input_transformations": [],
+      "diagnostics": null,
+      "context_management": null
+     }
+    },
+    "session_id": "00000000-0000-4000-8000-000000000004",
+    "parent_tool_use_id": null,
+    "uuid": "00000000-0000-4000-8000-000000000010",
+    "ttft_ms": 609,
+    "thinking_display": "updates",
+    "api_message_id": "msg_fake0001",
+    "user_message_uuid": "00000000-0000-4000-8000-000000000001",
+    "user_message_uuids": [
+     "00000000-0000-4000-8000-000000000001"
+    ],
+    "owed_rows": []
+   }
+  },
+  {
+   "t": 1210,
+   "kind": "message",
+   "message": {
+    "type": "stream_event",
+    "event": {
+     "type": "content_block_start",
+     "index": 0,
+     "content_block": {
+      "type": "text",
+      "text": ""
+     }
+    },
+    "session_id": "00000000-0000-4000-8000-000000000004",
+    "parent_tool_use_id": null,
+    "uuid": "00000000-0000-4000-8000-000000000011",
+    "api_message_id": "msg_fake0001"
+   }
+  },
+  {
+   "t": 1210,
+   "kind": "message",
+   "message": {
+    "type": "stream_event",
+    "event": {
+     "type": "content_block_delta",
+     "index": 0,
+     "delta": {
+      "type": "text_delta",
+      "text": "The"
+     }
+    },
+    "session_id": "00000000-0000-4000-8000-000000000004",
+    "parent_tool_use_id": null,
+    "uuid": "00000000-0000-4000-8000-000000000012",
+    "api_message_id": "msg_fake0001"
+   }
+  },
+  {
+   "t": 1424,
+   "kind": "message",
+   "message": {
+    "type": "stream_event",
+    "event": {
+     "type": "content_block_delta",
+     "index": 0,
+     "delta": {
+      "type": "text_delta",
+      "text": " capital of France is Paris"
+     }
+    },
+    "session_id": "00000000-0000-4000-8000-000000000004",
+    "parent_tool_use_id": null,
+    "uuid": "00000000-0000-4000-8000-000000000013",
+    "api_message_id": "msg_fake0001"
+   }
+  },
+  {
+   "t": 1424,
+   "kind": "message",
+   "message": {
+    "type": "stream_event",
+    "event": {
+     "type": "content_block_delta",
+     "index": 0,
+     "delta": {
+      "type": "text_delta",
+      "text": "."
+     }
+    },
+    "session_id": "00000000-0000-4000-8000-000000000004",
+    "parent_tool_use_id": null,
+    "uuid": "00000000-0000-4000-8000-000000000014",
+    "api_message_id": "msg_fake0001"
+   }
+  },
+  {
+   "t": 1426,
+   "kind": "message",
+   "message": {
+    "type": "assistant",
+    "message": {
+     "model": "claude-haiku-5-5",
+     "id": "msg_fake0001",
+     "type": "message",
+     "role": "assistant",
+     "content": [
+      {
+       "type": "text",
+       "text": "The capital of France is Paris."
+      }
+     ],
+     "container": null,
+     "stop_reason": null,
+     "stop_sequence": null,
+     "stop_details": null,
+     "usage": {
+      "input_tokens": 2,
+      "cache_creation_input_tokens": 20063,
+      "cache_read_input_tokens": 0,
+      "cache_creation": {
+       "ephemeral_5m_input_tokens": 20063,
+       "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 1,
+      "service_tier": "standard",
+      "inference_geo": "global",
+      "speed": "standard"
+     },
+     "input_transformations": [],
+     "diagnostics": null,
+     "context_management": null
+    },
+    "parent_tool_use_id": null,
+    "session_id": "00000000-0000-4000-8000-000000000004",
+    "uuid": "00000000-0000-4000-8000-000000000015",
+    "timestamp": "2026-11-20T11:42:04.228Z",
+    "request_id": "msg_fake0002",
+    "user_message_uuid": "00000000-0000-4000-8000-000000000001",
+    "user_message_uuids": [
+     "00000000-0000-4000-8000-000000000001"
+    ]
+   }
+  },
+  {
+   "t": 1426,
+   "kind": "message",
+   "message": {
+    "type": "stream_event",
+    "event": {
+     "type": "content_block_stop",
+     "index": 0
+    },
+    "session_id": "00000000-0000-4000-8000-000000000004",
+    "parent_tool_use_id": null,
+    "uuid": "00000000-0000-4000-8000-000000000016",
+    "api_message_id": "msg_fake0001"
+   }
+  },
+  {
+   "t": 1436,
+   "kind": "message",
+   "message": {
+    "type": "stream_event",
+    "event": {
+     "type": "message_delta",
+     "delta": {
+      "stop_reason": "end_turn",
+      "stop_sequence": null,
+      "stop_details": null,
+      "container": null
+     },
+     "usage": {
+      "input_tokens": 2,
+      "cache_creation_input_tokens": 20063,
+      "cache_read_input_tokens": 0,
+      "output_tokens": 12,
+      "output_tokens_details": {
+       "thinking_tokens": 0
+      },
+      "iterations": [
+       {
+        "input_tokens": 2,
+        "output_tokens": 12,
+        "cache_read_input_tokens": 0,
+        "cache_creation_input_tokens": 20063,
+        "cache_creation": {
+         "ephemeral_5m_input_tokens": 20063,
+         "ephemeral_1h_input_tokens": 0
+        },
+        "type": "message"
+       }
+      ]
+     },
+     "context_management": {
+      "applied_edits": []
+     }
+    },
+    "session_id": "00000000-0000-4000-8000-000000000004",
+    "parent_tool_use_id": null,
+    "uuid": "00000000-0000-4000-8000-000000000017",
+    "api_message_id": "msg_fake0001"
+   }
+  },
+  {
+   "t": 1436,
+   "kind": "message",
+   "message": {
+    "type": "stream_event",
+    "event": {
+     "type": "message_stop"
+    },
+    "session_id": "00000000-0000-4000-8000-000000000004",
+    "parent_tool_use_id": null,
+    "uuid": "00000000-0000-4000-8000-000000000018",
+    "api_message_id": "msg_fake0001"
+   }
+  },
+  {
+   "t": 1440,
+   "kind": "message",
+   "message": {
+    "type": "user",
+    "message": {
+     "role": "user",
+     "content": [
+      {
+       "type": "text",
+       "text": "[structured-output-enforce] Synthetic reminder: the run expects a StructuredOutput tool call next. Synthetic....."
+      }
+     ]
+    },
+    "parent_tool_use_id": null,
+    "session_id": "00000000-0000-4000-8000-000000000004",
+    "uuid": "00000000-0000-4000-8000-000000000019",
+    "timestamp": "2026-11-20T11:42:04.243Z",
+    "isSynthetic": true
+   }
+  },
+  {
+   "t": 1440,
+   "kind": "message",
+   "message": {
+    "type": "system",
+    "subtype": "status",
+    "status": "requesting",
+    "session_id": "00000000-0000-4000-8000-000000000004",
+    "uuid": "00000000-0000-4000-8000-000000000020",
+    "user_message_uuids": [
+     "00000000-0000-4000-8000-000000000001"
+    ]
+   }
+  },
+  {
+   "t": 1955,
+   "kind": "message",
+   "message": {
+    "type": "stream_event",
+    "event": {
+     "type": "message_start",
+     "message": {
+      "model": "claude-haiku-5-5",
+      "id": "msg_fake0003",
+      "type": "message",
+      "role": "assistant",
+      "content": [],
+      "container": null,
+      "stop_reason": null,
+      "stop_sequence": null,
+      "stop_details": null,
+      "usage": {
+       "input_tokens": 4,
+       "cache_creation_input_tokens": 3608,
+       "cache_read_input_tokens": 16506,
+       "cache_creation": {
+        "ephemeral_5m_input_tokens": 3608,
+        "ephemeral_1h_input_tokens": 0
+       },
+       "output_tokens": 5,
+       "service_tier": "standard",
+       "inference_geo": "global",
+       "speed": "standard"
+      },
+      "input_transformations": [],
+      "diagnostics": {
+       "cache_miss_reason": {
+        "type": "messages_changed",
+        "cache_missed_input_tokens": 3812
+       }
+      },
+      "context_management": null
+     }
+    },
+    "session_id": "00000000-0000-4000-8000-000000000004",
+    "parent_tool_use_id": null,
+    "uuid": "00000000-0000-4000-8000-000000000021",
+    "ttft_ms": 512,
+    "thinking_display": "updates",
+    "api_message_id": "msg_fake0003"
+   }
+  },
+  {
+   "t": 1955,
+   "kind": "message",
+   "message": {
+    "type": "stream_event",
+    "event": {
+     "type": "content_block_start",
+     "index": 0,
+     "content_block": {
+      "type": "thinking",
+      "thinking": "",
+      "signature": ""
+     }
+    },
+    "session_id": "00000000-0000-4000-8000-000000000004",
+    "parent_tool_use_id": null,
+    "uuid": "00000000-0000-4000-8000-000000000022",
+    "thinking_display": "updates",
+    "api_message_id": "msg_fake0003"
+   }
+  },
+  {
+   "t": 2227,
+   "kind": "message",
+   "message": {
+    "type": "system",
+    "subtype": "thinking_tokens",
+    "estimated_tokens": 50,
+    "estimated_tokens_delta": 50,
+    "session_id": "00000000-0000-4000-8000-000000000004",
+    "uuid": "00000000-0000-4000-8000-000000000023",
+    "user_message_uuid": "00000000-0000-4000-8000-000000000001"
+   }
+  },
+  {
+   "t": 2227,
+   "kind": "message",
+   "message": {
+    "type": "stream_event",
+    "event": {
+     "type": "content_block_delta",
+     "index": 0,
+     "delta": {
+      "type": "thinking_delta",
+      "thinking": "",
+      "estimated_tokens": 50
+     }
+    },
+    "session_id": "00000000-0000-4000-8000-000000000004",
+    "parent_tool_use_id": null,
+    "uuid": "00000000-0000-4000-8000-000000000024",
+    "thinking_display": "updates",
+    "api_message_id": "msg_fake0003"
+   }
+  },
+  {
+   "t": 2484,
+   "kind": "message",
+   "message": {
+    "type": "stream_event",
+    "event": {
+     "type": "content_block_delta",
+     "index": 0,
+     "delta": {
+      "type": "thinking_delta",
+      "thinking": "",
+      "estimated_tokens": null
+     }
+    },
+    "session_id": "00000000-0000-4000-8000-000000000004",
+    "parent_tool_use_id": null,
+    "uuid": "00000000-0000-4000-8000-000000000025",
+    "thinking_display": "updates",
+    "api_message_id": "msg_fake0003"
+   }
+  },
+  {
+   "t": 2484,
+   "kind": "message",
+   "message": {
+    "type": "system",
+    "subtype": "thinking_tokens",
+    "estimated_tokens": 191,
+    "estimated_tokens_delta": 141,
+    "session_id": "00000000-0000-4000-8000-000000000004",
+    "uuid": "00000000-0000-4000-8000-000000000026",
+    "user_message_uuid": "00000000-0000-4000-8000-000000000001"
+   }
+  },
+  {
+   "t": 2484,
+   "kind": "message",
+   "message": {
+    "type": "stream_event",
+    "event": {
+     "type": "content_block_delta",
+     "index": 0,
+     "delta": {
+      "type": "signature_delta",
+      "signature": "CAQS8gUKEAgUGAI4AUIIdGhpbmtpbmcSDHERZNe/Ane8/SDusBoM272JMdP5+zOKd9xrIjAWoVbFVD91hMJMYDD+v5zxChdD5M3n2KsLaL4qd7ghGKQsuDMPGjs50iIzpNnSf58qjwWhCIJb8nrSiVF9oIaLsa/BGlaTztbP9gKYZIIuZqx1maCoRDHopjc+etfH3eyn0bSsSAAU2GIhOfaPGTzSZQUCpXZDu6LqIpVVd1w3koZWMYoBh9YQctJOSNhctEZHFbCUE0OK0cm4XDbdfBPZcxjfJ8RhU5IdLpwb/mnD1fTdVBx/CLYeKqz4Vqt75N/V9yqTBF3UL4NVgr0EWCN/qM2OM2DghSHQTRglb93Re52kAJetResfxXftF7m4XsOo1oqARgLyCcsguWSWv51WR2+6mYSTd5cfWmRb0w5a+uLbSkGQYztq1LrjwzNnyBReiV96SHfHMGMdu1bLMi5Se+/ysSRkJzmpq9S0Wk5jzsUQND/CBKX8x3Uo0N6lNbdjvwblzTzIUALH7KzQrz3logyKW0/g5tmjD6z6fz1YTMpx5+RRgkA3W0i5uB0ZajSiVM7tN0uZF7tGS8b6hY92YI/Nr2MZ1Gth2g/ecuOwGuoWAkTs458s54y6ZANLe8Z21Jus1KsFwgC+WprGmFnnD9qz2KMEtS3/8W1DzCl+KTDic5Y1Qn50iSA8k2l+Y4rG9sDEOsp8I2y+RSjomIQ5OMDjqapE0ovhGyoilETXTuhgaqVBrgos///ht1011WCAIROKE2D+shJVvuoIveAmpOgJa4ucbt9Ts0P4aO22ijCoS6Kqj6UsBgU5xFexE/fQLRuCyt7hkfxO9DvaPjqQKLF19BW0JP4m2xrXmVCbFTQtYtHd+G6WDUIIELiQydUQS/QUk61E45fWqM2VzDVbmpCrMMPMH3jaqybldxP3gQHlB/lnH0mJi+CI+HRxmyTMqJhCi3MKq+084rP47YgT7h2pB/aPNQLxQcTHOxYUmrYBGAE="
+     }
+    },
+    "session_id": "00000000-0000-4000-8000-000000000004",
+    "parent_tool_use_id": null,
+    "uuid": "00000000-0000-4000-8000-000000000027",
+    "api_message_id": "msg_fake0003"
+   }
+  },
+  {
+   "t": 2485,
+   "kind": "message",
+   "message": {
+    "type": "assistant",
+    "message": {
+     "model": "claude-haiku-5-5",
+     "id": "msg_fake0003",
+     "type": "message",
+     "role": "assistant",
+     "content": [
+      {
+       "type": "thinking",
+       "thinking": "",
+       "signature": "CAQS8gUKEAgUGAI4AUIIdGhpbmtpbmcSDHERZNe/Ane8/SDusBoM272JMdP5+zOKd9xrIjAWoVbFVD91hMJMYDD+v5zxChdD5M3n2KsLaL4qd7ghGKQsuDMPGjs50iIzpNnSf58qjwWhCIJb8nrSiVF9oIaLsa/BGlaTztbP9gKYZIIuZqx1maCoRDHopjc+etfH3eyn0bSsSAAU2GIhOfaPGTzSZQUCpXZDu6LqIpVVd1w3koZWMYoBh9YQctJOSNhctEZHFbCUE0OK0cm4XDbdfBPZcxjfJ8RhU5IdLpwb/mnD1fTdVBx/CLYeKqz4Vqt75N/V9yqTBF3UL4NVgr0EWCN/qM2OM2DghSHQTRglb93Re52kAJetResfxXftF7m4XsOo1oqARgLyCcsguWSWv51WR2+6mYSTd5cfWmRb0w5a+uLbSkGQYztq1LrjwzNnyBReiV96SHfHMGMdu1bLMi5Se+/ysSRkJzmpq9S0Wk5jzsUQND/CBKX8x3Uo0N6lNbdjvwblzTzIUALH7KzQrz3logyKW0/g5tmjD6z6fz1YTMpx5+RRgkA3W0i5uB0ZajSiVM7tN0uZF7tGS8b6hY92YI/Nr2MZ1Gth2g/ecuOwGuoWAkTs458s54y6ZANLe8Z21Jus1KsFwgC+WprGmFnnD9qz2KMEtS3/8W1DzCl+KTDic5Y1Qn50iSA8k2l+Y4rG9sDEOsp8I2y+RSjomIQ5OMDjqapE0ovhGyoilETXTuhgaqVBrgos///ht1011WCAIROKE2D+shJVvuoIveAmpOgJa4ucbt9Ts0P4aO22ijCoS6Kqj6UsBgU5xFexE/fQLRuCyt7hkfxO9DvaPjqQKLF19BW0JP4m2xrXmVCbFTQtYtHd+G6WDUIIELiQydUQS/QUk61E45fWqM2VzDVbmpCrMMPMH3jaqybldxP3gQHlB/lnH0mJi+CI+HRxmyTMqJhCi3MKq+084rP47YgT7h2pB/aPNQLxQcTHOxYUmrYBGAE="
+      }
+     ],
+     "container": null,
+     "stop_reason": null,
+     "stop_sequence": null,
+     "stop_details": null,
+     "usage": {
+      "input_tokens": 4,
+      "cache_creation_input_tokens": 3608,
+      "cache_read_input_tokens": 16506,
+      "cache_creation": {
+       "ephemeral_5m_input_tokens": 3608,
+       "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 5,
+      "service_tier": "standard",
+      "inference_geo": "global",
+      "speed": "standard"
+     },
+     "input_transformations": [],
+     "diagnostics": {
+      "cache_miss_reason": {
+       "type": "messages_changed",
+       "cache_missed_input_tokens": 3812
+      }
+     },
+     "context_management": null
+    },
+    "parent_tool_use_id": null,
+    "session_id": "00000000-0000-4000-8000-000000000004",
+    "uuid": "00000000-0000-4000-8000-000000000028",
+    "timestamp": "2026-11-20T11:42:05.288Z",
+    "request_id": "msg_fake0004",
+    "thinking_duration_ms": 529,
+    "thinking_display": "updates"
+   }
+  },
+  {
+   "t": 2485,
+   "kind": "message",
+   "message": {
+    "type": "stream_event",
+    "event": {
+     "type": "content_block_stop",
+     "index": 0
+    },
+    "session_id": "00000000-0000-4000-8000-000000000004",
+    "parent_tool_use_id": null,
+    "uuid": "00000000-0000-4000-8000-000000000029",
+    "api_message_id": "msg_fake0003"
+   }
+  },
+  {
+   "t": 2485,
+   "kind": "message",
+   "message": {
+    "type": "stream_event",
+    "event": {
+     "type": "content_block_start",
+     "index": 1,
+     "content_block": {
+      "type": "tool_use",
+      "id": "toolu_fake0001",
+      "name": "StructuredOutput",
+      "input": {},
+      "caller": {
+       "type": "direct"
+      }
+     }
+    },
+    "session_id": "00000000-0000-4000-8000-000000000004",
+    "parent_tool_use_id": null,
+    "uuid": "00000000-0000-4000-8000-000000000030",
+    "api_message_id": "msg_fake0003"
+   }
+  },
+  {
+   "t": 2485,
+   "kind": "message",
+   "message": {
+    "type": "stream_event",
+    "event": {
+     "type": "content_block_delta",
+     "index": 1,
+     "delta": {
+      "type": "input_json_delta",
+      "partial_json": ""
+     }
+    },
+    "session_id": "00000000-0000-4000-8000-000000000004",
+    "parent_tool_use_id": null,
+    "uuid": "00000000-0000-4000-8000-000000000031",
+    "api_message_id": "msg_fake0003"
+   }
+  },
+  {
+   "t": 2485,
+   "kind": "message",
+   "message": {
+    "type": "stream_event",
+    "event": {
+     "type": "content_block_delta",
+     "index": 1,
+     "delta": {
+      "type": "input_json_delta",
+      "partial_json": "{\"capital\": \"Paris"
+     }
+    },
+    "session_id": "00000000-0000-4000-8000-000000000004",
+    "parent_tool_use_id": null,
+    "uuid": "00000000-0000-4000-8000-000000000032",
+    "api_message_id": "msg_fake0003"
+   }
+  },
+  {
+   "t": 2485,
+   "kind": "message",
+   "message": {
+    "type": "stream_event",
+    "event": {
+     "type": "content_block_delta",
+     "index": 1,
+     "delta": {
+      "type": "input_json_delta",
+      "partial_json": "\"}"
+     }
+    },
+    "session_id": "00000000-0000-4000-8000-000000000004",
+    "parent_tool_use_id": null,
+    "uuid": "00000000-0000-4000-8000-000000000033",
+    "api_message_id": "msg_fake0003"
+   }
+  },
+  {
+   "t": 2486,
+   "kind": "message",
+   "message": {
+    "type": "assistant",
+    "message": {
+     "model": "claude-haiku-5-5",
+     "id": "msg_fake0003",
+     "type": "message",
+     "role": "assistant",
+     "content": [
+      {
+       "type": "tool_use",
+       "id": "toolu_fake0001",
+       "name": "StructuredOutput",
+       "input": {
+        "capital": "Paris"
+       },
+       "caller": {
+        "type": "direct"
+       }
+      }
+     ],
+     "container": null,
+     "stop_reason": null,
+     "stop_sequence": null,
+     "stop_details": null,
+     "usage": {
+      "input_tokens": 4,
+      "cache_creation_input_tokens": 3608,
+      "cache_read_input_tokens": 16506,
+      "cache_creation": {
+       "ephemeral_5m_input_tokens": 3608,
+       "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 5,
+      "service_tier": "standard",
+      "inference_geo": "global",
+      "speed": "standard"
+     },
+     "input_transformations": [],
+     "diagnostics": {
+      "cache_miss_reason": {
+       "type": "messages_changed",
+       "cache_missed_input_tokens": 3812
+      }
+     },
+     "context_management": null
+    },
+    "parent_tool_use_id": null,
+    "session_id": "00000000-0000-4000-8000-000000000004",
+    "uuid": "00000000-0000-4000-8000-000000000034",
+    "timestamp": "2026-11-20T11:42:05.289Z",
+    "request_id": "msg_fake0004",
+    "wire_tool_inputs": {
+     "toolu_fake0001": {
+      "capital": "Paris"
+     }
+    }
+   }
+  },
+  {
+   "t": 2490,
+   "kind": "message",
+   "message": {
+    "type": "stream_event",
+    "event": {
+     "type": "content_block_stop",
+     "index": 1
+    },
+    "session_id": "00000000-0000-4000-8000-000000000004",
+    "parent_tool_use_id": null,
+    "uuid": "00000000-0000-4000-8000-000000000035",
+    "api_message_id": "msg_fake0003"
+   }
+  },
+  {
+   "t": 2492,
+   "kind": "message",
+   "message": {
+    "type": "user",
+    "message": {
+     "role": "user",
+     "content": [
+      {
+       "tool_use_id": "toolu_fake0001",
+       "type": "tool_result",
+       "content": "Synthetic structured output accepted..."
+      }
+     ]
+    },
+    "parent_tool_use_id": null,
+    "session_id": "00000000-0000-4000-8000-000000000004",
+    "uuid": "00000000-0000-4000-8000-000000000036",
+    "timestamp": "2026-11-20T11:42:05.295Z",
+    "tool_use_result": "Synthetic structured output accepted...",
+    "tool_result_meta": [
+     {
+      "id": "toolu_fake0001",
+      "permission_decision": {
+       "decision": "accept",
+       "source": "config"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "t": 2492,
+   "kind": "message",
+   "message": {
+    "type": "stream_event",
+    "event": {
+     "type": "message_delta",
+     "delta": {
+      "stop_reason": "tool_use",
+      "stop_sequence": null,
+      "stop_details": null,
+      "container": null
+     },
+     "usage": {
+      "input_tokens": 4,
+      "cache_creation_input_tokens": 3608,
+      "cache_read_input_tokens": 16506,
+      "output_tokens": 113,
+      "output_tokens_details": {
+       "thinking_tokens": 58
+      },
+      "iterations": [
+       {
+        "input_tokens": 4,
+        "output_tokens": 113,
+        "cache_read_input_tokens": 16506,
+        "cache_creation_input_tokens": 3608,
+        "cache_creation": {
+         "ephemeral_5m_input_tokens": 3608,
+         "ephemeral_1h_input_tokens": 0
+        },
+        "type": "message"
+       }
+      ]
+     },
+     "context_management": {
+      "applied_edits": []
+     }
+    },
+    "session_id": "00000000-0000-4000-8000-000000000004",
+    "parent_tool_use_id": null,
+    "uuid": "00000000-0000-4000-8000-000000000037",
+    "api_message_id": "msg_fake0003"
+   }
+  },
+  {
+   "t": 2492,
+   "kind": "message",
+   "message": {
+    "type": "stream_event",
+    "event": {
+     "type": "message_stop"
+    },
+    "session_id": "00000000-0000-4000-8000-000000000004",
+    "parent_tool_use_id": null,
+    "uuid": "00000000-0000-4000-8000-000000000038",
+    "api_message_id": "msg_fake0003"
+   }
+  },
+  {
+   "t": 2496,
+   "kind": "message",
+   "message": {
+    "duration_api_ms": 3141,
+    "stop_reason": "tool_use",
+    "session_id": "00000000-0000-4000-8000-000000000004",
+    "total_cost_usd": 0.003311235,
+    "usage": {
+     "input_tokens": 6,
+     "cache_creation_input_tokens": 23671,
+     "cache_read_input_tokens": 16506,
+     "output_tokens": 125,
+     "output_tokens_details": {
+      "thinking_tokens": 58
+     },
+     "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+     },
+     "service_tier": "standard",
+     "cache_creation": {
+      "ephemeral_1h_input_tokens": 0,
+      "ephemeral_5m_input_tokens": 23671
+     },
+     "inference_geo": "global",
+     "iterations": [
+      {
+       "input_tokens": 4,
+       "output_tokens": 113,
+       "cache_read_input_tokens": 16506,
+       "cache_creation_input_tokens": 3608,
+       "cache_creation": {
+        "ephemeral_5m_input_tokens": 3608,
+        "ephemeral_1h_input_tokens": 0
+       },
+       "type": "message"
+      }
+     ],
+     "speed": "standard",
+     "fallback_credit": null
+    },
+    "modelUsage": {
+     "claude-haiku-5-5": {
+      "inputTokens": 1178,
+      "outputTokens": 139,
+      "cacheReadInputTokens": 16506,
+      "cacheCreationInputTokens": 23671,
+      "webSearchRequests": 0,
+      "costUSD": 0.003311235,
+      "contextWindow": 1000000,
+      "maxOutputTokens": 128000,
+      "thinkingTokens": 58,
+      "cacheCreationEphemeral5mInputTokens": 23671,
+      "cacheCreationEphemeral1hInputTokens": 0,
+      "canonicalModel": "claude-haiku-5-5",
+      "provider": "firstParty",
+      "costBasis": "list"
+     }
+    },
+    "permission_denials": [],
+    "terminal_reason": "completed",
+    "fast_mode_state": "off",
+    "fast_mode_disabled_reason": "sdk_opt_in_required",
+    "subagent_stats": {
+     "spawned": 0,
+     "requested": {
+      "background": 0,
+      "foreground": 0,
+      "unset": 0
+     },
+     "started_in_background": 0,
+     "max_depth": 0,
+     "spawned_by_subagents": 0,
+     "completed": 0,
+     "failed": 0,
+     "killed": {
+      "parent": 0,
+      "user": 0,
+      "system": 0
+     },
+     "refused": {
+      "depth_limit": 0,
+      "concurrency_limit": 0,
+      "budget": 0
+     },
+     "by_type": {}
+    },
+    "safety_stops": 0,
+    "is_error": false,
+    "num_turns": 3,
+    "subtype": "success",
+    "api_error_status": null,
+    "result": "{\"capital\":\"Paris\"}",
+    "structured_output": {
+     "capital": "Paris"
+    },
+    "ttft_ms": 1034,
+    "type": "result",
+    "duration_ms": 2104,
+    "uuid": "00000000-0000-4000-8000-000000000039",
+    "ttft_stream_ms": 818,
+    "time_to_request_ms": 210,
+    "first_content_frame_ms": 819,
+    "user_message_uuid": "00000000-0000-4000-8000-000000000001",
+    "user_message_uuids": [
+     "00000000-0000-4000-8000-000000000001"
+    ],
+    "request_sent_wall_ms": 1795174923405,
+    "first_request_input_tokens": 20065,
+    "first_request_cache_read_input_tokens": 0,
+    "queued_turn_count": 0,
+    "result_index": 0,
+    "model_usage_since_last_result": {
+     "claude-haiku-5-5": {
+      "inputTokens": 1178,
+      "outputTokens": 139,
+      "cacheReadInputTokens": 16506,
+      "cacheCreationInputTokens": 23671,
+      "webSearchRequests": 0,
+      "costUSD": 0.003311235,
+      "contextWindow": 1000000,
+      "maxOutputTokens": 128000,
+      "thinkingTokens": 58,
+      "cacheCreationEphemeral5mInputTokens": 23671,
+      "cacheCreationEphemeral1hInputTokens": 0,
+      "canonicalModel": "claude-haiku-5-5",
+      "provider": "firstParty",
+      "costBasis": "list"
+     }
+    }
+   }
+  },
+  {
+   "t": 2496,
+   "kind": "client",
+   "action": "close"
+  },
+  {
+   "t": 3124,
+   "kind": "end"
+  }
+ ]
+}

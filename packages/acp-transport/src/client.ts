@@ -4,14 +4,13 @@
 
 import { AcpClientError, AcpProtocolError, AcpRemoteError, AcpRequestError, AcpRpcHandlerError } from './errors.js';
 import { createAcpExtensionRegistry } from './extensions.js';
-import { captureAcpStderr } from './diagnostics.js';
-import { assertBoundedAcpJson, parseBoundedAcpJson, type AcpJsonValue } from './json.js';
+import { createAcpDiagnostics } from './diagnostics.js';
+import { assertBoundedAcpJson, type AcpJsonValue } from './json.js';
 import { createAcpLineFramer } from './lineFramer.js';
 import { resolveAcpProtocolLimits } from './limits.js';
 import { createAcpMessageWriter } from './messageWriter.js';
 import {
   acpRequestIdKey,
-  parseAcpMessage,
   type AcpErrorObject,
   type AcpNotificationMessage,
   type AcpRequestId,
@@ -19,6 +18,7 @@ import {
   type AcpResponseMessage,
 } from './protocol.js';
 import { createAcpSchemaValidator } from './schema.js';
+import { createAcpInboundPolicy } from './inboundPolicy.js';
 import type {
   AcpClient,
   AcpClientCloseResult,
@@ -44,6 +44,14 @@ export function createAcpClient(options: CreateAcpClientOptions): AcpClient {
   if (unknownExtensionPolicy !== 'reject' && unknownExtensionPolicy !== 'standard') {
     throw new TypeError('ACP unknown extension policy is invalid.');
   }
+  const unknownSessionUpdates = options.unknownSessionUpdates === undefined ? 'fatal' : options.unknownSessionUpdates;
+  if (unknownSessionUpdates !== 'ignore' && unknownSessionUpdates !== 'fatal') {
+    throw new TypeError('ACP unknown session update policy is invalid.');
+  }
+  const unmatchedResponses = options.unmatchedResponses === undefined ? 'fatal' : options.unmatchedResponses;
+  if (unmatchedResponses !== 'fatal' && unmatchedResponses !== 'ignore') {
+    throw new TypeError('ACP unmatched response policy is invalid.');
+  }
   const limits = resolveAcpProtocolLimits(options.limits);
   const outboundRequestIdPrefix = options.outboundRequestIdPrefix;
   if (outboundRequestIdPrefix !== undefined && (
@@ -53,13 +61,14 @@ export function createAcpClient(options: CreateAcpClientOptions): AcpClient {
     throw new TypeError('ACP outbound request ID prefix is invalid.');
   }
   const schema = createAcpSchemaValidator(options.schemaChannel, options.schemaProfile);
+  const inbound = createAcpInboundPolicy(schema, options);
   const extensions = options.extensions ?? createAcpExtensionRegistry();
   const now = options.now ?? Date.now;
   const pending = new Map<string, PendingRequest>();
   const activeReverse = new Map<string, ActiveReverseRequest>();
   const reservedInboundRequestIds = new Set<string>();
   const activeNotifications = new Set<Promise<void>>();
-  const diagnostics = captureAcpStderr(options.stderr, limits.maxStderrBufferedBytes);
+  const diagnostics = createAcpDiagnostics(options.stderr, limits.maxStderrBufferedBytes);
   const writer = createAcpMessageWriter({
     writable: options.stdin,
     maxFrameBytes: limits.maxOutboundFrameBytes,
@@ -69,6 +78,7 @@ export function createAcpClient(options: CreateAcpClientOptions): AcpClient {
   let state: 'open' | 'closing' | 'closed' = 'open';
   let closePromise: Promise<void> | undefined;
   let nextRequestId = 1;
+  let ignoredResponses = 0;
   let notificationWindowStartedAt = now();
   let notificationsInWindow = 0;
   const framerState: { current?: ReturnType<typeof createAcpLineFramer> } = {};
@@ -135,9 +145,11 @@ export function createAcpClient(options: CreateAcpClientOptions): AcpClient {
   const writeOrFail = async (
     message: AcpRequestMessage | AcpNotificationMessage | AcpResponseMessage,
     observeSettlement?: (settled: Promise<void>) => void,
+    onWritten?: () => void,
+    beforeWrite?: () => boolean,
   ): Promise<void> => {
     try {
-      await writer.write(message, observeSettlement);
+      await writer.write(message, observeSettlement, onWritten, beforeWrite);
     } catch (error) {
       const normalized = error instanceof Error
         ? error
@@ -147,9 +159,10 @@ export function createAcpClient(options: CreateAcpClientOptions): AcpClient {
     }
   };
 
-  const sendErrorResponse = async (id: AcpRequestId, error: AcpErrorObject, observeSettlement?: (settled: Promise<void>) => void): Promise<void> => {
+  const sendErrorResponse = async (id: AcpRequestId, error: AcpErrorObject,
+    observeSettlement?: (settled: Promise<void>) => void, onWritten?: () => void): Promise<void> => {
     if (state !== 'open') return;
-    await writeOrFail({ jsonrpc: '2.0', id, error }, observeSettlement);
+    await writeOrFail({ jsonrpc: '2.0', id, error }, observeSettlement, onWritten);
   };
 
   const sendReservedErrorResponse = (
@@ -189,7 +202,7 @@ export function createAcpClient(options: CreateAcpClientOptions): AcpClient {
     if (entry.extension) {
       extensions.validateResult('outbound_request', entry.method, result);
     } else {
-      schema.validate('agent', entry.method, 'response', result);
+      inbound.validateResponse(entry.method, result);
     }
   };
 
@@ -200,8 +213,20 @@ export function createAcpClient(options: CreateAcpClientOptions): AcpClient {
       return;
     }
     const entry = pending.get(key);
-    if (!entry) {
+    if (!entry && unmatchedResponses === 'fatal') {
       fatal(new AcpProtocolError('acp_orphan_or_late_response', { requestIdType: typeof message.id }));
+      return;
+    }
+    if (!entry) {
+      try {
+        accountNotification();
+      } catch (error) {
+        fatal(error instanceof Error ? error : new AcpProtocolError('acp_notification_rate_exceeded'));
+        return;
+      }
+      ignoredResponses += 1;
+      const outcome = 'error' in message ? 'error' : 'result';
+      diagnostics.note(`acp_unmatched_response_ignored total=${ignoredResponses} id=${typeof message.id} outcome=${outcome}`);
       return;
     }
     cleanupPending(entry);
@@ -282,11 +307,11 @@ export function createAcpClient(options: CreateAcpClientOptions): AcpClient {
     let safelyIgnorable = false;
     try {
       if (schema.hasMethod('client', message.method, 'notification')) {
-        schema.validate('client', message.method, 'notification', message.params);
+        if (!inbound.validateNotification(message.method, message.params)) return;
       } else {
         const extension = extensions.get('inbound_notification', message.method);
         if (!extension) {
-          if (unknownExtensionPolicy === 'standard' && message.method.startsWith('_')) return;
+          if (inbound.admitUnknownNotification(message.method)) return;
           throw new AcpProtocolError(
             isCriticalExtensionMethod(message.method)
               ? 'acp_unknown_critical_extension'
@@ -339,6 +364,12 @@ export function createAcpClient(options: CreateAcpClientOptions): AcpClient {
   ): Promise<void> => (async () => {
     let actualWrite: Promise<void> | undefined;
     const observeWrite = (settlement: Promise<void>) => { actualWrite = settlement; };
+    let observer: (() => void) | undefined;
+    let returnedResult = false;
+    const observeExactWrite = () => {
+      if (state !== 'open') return;
+      try { observer?.(); } catch { /* The observer has no authority over the ACP connection. */ }
+    };
     try {
       const result = await handler({
         id: message.id,
@@ -346,11 +377,13 @@ export function createAcpClient(options: CreateAcpClientOptions): AcpClient {
         params: message.params,
         signal: controller.signal,
         settled,
+        onResponseWritten: (callback) => { observer = callback; },
       });
+      returnedResult = true;
       assertBoundedAcpJson(result, limits);
       if (extension) extensions.validateResult('inbound_request', message.method, result);
       else schema.validate('client', message.method, 'response', result);
-      if (state === 'open') await writeOrFail({ jsonrpc: '2.0', id: message.id, result }, observeWrite);
+      if (state === 'open') await writeOrFail({ jsonrpc: '2.0', id: message.id, result }, observeWrite, observeExactWrite);
     } catch (error) {
       if (state !== 'open') return;
       const rpcError = error instanceof AcpRpcHandlerError
@@ -363,7 +396,7 @@ export function createAcpClient(options: CreateAcpClientOptions): AcpClient {
         code: rpcError.code,
         message: rpcError.message,
         ...(rpcError.data !== undefined ? { data: rpcError.data as AcpJsonValue } : {}),
-      }, observeWrite);
+      }, observeWrite, !returnedResult && error instanceof AcpRpcHandlerError ? observeExactWrite : undefined);
     } finally {
       await actualWrite;
     }
@@ -382,11 +415,12 @@ export function createAcpClient(options: CreateAcpClientOptions): AcpClient {
     let extension = false;
     try {
       if (schema.hasMethod('client', message.method, 'request')) {
-        schema.validate('client', message.method, 'request', message.params);
+        inbound.validateReverse(message.method, message.params);
       } else if (extensions.get('inbound_request', message.method)) {
         extensions.validateParams('inbound_request', message.method, message.params);
         extension = true;
-      } else if (unknownExtensionPolicy === 'standard' && message.method.startsWith('_')) {
+      } else if (inbound.admitUnknownReverse(message.method)) {
+        if (options.additiveInboundMessages) accountNotification();
         sendReservedErrorResponse(key, message.id, { code: -32601, message: 'Method not found' });
         return;
       } else {
@@ -436,7 +470,7 @@ export function createAcpClient(options: CreateAcpClientOptions): AcpClient {
   const onFrame = (frame: string) => {
     if (state !== 'open') return;
     try {
-      const message = parseAcpMessage(parseBoundedAcpJson(frame, limits), limits);
+      const message = inbound.parseFrame(frame, limits);
       if ('method' in message) {
         if ('id' in message) handleRequest(message);
         else handleNotification(message);
@@ -508,12 +542,14 @@ export function createAcpClient(options: CreateAcpClientOptions): AcpClient {
       const key = acpRequestIdKey(id);
 
       return new Promise<AcpJsonValue>((resolve, reject) => {
+        const checkBeforeWrite = requestOptions.onBeforeWrite;
+        let writeEntered = checkBeforeWrite === undefined;
         const abort = () => {
           const entry = pending.get(key);
           if (!entry) return;
           cleanupPending(entry);
           reject(new AcpRequestError('acp_request_aborted', id));
-          sendCancellation(id);
+          if (writeEntered) sendCancellation(id);
         };
         requestOptions.signal?.addEventListener('abort', abort, { once: true });
         const timer = timeoutMs === undefined ? undefined : setTimeout(() => {
@@ -521,7 +557,7 @@ export function createAcpClient(options: CreateAcpClientOptions): AcpClient {
           if (!entry) return;
           cleanupPending(entry);
           reject(new AcpRequestError('acp_request_deadline_exceeded', id));
-          sendCancellation(id);
+          if (writeEntered) sendCancellation(id);
         }, timeoutMs);
         const entry: PendingRequest = {
           id,
@@ -544,7 +580,14 @@ export function createAcpClient(options: CreateAcpClientOptions): AcpClient {
           return;
         }
         if (pending.get(key) !== entry) return;
-        void writeOrFail({ jsonrpc: '2.0', id, method, params }).catch((error) => {
+        const beforeWrite = checkBeforeWrite === undefined ? undefined : () => {
+          if (pending.get(key) !== entry) return false;
+          try { checkBeforeWrite({ requestId: id }); }
+          catch (error) { cleanupPending(entry); reject(error); return false; }
+          writeEntered = pending.get(key) === entry;
+          return writeEntered;
+        };
+        void writeOrFail({ jsonrpc: '2.0', id, method, params }, undefined, undefined, beforeWrite).catch((error) => {
           if (pending.get(key) !== entry) return;
           cleanupPending(entry);
           reject(error);
@@ -565,6 +608,7 @@ export function createAcpClient(options: CreateAcpClientOptions): AcpClient {
 
 export type {
   AcpClient,
+  AcpAdditiveInbound,
   AcpClientCloseResult,
   AcpNotificationContext,
   AcpNotificationHandler,
@@ -574,6 +618,7 @@ export type {
   AcpReverseRequestContext,
   AcpReverseRequestHandler,
   AcpUnknownExtensionPolicy,
+  AcpUnmatchedResponsePolicy,
   CreateAcpClientOptions,
 } from './clientContracts.js';
 export * from './standardSessionOperations.js';

@@ -2,14 +2,13 @@
 //                artifacts.ts - Process-local artifact candidates - Dependencies: protocol, crypto
 // ------------------------------------------------------------------------------------------------
 
-import { createHash } from "node:crypto";
-
 import {
   parseAgentArtifactDescriptor,
   type AgentArtifactDescriptor,
 } from "@agen-ai/agent-protocol";
 
 import { containsAgentControlCharacter } from "./internal/controlCharacters.js";
+import { sha256Hex } from "./internal/sha256.js";
 
 // ------------------------------------------------------------------------------------------------
 //                Candidate Contracts
@@ -77,7 +76,7 @@ function bytesCandidateDescriptor(
   ) {
     candidateError("byte_size_mismatch");
   }
-  const digest = createHash("sha256").update(bytes).digest("hex");
+  const digest = sha256Hex(bytes);
   if (descriptor.digest !== undefined && descriptor.digest.value !== digest) {
     candidateError("digest_mismatch");
   }

@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, mkdir, readFile, realpath, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -21,7 +21,7 @@ export const binaryLimits: AcpInstallationLimits = {
 };
 
 export async function binaryContext(name = 'valid.tar.gz', options: { expected?: string | null; command?: string; url?: string; limits?: Partial<AcpInstallationLimits>; signal?: AbortSignal } = {}): Promise<{ context: AcpInstallPreparationContext; cleanup(): Promise<void> }> {
-  const root = await mkdtemp(join(tmpdir(), 'acp-binary-test-'));
+  const root = await realpath(await mkdtemp(join(tmpdir(), 'acp-binary-test-')));
   const workRoot = join(root, 'work');
   const payloadRoot = join(root, 'payload');
   await mkdir(workRoot);
@@ -55,7 +55,7 @@ export async function tarFixture(entries: readonly (Partial<Header> & { name: st
 }
 
 export async function withArchive(bytes: Uint8Array, action: (path: string, root: string) => Promise<void>): Promise<void> {
-  const root = await mkdtemp(join(tmpdir(), 'acp-archive-test-'));
+  const root = await realpath(await mkdtemp(join(tmpdir(), 'acp-archive-test-')));
   const path = join(root, 'archive');
   try { await writeFile(path, bytes); await mkdir(join(root, 'payload')); await action(path, root); }
   finally { await rm(root, { recursive: true, force: true }); }

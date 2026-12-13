@@ -1,0 +1,313 @@
+{
+ "notice": "GET /api/config from the installed OpenCode 2.2.5 (`opencode serve`, a throwaway HOME, cwd ${root}/proj) for `written` as ${root}/proj/opencode.json, with `env`, `inline` as OPENCODE_CONFIG_CONTENT and `files`. ${root} stands for the directory the recording ran in. Every value is fake.",
+ "env": {
+  "EXP_CMD_TOKEN": "cmd-token-value-0001",
+  "EXP_AGENT_PROMPT": "agent-prompt-value",
+  "EXP_AGENT_HDR": "agent-header-value-01",
+  "EXP_AGENT_OPT": "agent-option-value-01",
+  "EXP_MODE_PROMPT": "mode-prompt-value",
+  "EXP_API_KEY": "api-key-value-0001",
+  "EXP_PROV_HDR": "provider-header-value",
+  "EXP_MODEL_OPT": "model-option-value-01",
+  "EXP_VARIANT": "variant-value-0001",
+  "EXP_MCP_ARG": "mcp-arg-value-0001",
+  "EXP_MCP_ENV": "mcp-env-value-0001",
+  "EXP_KEY_NAME": "KEYED_NAME",
+  "EXP_FMT": "fmt-value-0001",
+  "EXP_LSP": "lsp-value-0001",
+  "EXP_A": "pa@ss-value-0000",
+  "EXP_B": "db.internal",
+  "EXP_INNER": "inner-env-value-01",
+  "EXP_PADDED": "  padded-value-0001  ",
+  "SSH_KEY_PATH": "/home/someone/.ssh/id_ed25519",
+  "GOOGLE_APPLICATION_CREDENTIALS": "/home/someone/.config/gcloud/key.json",
+  "EXP_KEY_TOKEN": "key-token-value-0001",
+  "DB_PASSWORD": "pa@ss-value-0000",
+  "DB_HOST": "db.internal",
+  "GH_TOKEN": "gh-token-value-0001",
+  "USER": "someone",
+  "EXP_ESCAPED": "pa\\tss-value-0000",
+  "EXP_UNICODE": "uni\\u0041code-value-01",
+  "EXP_SLASHES": "back\\\\slash\\/value-01",
+  "EXP_QUOTED": "quo\\\"ted-value-0001",
+  "EXP_BREAKS": "brea\"ks-value-0001"
+ },
+ "inline": "{\"instructions\": [\"{file:./inline.txt}\"], \"username\": \"{env:EXP_CMD_TOKEN}\", \"mcp\": {\"inl\": {\"type\": \"local\", \"command\": [\"inl\", \"--q={env:EXP_BREAKS}\"], \"environment\": {\"INL_SECRET\": \"{env:EXP_ESCAPED}\"}, \"enabled\": false}}}",
+ "files": {
+  "proj/secret.txt": "  file-secret-value-0001\n",
+  "home/.tok": "home-file-value-0002",
+  "abs/abs.txt": "abs-file-value-0003",
+  "proj/withenv.txt": "inner {env:EXP_INNER} text",
+  "proj/inline.txt": "inline-file-value-0004"
+ },
+ "written": {
+  "$schema": "https://opencode.ai/config.json",
+  "command": {
+   "c": {
+    "template": "run {env:EXP_CMD_TOKEN}",
+    "description": "a command"
+   }
+  },
+  "agent": {
+   "x": {
+    "prompt": "p {env:EXP_AGENT_PROMPT}",
+    "mode": "primary",
+    "options": {
+     "headers": {
+      "X-Agent-Key": "{env:EXP_AGENT_HDR}"
+     },
+     "foo": "{env:EXP_AGENT_OPT}"
+    }
+   },
+   "y": {
+    "prompt": "{file:./withenv.txt}",
+    "mode": "primary"
+   }
+  },
+  "mode": {
+   "m": {
+    "prompt": "{env:EXP_MODE_PROMPT}"
+   }
+  },
+  "provider": {
+   "openai": {
+    "options": {
+     "apiKey": "{env:EXP_API_KEY}",
+     "headers": {
+      "X-Prov": "{env:EXP_PROV_HDR}"
+     }
+    },
+    "models": {
+     "gpt-x": {
+      "options": {
+       "foo": "{env:EXP_MODEL_OPT}"
+      },
+      "variants": {
+       "low": {
+        "foo": "{env:EXP_VARIANT}"
+       }
+      }
+     }
+    }
+   }
+  },
+  "mcp": {
+   "docs": {
+    "type": "local",
+    "command": [
+     "docs",
+     "--token={env:EXP_MCP_ARG}"
+    ],
+    "environment": {
+     "A_TOKEN": "{env:EXP_MCP_ENV}",
+     "{env:EXP_KEY_NAME}": "1",
+     "PADDED": "{env:EXP_PADDED}",
+     "DB_PASSWORD": "{env:EXP_ESCAPED}",
+     "UNI_SECRET": "{env:EXP_UNICODE}"
+    },
+    "enabled": false
+   },
+   "remote": {
+    "type": "remote",
+    "url": "https://example.invalid/mcp?k={env:EXP_MCP_ARG}",
+    "headers": {
+     "Authorization": "Bearer {env:EXP_A}{env:EXP_B}",
+     "X-Db": "{env:EXP_A}@{env:EXP_B}",
+     "X-Slash-Token": "{env:EXP_SLASHES}",
+     "X-Quote-Token": "{env:EXP_QUOTED}"
+    },
+    "enabled": false
+   }
+  },
+  "formatter": {
+   "f": {
+    "command": [
+     "fmt"
+    ],
+    "environment": {
+     "FMT_VALUE": "{env:EXP_FMT}",
+     "SSH_KEY_PATH": "{env:SSH_KEY_PATH}",
+     "GOOGLE_APPLICATION_CREDENTIALS": "{env:GOOGLE_APPLICATION_CREDENTIALS}",
+     "{env:EXP_KEY_TOKEN}": "1",
+     "DB": "{env:DB_PASSWORD}@{env:DB_HOST}",
+     "GH": "{env:GH_TOKEN}{env:USER}"
+    }
+   }
+  },
+  "lsp": {
+   "l": {
+    "command": [
+     "lsp"
+    ],
+    "extensions": [
+     ".zz"
+    ],
+    "env": {
+     "L": "{env:EXP_LSP}"
+    }
+   }
+  },
+  "instructions": [
+   "{file:./secret.txt}",
+   "{file:~/.tok}",
+   "{file:${root}/abs/abs.txt}"
+  ],
+  "share": "manual",
+  "username": "{env:EXP_UNSET_VAR}user"
+ },
+ "report": [
+  {
+   "type": "directory",
+   "path": "${root}/home/.config/opencode"
+  },
+  {
+   "type": "document",
+   "path": "${root}/proj/opencode.json",
+   "info": {
+    "$schema": "https://opencode.ai/config.json",
+    "share": "manual",
+    "username": "user",
+    "agents": {
+     "x": {
+      "request": {
+       "body": {
+        "headers": {
+         "X-Agent-Key": "agent-header-value-01"
+        },
+        "foo": "agent-option-value-01"
+       }
+      },
+      "system": "p agent-prompt-value",
+      "mode": "primary"
+     },
+     "y": {
+      "system": "inner {env:EXP_INNER} text",
+      "mode": "primary"
+     },
+     "m": {
+      "system": "mode-prompt-value",
+      "mode": "primary"
+     }
+    },
+    "formatter": {
+     "f": {
+      "command": [
+       "fmt"
+      ],
+      "environment": {
+       "FMT_VALUE": "fmt-value-0001",
+       "SSH_KEY_PATH": "/home/someone/.ssh/id_ed25519",
+       "GOOGLE_APPLICATION_CREDENTIALS": "/home/someone/.config/gcloud/key.json",
+       "key-token-value-0001": "1",
+       "DB": "pa@ss-value-0000@db.internal",
+       "GH": "gh-token-value-0001someone"
+      }
+     }
+    },
+    "lsp": {
+     "l": {
+      "command": [
+       "lsp"
+      ],
+      "extensions": [
+       ".zz"
+      ],
+      "env": {
+       "L": "lsp-value-0001"
+      }
+     }
+    },
+    "mcp": {
+     "servers": {
+      "docs": {
+       "type": "local",
+       "command": [
+        "docs",
+        "--token=mcp-arg-value-0001"
+       ],
+       "environment": {
+        "A_TOKEN": "mcp-env-value-0001",
+        "KEYED_NAME": "1",
+        "PADDED": "  padded-value-0001  ",
+        "DB_PASSWORD": "pa\tss-value-0000",
+        "UNI_SECRET": "uniAcode-value-01"
+       },
+       "disabled": true
+      },
+      "remote": {
+       "type": "remote",
+       "url": "https://example.invalid/mcp?k=mcp-arg-value-0001",
+       "headers": {
+        "Authorization": "Bearer pa@ss-value-0000db.internal",
+        "X-Db": "pa@ss-value-0000@db.internal",
+        "X-Slash-Token": "back\\slash/value-01",
+        "X-Quote-Token": "quo\"ted-value-0001"
+       },
+       "disabled": true
+      }
+     }
+    },
+    "commands": {
+     "c": {
+      "template": "run cmd-token-value-0001",
+      "description": "a command"
+     }
+    },
+    "instructions": [
+     "file-secret-value-0001",
+     "home-file-value-0002",
+     "abs-file-value-0003"
+    ],
+    "providers": {
+     "openai": {
+      "settings": {
+       "apiKey": "api-key-value-0001"
+      },
+      "headers": {
+       "X-Prov": "provider-header-value"
+      },
+      "models": {
+       "gpt-x": {
+        "settings": {
+         "foo": "model-option-value-01"
+        },
+        "variants": [
+         {
+          "id": "low",
+          "settings": {
+           "foo": "variant-value-0001"
+          }
+         }
+        ]
+       }
+      }
+     }
+    }
+   }
+  },
+  {
+   "type": "document",
+   "info": {
+    "username": "cmd-token-value-0001",
+    "mcp": {
+     "servers": {
+      "inl": {
+       "type": "local",
+       "command": [
+        "inl",
+        "--q=brea\"ks-value-0001"
+       ],
+       "environment": {
+        "INL_SECRET": "pa\\tss-value-0000"
+       },
+       "disabled": true
+      }
+     }
+    },
+    "instructions": [
+     "inline-file-value-0004"
+    ]
+   }
+  }
+ ]
+}

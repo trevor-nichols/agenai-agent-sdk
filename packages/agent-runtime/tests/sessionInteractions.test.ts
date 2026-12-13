@@ -338,6 +338,30 @@ test("a callback ignoring abort retains cleanup and host binding until its real 
   assert.deepEqual([callbackCompleted, host.releaseCount(), fixture.closes(), fixture.offers[0]!.answers], [true, 1, 1, []]);
 });
 
+test("a close refused for its own input after a failed cleanup gets that refusal, never the failed attempt's retry", async (t) => {
+  const nativeFailure = new Error("The native close failed once.");
+  const host = makeBinding();
+  let nativeCloses = 0;
+  const fixture = await scenario({ openingOffer: false, transformSession(session) {
+    return { ...session, async close(input) {
+      nativeCloses += 1;
+      if (nativeCloses === 1) throw nativeFailure;
+      return session.close(input);
+    } };
+  } });
+  t.after(() => fixture.dispose());
+  const session = await fixture.open("create", host.binding, { interactions: { limits: { cleanupTimeoutMs: 1_000 }, async onRequest() {} } });
+  await assert.rejects(async () => session.close({ reason: "idle" }),
+    (error: unknown) => error instanceof AgentProviderSessionCleanupError && includesCause(error, nativeFailure));
+  const canceled = new AbortController();
+  canceled.abort(new DOMException("The caller canceled its close.", "AbortError"));
+  await assert.rejects(async () => session.close({ reason: "idle", signal: canceled.signal }),
+    (error: unknown) => !(error instanceof AgentProviderSessionCleanupError));
+  assert.equal(nativeCloses, 1);
+  await session.close({ reason: "idle" });
+  assert.deepEqual([nativeCloses, host.releaseCount()], [2, 1]);
+});
+
 test("an asynchronous host failure after answering stays observable and retires the session once", async (t) => {
   const failCallback = deferred<void>();
   const accepted = deferred<void>();

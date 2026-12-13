@@ -1,6 +1,8 @@
+import { z } from 'zod/v4';
 import { AgentHistoryError } from '../../lifecycle/errors.js';
+import { HarnessVersionSchema } from '../version.js';
 import type { OpenCodeHistoryClient } from './contracts.js';
-import { assertOpenCodeClientIdentity } from './identity.js';
+import { assertOpenCodeClientInstalled } from './identity.js';
 import { OPENCODE_RESPONSE_BYTES } from './native.js';
 import type { ResolvedOpenCodeHistoryOptions } from './options.js';
 
@@ -8,7 +10,7 @@ function object(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null;
 }
 
-function nativeError(error: unknown): AgentHistoryError {
+function nativeError(error: unknown, runtimeVersion: string | undefined): AgentHistoryError {
   let current = error;
   for (let depth = 0; depth < 4; depth += 1) {
     if (current instanceof AgentHistoryError) return current;
@@ -22,7 +24,9 @@ function nativeError(error: unknown): AgentHistoryError {
     }
     if (current.reason === 'UnexpectedStatus' && object(current.cause)) {
       if (current.cause.status === 401 || current.cause.status === 403) return new AgentHistoryError('access_denied', 'OpenCode server access was denied.');
-      if ([404, 405, 501].includes(Number(current.cause.status))) return new AgentHistoryError('unsupported_scope', 'The supplied OpenCode server does not provide this history operation.');
+      if ([404, 405, 501].includes(Number(current.cause.status))) {
+        return new AgentHistoryError('unsupported_scope', `${runtimeVersion === undefined ? 'The supplied OpenCode server' : `OpenCode ${runtimeVersion}`} does not provide this history operation.`);
+      }
     }
     current = current.cause;
   }
@@ -90,22 +94,27 @@ function boundedFetch(baseUrl: string, mutation?: Readonly<{ method: 'PATCH' | '
 }
 
 export async function createOpenCodeClient(options: ResolvedOpenCodeHistoryOptions): Promise<OpenCodeHistoryClient> {
-  await assertOpenCodeClientIdentity();
+  assertOpenCodeClientInstalled();
   const { OpenCode } = await import('@opencode/client/promise');
   const client = OpenCode.make({ baseUrl: options.server.baseUrl, headers: options.server.headers,
     fetch: boundedFetch(options.server.baseUrl) });
-  const call = async (operation: () => Promise<unknown>, signal: AbortSignal): Promise<unknown> => {
+  const caller = (runtimeVersion: string | undefined) => async (operation: () => Promise<unknown>, signal: AbortSignal): Promise<unknown> => {
     try { signal.throwIfAborted(); return await operation(); }
     catch (error) {
       if (signal.aborted) {
         throw new AgentHistoryError(signal.reason instanceof Error && signal.reason.name === 'TimeoutError'
           ? 'deadline_exceeded' : 'cancelled', 'OpenCode history request was interrupted.');
       }
-      throw nativeError(error);
+      throw nativeError(error, runtimeVersion);
     }
   };
+  const deadline = AbortSignal.timeout(options.limits.deadlineMs);
+  const info = z.object({ version: HarnessVersionSchema }).safeParse(await caller(undefined)(() => client.server.info({ signal: deadline }), deadline));
+  if (!info.success) throw new AgentHistoryError('native_failure', 'OpenCode returned invalid server identity data.');
+  const runtimeVersion = info.data.version;
+  const call = caller(runtimeVersion);
   return {
-    info: (signal) => call(() => client.server.info({ signal }), signal),
+    runtimeVersion,
     sessions: (input, signal) => call(() => client.session.list(input, { signal }), signal),
     session: (sessionID, signal) => call(() => client.session.get({ sessionID }, { signal }), signal),
     messages: (input, signal) => call(() => client.message.list(input, { signal }), signal),

@@ -6,8 +6,9 @@ using only installed public entrypoints: `@agen-ai/agent-protocol`,
 It uses no native process, model, credentials, network, tools or storage. Its JSON evidence is
 explicitly `synthetic`; success qualifies no native provider mapping.
 
-Use coordinated package version 0.4.14. The preceding 0.4.13 release implements Agent Protocol V13,
-which has no `usage.observed` event or `tokenUsage` capability. Read
+Use coordinated package version 0.5.0. Agent Protocol V14 first shipped in 0.4.14; the earlier
+0.4.13 release implements Agent Protocol V13, which has no `usage.observed` event or
+`tokenUsage` capability. Read
 [UPGRADING-TO-AGENT14.md](../../UPGRADING-TO-AGENT14.md) for the migration.
 
 From the public SDK checkout, after installing and building its dependencies:
@@ -62,15 +63,13 @@ the pure reducer returning `usage_identity_conflict` as data.
 
 ## Native providers
 
-This example starts no native provider. With a supported constructor, apply the same reader from
-`lifecycle.ts` to that provider's sessions and select one of its declared views. Prerequisites,
-views and qualification limits are in the [Claude](../../packages/provider-claude/README.md#token-usage),
-[OpenCode](../../packages/provider-opencode/README.md#token-usage) and
-[controlled Grok](../../packages/provider-acp/README.md#controlled-grok-prompt-token-usage) READMEs.
-Those constructors passed installed native qualification on Linux x64 and native-arm64 Docker
-Desktop. Generic ACP declares token usage unsupported.
+This example starts no native provider. Current source ships no public driver with normalized
+usage support; generic ACP declares it unsupported. A separately implemented native adapter can
+use the same reader from `lifecycle.ts` with its declared views. The removed controlled providers'
+qualification remains historical evidence and does not establish support in this checkout.
 
-The public raw sandbox CLI recipes for Claude Agent SDK 0.3.273, Codex 0.163.0 `exec`, Cursor
-2026.10.22-27dcf5f, Grok 1.0.62 and OpenCode 2.1.2 do not emit normalized token-usage telemetry.
+The public raw sandbox CLI recipes for the Claude Agent SDK, Codex `exec`, Cursor CLI, Grok Build
+and OpenCode (recorded against 0.3.273, 0.163.0, 2026.10.22-27dcf5f, 1.0.62 and 2.1.2; newer
+releases run) do not emit normalized token-usage telemetry.
 That delivery is deferred; it is not a claim that those native CLIs lack usage counters, and
 nothing in this example implies a capability for those recipes.

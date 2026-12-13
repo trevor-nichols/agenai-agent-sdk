@@ -35,7 +35,6 @@ export class AcpHostInteractions {
     readonly host: AcpHostFacilities;
     readonly limits: AcpProviderLimits;
     readonly stopped: AbortSignal;
-    readonly humanTimeoutMs?: () => number | undefined;
   }) { this.leases = new AcpHostLeases(input.limits.hostOperationTimeoutMs); }
 
   async request(context: AcpReverseRequestContext, scope: AcpHostInteractionScope, scopeSignal: AbortSignal,
@@ -48,10 +47,10 @@ export class AcpHostInteractions {
       const schema = freezeHostData(structuredClone(hostObject(params.requestedSchema)));
       validateAcpFormSchema(schema);
       const timeoutMs = scope.kind === 'authentication' ? this.input.limits.authenticationTimeoutMs
-        : this.input.humanTimeoutMs ? this.input.humanTimeoutMs() : DEFAULT_AGENT_SESSION_INTERACTION_LIMITS.requestTimeoutMs;
+        : DEFAULT_AGENT_SESSION_INTERACTION_LIMITS.requestTimeoutMs;
       const lifetime = new AbortController();
       const formSignal = AbortSignal.any([signal, lifetime.signal]);
-      const deadline = timeoutMs === undefined ? { signal: formSignal, close() {} } : hostDeadline(formSignal, timeoutMs);
+      const deadline = hostDeadline(formSignal, timeoutMs);
       const callback = Promise.resolve().then(() => {
         if (deadline.signal.aborted) throw deadline.signal.reason;
         return this.input.host.form!({ instanceId: this.input.instanceId, scope, signal: deadline.signal, message, requestedSchema: schema });

@@ -1,6 +1,6 @@
 # @agen-ai/sandbox
 
-Optional, provider-neutral ownership for one sandbox and one native process in coordinated `0.4.14`. It supplies policy, streaming tree, opt-in live workspace files, process and recovery contracts, shared lifecycle admission and `withSandbox`. Typed stream closure on stop and the backend recovery seam support coordinated Docker Desktop members. It does not select an engine, image, provider, credentials or application authority. Read the [0.4.14 upgrade guide](../../UPGRADING-TO-0.4.14.md); neutral sandbox recovery remains v3, and historical native qualification retains its original artifact scope.
+Optional, provider-neutral ownership for one sandbox and one native process in coordinated `0.5.0`. It supplies policy, streaming tree, opt-in live workspace files, process and recovery contracts, shared lifecycle admission and `withSandbox`. Typed stream closure on stop and the backend recovery seam support coordinated Docker Desktop members. It does not select an engine, image, provider, credentials or application authority. Read the [0.5.0 upgrade guide](../../UPGRADING-TO-0.5.0.md) when upgrading the complete SDK family; neutral sandbox recovery remains v3, and historical native qualification retains its original artifact scope.
 
 The ordinary ESM root supports Node >=22 and has no ACP dependency. Backend implementations use the explicit `@agen-ai/sandbox/backend` seam. The optional `@agen-ai/sandbox-docker` package supplies the local Docker implementation. Backend and native-provider qualification remain specific to their recorded environments and configurations.
 
@@ -14,7 +14,7 @@ The ordinary ESM root supports Node >=22 and has no ACP dependency. Backend impl
 | `@agen-ai/sandbox/acp` | Compose an explicitly started sandbox with the optional `@agen-ai/provider-acp/node` constructor. |
 | `@agen-ai/sandbox-docker` | Select the separately installed local Docker backend. |
 
-Use matching `0.4.8` source/local-archive artifacts for every selected SDK package when testing this candidate. Published `0.4.4` introduced the sandbox packages; `0.4.3` does not include them. The standalone candidate includes a complete [Docker walkthrough](../../examples/sandbox/README.md), its runnable [example](../../examples/sandbox/docker.ts), and the reusable [session lifecycle](../../examples/sandbox/session.ts). `withSandboxAcpSession` and `SandboxAcpSessionError` belong to that example source; they are not npm package exports.
+Use source or local-archive artifacts of one coordinated version for every selected SDK package when testing a candidate. Published `0.4.4` introduced the sandbox packages; `0.4.3` does not include them. The standalone candidate includes a complete [Docker walkthrough](../../examples/sandbox/README.md), its runnable [example](../../examples/sandbox/docker.ts), and the reusable [session lifecycle](../../examples/sandbox/session.ts). `withSandboxAcpSession` and `SandboxAcpSessionError` belong to that example source; they are not npm package exports.
 
 ## Ownership
 
@@ -95,7 +95,13 @@ Writes consume bounded binary chunks into private same-filesystem staging. `crea
 
 Write receipts carry `effect: 'none' | 'published' | 'unknown'`. Confirmed publication includes actual `permissions`; `bytes` counts confirmed helper-admitted bytes, and may be `null` on an uncertain or unknown-effect cancellation when its acknowledgement is unavailable. Pulled source bytes are not proof of native admission. Changed publication or unknown effects fence mutation and initiate owned stop; never automatically retry, roll back or replay a write. Stop closes live admission, aborts the channel/operation, removes native writers and joins entered callback/source work before final export. The existing bounded cleanup observation retains the same retry owner when a producer ignores cancellation or cleanup fails.
 
-The current Docker facility requires its separately prepared trusted helper and explicit Linux configuration. MS003's repaired installed r7 campaign passed 29 live-file cases on its retained Linux x64/Node 24.18.0/Engine 29.1.3 tuple, including exact cleanup and fresh-process recovery. The earlier MS002 networking/recovery and published 0.4.4 reports keep their original scope; changed source or installed artifacts need their own qualification.
+Live files require a prepared filesystem helper that matches the selected Docker profile. Configure
+the Docker backend with that helper and request `read_only` or `read_write` access through `policy.files`.
+
+The installed r7 live-file qualification passed 29 cases on its retained Linux x64, Node 24.18.0
+and Engine 29.1.3 tuple, including exact cleanup and fresh-process recovery. The earlier
+restricted-networking and recovery qualification and the published 0.4.4 reports retain their
+recorded scope. Changed source or installed artifacts need their own qualification.
 
 ## Stream a workspace
 
@@ -166,7 +172,7 @@ With preservation selected, exports stage link metadata on disk, validate the co
 On Node 24.18.0, the Node permission model requires full filesystem read/write permission for `fs.symlink`; path-scoped permissions alone reject link creation. Regular directory transfers can use the narrower permission setup. Preserving host publication therefore requires a trusted controller with that filesystem authority, in addition to the explicit owned/stable directory preconditions. The installed checks exercise these two permission modes separately and keep process/network effects disabled in both. This host API constraint does not expand the guest's Docker mounts or enable guest path traversal.
 
 The [combined public example](../../examples/sandbox/combined/README.md) composes these neutral
-contracts with an explicitly constructed Docker backend. Desktop MS006 native N2 and AVF/Rosetta
+contracts with an explicitly constructed Docker backend. Desktop native N2 and AVF/Rosetta
 R1 each passed thirteen installed cases with 62 final-empty scopes; real Linux x64 R1 passed eleven
 combined cases, alongside fresh eighteen-case live-file and 68-case preserving-transfer rows.
 These are exact candidate/platform observations, not a new neutral default or provider requirement.

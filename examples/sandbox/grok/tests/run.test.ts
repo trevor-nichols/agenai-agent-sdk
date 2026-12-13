@@ -35,13 +35,18 @@ async function peerFixture({ firstStopFails = false, files }: { firstStopFails?:
     throw new Error('The fixture did not receive its next host frame.');
   };
   const send = (frame: unknown) => fixture.stdout.push(Buffer.from(`${JSON.stringify(frame)}\n`));
-  const open = async ({ write = false } = {}) => {
+  const open = async ({ write = false, agentVersion }: { write?: boolean; agentVersion?: string } = {}) => {
     const initialize = await next();
     assert('id' in initialize && 'method' in initialize);
     assert.equal(initialize.method, 'initialize');
     assert.equal(initialize.id, 'sandbox-grok:1');
     assert('result' in nativeInitializeResponse);
-    send({ ...nativeInitializeResponse, id: initialize.id });
+    const nativeResult = nativeInitializeResponse.result;
+    assert(nativeResult !== null && typeof nativeResult === 'object' && !Array.isArray(nativeResult));
+    const nativeMeta = nativeResult._meta;
+    assert(nativeMeta !== null && typeof nativeMeta === 'object' && !Array.isArray(nativeMeta));
+    send({ ...nativeInitializeResponse, id: initialize.id,
+      result: agentVersion === undefined ? nativeResult : { ...nativeResult, _meta: { ...nativeMeta, agentVersion } } });
     const create = await next();
     assert('id' in create && 'method' in create && 'params' in create);
     assert.equal(create.method, 'session/new');
@@ -143,7 +148,7 @@ test('Grok ACP keeps one reader through session binding, sensitive updates and e
   const pending = runSandboxGrokTurn(peer.sandbox, { ...request(), onSessionUpdate() { observedUpdates++; },
     allowPermission(tool) { policyCalls++; return tool.kind === 'edit'; } });
   const observed = pending.catch((error: unknown) => ({ error }));
-  const promptId = await peer.open();
+  const promptId = await peer.open({ agentVersion: '9.9.9' });
   peer.send({ jsonrpc: '2.0', method: 'session/update', params: { sessionId: 'selected-session',
     update: { sessionUpdate: 'agent_message_chunk', content: { type: 'text', text: 'sensitive-native-output' } } } });
   const once = { optionId: 'once', kind: 'allow_once', name: 'Once' };
@@ -161,8 +166,8 @@ test('Grok ACP keeps one reader through session binding, sensitive updates and e
   peer.send({ jsonrpc: '2.0', id: promptId, result: { stopReason: 'end_turn' } });
   const result = await observed;
   assert(!('error' in result));
-  assert.deepEqual({ stopReason: result.stopReason, updates: result.updates, permissionSelections: result.permissionSelections },
-    { stopReason: 'end_turn', updates: 1, permissionSelections: 1 });
+  assert.deepEqual({ stopReason: result.stopReason, updates: result.updates, permissionSelections: result.permissionSelections, agentVersion: result.agentVersion },
+    { stopReason: 'end_turn', updates: 1, permissionSelections: 1, agentVersion: '9.9.9' });
   assert.equal(policyCalls, 1);
   assert.equal(observedUpdates, 1);
   assert.equal(peer.fixture.processCalls, 1);
@@ -216,7 +221,7 @@ for (const firstStopFails of [false, true]) {
   });
 }
 
-for (const incompatible of ['version', 'auth_route', 'model'] as const) {
+for (const incompatible of ['identity', 'auth_route', 'model'] as const) {
   test(`Grok rejects incompatible native ${incompatible} before prompt dispatch`, { timeout: 5000 }, async (t) => {
     const peer = await peerFixture();
     t.after(() => peer.fixture.owner.destroy());
@@ -227,7 +232,7 @@ for (const incompatible of ['version', 'auth_route', 'model'] as const) {
     const nativeResult = nativeInitializeResponse.result;
     assert(nativeResult !== null && typeof nativeResult === 'object' && !Array.isArray(nativeResult));
     peer.send({ ...nativeInitializeResponse, id: initialize.id, result: { ...nativeResult,
-      ...(incompatible === 'version' ? { _meta: { agentVersion: '1.0.70' } } : {}),
+      ...(incompatible === 'identity' ? { _meta: { agentVersion: '9.9.9' } } : {}),
       ...(incompatible === 'auth_route' ? { authMethods: [{ id: 'browser', name: 'Unselected browser route' }] } : {}),
     } });
     if (incompatible === 'model') {

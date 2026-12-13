@@ -19,19 +19,19 @@ const delegatedCause = (cause: unknown) => (error: unknown) => error instanceof 
   && error.operation === "invoke_operation" && error.providerExecution === "started" && error.cause === cause;
 
 for (const source of ["observation", "producer"] as const) {
-  test(`${source} capacity starts native quiescence before joining entered output callbacks`, async (t) => {
+  test(`${source} capacity starts native quiescence, and the operation settles without waiting on an entered output callback`, async (t) => {
     const accepted = Promise.withResolvers<void>();
     const rejected = Promise.withResolvers<unknown>();
     const delivered: AgentProviderOutput[] = [];
-    let operationSettled = false;
+    let callbackEnded = false;
     const fixture = await openUsageSession({ session: (session, context) => {
       assert.equal(session.operations.kind, "supported");
       if (session.operations.kind !== "supported") throw new Error("Missing operations.");
       return { operations: { ...session.operations, async invokeOperation(input) {
         input.onProviderExecutionStarted?.();
         const emit = emitter(context.sessionId, input.observationTurnId);
-        // A previous valid callback is still being accepted when accounting exceeds its bound.
-        void input.onOutput?.(emit.usage(snapshot("first", 0, tokens(1, 1), { view: SESSION_VIEW, scope: SESSION_SCOPE })));
+        // A previous valid callback is still being accepted when accounting exceeds its bound; the close refuses it.
+        void input.onOutput?.(emit.usage(snapshot("first", 0, tokens(1, 1), { view: SESSION_VIEW, scope: SESSION_SCOPE })))?.catch(() => undefined);
         try {
           if (source === "producer") throw new AgentProviderContractError(usageCapabilities.providerKey, "usage_capacity_exceeded", "Native usage retention is full.");
           await input.onOutput?.(emit.raw(overBound));
@@ -46,16 +46,18 @@ for (const source of ["observation", "producer"] as const) {
     const pending = fixture.session.operations.invokeOperation({ ...operationInput, async onOutput(output) {
       delivered.push(output);
       await accepted.promise;
+      callbackEnded = true;
     } });
-    void Promise.resolve(pending).then(() => { operationSettled = true; }, () => { operationSettled = true; });
+    const outcome = Promise.resolve(pending).then(() => undefined, (error: unknown) => error);
     const original = await rejected.promise;
     assert.ok(hasCode("usage_capacity_exceeded")(original));
     await setImmediate();
-    assert.equal(fixture.nativeCloses(), 1, "Native producers must quiesce before the pending callback joins.");
-    assert.equal(operationSettled, false, "The entered callback must remain owned.");
-    assert.equal(delivered.length, 1, "The rejected usage must never reach the consumer.");
+    assert.equal(fixture.nativeCloses(), 1, "Native producers must quiesce on capacity.");
+    // Once the session stops, the application's own entered callback holds no operation and no close.
+    assert.ok(delegatedCause(original)(await outcome));
+    assert.deepEqual({ callbackEnded, delivered: delivered.length }, { callbackEnded: false, delivered: 1 },
+      "The rejected usage never reaches the consumer, whose entered callback still runs.");
     accepted.resolve();
-    await assert.rejects(Promise.resolve(pending), delegatedCause(original));
     await fixture.session.close({ reason: "error" });
     assert.equal(fixture.nativeCloses(), 1, "Explicit close must join the existing close owner.");
     assert.throws(() => fixture.session.startTurn(turn("after-capacity")), hasCode("session_closed"));

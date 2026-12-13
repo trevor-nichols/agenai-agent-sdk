@@ -7,13 +7,64 @@ import test from 'node:test';
 
 import {
   AGENT_EVENT_TYPES,
+  AGENT_ITEM_FINAL_CONTENT_BYTES_LIMIT,
+  AGENT_ITEM_FINAL_CONTENT_CHUNKS_LIMIT,
   AGENT_PROTOCOL_EVENT_BYTES_LIMIT,
+  AGENT_PROTOCOL_TEXT_MAX_LENGTH,
   AGENT_PROTOCOL_VERSION,
   agentProtocolSerializedJsonBytes,
   parseAgentEvent,
   safeParseAgentEvent,
 } from '../src/public/index.js';
 import { eventFixtureCorpus, protocolTimestamp } from './fixtures.js';
+
+const finalItem = (finalContent: readonly unknown[], type = 'item.completed', status = 'completed') => ({
+  protocolVersion: AGENT_PROTOCOL_VERSION,
+  sessionId: 'session:final',
+  turnId: 'turn:final',
+  occurredAt: protocolTimestamp,
+  type,
+  payload: { itemId: 'item:final', itemKind: 'command_execution', status, finalContent },
+});
+const finalChunk = (chunkIndex: number, text = 'capture', streamKind = 'command_output') => ({ streamKind, chunkIndex, text });
+
+test('final content uses bounded chunks and a separate 1 MiB UTF-8 budget', () => {
+  assert.equal(AGENT_ITEM_FINAL_CONTENT_BYTES_LIMIT, 1_048_576);
+  const capture = '\u0000'.repeat(1_048_576);
+  const entries = Array.from({ length: Math.ceil(capture.length / 4000) }, (_, index) =>
+    finalChunk(index, capture.slice(index * 4000, (index + 1) * 4000)));
+  const event = finalItem(entries);
+  assert.ok(agentProtocolSerializedJsonBytes(event) > AGENT_PROTOCOL_EVENT_BYTES_LIMIT);
+  assert.deepEqual(parseAgentEvent(event), event);
+  assert.equal(safeParseAgentEvent(finalItem([...entries, finalChunk(entries.length, 'a')])).success, false);
+  assert.equal(safeParseAgentEvent(finalItem([finalChunk(0, 'x'.repeat(AGENT_PROTOCOL_TEXT_MAX_LENGTH + 1))])).success, false);
+
+  const multibyte = Array.from({ length: 263 }, (_, index) =>
+    finalChunk(index, '🧪'.repeat(1000)));
+  assert.equal(safeParseAgentEvent(finalItem(multibyte)).success, false);
+  const tooMany = Array.from({ length: AGENT_ITEM_FINAL_CONTENT_CHUNKS_LIMIT + 1 }, (_, partIndex) =>
+    ({ ...finalChunk(0, '', 'reasoning_summary'), partIndex }));
+  assert.equal(safeParseAgentEvent(finalItem(tooMany)).success, false);
+});
+
+test('final content belongs to a terminal item and orders each part and chunk', () => {
+  const part = (partIndex: number, chunkIndex: number) => ({ ...finalChunk(chunkIndex, 'thought', 'reasoning_summary'), partIndex });
+  const valid = [finalChunk(0), finalChunk(1), part(0, 0), part(2, 0), part(2, 1)];
+  assert.deepEqual(parseAgentEvent(finalItem(valid)), finalItem(valid));
+  for (const chunks of [
+    [finalChunk(1)],
+    [finalChunk(0), finalChunk(2)],
+    [finalChunk(0), finalChunk(0)],
+    [part(1, 0), part(0, 0)],
+    [part(0, 0), finalChunk(0)],
+    [{ ...finalChunk(0), partIndex: 0 }],
+    [{ streamKind: 'command_output', text: 'capture' }],
+  ]) assert.equal(safeParseAgentEvent(finalItem(chunks)).success, false);
+  for (const type of ['item.started', 'item.updated']) {
+    assert.equal(safeParseAgentEvent(finalItem(valid, type)).success, false);
+  }
+  assert.equal(safeParseAgentEvent(finalItem(valid, 'item.completed', 'unknown')).success, false);
+});
 
 test('provider retry observations preserve absent counters and validate reported retry ordinals', () => {
   const event = {
