@@ -16,6 +16,11 @@ const answering: readonly OpenCodeRecordedEvent[] = [
   ...openCodeSyntheticTurn([{ event: { type: 'session.text.started', data: { sessionID, assistantMessageID: 'msg_controls_text', ordinal: 0 } } }]).slice(0, -1),
   { gate: 'interrupt', event: { type: 'session.execution.interrupted', data: { sessionID } } },
 ];
+/**
+ * `completed` needs OpenCode's acknowledgment consumed before the execution's end (the end carries no user reason that
+ * would name the write), so the end follows the activity read the interrupt makes once it consumed the acknowledgment.
+ */
+const acknowledgedFirst = { interruptEventsAfterActiveRead: true } as const;
 
 async function untilAnswering(session: AgentProviderSession) {
   const outputs = session.startTurn(openCodeTurn('Work')).outputs[Symbol.asyncIterator]();
@@ -26,7 +31,7 @@ async function untilAnswering(session: AgentProviderSession) {
 }
 
 test('a repeated interrupt joins the first: OpenCode receives one', { timeout: 30_000 }, async () => {
-  const harness = await createOpenCodeHarness({ events: [answering] });
+  const harness = await createOpenCodeHarness({ ...acknowledgedFirst, events: [answering] });
   try {
     const session = await harness.createSession();
     const outputs = await untilAnswering(session);
@@ -44,7 +49,7 @@ test('a repeated interrupt joins the first: OpenCode receives one', { timeout: 3
 
 test('a fresh interrupt retries immediately after the previous interrupt was refused', async () => {
   let attempts = 0;
-  const harness = await createOpenCodeHarness({ events: [answering] }, { options: { fetch(url, init) {
+  const harness = await createOpenCodeHarness({ ...acknowledgedFirst, events: [answering] }, { options: { fetch(url, init) {
     if (init?.method === 'POST' && new URL(String(url)).pathname.endsWith('/interrupt') && ++attempts === 1) {
       return Promise.resolve(Response.json({ _tag: 'InvalidRequestError' }, { status: 400 }));
     }

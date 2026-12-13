@@ -32,22 +32,23 @@ including starting the harness's own login flow.
 - [Upgrading to 0.5.0](UPGRADING-TO-0.5.0.md): moving to the native providers from the controlled
   `0.4.14` provider packages and from `@agen-ai/provider-acp`'s Grok mappings.
 
-This checkout is the coordinated `0.5.0` release candidate, which ships the native providers. The generic
+This checkout is the published coordinated `0.5.0` release, which ships the native providers. The generic
 `@agen-ai/provider-acp` package supports stable ACP. The former controlled Grok driver selections and
 the earlier `protocolDialect` option were removed from generic ACP. Grok Build runs through
 `@agen-ai/provider-grok-build`.
 
 ## Releases
 
-The coordinated **0.5.0 release candidate** replaces the controlled providers with five native harness
+The published coordinated **0.5.0 release** replaces the controlled providers with five native harness
 providers, `@agen-ai/provider-kit` and `@agen-ai/agent-host`, across seventeen packages, and keeps Agent
 Protocol **V14**. Upgrade the complete package family together. Read
 [UPGRADING-TO-0.5.0.md](UPGRADING-TO-0.5.0.md) before upgrading; the
-[changelog](CHANGELOG.md#050---2026-12-11) records this breaking change. Registry publication and stable
-tag promotion are separate release steps.
+[changelog](CHANGELOG.md#050---2026-12-11) records this breaking change. npm `latest` and `beta` select
+`0.5.0` for all seventeen packages; see the [v0.5.0 release](https://github.com/trevor-nichols/agenai-agent-sdk/releases/tag/v0.5.0).
 
 The preceding published **0.4.14 release** used fourteen packages and introduced Agent Protocol **V14**.
-Its published archives are unchanged; deprecating its removed names on npm is a separate release step.
+Its published archives are unchanged. Its removed names `@agen-ai/provider-claude`, `@agen-ai/provider-grok`
+and `@agen-ai/provider-tools`, and `@agen-ai/provider-opencode@0.4.14`, are deprecated on npm.
 Use the matching release checkout for its examples and read
 [UPGRADING-TO-0.4.14.md](UPGRADING-TO-0.4.14.md) before upgrading from V13.
 
@@ -223,11 +224,7 @@ filesystem or child-process operations or grant provider execution authority.
 
 ## Install
 
-`0.5.0` is a release candidate. Until it is published, build this checkout (`pnpm install`, then
-`pnpm build`) or install its complete set of matching local archives, as
-[getting started](docs/getting-started.md#2-install-a-harness-and-its-provider) describes.
-
-After publication, install the coordinated `0.5.0` runtime from npm:
+Install the coordinated `0.5.0` runtime from npm:
 
 ```sh
 pnpm add @agen-ai/agent-runtime@0.5.0
@@ -241,7 +238,7 @@ pnpm add @agen-ai/validation@0.5.0 @agen-ai/agent-protocol@0.5.0
 ```
 
 Keep every SDK package at the same coordinated version, including optional packages. Run examples from
-this built checkout; after publication, the matching `v0.5.0` tag holds the release examples. Read
+a built checkout; the matching `v0.5.0` tag holds the release examples. Read
 [UPGRADING-TO-0.5.0.md](UPGRADING-TO-0.5.0.md) for the native providers,
 [UPGRADING-TO-0.4.14.md](UPGRADING-TO-0.4.14.md) for Agent Protocol V14,
 [UPGRADING-TO-0.4.13.md](UPGRADING-TO-0.4.13.md) for coordinator store reporting and the helper rebuild,

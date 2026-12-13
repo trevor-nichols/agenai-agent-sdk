@@ -15,10 +15,15 @@ export const fieldSettlement = (value: string, protectedValues: readonly string[
   settledOracle([value], claimsFor(protectedValues, schemeOf));
 
 /**
- * What a stream still holds of `text` while its last native value continues and its views have not ended: everything
- * from the earliest run that is still a proper beginning of a protected value up to the end.
+ * What a stream still holds of `text`, its last native value from that value's start, while the value continues and its
+ * views have not ended: all of it while it is a run from inside a protected value that leaves at least half of the value
+ * from the run's start on and has not reached its end (rule (4): each value's start waits until that is known);
+ * otherwise everything from the earliest run that is still a proper beginning of a protected value up to the end.
  */
 export function heldRun(text: string, protectedValues: readonly string[]): string {
+  const inside = (value: string) => Array.from({ length: Math.floor(value.length / 2) }, (_, index) => index + 1)
+    .some((at) => value.length - at > text.length && value.startsWith(text, at));
+  if (protectedValues.some(inside)) return text;
   for (let start = 0; start < text.length; start += 1) {
     const run = text.slice(start);
     if (protectedValues.some((value) => value.length > run.length && value.startsWith(run))) return run;

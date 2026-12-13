@@ -85,22 +85,21 @@ the provider was recorded against runs with a compatibility advisory in readines
 | Cursor | `npm install @cursor/sdk` (Cursor's agent runs inside your process) | `@agen-ai/provider-cursor` |
 | Claude Code | `npm install @anthropic-ai/claude-agent-sdk`, which brings Claude Code. An absolute `pathToClaudeCodeExecutable` wins; otherwise the provider runs the first `claude` on the `PATH`, then the SDK's bundled binary | `@agen-ai/provider-claude-code` |
 
-`0.5.0` is a release candidate. Until it is published, work inside a clone of this repository after
-`pnpm install` and `pnpm build`, or install its matching local archives. Packed tarballs work only as a complete
-matching set:
-- pack every `@agen-ai` package your provider depends on (for Codex: `validation`, `agent-protocol`,
-  `agent-runtime`, `provider-kit`, `agent-host` and `provider-codex`);
-- point every `@agen-ai/*` dependency, transitive ones included, at its tarball, as
-  `pnpm test:external-consumer` does.
-
-After publication, the packages install with npm, all at the same coordinated version:
+The packages install with npm, all at the same coordinated version:
 
 ```sh
 npm install @agen-ai/agent-host@0.5.0 @agen-ai/agent-protocol@0.5.0 @agen-ai/provider-codex@0.5.0
 ```
 
+To work from a clone of this repository instead, run `pnpm install` and `pnpm build`. Packed tarballs work only as
+a complete matching set:
+- pack every `@agen-ai` package your provider depends on (for Codex: `validation`, `agent-protocol`,
+  `agent-runtime`, `provider-kit`, `agent-host` and `provider-codex`);
+- point every `@agen-ai/*` dependency, transitive ones included, at its tarball, as
+  `pnpm test:external-consumer` does.
+
 The `0.4.14` packages on npm are the previous release, and `@agen-ai/provider-opencode@0.4.14` is its earlier
-controlled implementation; don't mix them in.
+controlled implementation, now deprecated; don't mix them in.
 
 Check the harness works in the same environment your application runs in, for example `codex --version`.
 
