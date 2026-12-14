@@ -34,14 +34,15 @@ async function relay(printed: string, options: Partial<CursorProviderOptions>) {
 
 const published = (text: string, printed: string) => keyLines(printed).filter((line) => text.includes(line));
 
-test('a declared encrypted key and its declared passphrase keep every decrypted form hidden', async () => {
+for (const credentialDiscovery of ['ambient', 'declared-only'] as const)
+test(`a declared encrypted key and its declared passphrase keep every decrypted form hidden under ${credentialDiscovery}`, async () => {
   for (const [encrypted, printed] of [
     [pem(rsa, 'pkcs8', true), pem(rsa, 'pkcs8') + pem(rsa, 'pkcs1')],
     [pem(rsa, 'pkcs1', true), pem(rsa, 'pkcs1') + pem(rsa, 'pkcs8')],
     [pem(ec, 'pkcs8', true), pem(ec, 'sec1') + pem(ec, 'pkcs8')],
     [pem(ec, 'sec1', true), pem(ec, 'pkcs8')],
   ] as const) {
-    const text = await relay(printed, { extraSecretValues: [encrypted, passphrase] });
+    const text = await relay(printed, { credentialDiscovery, extraSecretValues: [encrypted, passphrase] });
     assert.deepEqual(published(text, printed), [], encrypted.split('\n')[0]);
     assert(text.includes('[REDACTED]'));
   }

@@ -13,11 +13,22 @@ Grok/Claude/OpenCode providers and Agent Protocol V14 token-usage telemetry. Rea
 The preceding `0.4.13` is the ten-package V13 release; its immutable archives and qualification
 records remain historical.
 
+## Coordinated 0.5.1 release
+
+All seventeen manifests declare `0.5.1`. Review the [changelog](CHANGELOG.md#051---2026-12-14)
+and [upgrade guide](UPGRADING-TO-0.5.1.md). The package set and publication order are unchanged.
+No package needs initial setup, a new publisher or a deprecation.
+
+Follow the [routine release](#routine-release). Before publishing, confirm ownership, empty stage
+queues and the existing GitHub publisher for all seventeen packages. Read the versions and tags
+for those packages and the three removed names below. Stop on a failed or empty lookup or an
+existing `0.5.1`. Publish from `v0.5.1` on `beta`, verify the complete set, then promote the
+approved stable release in order.
+
 ## Coordinated 0.5.0 release
 
 The 17-package set is the ten retained packages, `@agen-ai/provider-kit`, `@agen-ai/agent-host` and the five
-native providers. Every manifest declares `0.5.0`, the upgrade guide and the changelog heading carry it, and
-nothing in source publishes, tags or deprecates. The changes are in the
+native providers. The changes for that release are in the
 [changelog](CHANGELOG.md#050---2026-12-11) and [UPGRADING-TO-0.5.0.md](UPGRADING-TO-0.5.0.md). For the
 separately authorized `0.5.0` release, the owner decided and recorded:
 
@@ -355,12 +366,11 @@ accepted original publications retain their original tag provenance. Keep the im
 
 The workflow uses npm trusted publishing for direct package publication. Promotion uses a maintainer-authenticated npm session
 after the immutable version and provenance pass readback; the release does not request OIDC
-dist-tag permission. On a name's first publication npm sets `latest` even under `--tag beta`, so the six names
-first published in `0.5.0` select it as soon as they publish; read their tags back rather than promoting them.
-The commands below promote the eleven earlier names at `0.5.0`, in publication order:
+dist-tag permission. All seventeen names have prior releases. Promote each verified package
+in publication order.
 
 ```sh
-VERSION=0.5.0
+VERSION=0.5.1
 npm dist-tag add "@agen-ai/validation@$VERSION" latest
 npm dist-tag add "@agen-ai/agent-protocol@$VERSION" latest
 npm dist-tag add "@agen-ai/agent-runtime@$VERSION" latest
@@ -371,7 +381,13 @@ npm dist-tag add "@agen-ai/acp-registry@$VERSION" latest
 npm dist-tag add "@agen-ai/agent-history@$VERSION" latest
 npm dist-tag add "@agen-ai/sandbox@$VERSION" latest
 npm dist-tag add "@agen-ai/sandbox-docker@$VERSION" latest
+npm dist-tag add "@agen-ai/provider-kit@$VERSION" latest
+npm dist-tag add "@agen-ai/agent-host@$VERSION" latest
+npm dist-tag add "@agen-ai/provider-codex@$VERSION" latest
+npm dist-tag add "@agen-ai/provider-grok-build@$VERSION" latest
 npm dist-tag add "@agen-ai/provider-opencode@$VERSION" latest
+npm dist-tag add "@agen-ai/provider-cursor@$VERSION" latest
+npm dist-tag add "@agen-ai/provider-claude-code@$VERSION" latest
 ```
 
 Run these commands one package at a time. Complete that command's browser authentication, wait

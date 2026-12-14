@@ -13,7 +13,8 @@ export type CursorSettingSource = SettingSource;
 export type CursorMcpServerConfig = McpServerConfig;
 export type CursorLocalAgentStore = LocalAgentStore;
 export type CursorProviderDiagnostic = ProviderDiagnostic & { readonly fieldPath?: string };
-export type CursorRun = Pick<Run, 'stream' | 'wait' | 'cancel' | 'steer'> & Partial<Pick<Run, 'supports'>>;
+export type CursorRun = Pick<Run, 'stream' | 'wait' | 'cancel' | 'steer'>
+  & Partial<Pick<Run, 'supports' | 'id' | 'agentId' | 'requestId' | 'model'>>;
 export type CursorAgent = Pick<SDKAgent, 'agentId' | 'model' | 'close' | typeof Symbol.asyncDispose> & {
   readonly send: (message: string | SDKUserMessage, options?: SendOptions) => Promise<CursorRun>;
   readonly summarize?: () => Promise<CursorRun>;
@@ -38,6 +39,12 @@ export interface CursorSdkModule {
 }
 
 export interface CursorProviderOptions {
+  /**
+   * Defaults to ambient discovery. 'declared-only' skips adapter credential-file reads
+   * and learned browser login values. The SDK still owns its login and native settings.
+   * Unseen values in arbitrary output cannot be masked by the adapter.
+   */
+  readonly credentialDiscovery?: 'ambient' | 'declared-only';
   readonly credentials?: Readonly<{ apiKey: string }> | 'harness-login';
   readonly loginKeyName?: string;
   readonly settingSources?: readonly CursorSettingSource[];

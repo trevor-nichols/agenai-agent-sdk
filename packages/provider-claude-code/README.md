@@ -15,14 +15,14 @@ web tools, account state and self-updates. The provider passes no option that di
 ## Run a session
 
 The provider supports macOS and Linux with Node.js 22 or newer. Install the SDK beside this
-package; any release from 0.3.328 on is accepted. After `0.5.0` is published, install the coordinated
-AgenAI packages at that version:
+package; any release from 0.3.328 on is accepted. Install the coordinated
+AgenAI packages together.
 
 ```sh
-pnpm add @agen-ai/agent-host@0.5.0 @agen-ai/agent-protocol@0.5.0 @agen-ai/provider-claude-code@0.5.0 @anthropic-ai/claude-agent-sdk
+pnpm add @agen-ai/agent-host@0.5.1 @agen-ai/agent-protocol@0.5.1 @agen-ai/provider-claude-code@0.5.1 @anthropic-ai/claude-agent-sdk
 ```
 
-Until then, build the SDK in this repository's checkout (`pnpm install`, then
+To work from source, build the SDK in this repository's checkout (`pnpm install`, then
 `pnpm --filter '@agen-ai/*' build`) or install its complete set of matching local archives,
 with `@anthropic-ai/claude-agent-sdk` beside them.
 

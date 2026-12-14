@@ -1,6 +1,7 @@
 {
   "methods": [
     [".:createCursorCapabilities", false],
+    [".:parseCursorRunSelection", false],
     ["./node:createCursorProviderDriver", false],
     ["./node:createCursorProviderDriver().materialize", true],
     ["./node:createCursorProviderDriver().materialize().accountQuota.observe", true],
@@ -225,7 +226,7 @@
     ["src/node/authentication.ts createCursorAuthentication.dispose", "Promise.all([attempt?.done, signingOut?.settled])", "instance disposal deadline"],
     ["src/node/authentication.ts createCursorAuthentication.read", "status(currentSignal)", "delegated signal-aware authentication read"],
     ["src/node/authentication.ts createCursorAuthentication.start.run", "credentialGuard.refreshMcpCredentials([], signal)", "login progress owner"],
-    ["src/node/authentication.ts createCursorAuthentication.start.run", "native.dispatch('login', 'auth.login', async () => { const result = await auth.login({ openBrowser: false, signal, ...(input.loginKeyName === undefined ? {} : { apiKeyName: input.loginKeyName }), onLoginUrl: publishUrl, }); credentialGuard.recordLoginKey(result.apiKey); }, write, { isCancellation: canceled, outcome: current.done.then(({ status }) => status) })", "login progress owner"],
+    ["src/node/authentication.ts createCursorAuthentication.start.run", "native.dispatch('login', 'auth.login', async () => { const result = await auth.login({ openBrowser: false, signal, ...(input.loginKeyName === undefined ? {} : { apiKeyName: input.loginKeyName }), onLoginUrl: publishUrl, }); if (credentialGuard.ambient) credentialGuard.recordLoginKey(result.apiKey); }, write, { isCancellation: canceled, outcome: current.done.then(({ status }) => status) })", "login progress owner"],
     ["src/node/authentication.ts createCursorAuthentication.start.run.before", "status(signal)", "login progress owner"],
     ["src/node/authentication.ts createCursorAuthentication.start.run.result", "auth.login({ openBrowser: false, signal, ...(input.loginKeyName === undefined ? {} : { apiKeyName: input.loginKeyName }), onLoginUrl: publishUrl, })", "login progress owner"],
     ["src/node/authentication.ts createCursorAuthentication.startSignOut.settled", "native.dispatch('logout', 'auth.logout', () => auth!.logout(), write)", "shared sign-out settlement"],
@@ -243,8 +244,8 @@
     ["src/node/disposal.ts createCursorDisposal.run", "Promise.all(pending)", "instance disposal deadline"],
     ["src/node/disposal.ts createCursorDisposal.run.owed", "close()", "instance disposal deadline"],
     ["src/node/driver.ts createCursorProviderDriver.driver.createInstance", "credentialGuard.refreshMcpCredentials()", "instance materialization"],
-    ["src/node/driver.ts createCursorProviderDriver.driver.createInstance", "native.call('load SDK', options.sdk ?? (() => import('@cursor/sdk')))", "instance materialization"],
-    ["src/node/driver.ts createCursorProviderDriver.driver.createInstance", "native.call('read SDK version', () => installedCursorVersion(sdk!, options.sdk !== undefined))", "instance materialization"],
+    ["src/node/driver.ts createCursorProviderDriver.driver.createInstance", "native.invoke(options.sdk ?? (() => import('@cursor/sdk')))", "instance materialization"],
+    ["src/node/driver.ts createCursorProviderDriver.driver.createInstance", "native.invoke(() => installedCursorVersion(sdk!, options.sdk !== undefined))", "instance materialization"],
     ["src/node/driver.ts createCursorProviderDriver.driver.createInstance.authenticationState.read", "refreshProbeCredentials(signal)", "delegated signal-aware instance read"],
     ["src/node/driver.ts createCursorProviderDriver.driver.createInstance.checkReadiness", "refreshProbeCredentials(signal)", "delegated signal-aware instance read"],
     ["src/node/driver.ts createCursorProviderDriver.driver.createInstance.checkReadiness.catalog", "configuration.modelsRequiringSelection(signal).then( (modelOptions) => ({ modelOptions }), (cause: unknown) => ({ cause }), )", "delegated signal-aware instance read"],

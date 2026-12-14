@@ -4,6 +4,7 @@
 
 import { awaitSignal, createAbortScope } from '@agen-ai/provider-kit';
 import { CURSOR_DEFAULT_SETTING_SOURCES } from '../index.js';
+import { cursorKeyEnvironment, cursorStartupKeys } from './apiKeys.js';
 import { declaredSecret, openedKeyForms } from './declaredForms.js';
 import { createUnlockAttempts } from './unlockAttempts.js';
 import { readCursorMcpAuthCredentials } from './mcpAuthStore.js';
@@ -33,6 +34,10 @@ const loginGuards = globals[authKey] ??= new Map<string, SharedLogin>();
 function inferenceProxyForms(raw = process.env.INFERENCE_PROXY_JWT) {
   const sent = raw?.trim();
   return sent && !sent.startsWith('$') ? cursorLearnedForms('inference-proxy', raw) : [];
+}
+
+export function cursorStartupCredentials(discovery: CursorProviderOptions['credentialDiscovery']) {
+  return { keys: cursorStartupKeys(discovery), proxy: inferenceProxyForms() };
 }
 
 // A protected value is also protected as JSON writes it, so a key printed from a JSON file or
@@ -72,7 +77,8 @@ function declaredForms(value: string): CursorCredentialForm[] {
 }
 
 export function createCursorCredentialGuard(route: CursorCredentialRoute, options: CursorProviderOptions,
-  reportWarning?: (warning: CursorCredentialWarning) => void) {
+  reportWarning?: (warning: CursorCredentialWarning) => void, discovery: CursorProviderOptions['credentialDiscovery'] = 'ambient') {
+  const ambient = discovery === 'ambient';
   const declared = (options.extraSecretValues ?? []).map((value) => declaredSecret(value));
   const locking = declared.some((secret) => secret.locked.length > 0);
   // Any protected value may be the passphrase of a declared locked key, which then is protected
@@ -100,9 +106,9 @@ export function createCursorCredentialGuard(route: CursorCredentialRoute, option
   const listeners = new Set<(values: readonly string[]) => void>();
   const sources = options.settingSources ?? CURSOR_DEFAULT_SETTING_SOURCES;
   const all = sources.length === 1 && sources[0] === 'all';
-  const project = all || sources.includes('project');
+  const project = ambient && (all || sources.includes('project'));
   // Cursor reads its MCP OAuth store whatever the setting sources are.
-  const global = [...(['user', 'plugins'] as const).filter((source) => all || sources.includes(source)), 'auth' as const];
+  const global = ambient ? [...(['user', 'plugins'] as const).filter((source) => all || sources.includes(source)), 'auth' as const] : [];
   type Discovery = { readonly ready: Promise<readonly CursorCredentialWarning[]>; readonly cancel: () => void; owners: number };
   const discoveries = new Map<string | symbol, Discovery>();
   const lifetime = new AbortController();
@@ -202,9 +208,16 @@ export function createCursorCredentialGuard(route: CursorCredentialRoute, option
   const inline = inlineCursorMcpCredentials(options.mcpServers, { declaredValues, urlUntraced: () => { inlineUrlUntraced = true; } });
   learn([...Array.from(inline.opaque, (value) => ({ value })), ...inline.spellings]);
   return {
+    ambient,
     snapshot,
-    // The route for the SDK release once it is known, which may resolve more environment keys.
-    adoptRoute(next: CursorCredentialRoute) { learn(routeForms(next)); },
+    // Earlier inputs can still appear in SDK output. Apply the resolved release's rule
+    // to each snapshot without changing which credentials the SDK will use.
+    adoptRoute(next: CursorCredentialRoute, startup: readonly ReturnType<typeof cursorStartupCredentials>[]) {
+      const rule = next.keyEnvironment?.rule ?? 'exact';
+      const prior = startup.flatMap(({ keys, proxy }) => [...proxy,
+        ...cursorKeyEnvironment(rule, keys).values.flatMap((value) => cursorLearnedForms('key-environment', value))]);
+      learn([...prior, ...routeForms(next), ...inferenceProxyForms()]);
+    },
     refreshMcpCredentials(workspaces: readonly string[] = [], signal?: AbortSignal, report = true) {
       lifetime.signal.throwIfAborted();
       signal?.throwIfAborted();
@@ -214,7 +227,7 @@ export function createCursorCredentialGuard(route: CursorCredentialRoute, option
       if (project) for (const cwd of new Set(workspaces)) scopes.push(scan('project', cwd));
       firstRefresh?.();
       firstRefresh = undefined;
-      if (scopes.length === 0 && !inlineUrlUntraced) return;
+      if (scopes.length === 0 && !inlineUrlUntraced && !attempts.failed) return;
       const scope = signal ? createAbortScope({ ownerSignal: lifetime.signal, callerSignal: signal }) : undefined;
       return waitForDiscovery(scopes, scope?.signal ?? lifetime.signal).then((results) => {
         const warnings = new Set(results);
@@ -225,10 +238,12 @@ export function createCursorCredentialGuard(route: CursorCredentialRoute, option
         return [...warnings];
       }).finally(() => scope?.dispose());
     },
-    // The executor may have installed a plugin after any in-flight preflight read.
-    refreshExecutedPlugins: (signal: AbortSignal) => rescan('plugins', signal),
-    // Cursor saves an MCP server's new tokens before it uses them.
-    refreshMcpAuth: (signal: AbortSignal) => rescan('auth', signal),
+    // Without discovery, omit the publication holds entirely. The executor can install a
+    // plugin or save new MCP tokens after the preflight read on an ambient instance.
+    publicationRefresh: ambient ? {
+      refreshExecutedPlugins: (signal: AbortSignal) => rescan('plugins', signal),
+      refreshMcpAuth: (signal: AbortSignal) => rescan('auth', signal),
+    } : {},
     unlocking,
     onUnheldAttempts(listener: () => void) {
       unheldListeners.add(listener);
@@ -236,6 +251,7 @@ export function createCursorCredentialGuard(route: CursorCredentialRoute, option
     },
     cancelDiscovery,
     share(path: string) {
+      if (!ambient) return;
       home = path;
       shared = loginGuards.get(path) ?? { values: new Map(), revision: 0, instances: 0 };
       loginGuards.set(path, shared);

@@ -32,19 +32,27 @@ including starting the harness's own login flow.
 - [Upgrading to 0.5.0](UPGRADING-TO-0.5.0.md): moving to the native providers from the controlled
   `0.4.14` provider packages and from `@agen-ai/provider-acp`'s Grok mappings.
 
-This checkout is the published coordinated `0.5.0` release, which ships the native providers. The generic
-`@agen-ai/provider-acp` package supports stable ACP. The former controlled Grok driver selections and
+The [0.5.1 upgrade guide](UPGRADING-TO-0.5.1.md) covers two changes to Cursor.
+For [credential discovery and primary run evidence](packages/provider-cursor/README.md#before-creating-a-driver),
+use matching SDK packages and verify the v1 exports before constructing the driver.
+The default guard reads credential stores. Opting into `declared-only` narrows masking and leaves
+Cursor's native login and settings intact. In either mode, full terminal outputs can now contain
+native identifiers and model parameters. Event-only consumers receive the same portable events.
+
+The generic `@agen-ai/provider-acp` package supports stable ACP. The former controlled Grok driver selections and
 the earlier `protocolDialect` option were removed from generic ACP. Grok Build runs through
 `@agen-ai/provider-grok-build`.
 
 ## Releases
 
+The **0.5.1** patch keeps the seventeen packages on Agent Protocol V14. See the
+[changelog](CHANGELOG.md#051---2026-12-14) for the Cursor changes.
+
 The published coordinated **0.5.0 release** replaces the controlled providers with five native harness
 providers, `@agen-ai/provider-kit` and `@agen-ai/agent-host`, across seventeen packages, and keeps Agent
 Protocol **V14**. Upgrade the complete package family together. Read
 [UPGRADING-TO-0.5.0.md](UPGRADING-TO-0.5.0.md) before upgrading; the
-[changelog](CHANGELOG.md#050---2026-12-11) records this breaking change. npm `latest` and `beta` select
-`0.5.0` for all seventeen packages; see the [v0.5.0 release](https://github.com/trevor-nichols/agenai-agent-sdk/releases/tag/v0.5.0).
+[changelog](CHANGELOG.md#050---2026-12-11) records this breaking change. See the [v0.5.0 release](https://github.com/trevor-nichols/agenai-agent-sdk/releases/tag/v0.5.0).
 
 The preceding published **0.4.14 release** used fourteen packages and introduced Agent Protocol **V14**.
 Its published archives are unchanged. Its removed names `@agen-ai/provider-claude`, `@agen-ai/provider-grok`
@@ -133,12 +141,12 @@ Write the host once. Adapt each agent once.
 | `@agen-ai/provider-codex` | Runs the installed Codex (`codex app-server`) natively. |
 | `@agen-ai/provider-grok-build` | Runs the installed Grok Build (`grok agent stdio`) natively. |
 | `@agen-ai/provider-opencode` | Runs OpenCode (`opencode serve`, spawned or attached) natively. |
-| `@agen-ai/provider-cursor` | Runs Cursor's local agent in-process through `@cursor/sdk`. |
+| `@agen-ai/provider-cursor` | Runs Cursor's local agent in-process through `@cursor/sdk`. Includes [primary run evidence](packages/provider-cursor/README.md#check-a-primary-run). |
 | `@agen-ai/provider-claude-code` | Runs Claude Code through `@anthropic-ai/claude-agent-sdk`. |
 
 All seventeen source packages are ESM, require Node.js 22 or newer, use explicit public entrypoints, and are
 MIT licensed. Imports have no side effects. The transport also distributes upstream Apache-2.0
-schema assets. Every source manifest declares `0.5.0`. The published `0.4.14` set includes
+schema assets. Every source manifest declares `0.5.1`. The published `0.4.14` set includes
 eleven of these package names, including `@agen-ai/provider-opencode` with its earlier controlled
 implementation. `0.5.0` is the first release of the other six names:
 `@agen-ai/provider-kit`, `@agen-ai/agent-host`, `@agen-ai/provider-codex`,
@@ -224,21 +232,22 @@ filesystem or child-process operations or grant provider execution authority.
 
 ## Install
 
-Install the coordinated `0.5.0` runtime from npm:
+Install the coordinated `0.5.1` runtime from npm:
 
 ```sh
-pnpm add @agen-ai/agent-runtime@0.5.0
+pnpm add @agen-ai/agent-runtime@0.5.1
 ```
 
 The protocol and validation packages are installed automatically. Install them directly when you
 need their public APIs without the runtime:
 
 ```sh
-pnpm add @agen-ai/validation@0.5.0 @agen-ai/agent-protocol@0.5.0
+pnpm add @agen-ai/validation@0.5.1 @agen-ai/agent-protocol@0.5.1
 ```
 
 Keep every SDK package at the same coordinated version, including optional packages. Run examples from
-a built checkout; the matching `v0.5.0` tag holds the release examples. Read
+a built checkout; the matching `v0.5.1` tag holds the release examples. Read
+[UPGRADING-TO-0.5.1.md](UPGRADING-TO-0.5.1.md) for Cursor,
 [UPGRADING-TO-0.5.0.md](UPGRADING-TO-0.5.0.md) for the native providers,
 [UPGRADING-TO-0.4.14.md](UPGRADING-TO-0.4.14.md) for Agent Protocol V14,
 [UPGRADING-TO-0.4.13.md](UPGRADING-TO-0.4.13.md) for coordinator store reporting and the helper rebuild,
@@ -248,7 +257,7 @@ a built checkout; the matching `v0.5.0` tag holds the release examples. Read
 [UPGRADING-TO-0.4.9.md](UPGRADING-TO-0.4.9.md) for the cleanup patch,
 [UPGRADING-TO-0.4.8.md](UPGRADING-TO-0.4.8.md) for Desktop coordination and typed stream closure,
 and [UPGRADING-TO-0.4.7.md](UPGRADING-TO-0.4.7.md) for explicit authentication recipes.
-Release 0.5.0 uses V14, which 0.4.14 introduced; sandbox recovery remains v3. Repository
+Release 0.5.1 uses V14, which 0.4.14 introduced; sandbox recovery remains v3. Repository
 `pnpm examples:*` commands require the matching built checkout; example source files are not additional
 npm entrypoints.
 
@@ -789,11 +798,10 @@ turn outcome, while malformed, foreign or contradictory usage fails as a contrac
 | Composition | Token usage |
 | --- | --- |
 | Generic ACP | Unsupported |
+| Native Cursor SDK provider | `cursor-run` is the authoritative usage view. Its token counts cannot establish the primary run's model or parameters. |
 | Raw sandbox CLI recipes for Claude, Codex, Cursor, Grok and OpenCode | Deferred: raw native output only, no `usage.observed` |
 
-Current source ships no public driver with normalized token-usage support. Raw recipe delivery
-is not a claim that the native CLIs lack counters; private AgenAI host adapters grant no public
-provider support. Run the
+Check each driver's `tokenUsage` capability for supported views. Run the
 credential-free walkthrough with `pnpm examples:usage` after `pnpm build`; the
 [usage example](examples/usage/README.md) explains each of its eleven scenarios, and
 [UPGRADING-TO-AGENT14.md](UPGRADING-TO-AGENT14.md) covers migration from V13.
@@ -895,7 +903,7 @@ discovers Docker contexts, changes Desktop settings or falls back between archit
 
 Start with the complete [sandbox walkthrough](examples/sandbox/README.md) and runnable
 [`examples/sandbox/docker.ts`](examples/sandbox/docker.ts). After preparing its admitted image,
-run from the built matching checkout (after publication, `v0.5.0` for the published `0.5.0` packages):
+run from the built matching checkout (after publication, `v0.5.1` for the published `0.5.1` packages):
 
 ```sh
 AGENAI_SANDBOX_TEST_ENGINE=unix:///var/run/docker.sock \

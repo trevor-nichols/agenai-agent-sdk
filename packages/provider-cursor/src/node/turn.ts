@@ -15,6 +15,7 @@ import { CursorFailure, cursorDeltaUpdate, cursorError, record, type CursorNativ
 import { projectCursorNativeShape } from './nativeShape.js';
 import { createCursorPublication } from './publication.js';
 import { createCursorRouter } from './router.js';
+import { createCursorRunSelectionCollector } from './runSelection.js';
 import type { CursorRun } from './options.js';
 import { cursorCompactionUsage, cursorUsage } from './usage.js';
 import { createCursorSteering } from './turnSteering.js';
@@ -27,7 +28,7 @@ type RunIngress = CursorRun;
 
 const defaultBuffer = { bytes: 8 * 1024 * 1024, items: 4_096 };
 export function startCursorRun(input: {
-  sessionId: AgentSessionId; turnId: AgentTurnId; cwd: string; manual: boolean; signal?: AbortSignal; usageKey?: string;
+  sessionId: AgentSessionId; turnId: AgentTurnId; cwd: string; signal?: AbortSignal; usageKey?: string;
   native: CursorNative; display: CursorDisplay; collaboration: CursorCollaboration;
   ingress: CursorIngress;
   limits?: { maximumQueuedBytes?: number; maximumQueuedItems?: number };
@@ -37,11 +38,12 @@ export function startCursorRun(input: {
   unlocking?: (signal: AbortSignal) => Promise<readonly CursorCredentialWarning[]> | undefined;
   onUnheldAttempts?: (listener: () => void) => () => void;
   start: (delta: (value: unknown) => void | Promise<void>, signal: AbortSignal, connection: (value: unknown) => void, write: CursorJoinedWrite) => Promise<RunIngress>;
-}) {
+} & ({ manual: false; expectedAgentId: string } | { manual: true })) {
   const { native, display, collaboration, turnId, ingress: observations } = input;
   const controller = new AbortController();
   const write = createCursorJoinedWrite();
   const promptWait = input.manual ? undefined : write.enter();
+  const selection = input.manual ? undefined : createCursorRunSelectionCollector(input.expectedAgentId);
   const limits = {
     bytes: input.limits?.maximumQueuedBytes ?? defaultBuffer.bytes,
     items: input.limits?.maximumQueuedItems ?? defaultBuffer.items,
@@ -79,17 +81,32 @@ export function startCursorRun(input: {
   });
   const holdPublication = (observation: CursorObservation, bytes: number) => unlock?.retain(observation, bytes)
     ?? marketplace?.retain(observation, bytes) ?? mcpAuth?.retain(observation, bytes);
-  const waitForRun = (owned: RunIngress) => native.invoke(() => owned.wait()).finally(() => { settledRuns.add(owned); });
+  let primaryFields: ReadonlyMap<string, unknown> | undefined;
+  const waitForRun = (owned: RunIngress) => native.invoke(() => {
+    const pending = owned.wait();
+    // Capture at native settlement, even if the stream is still draining or fails.
+    // Return the original promise so cancellation and recovery retain the same owner.
+    if (owned === run && selection) void pending.then((value) => {
+      primaryFields = selection.observeResult(value);
+    }, () => undefined);
+    return pending;
+  }).finally(() => { settledRuns.add(owned); });
   const reportField = marketplace
     ? (value: string) => { void observations.post({ kind: 'diagnostic', value }); }
     : native.unknownField;
-  const resultShape = (result: RunResult) => projectCursorNativeShape('runResult', result, reportField);
+  const resultShape = (result: RunResult) => {
+    const projected = projectCursorNativeShape('runResult', result, reportField, primaryFields);
+    primaryFields = undefined;
+    return projected;
+  };
 
   function post(kind: 'delta' | 'late' | 'connection' | 'message' | 'follow-up', value: unknown) {
-    marketplace?.observe(kind, value);
+    const fields = kind === 'message' ? selection?.observeInit(value) : undefined;
     const root = kind === 'delta' || kind === 'late' ? 'delta' : kind === 'connection' ? 'connection' : 'stream';
+    if (root !== 'stream') marketplace?.observe(kind, value);
     const diagnostics: string[] = [];
-    const projected = projectCursorNativeShape(root, value, (path) => diagnostics.push(path));
+    const projected = projectCursorNativeShape(root, value, (path) => diagnostics.push(path), fields);
+    if (root === 'stream') marketplace?.observe(kind, projected);
     if (kind === 'delta') steering.observe(cursorDeltaUpdate(projected).type);
     return observations.post({ kind, value: projected }, diagnostics);
   }
@@ -245,6 +262,7 @@ export function startCursorRun(input: {
         if (ingress) void post('connection', value);
       }, write);
       currentRun = run;
+      selection?.observeHandle(run);
       const entered = run;
       if (cancelRequested) dispatchCancel();
       steering.ready(entered);
@@ -290,10 +308,11 @@ export function startCursorRun(input: {
         try {
           const stream = await native.invoke(() => followUp.stream());
           for await (const value of stream) await post('follow-up', value);
-          const next = resultShape(await followWait);
+          const next = projectCursorNativeShape('runResult', await followWait, reportField);
           queuedUsage.push(next.usage);
           if (next.status !== 'finished' && result?.status === 'finished') {
-            result = { ...result, status: next.status, ...(next.error ? { error: next.error } : {}) };
+            const error = next.error;
+            result = { ...result, status: next.status, ...(error ? { error } : {}) };
           }
         } catch (cause) {
           nativeError ??= { cause, operation: 'queued run' };
@@ -341,7 +360,10 @@ export function startCursorRun(input: {
           const error = failure?.error ?? settlementError;
           settlementError = error;
           if (error) pub.event('runtime.error', { error });
-          if (!input.manual) pub.event('turn.completed', { outcome, structuredOutput: { kind: 'not_requested' }, ...(error ? { error } : {}) });
+          if (selection) {
+            const report = selection.report((value) => !display.isProtectedIdentifier(value) && !!display.unchangedNativeValue(value));
+            pub.terminal({ outcome, structuredOutput: { kind: 'not_requested' }, ...(error ? { error } : {}) }, report);
+          }
         });
       } finally {
         stopPublishingWarnings?.();

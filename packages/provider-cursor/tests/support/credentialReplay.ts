@@ -5,6 +5,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { ProviderDiagnostic, ProviderDisplayPolicy } from '@agen-ai/provider-kit';
+import { parseCursorRunSelection } from '../../src/index.js';
 import { createScriptedCursorSdk, type CursorFixture } from '../../src/testing/index.js';
 import { collect, events, fakeKey, nativeOptions, sessionInput, turn } from '../support.js';
 import { replace, visit } from './wire.js';
@@ -70,6 +71,22 @@ function withoutMachineReferences(outputs: Awaited<ReturnType<typeof replay>>['o
   });
 }
 
+// These historical handles lack identity. A planted credential in the result's
+// native selection takes precedence over that gap. Validate the entire attachment
+// in both runs before comparing everything else, including the terminal event.
+function checkUnavailable(result: Awaited<ReturnType<typeof replay>>, reason: 'protected' | 'missing_identity', location: string) {
+  let terminals = 0;
+  const outputs = result.outputs.map(output => {
+    if (output.kind !== 'event' || output.event.type !== 'turn.completed') return output;
+    terminals++;
+    const { evidence, ...terminal } = output;
+    assert.deepEqual(parseCursorRunSelection(evidence), { kind: 'unavailable', reason }, location);
+    return terminal;
+  });
+  assert.equal(terminals, 1, location);
+  return semantic({ ...result, outputs });
+}
+
 // The paid recordings and the synthetic shapes they lack, each replayed at every string position.
 const replayed = [...recordings, shellShapes];
 
@@ -103,7 +120,10 @@ export function registerCredentialMatrix(ordered: boolean, indices: readonly num
             const location = JSON.stringify([route, path, fraction]);
             assert.notDeepEqual(privateReplay.ingress, ordinaryReplay.ingress, location);
             assert(!JSON.stringify([withoutMachineReferences(privateReplay.outputs), privateReplay.diagnostics, seen]).includes(fakeKey), location);
-            assert.deepEqual(semantic(privateReplay), semantic(ordinaryReplay), location);
+            if (path[0] === 'result' && (path[1] === 'id' || path[1] === 'requestId' || (path[1] === 'model' && path[2] === 'id'))) {
+              assert.deepEqual(checkUnavailable(privateReplay, 'protected', location),
+                checkUnavailable(ordinaryReplay, 'missing_identity', location), location);
+            } else assert.deepEqual(semantic(privateReplay), semantic(ordinaryReplay), location);
             assert.deepEqual(privateReplay.writes, ordinaryReplay.writes, location);
             if (seen.some((value) => value.includes('[REDACTED]'))) projected++;
             checked++;

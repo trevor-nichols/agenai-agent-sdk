@@ -16,7 +16,11 @@ import { assertFixtureEnvironment, fixtureEnvironment, installFixtureEnvironment
 import { assertLiveDependentOptions } from '../support/liveDependentOptions.js';
 
 const apiKeyVariables = CURSOR_PROVIDER_DESCRIPTION.authentication.apiKey;
-const settings = readLiveSmokeSettings(CURSOR_PROVIDER_KEY, { apiKeyVariables });
+// The wildcard live launcher must never add the general smoke's prompts or
+// browser challenge to an attended, budgeted selection exercise.
+const settings = readLiveSmokeSettings(CURSOR_PROVIDER_KEY, {
+  apiKeyVariables, ...(process.env.AGEN_AI_CURSOR_SELECTION_PROOF === '1' ? { env: {} } : {}),
+});
 const ownerAttending = process.env.AGEN_AI_CURSOR_OWNER_ATTENDING === '1';
 const instanceId = parseAgentInstanceId('cursor-live');
 const definitions = [{ providerKey: CURSOR_PROVIDER_KEY, instanceId, driverConfiguration: {} }];

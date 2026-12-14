@@ -10,14 +10,13 @@ The [package README](../../packages/provider-claude-code/README.md) is the full 
 
 ## Install
 
-Install the Claude Agent SDK beside the provider. After `0.5.0` is published, install the SDK packages at that
-version:
+Install the Claude Agent SDK beside the provider. Install the SDK packages together.
 
 ```sh
-npm install @agen-ai/agent-host@0.5.0 @agen-ai/agent-protocol@0.5.0 @agen-ai/provider-claude-code@0.5.0 @anthropic-ai/claude-agent-sdk
+npm install @agen-ai/agent-host@0.5.1 @agen-ai/agent-protocol@0.5.1 @agen-ai/provider-claude-code@0.5.1 @anthropic-ai/claude-agent-sdk
 ```
 
-Until then, use a built checkout of this repository or its matching local archives, as
+To work from source, use a built checkout of this repository or its matching local archives, as
 [getting started](../getting-started.md#2-install-a-harness-and-its-provider) describes, with
 `@anthropic-ai/claude-agent-sdk` beside them.
 

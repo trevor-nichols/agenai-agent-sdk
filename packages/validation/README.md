@@ -25,7 +25,7 @@ imports `/zod`.
 
 ## Versioning and release
 
-The package participates in the coordinated `0.5.0` release with Agent
+The package participates in the coordinated `0.5.1` release with Agent
 Protocol V14, which `0.4.14` introduced. Releases `0.4.4` through `0.4.13` use V13, published `0.4.3`
 and `0.4.2` retain V12, `0.4.1` retains V11 and the earlier `0.4.0` release retains V10.
 Public `0.3.0` and `0.3.1` SDK releases

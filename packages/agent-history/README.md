@@ -2,7 +2,7 @@
 
 Portable native conversation discovery, transcript reading, search and explicitly enabled saved-session management. History is separate from agent execution: browsing does not create a session, generate a prompt, resume a turn or answer a pending request.
 
-This package joined the coordinated release family in **0.4.4**. The published **0.4.14** release introduced Agent Protocol V14 across fourteen packages. History is part of the seventeen-package `0.5.0` release, which includes the five native execution providers. Install every selected SDK package at the same coordinated version. See the [0.4.14 upgrade guide](../../UPGRADING-TO-0.4.14.md) for the V14 transition and the [0.5.0 upgrade guide](../../UPGRADING-TO-0.5.0.md) for the native providers. Original native qualification retains its recorded source and archive identities.
+This package joined the coordinated release family in **0.4.4**. The published **0.4.14** release introduced Agent Protocol V14 across fourteen packages. History is part of the seventeen-package `0.5.1` release, which includes the five native execution providers. Install every selected SDK package at the same coordinated version. See the [0.4.14 upgrade guide](../../UPGRADING-TO-0.4.14.md) for the V14 transition and the [0.5.0 upgrade guide](../../UPGRADING-TO-0.5.0.md) for the native providers. Original native qualification retains its recorded source and archive identities.
 
 The root exports plain contracts, bounded parsers and `createAgentHistory` for custom adapter composition. The explicit `/zod` entrypoint exposes schemas. Root imports do not open a store, inspect a home, start a process, authenticate or access the network. No native vendor SDK is required to install or import this root.
 

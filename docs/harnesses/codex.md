@@ -17,13 +17,13 @@ curl -fsSL https://chatgpt.com/codex/install.sh | sh
 codex --version
 ```
 
-After `0.5.0` is published, install the SDK packages at that version:
+Install the SDK packages together.
 
 ```sh
-npm install @agen-ai/agent-host@0.5.0 @agen-ai/agent-protocol@0.5.0 @agen-ai/provider-codex@0.5.0
+npm install @agen-ai/agent-host@0.5.1 @agen-ai/agent-protocol@0.5.1 @agen-ai/provider-codex@0.5.1
 ```
 
-Until then, use a built checkout of this repository or its matching local archives, as
+To work from source, use a built checkout of this repository or its matching local archives, as
 [getting started](../getting-started.md#2-install-a-harness-and-its-provider) describes.
 
 The provider uses `binaryPath` when you give an absolute path, and otherwise the first executable `codex` on the

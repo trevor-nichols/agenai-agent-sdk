@@ -1,6 +1,6 @@
 {
   "name": "@agen-ai/provider-kit",
-  "version": "0.5.0",
+  "version": "0.5.1",
   "private": false,
   "description": "Shared helpers for native harness providers in the AgenAI Agents SDK.",
   "type": "module",

@@ -119,7 +119,9 @@ explains where the harness keeps its login.
 ### A credential appeared in published text
 
 Codex, OpenCode, Cursor and Claude Code replace the credentials they read from the harness's stores, in the formats
-its vendor writes and documents. If a value was published anyway:
+its vendor writes and documents. Cursor's `declared-only` mode skips adapter store reads
+and learned login keys. Treat arbitrary output as potentially sensitive in either mode.
+If a value was published anyway:
 
 1. Check the provider README's "Documented limitations":
    [Codex](../packages/provider-codex/README.md#documented-limitations),

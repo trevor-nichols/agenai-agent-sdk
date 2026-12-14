@@ -32,6 +32,7 @@ export function taskReplay(t: TestContext) {
     const collaboration = createCursorCollaboration(display);
     const execution = startCursorRun({
       sessionId: sessionInput.sessionId, turnId: turn.turnId, cwd: sessionInput.workingDirectory,
+      expectedAgentId: context.agent_id,
       manual: false, display, native, collaboration, ingress, signal: controller.signal, ...(small ? { limits: { maximumQueuedItems: 8 } } : {}),
       start: async (delta, _signal, connection) => {
         const settle = Promise.withResolvers<void>();

@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { realpath } from 'node:fs/promises';
 import test from 'node:test';
 import { setImmediate as tick } from 'node:timers/promises';
 import type { AgentProviderOperationResult } from '@agen-ai/agent-runtime';
@@ -173,7 +174,8 @@ for (const site of loginPreparation) for (const route of routes) {
       if (error instanceof Error) return error.name;
       throw error;
     });
-    const held = readingAccount ? undefined : holdReads(t, file);
+    // SDK login ownership and the guard use the physical path, even under a symlinked TMPDIR.
+    const held = readingAccount ? undefined : holdReads(t, await realpath(file));
     const watched = watch(site);
     try {
       assert.equal(await Promise.race([read(AbortSignal.abort()), tick('pending')]), route === 'driver' ? 'canceled' : 'AbortError');

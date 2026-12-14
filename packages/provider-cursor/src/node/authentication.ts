@@ -80,7 +80,7 @@ export function createCursorAuthentication(input: {
   const auth = sdk?.Cursor.auth;
   const authPath = () => resolve(sdk?.getDefaultSdkAuthPath?.() ?? join(homedir(), '.cursor', 'sdk', 'auth.json'));
   const home = canonicalPath(authPath());
-  credentialGuard.share(home);
+  if (credentialGuard.ambient) credentialGuard.share(home);
   const instanceLifetime = new AbortController();
   const token = Symbol('cursor auth owner');
   let attempt: Attempt | undefined;
@@ -169,7 +169,7 @@ export function createCursorAuthentication(input: {
             ...(input.loginKeyName === undefined ? {} : { apiKeyName: input.loginKeyName }),
             onLoginUrl: publishUrl,
           });
-          credentialGuard.recordLoginKey(result.apiKey);
+          if (credentialGuard.ambient) credentialGuard.recordLoginKey(result.apiKey);
         }, write, { isCancellation: canceled, outcome: current.done.then(({ status }) => status) });
         return { status: 'completed' };
       } catch (cause) {
