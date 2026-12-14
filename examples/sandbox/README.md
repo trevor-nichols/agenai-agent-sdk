@@ -1,7 +1,7 @@
 # Explicit sandbox workflows
 
-Current example source targets coordinated **0.5.0**; run it from this built checkout, or after
-publication from the matching `v0.5.0` tag. Earlier published releases retain their own tagged examples.
+Current example source targets coordinated **0.5.1**; run it from this built checkout, or after
+publication from the matching `v0.5.1` tag. Earlier published releases retain their own tagged examples.
 The [administrative recovery runbook](recovery/README.md) covers the exact native-arm64
 uncertain-create recovery composition and caller-owned graceful lifecycle.
 The [concurrency workflow](concurrency/README.md) runs two coordinated Desktop members and a

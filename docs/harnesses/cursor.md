@@ -10,15 +10,16 @@ The [package README](../../packages/provider-cursor/README.md) is the full refer
 
 ## Install
 
-Install Cursor's SDK beside the provider. After `0.5.0` is published, install the SDK packages at that version:
+Install Cursor's SDK beside the provider. Use the same version of every AgenAI package.
 
 ```sh
-npm install @agen-ai/agent-host@0.5.0 @agen-ai/agent-protocol@0.5.0 @agen-ai/provider-cursor@0.5.0 @cursor/sdk
+npm install @agen-ai/agent-host@0.5.1 @agen-ai/agent-protocol@0.5.1 @agen-ai/provider-cursor@0.5.1 @cursor/sdk
 ```
 
-Until then, use a built checkout of this repository or its matching local archives, as
-[getting started](../getting-started.md#2-install-a-harness-and-its-provider) describes, with `@cursor/sdk` beside
-them.
+Version `0.5.1` adds the `credentialDiscovery` option and `cursor.run_selection.v1` attachment.
+Check the [root exports before
+creating the driver](../../packages/provider-cursor/README.md#before-creating-a-driver). An older
+driver may silently ignore the option and read stores during startup.
 
 The provider declares `@cursor/sdk` as a peer dependency (`>=1.4.2`) and loads it when an instance materializes. The
 tests are recorded against Cursor SDK 1.4.2 and 1.5.2, which need Node.js 22.13 or newer; a newer release is accepted
@@ -57,8 +58,8 @@ sign-out are unavailable on this route.
 
 With the default `credentials: 'harness-login'`, Cursor's SDK resolves its key itself: from its environment
 variables, or from the browser login stored by `Cursor.auth.login()`. Which variables it reads depends on the
-installed SDK version; readiness reports the variable Cursor would use as `authVariable` and the route as
-`authSource`, and the package README lists the rule for each version.
+installed SDK version. Readiness reports `authVariable` and `authSource` when known. Check for
+undetermined routes before assuming a stored login. The package README lists the rules by release.
 
 To sign in from your application, start Cursor's browser login:
 
@@ -156,8 +157,9 @@ macOS and Linux, with Node.js 22.13 or newer for the recorded SDK releases. Wind
 - A background subagent can stay open when Cursor reports no individual outcome for it.
 - An in-memory checkpoint fallback keeps the turn's outcome but warns that resumption after process exit is
   unconfirmed.
-- Credential masking covers the formats Cursor and the tools it uses write and document; the README's
-  [documented limitations](../../packages/provider-cursor/README.md#documented-limitations) list what is outside it.
+- Ambient masking covers supported store formats. With `credentialDiscovery: 'declared-only'`, the adapter
+  skips store reads and learned login keys. Native settings and SDK access are unchanged. Unseen secrets
+  can appear in output. See the [masking rules](../../packages/provider-cursor/README.md#credential-masking).
 
 ## Troubleshooting
 

@@ -7,6 +7,19 @@ and a local Docker backend, for ten coordinated packages. Release `0.4.14` adds 
 packages, for fourteen. Release `0.5.0` replaces the controlled providers with `@agen-ai/provider-kit`,
 `@agen-ai/agent-host` and five native harness providers, for seventeen coordinated packages.
 
+## 0.5.1 - 2026-12-14
+
+This patch keeps all seventeen packages on Agent Protocol V14. Upgrade the installed family together.
+See [Upgrading to 0.5.1](UPGRADING-TO-0.5.1.md).
+
+- Cursor hosts can opt into `credentialDiscovery: 'declared-only'` to skip adapter credential-store
+  reads and project scans. The SDK still owns its native login and settings. Ambient discovery
+  remains the default and offers broader masking.
+- Cursor now attaches the original SDK run's model selection to ordinary `turn.completed` outputs.
+  Use `parseCursorRunSelection` to distinguish a reported selection, conflicting observations and
+  unavailable evidence. Full outputs may contain native identifiers and model parameters.
+  Event-only consumers keep the same events.
+
 ## 0.5.0 - 2026-12-11
 
 Coordinated seventeen-package release, published under npm `beta` and `latest`; see the

@@ -8,71 +8,193 @@ advisory.
 
 | Entry | Use |
 | --- | --- |
-| `@agen-ai/provider-cursor` | `CURSOR_PROVIDER_KEY`, `CURSOR_PROVIDER_DESCRIPTION` (the provider's `ProviderDescription`), `createCursorCapabilities` and the configuration field names (no side effects) |
+| `@agen-ai/provider-cursor` | `CURSOR_PROVIDER_KEY`, `CURSOR_PROVIDER_DESCRIPTION`, `createCursorCapabilities`, configuration constants, `CURSOR_RUN_SELECTION_SOURCE`, `parseCursorRunSelection` and the `CursorRunSelection` type. Importing the root requires no Cursor SDK. |
 | `@agen-ai/provider-cursor/node` | `createCursorProviderDriver` and its options and diagnostics |
 | `@agen-ai/provider-cursor/testing` | Recorded Cursor SDK runs and a scripted SDK module for offline tests |
 
-Install the coordinated AgenAI packages alongside Cursor's SDK.
-Cursor SDK 1.4.2's declarations may require `skipLibCheck` for clients that
-use `exactOptionalPropertyTypes`. After `0.5.0` is published, install them at that version:
+## Before creating a driver
 
-```sh
-pnpm add @agen-ai/agent-host@0.5.0 @agen-ai/agent-protocol@0.5.0 @agen-ai/provider-cursor@0.5.0 @cursor/sdk
-```
+Version `0.5.1` adds credential discovery control and primary run evidence.
+Install the same version of the host, protocol, runtime and provider used
+below, with `@cursor/sdk` alongside them. Check the resolved versions in your
+lockfile. Cursor SDK 1.4.2's declarations may require `skipLibCheck` with
+`exactOptionalPropertyTypes`.
 
-Until then, build the SDK in this repository's checkout (`pnpm install`, then
-`pnpm --filter '@agen-ai/*' build`) or install its complete set of matching local archives,
-with `@cursor/sdk` beside them.
+Resolve the root and `/node` from the same verified provider installation.
+Before calling the factory, require the v1 source and parser exports shown
+below. An older JavaScript driver can silently ignore `credentialDiscovery`
+and read files during materialization, before readiness can report a problem.
+If either export is missing, stop. Never retry with ambient discovery.
+To test this guard, load the example against a legacy root missing those
+exports and a factory spy. The named import must fail with zero factory calls.
+
+## Choose credential discovery
+
+Set `credentialDiscovery` once on `createCursorProviderDriver`. Keep
+`driverConfiguration` empty. Invalid modes throw synchronously.
+
+| Mode | What the adapter learns for display masking |
+| --- | --- |
+| `ambient` (default) | In-memory inputs plus SDK login and MCP OAuth stores, enabled project, user and plugin configuration, and browser login keys shared by ambient instances on the same auth path. |
+| `declared-only` | Explicit API key, applicable inherited key values, inference proxy JWT, inline MCP credentials and `extraSecretValues`, under the [masking rules](#credential-masking). |
+
+In `declared-only` the adapter skips credential-file reads, project enumeration,
+plugin and MCP result rescans, and access to the login response's `apiKey`.
+It neither sends nor receives learned login keys. An ambient instance can
+still read the same stores independently. Both modes use path metadata to
+coordinate sign-in and sign-out in the process.
+
+Keep the worker's real home in production. Cursor, plugins and tools retain
+their own filesystem, environment and network access. Cursor can still read
+and write its login store. Native `settingSources` is independent. An empty
+list still permits ambient auth-store reads.
+
+**Unseen secrets can appear verbatim** in tool output, model text or logs.
+Declare known additional values with `extraSecretValues`. If that coverage
+is insufficient, withhold display, retention and grading until a trusted
+redaction step has handled the output.
+
+## Check a primary run
+
+This example requires an existing SDK browser login, an unambiguous
+[stored-login route](#authentication) and a catalog offering the requested
+model and Fast setting. The host owns the instance. The example retains its
+readiness check because the host exposes sign-in state separately. Read the
+provider key from the trusted registration. Portable events omit it.
 
 ```ts
 import { createAgentHost } from '@agen-ai/agent-host';
 import { parseAgentInstanceId } from '@agen-ai/agent-protocol';
-import { CURSOR_PROVIDER_KEY } from '@agen-ai/provider-cursor';
+import type { AgentProviderEventOutput, MaterializedAgentProviderInstance } from '@agen-ai/agent-runtime';
+import {
+  CURSOR_PROVIDER_KEY, CURSOR_RUN_SELECTION_SOURCE, parseCursorRunSelection,
+  type CursorRunSelection,
+} from '@agen-ai/provider-cursor';
 import { createCursorProviderDriver } from '@agen-ai/provider-cursor/node';
 
+if (CURSOR_RUN_SELECTION_SOURCE !== 'cursor.run_selection.v1' ||
+    typeof parseCursorRunSelection !== 'function') throw new Error('Unsupported Cursor provider');
+
+const driver = createCursorProviderDriver({ credentialDiscovery: 'declared-only' });
 const instanceId = parseAgentInstanceId('cursor-local');
+const definition = { providerKey: driver.providerKey, instanceId, driverConfiguration: {} };
+const probe: { check?: MaterializedAgentProviderInstance['checkReadiness'] } = {};
 const host = await createAgentHost({
-  drivers: [createCursorProviderDriver()],
-  instances: [{ providerKey: CURSOR_PROVIDER_KEY, instanceId, driverConfiguration: {} }],
+  instances: [definition],
+  drivers: [{ ...driver, async materialize(input) {
+    const instance = await driver.materialize(input);
+    probe.check = () => instance.checkReadiness();
+    return instance;
+  } }],
 });
 
 try {
-  const session = await host.openSession({ instanceId, cwd: process.cwd() });
-  await session.run('Summarize the project.', {
-    onEvent(event) {
-      if (event.type === 'content.delta') process.stdout.write(event.payload.delta);
+  const ready = await probe.check?.();
+  const data = ready?.diagnostics.data;
+  if (definition.providerKey !== CURSOR_PROVIDER_KEY || !ready || ready.diagnostics.truncated ||
+      !data || typeof data !== 'object' || !('maskingMode' in data) || !('authSource' in data) ||
+      data['maskingMode'] !== 'declared-only' || data['authSource'] !== 'stored_login' ||
+      (ready.status !== 'ready' && ready.reason?.code !== 'cursor_model_required')) {
+    throw new Error('Cursor admission failed');
+  }
+
+  const configuration = { model: 'tern-2', 'model-param.fast': 'false' };
+  const session = await host.openSession({ instanceId, cwd: process.cwd(), configuration });
+  const terminals: AgentProviderEventOutput[] = [];
+  const turn = await session.run('Summarize the project.', {
+    onOutput(output) {
+      if (output.kind === 'event' && output.event.type === 'turn.completed') terminals.push(output);
     },
   });
   await session.close();
+  const end = terminals[0];
+  if (turn.outcome !== 'completed' || terminals.length !== 1 || !end ||
+      end.event.sessionId !== session.sessionId || end.event.turnId !== turn.turnId ||
+      end.evidence?.source !== CURSOR_RUN_SELECTION_SOURCE) throw new Error('Missing Cursor terminal');
+
+  let report: CursorRunSelection;
+  try { report = parseCursorRunSelection(end.evidence); }
+  catch { throw new Error('Invalid Cursor evidence'); }
+  if (report.kind !== 'reported' || report.model.id !== configuration.model ||
+      !report.model.params?.some(p => p.id === 'fast' && p.value === configuration['model-param.fast'])) {
+    throw new Error('Insufficient evidence for the requested selection');
+  }
 } finally {
   await host.dispose();
 }
 ```
 
+In both modes each ordinary prompt's `turn.completed` output carries
+`cursor.run_selection.v1`, including failed and canceled turns. Manual
+compaction is separate. Read the full attachment through `onOutput` or the
+runtime's output iterator. `onEvent` sees the same portable events in the same
+order, without the attachment. Full-output logs can now retain native agent,
+run and request IDs, model IDs, parameter names and values, and max mode.
+Keep only the comparison result when possible.
+
+Pass `output.evidence` intact. The parser checks category, source, byte
+counts, truncation and shape. It throws `TypeError` on invalid input.
+`redacted: true` records runtime normalization and gives no guarantee
+against unknown secrets. Parsing cannot authenticate a saved record.
+The immutable result has three cases.
+
+- `reported` binds the original send's handle to the agent, matches the run
+  ID on its settled result and requires a request ID with no disagreement.
+  The report's `source` is `handle`, `result` or `handle_and_result`. Both can
+  reference the same model object. A consistent selection can differ from the request.
+- `conflict` identifies a disagreement in agent, run, request or model.
+  A matching initialization message can reveal a contradiction but cannot
+  supply missing fields.
+- `unavailable` gives a reason for insufficient, invalid, protected or
+  oversized evidence. Neither failure case includes candidate values.
+
+Wait for successful settlement before grading. Reject missing, foreign,
+duplicate or malformed attachments and any missing or mismatched required
+field. Compare any independently known native IDs as well. The example
+requires only the exact model ID and the string `'false'`
+for Fast. If policy requires max mode, compare `report.model.maxMode` to the
+required boolean explicitly. Omission never means false. Keep observations
+local to one turn. Queued follow-ups, children, usage and catalog defaults
+cannot fill gaps. Even a match establishes only what the SDK reported for the
+primary run. It cannot prove fresh catalog resolution or backend routing.
+
 ## Authentication
 
-An explicit `credentials: { apiKey }` passes the key to Cursor as its `apiKey`
-option. With the default `'harness-login'` route, the SDK resolves an API key
-from the environment or the browser login stored by `Cursor.auth.login()`.
-Before 1.5.1 it reads `CURSOR_API_KEY` exactly. From 1.5.1 it tries
-`GROK_BUILD_API_KEY`, then `CURSOR_API_KEY`: each name exactly when its value is
-not blank, else the first variable whose upper-cased name matches. The
-installed version decides which rule applies, and readiness reports the
-variable Cursor would use as `authVariable`. An injected `sdk` module takes its
-version from its `version` export, or from the installed package's manifest
-when it is that package's own module. Without a comparable version every
-variable either rule reads stays protected, and readiness names the source and
-the variable only where both rules agree; otherwise it reports
-`authSourceUndetermined` or `authVariableUndetermined`.
-Cursor stores the browser login in
-its SDK auth store under `~/.cursor/sdk/auth.json`. Cursor IDE and CLI accounts
-have their own login flows.
+Discovery leaves account selection to Cursor. An explicit
+`credentials: { apiKey }` takes precedence as the native `apiKey` option.
+With the default `credentials: 'harness-login'`, inherited keys precede the
+SDK browser login. Before 1.5.1 Cursor reads `CURSOR_API_KEY` exactly.
+From 1.5.1 it tries `GROK_BUILD_API_KEY` then `CURSOR_API_KEY`, preferring a
+nonblank exact match for each name, then the first nonblank case-insensitive
+match. SDK 1.6.0 can next use a key file (including a default location),
+`CURSOR_SERVICE_ACCOUNT_KEY`, the stored login and finally pod identity.
+
+Call `checkReadiness()` on the current instance. Opt-in results include
+`diagnostics.data.maskingMode` equal to `'declared-only'` even when unavailable.
+Ambient results omit it. `authSource` describes the inferred route at
+materialization (`api_key_option`, `environment` or `stored_login`).
+`authVariable` names the selected environment key when known. An injected
+`sdk` uses its `version` export or its own installed manifest when identifiable.
+When version rules disagree, look for `authSourceUndetermined` or
+`authVariableUndetermined`. For SDK versions from 1.6.0 and unknown versions,
+`declared-only` reports `authSourceUndetermined` for an apparent stored login.
+It never probes key files or sockets to decide. Ambient diagnostics retain
+the earlier inference and can miss these alternate routes.
+
+For browser-only use, start a dedicated worker with all credential overrides
+excluded. Require fresh authenticated SDK status and unambiguous stored-login
+readiness before dispatch, including after sign-in. On that route readiness
+checks SDK status before listing models. Reject stale, changed or
+uncertain routes. Recreate the instance if the key environment or auth path
+changes. Neither readiness nor status identifies a particular account.
+Cursor keeps the browser login in its SDK store, normally
+`~/.cursor/sdk/auth.json`. IDE and CLI logins are separate.
 
 With the stored-login route, the runtime browser login port publishes Cursor's
 URL for the application to show. Cursor polls, mints, and saves the credential
-using its own SDK store. The provider reads SDK status, including expiry, and
-adds a returned key to the in-memory display guard shared by instances using
-the same auth path. Browser login and sign-out serialize across those instances.
+using its own SDK store. The provider checks SDK status, backend and expiry
+when present. Only ambient instances learn the returned key. Browser login
+and sign-out serialize across both modes on the same canonical auth path.
 The provider cancels a pending login poll at the attempt's `deadlineAt`.
 The attempt's own SDK response decides its receipt. A separate client that
 signs in can change the account state while this attempt reports cancellation
@@ -84,9 +206,9 @@ catalog.
 
 ## Settings and capabilities
 
-- Agents use their real working directory and load the project, user, team, MDM,
-  and plugin settings. Callers can add native MCP servers and supply a native
-  local agent store. A caller can supply Cursor's native MCP authorization
+- Agents use their real working directory. By default Cursor loads project,
+  user, team, MDM and plugin settings. Callers can add native MCP servers
+  and supply a local agent store and Cursor's native MCP authorization
   callback. Without a callback, Cursor applies its default. Cursor uses the
   application's process environment.
 - Create and resume reapply the requested model, its parameters, Auto-review,
@@ -231,7 +353,7 @@ credential set, and Task titles and objectives keep their first-published
 values. A label first published after login fits its guarded text within
 the protocol bound.
 
-When login learns a credential, Cursor checks the published Task fields.
+When an ambient instance learns a login credential, Cursor checks the published Task fields.
 The active observation stream receives a content-free warning with the
 collaboration ID and a code for the affected field. The codes are
 `cursor_subagent_title_credential`, `cursor_subagent_objective_credential`,
@@ -376,7 +498,7 @@ IDs remain unchanged. Native call IDs containing a newline travel verbatim
 in observation evidence because the portable reference field excludes control
 characters. Browser login URLs and SDK versions guard matching text and
 keep their ordinary portions. A wholly protected value is omitted with a
-content-free diagnostic. Readiness reports the chosen route as `authSource`.
+content-free diagnostic. [Authentication](#authentication) explains readiness route diagnostics.
 A private media address emits a
 warning and leaves the associated tool observation visible. Native error
 causes pass through the same guard as their messages. A rate-limit error's
@@ -399,20 +521,21 @@ catalogs, readiness and authentication state, with the [partial-value rule](#par
 arrives in pieces. Identifiers the protocol keeps stable keep their values, as
 [Display and diagnostics](#display-and-diagnostics) describes. A credential is
 covered when it is a string in a field Cursor's own tools write or Cursor
-documents, read from a source below and meeting that source's admission rule;
-formats only a hand edit produces are listed under
+documents, read from a source enabled by the [discovery mode](#choose-credential-discovery)
+and meeting that source's admission rule. Formats only a hand edit produces are listed under
 [Documented limitations](#documented-limitations).
 
 ### What masking covers
 
 #### The API key, sign-in and declared values
 
-The guard learns the explicit API key, every environment value the installed SDK
-can resolve as its key ([Authentication](#authentication)) even with an explicit
-key, the SDK's `INFERENCE_PROXY_JWT` (sent on every agent request, raw and
-trimmed, unless it is blank or starts with `$`), keys returned by SDK browser
-login on the same auth path, and supplied MCP OAuth client secrets, each at any
-length.
+Both modes learn the explicit key, applicable API key environment values
+even with an explicit key, inline MCP OAuth client secrets and the SDK's
+`INFERENCE_PROXY_JWT` (raw and trimmed unless blank or starting with `$`).
+These inputs have no minimum length. For SDK versions from 1.6.0 and unknown
+versions, `declared-only` also guards `CURSOR_SERVICE_ACCOUNT_KEY`. Only
+ambient instances learn browser login keys returned to ambient peers
+on the same auth path. See [Authentication](#authentication) for precedence.
 
 Use `extraSecretValues` to declare exact values in other caller-supplied
 configuration. A declared value is protected as given and in every form a
@@ -423,17 +546,15 @@ decrypted encodings once any protected value, declared or learned, opens it
 as the passphrase, so `openssl pkey -passin` output stays hidden too. The
 exported PEM includes its terminating line feed in the exact value the
 partial-value rule measures. The PEM with that line feed removed is protected as a whole reading.
-Passphrase attempts run in a worker thread after the store reads in flight
-have learned their values, declared values first, and go on in the
-background until every candidate has been tried. A turn's publication waits
-for attempts in flight for at most one second after the turn's store reads,
-and a store re-read waits the same way after its own read; Cursor's own work
-never waits for them. Limits:
+Passphrase attempts run in a worker thread in both modes, after any pending
+store reads, with declared values first. Publication waits up to one second
+for attempts in flight, including after an ambient store refresh. Cursor's
+own work continues during this wait.
 - When that wait expires, the turn reports
   `cursor_credential_discovery_timeout`. A key opened later protects only
   later text.
 - Attempts that start mid-turn for a value nothing waits for, such as a login
-  key another instance records, report the same warning in that turn.
+  key shared between ambient instances, report the same warning in that turn.
 - Node cannot interrupt a key derivation in progress, so closing an instance,
   or the process exiting, lets the worker finish the current attempt first
   (about 3 s for a key with 20,000,000 PBKDF2 rounds).
@@ -444,8 +565,9 @@ timer behind, and disposing the instance ends the worker.
 
 #### Cursor's own stores
 
-The guard also learns every access, identity and refresh token, client secret
-and software statement in Cursor's MCP OAuth stores, `projects/*/mcp-auth.json`
+Only the ambient guard reads these stores. It learns every access, identity
+and refresh token, client secret and software statement in Cursor's MCP OAuth
+stores, `projects/*/mcp-auth.json`
 and, since 1.5.0, inline servers' `projects/*/mcp-inline-auth.json`, under
 `CURSOR_DATA_DIR` (as written, whenever its trim is non-empty) or
 `~/.cursor`, from every project's file, at eight characters or more. It learns
@@ -480,6 +602,10 @@ regular; a plugin configuration over Cursor's 10 MiB limit is skipped by the
 opened file's size.
 
 #### MCP configuration
+
+Both modes cover inline `mcpServers`. Only ambient discovery reads MCP
+configuration files, expands their references for masking and refreshes
+plugin credentials. Cursor still loads its native settings in both modes.
 
 An MCP header or stdio environment value that is an auth scheme and one
 whitespace-free token has that token protected alone:
@@ -565,7 +691,7 @@ remaining field. The stdio route's `url`, `headers` and `auth`, and the HTTP
 route's `args`, `env`, `cwd` and `envFile`, teach nothing; the servers Cursor
 never starts whose values are still learned are listed under
 [Accepted over-masking](#accepted-over-masking). For enabled setting sources,
-the provider reads the project and user `.cursor/mcp.json`, local plugin MCP
+the ambient guard reads the project and user `.cursor/mcp.json`, local plugin MCP
 files and templates in Cursor's completed marketplace cache entries. The guard learns secrets referenced in URLs, commands,
 arguments, working directories, environment entries, headers and OAuth
 settings, using Cursor's process environment. Braced reference syntax Cursor passes
@@ -664,10 +790,10 @@ Headers also keep their header-name exemptions.
 
 The SDK loads its own settings. In SDK 1.4.2 and 1.5.2, the local MCP stdio
 launcher does not open the file an MCP server's `envFile` names. Marketplace
-entries may come from project `.cursor/settings.json` or Cursor's dashboard. The guard learns inherited
+entries may come from project `.cursor/settings.json` or Cursor's dashboard. The ambient guard learns inherited
 environment values referenced by completed marketplace templates on disk.
 Cursor can install or update a plugin while acquiring its executor inside
-`send()` or `summarize()`. With plugins enabled, each execution refreshes
+`send()` or `summarize()`. With plugins enabled in ambient mode, each execution refreshes
 the plugins scope on its first model observation, after executor acquisition.
 Publication waits within the one-second read deadline. Native arrival
 processing, steering and cancellation continue during the read. The
@@ -680,7 +806,9 @@ the guard with the credentials known so far.
 #### When credentials are learned
 
 SDK startup, readiness, session opening, turn start and idle settings reload
-learn applicable credentials before the native call. Each scoped read has
+learn applicable credentials before the native call. Skipping excluded sources
+in `declared-only` causes no timeout. Inline URL and declared-key processing
+can still warn. In ambient mode each scoped read has
 one second from its own start. Concurrent calls share a read for the same
 project, user or plugin scope, including the original deadline. At a
 deadline or read failure, the provider continues with the values it has
@@ -694,10 +822,9 @@ Aborting a pending steer settles it without sending it to Cursor.
 
 #### Other tools' stores and proxy variables
 
-No library the SDK bundles reads another tool's credential store (cloud SDK
-credential chains, `.npmrc`, `.netrc`, gcloud, Docker or Kubernetes
-configuration) or another credential variable, as the census below records, so
-there is nothing else to learn. Cursor SDK 1.4.2 and 1.5.2 read no `HTTP_PROXY`,
+The census for SDK 1.4.2 and 1.5.2 found no bundled library reading another
+tool's credential store (cloud SDK credential chains, `.npmrc`, `.netrc`,
+gcloud, Docker or Kubernetes configuration). Those releases read no `HTTP_PROXY`,
 `HTTPS_PROXY` or `ALL_PROXY` variable, create no proxy agent and build no
 `Proxy-Authorization` header. Their agent requests use Connect's transport over
 Node's HTTP modules, their other requests (the sign-in poll among them) call the
@@ -737,6 +864,10 @@ those checks and still runs.
 
 ### Documented limitations
 
+In `declared-only`, credentials found only on disk, in a browser login
+response or by another instance remain unknown. The [discovery mode](#choose-credential-discovery)
+determines which of the following rules apply.
+
 #### Outside the bound
 
 A credential in a format Cursor's own tools never write is outside the masking
@@ -761,7 +892,7 @@ sends, so the provider learns no proxy password; declare it in
 
 #### Accepted over-masking
 
-Values in configuration Cursor rejects or never uses are still learned, so
+Values in enabled sources that Cursor rejects or never uses can still be learned, so
 ordinary text equal to one of them is masked. This cost is accepted:
 
 - a plugin server Cursor skips because neither its `url` nor its `command` is
@@ -1096,10 +1227,11 @@ configuration and stops at the fixture's scratch root, and the recordings'
 `/workspace` is an absent directory inside the fixture. Paid smoke is opt-in
 through `AGEN_AI_LIVE_SMOKE=1` and
 `pnpm --filter @agen-ai/provider-cursor test:live`.
-The API-key and browser enrollment runs create fresh homes. Each live run
-allows fifteen minutes: in a fresh home, Cursor fetches the account's marketplace
-plugins before the first model call. The stored-login
-run requires `CURSOR_API_KEY` absent, `AGEN_AI_CURSOR_OWNER_ATTENDING=1` and
+The API-key and browser enrollment tests use fresh homes for isolation.
+They allow fifteen minutes because Cursor fetches the account's marketplace
+plugins before the first model call in a fresh home. The stored-login
+run requires `GROK_BUILD_API_KEY` and `CURSOR_API_KEY` absent (including case
+variants), other credential overrides excluded, `AGEN_AI_CURSOR_OWNER_ATTENDING=1` and
 `AGEN_AI_CURSOR_LIVE_HOME` pointing to an isolated home holding the SDK login.
 For browser enrollment set `AGEN_AI_LIVE_SMOKE_LOGIN_FLOW=browser`.
 

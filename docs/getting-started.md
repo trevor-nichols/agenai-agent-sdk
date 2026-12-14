@@ -88,7 +88,7 @@ the provider was recorded against runs with a compatibility advisory in readines
 The packages install with npm, all at the same coordinated version:
 
 ```sh
-npm install @agen-ai/agent-host@0.5.0 @agen-ai/agent-protocol@0.5.0 @agen-ai/provider-codex@0.5.0
+npm install @agen-ai/agent-host@0.5.1 @agen-ai/agent-protocol@0.5.1 @agen-ai/provider-codex@0.5.1
 ```
 
 To work from a clone of this repository instead, run `pnpm install` and `pnpm build`. Packed tarballs work only as

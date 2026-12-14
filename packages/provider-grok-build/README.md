@@ -26,13 +26,13 @@ curl -fsSL https://x.ai/cli/install.sh | bash
 grok --version
 ```
 
-After `0.5.0` is published, install the coordinated AgenAI packages at that version beside it:
+Install the coordinated AgenAI packages beside it.
 
 ```sh
-pnpm add @agen-ai/agent-host@0.5.0 @agen-ai/agent-protocol@0.5.0 @agen-ai/provider-grok-build@0.5.0
+pnpm add @agen-ai/agent-host@0.5.1 @agen-ai/agent-protocol@0.5.1 @agen-ai/provider-grok-build@0.5.1
 ```
 
-Until then, build the SDK in this repository's checkout (`pnpm install`, then
+To work from source, build the SDK in this repository's checkout (`pnpm install`, then
 `pnpm --filter '@agen-ai/*' build`) or install its complete set of matching local archives.
 
 With an existing Grok sign-in or an exported `XAI_API_KEY`, create a host and open a session.

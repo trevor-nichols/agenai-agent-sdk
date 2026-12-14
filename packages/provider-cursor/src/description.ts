@@ -17,7 +17,7 @@ export const CURSOR_PROVIDER_DESCRIPTION: ProviderDescription & {
     installation: 'Install @cursor/sdk alongside the provider. It loads in process when an instance materializes. '
       + 'You can also inject an SDK module. The provider detects the release from the SDK export or installed manifest. '
       + 'The recorded SDK releases need Node.js 22.13 or newer. '
-      + 'Readiness reports the environment variable the installed SDK would use as authVariable.',
+      + 'Readiness reports the environment variable the installed SDK would use as authVariable when known.',
   }),
   platforms: Object.freeze(['darwin', 'linux'] as const),
   authentication: Object.freeze({

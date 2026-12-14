@@ -225,7 +225,8 @@ export type CursorNative = ReturnType<typeof createCursorNative>;
 // An injected module's release comes from its `version` export, or from the installed package's
 // manifest when the injected module is that package's own module instance.
 export async function installedCursorVersion(sdk: CursorSdkModule, custom: boolean): Promise<string | undefined> {
-  if (sdk.version !== undefined) return sdk.version;
+  const version = sdk.version;
+  if (version !== undefined) return string(version);
   if (custom && !(Object.prototype.toString.call(sdk) === '[object Module]'
     && await import('@cursor/sdk').then((installed) => installed === sdk, () => false))) return undefined;
   let directory = dirname(fileURLToPath(import.meta.resolve('@cursor/sdk')));

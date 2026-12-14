@@ -5,6 +5,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { AgentProviderOutput } from '@agen-ai/agent-runtime';
+import { parseCursorRunSelection } from '../src/index.js';
 import { createScriptedCursorSdk, type CursorFixture } from '../src/testing/index.js';
 import { collect, events, nativeOptions, open, sessionInput, turn } from './support.js';
 import { declaredClassifications, leaf, replace, visit, type Path } from './support/wire.js';
@@ -34,6 +35,21 @@ function assertWireChange(control: Replay, mutated: Replay, path: Path) {
   assert.notDeepEqual(mutated.ingress, control.ingress, 'mutation did not reach the SDK boundary');
   assert.equal(leaf(mutated.ingress, path), marker, `mutation reached the wrong SDK position ${JSON.stringify(path)}`);
   assert.deepEqual(mutated.writes, control.writes, 'native writes changed');
+}
+
+// An unknown model field invalidates the whole selection, even when the
+// recording already lacks a handle identity. Compare all other output as usual.
+function checkModelExtension(replay: Replay, reason: 'missing_identity' | 'invalid') {
+  let terminals = 0;
+  const output = replay.output.map(entry => {
+    if (entry.kind !== 'event' || entry.event.type !== 'turn.completed') return entry;
+    terminals++;
+    const { evidence, ...terminal } = entry;
+    assert.deepEqual(parseCursorRunSelection(evidence), { kind: 'unavailable', reason });
+    return terminal;
+  });
+  assert.equal(terminals, 1);
+  return { ...replay, output };
 }
 
 const labels = new Set(['itemKind', 'status', 'kind', 'outcome']);
@@ -211,7 +227,10 @@ test('the installed unions and all recording objects drive the public-output mut
     for (const path of visit(recording.result, object)) {
       const changed = await replay({ ...recording, result: replace(recording.result, path, (value) => ({ ...value as object, [markerField]: marker })) });
       assertWireChange(control, changed, [recording.rows.length, ...path, markerField]);
-      assertParity(control, changed, `wait response at ${JSON.stringify(path)}`, true);
+      const name = `wait response at ${JSON.stringify(path)}`;
+      if (path.length === 1 && path[0] === 'model') {
+        assertParity(checkModelExtension(control, 'missing_identity'), checkModelExtension(changed, 'invalid'), name, true);
+      } else assertParity(control, changed, name, true);
       additions++;
     }
     assert(isDeclared('RunResult', recording.result, ['status']));

@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { parseAgentOperationId, parseAgentOperationInvocationId, parseAgentTurnId } from '@agen-ai/agent-protocol';
 import { AgentProviderContractError, type AgentProviderOutput } from '@agen-ai/agent-runtime';
-import { CURSOR_PROVIDER_KEY } from '../src/index.js';
+import { CURSOR_PROVIDER_KEY, CURSOR_RUN_SELECTION_SOURCE } from '../src/index.js';
 import { createCursorProviderDriver, type CursorProviderDiagnostic } from '../src/node/index.js';
 import { collect, definition, events, fakeKey, turn } from './support.js';
 import { local } from './support/installed.js';
@@ -43,6 +43,7 @@ test('manual compaction publishes the usage Cursor reports before it returns Cur
     },
   });
   assert(usageSettled);
+  assert(!outputs.some(output => output.kind === 'event' && output.evidence?.source === CURSOR_RUN_SELECTION_SOURCE));
   const usage = events(outputs).flatMap((event) => event.type === 'usage.observed' ? [event.payload] : []);
   assert.deepEqual(usage.map(({ view, scope, measurement }) => [view.viewId, scope.kind,
     measurement.kind === 'delta' ? [measurement.counters.inputTokens, measurement.counters.outputTokens] : measurement.kind]),

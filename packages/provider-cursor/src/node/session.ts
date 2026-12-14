@@ -60,8 +60,8 @@ export function createCursorSession(input: {
   selections: CursorSelections; auth: CursorAuthentication; catalog: CursorConfiguration;
   options: CursorProviderOptions; display: CursorDisplay; native: CursorNative;
   refreshCredentials: (signal?: AbortSignal, report?: boolean) => Promise<readonly CursorCredentialWarning[]> | undefined;
-  refreshExecutedPlugins: (signal: AbortSignal) => Promise<readonly CursorCredentialWarning[]>;
-  refreshMcpAuth: (signal: AbortSignal) => Promise<readonly CursorCredentialWarning[]>;
+  refreshExecutedPlugins?: (signal: AbortSignal) => Promise<readonly CursorCredentialWarning[]>;
+  refreshMcpAuth?: (signal: AbortSignal) => Promise<readonly CursorCredentialWarning[]>;
   unlocking: (signal: AbortSignal) => Promise<readonly CursorCredentialWarning[]> | undefined;
   onUnheldAttempts: (listener: () => void) => () => void;
   manualConnection: { observe?: (value: unknown) => void };
@@ -136,8 +136,9 @@ export function createCursorSession(input: {
     if (!started()) signal.throwIfAborted();
     return { invocationId, ...result };
   }
-  const marketplace = { refreshMcpAuth: input.refreshMcpAuth, unlocking: input.unlocking, onUnheldAttempts: input.onUnheldAttempts,
-    ...(pluginsEnabled ? { refreshExecutedPlugins: input.refreshExecutedPlugins } : {}) };
+  const marketplace = { unlocking: input.unlocking, onUnheldAttempts: input.onUnheldAttempts,
+    ...(input.refreshMcpAuth ? { refreshMcpAuth: input.refreshMcpAuth } : {}),
+    ...(pluginsEnabled && input.refreshExecutedPlugins ? { refreshExecutedPlugins: input.refreshExecutedPlugins } : {}) };
 
   function own(execution: CursorExecution) {
     active = execution;
@@ -150,6 +151,7 @@ export function createCursorSession(input: {
     assertIdle();
     const execution = own(startCursorRun({
       ...turn, sessionId, cwd: input.cwd, native, display, collaboration, ingress, manual: false,
+      expectedAgentId: binding.conversationId,
       prepare: (signal) => input.refreshCredentials(signal, false), ...marketplace,
       ...(options.limits === undefined ? {} : { limits: options.limits }),
       start: async (delta, signal, connection, write) => {

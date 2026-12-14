@@ -13,7 +13,7 @@ import { CURSOR_PROVIDER_KEY, CURSOR_RECORDED_SDK_RELEASE } from '../harness.js'
 import { cursorKeyEnvironment, cursorKeyReport, cursorKeyRule } from './apiKeys.js';
 import { createCursorAuthentication } from './authentication.js';
 import { createCursorConfiguration, cursorModelRequired, readSelections } from './configuration.js';
-import { createCursorCredentialGuard } from './credentials.js';
+import { createCursorCredentialGuard, cursorStartupCredentials } from './credentials.js';
 import { createCursorDisplay } from './display.js';
 import { ownCursorInitialRun } from './initialRun.js';
 import { createCursorJoinedWrite, type CursorJoinedWrite } from './joinedWrite.js';
@@ -55,12 +55,17 @@ export interface CursorProviderDriver extends AgentProviderDriver {
 }
 
 export function createCursorProviderDriver(options: CursorProviderOptions = {}): CursorProviderDriver {
+  const { credentialDiscovery = 'ambient' } = options;
+  if (credentialDiscovery !== 'ambient' && credentialDiscovery !== 'declared-only') {
+    throw new TypeError('Invalid Cursor credential discovery mode.');
+  }
   const driver = defineAgentProviderDriver({
     providerKey: CURSOR_PROVIDER_KEY,
     supportsMultipleInstances: true,
     parseConfiguration: parseCursorConfiguration,
     async createInstance({ instanceId }) {
-      const credentialGuard = createCursorCredentialGuard(credentialRoute(options), options, (warning) => native.diagnostic(warning));
+      const startup = [cursorStartupCredentials(credentialDiscovery)];
+      const credentialGuard = createCursorCredentialGuard(credentialRoute(options), options, (warning) => native.diagnostic(warning), credentialDiscovery);
       const display = createCursorDisplay(credentialGuard, options, () => native.applicationFailure('displayPolicy'));
       const native = createCursorNative(options, display);
       let sdk: CursorSdkModule | undefined;
@@ -68,22 +73,34 @@ export function createCursorProviderDriver(options: CursorProviderOptions = {}):
       let reportedVersion: string | undefined;
       try {
         await credentialGuard.refreshMcpCredentials();
+        // Inputs may rotate during each asynchronous startup step. Defer error display
+        // until the guard has learned every applicable value observed at those boundaries.
+        startup.push(cursorStartupCredentials(credentialDiscovery));
+        let startupFailure: { cause: unknown } | undefined;
         try {
-          sdk = await native.call('load SDK', options.sdk ?? (() => import('@cursor/sdk')));
+          sdk = await native.invoke(options.sdk ?? (() => import('@cursor/sdk')));
+          if (sdk) {
+            startup.push(cursorStartupCredentials(credentialDiscovery));
+            reportedVersion = await native.invoke(() => installedCursorVersion(sdk!, options.sdk !== undefined));
+          }
         } catch (cause) {
-          loadError = native.failure(cause, 'load SDK');
-        }
-        if (sdk) {
-          try {
-            reportedVersion = await native.call('read SDK version', () => installedCursorVersion(sdk!, options.sdk !== undefined));
-          } catch { /* Version evidence is advisory. */ }
+          startupFailure = { cause };
         }
         // The installed release decides which environment keys Cursor resolves and its shell output's source.
         native.shellSource = cursorShellSource(reportedVersion);
-        const keys = cursorKeyEnvironment(cursorKeyRule(reportedVersion));
+        const keys = cursorKeyEnvironment(cursorKeyRule(reportedVersion, credentialDiscovery));
         const route = credentialRoute(options, keys);
-        const keyReport = route.kind === 'api_key_option' ? { authSource: route.kind } : cursorKeyReport(reportedVersion);
-        credentialGuard.adoptRoute(route);
+        const keyReport = route.kind === 'api_key_option' ? { authSource: route.kind } : cursorKeyReport(reportedVersion, keys);
+        credentialGuard.adoptRoute(route, startup);
+        if (startupFailure) {
+          try {
+            const failure = native.failure(startupFailure.cause, sdk ? 'read SDK version' : 'load SDK');
+            if (!sdk) loadError = failure;
+          } catch {
+            // If the SDK error itself cannot be inspected, keep the fixed missing-SDK
+            // fallback for session open. Version diagnostics are always advisory.
+          }
+        }
         const auth = createCursorAuthentication({ route, native, display, credentialGuard, ...(sdk ? { sdk } : {}),
           ...(options.loginKeyName === undefined ? {} : { loginKeyName: options.loginKeyName }) });
         let versionIssue: string | undefined;
@@ -188,8 +205,7 @@ export function createCursorProviderDriver(options: CursorProviderOptions = {}):
                   return configuration.listConfiguration(signal, selections);
                 },
                 options, display, native, closeAgent, manualConnection, refreshCredentials,
-                refreshExecutedPlugins: credentialGuard.refreshExecutedPlugins,
-                refreshMcpAuth: credentialGuard.refreshMcpAuth,
+                ...credentialGuard.publicationRefresh,
                 unlocking: credentialGuard.unlocking,
                 onUnheldAttempts: credentialGuard.onUnheldAttempts,
                 ...(initialRun ? { initialRun } : {}),
@@ -263,6 +279,7 @@ export function createCursorProviderDriver(options: CursorProviderOptions = {}):
             signal.throwIfAborted();
             const checkedAt = new Date().toISOString(), version = visibleVersion();
             const diagnostics = { ...keyReport, ...(versionIssue ? { versionIssue } : {}),
+              ...(credentialDiscovery === 'declared-only' ? { maskingMode: credentialDiscovery } : {}),
               ...harnessCompatibilityAdvisory(parseHarnessVersion(reportedVersion), CURSOR_RECORDED_SDK_RELEASE) };
             const info = { checkedAt, diagnostics, ...(version === undefined ? {} : { version }) };
             if (!sdk) return createAgentProviderReadiness({ ...info, status: 'missing_executable',

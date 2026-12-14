@@ -5,6 +5,7 @@
 import assert from 'node:assert/strict';
 import { readdir, readFile } from 'node:fs/promises';
 import test from 'node:test';
+import { parseCursorRunSelection } from '../src/index.js';
 import { createScriptedCursorSdk } from '../src/testing/index.js';
 import { collect, events, sessionInput, turn } from './support.js';
 import { withCredentialRoute } from './support/credentialRoutes.js';
@@ -27,9 +28,14 @@ function structure(value: unknown): readonly string[] {
   return [...entries].sort();
 }
 
+function protectsSelection(index: number, secret: string) {
+  const { id, requestId, model } = recordings[index]!.result;
+  return [id, requestId, model?.id].some(value => value?.includes(secret));
+}
+
 async function protocolReplay(ordered: boolean, secrets: readonly string[] = []) {
   const published: (readonly string[])[] = [];
-  for (const fixture of recordings) {
+  for (const [index, fixture] of recordings.entries()) {
     const diagnostic: { reasonCode: string }[] = [];
     const sdk = createScriptedCursorSdk({ ...fixture, agentId: '739-8301', rows: [...fixture.rows,
       // Exercise the public diagnostic boundary on each replay.
@@ -42,6 +48,10 @@ async function protocolReplay(ordered: boolean, secrets: readonly string[] = [])
       assert(last?.type === 'turn.completed');
       const outcome = fixture.result.status === 'error' ? 'failed' : fixture.result.status === 'cancelled' ? 'canceled' : 'completed';
       assert.equal(last.payload.outcome, outcome, fixture.origin);
+      const terminal = output.find(entry => entry.kind === 'event' && entry.event.type === 'turn.completed');
+      assert(terminal?.kind === 'event');
+      const reason = secrets.some(secret => protectsSelection(index, secret)) ? 'protected' : 'missing_identity';
+      assert.deepEqual(parseCursorRunSelection(terminal.evidence), { kind: 'unavailable', reason }, fixture.origin);
       published.push(structure([...output.filter((entry) => entry.kind !== 'event'
         || entry.event.type !== 'runtime.warning' || entry.event.payload.code !== 'cursor_optional_identifier_private'), ...diagnostic]));
     }, { extraSecretValues: secrets, onDiagnostic({ reasonCode }) { diagnostic.push({ reasonCode }); } });
@@ -62,6 +72,7 @@ test('short credentials overlapping protocol tags leave the validated observatio
     const at = entry.indexOf('=');
     return tagFields.has(entry.slice(0, at)) ? [entry.slice(at + 1)] : [];
   })]);
+  tags.add('protected');
   const probes = new Set<string>(['tool', 'call', 'shell', 'completed', 'cursor_', 'cursor', 'cursor:test', 'turn:cursor', 'session:cursor']);
   for (const tag of tags) {
     if (!/^[a-z\d_.:-]+$/iu.test(tag)) continue;
@@ -71,7 +82,11 @@ test('short credentials overlapping protocol tags leave the validated observatio
   assert([...direct, ...ordered].every((entries) => entries.includes('reasonCode=cursor_message_kind_unknown')));
   let cases = 0;
   for (const secret of probes) for (const [isOrdered, expected] of [[false, direct], [true, ordered]] as const) {
-    assert.deepEqual(await protocolReplay(isOrdered, [secret]), expected, JSON.stringify({ secret, isOrdered }));
+    // A collision inside a result identifier or model changes this one reason
+    // on the legacy handles. A collision only in a protocol tag changes nothing.
+    const baseline = expected.map((entries, index) => protectsSelection(index, secret)
+      ? entries.map(tag => tag === 'reason=missing_identity' ? 'reason=protected' : tag).sort() : entries);
+    assert.deepEqual(await protocolReplay(isOrdered, [secret]), baseline, JSON.stringify({ secret, isOrdered }));
     cases += recordings.length;
   }
   assert.equal(cases, probes.size * recordings.length * 2);

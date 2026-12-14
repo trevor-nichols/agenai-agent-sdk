@@ -1,6 +1,6 @@
 {
   "name": "@agen-ai/agent-host",
-  "version": "0.5.0",
+  "version": "0.5.1",
   "private": false,
   "description": "Standalone application host for AgenAI coding-agent providers: sessions, turns, requests, limits and harness authentication.",
   "type": "module",

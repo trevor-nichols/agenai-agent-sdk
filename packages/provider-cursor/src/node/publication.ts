@@ -3,6 +3,7 @@
 // ------------------------------------------------------------------------------------------------
 
 import { randomUUID } from 'node:crypto';
+import { isDeepStrictEqual } from 'node:util';
 import {
   AGENT_PROTOCOL_EVENT_BYTES_LIMIT, AGENT_PROTOCOL_TEXT_MAX_LENGTH, AGENT_PROTOCOL_VERSION,
   parseAgentProviderConversationId, parseAgentProviderHistoryAnchor, parseAgentProviderItemRef,
@@ -12,6 +13,7 @@ import {
 } from '@agen-ai/agent-protocol';
 import { createProviderRuntimeEvent, type ProviderEventContext } from '@agen-ai/provider-kit';
 import type { AgentProviderOutput } from '@agen-ai/agent-runtime';
+import { CURSOR_RUN_SELECTION_SOURCE, parseCursorRunSelection, type CursorRunSelection } from '../runSelection.js';
 import type { CursorDisplay } from './display.js';
 import { cursorPublishedText, fitCursorText, isCursorPublishedText, projectCursorSpan, sliceCursorText,
   type CursorPublishedText, type CursorTextView } from './textGuard.js';
@@ -26,7 +28,8 @@ const referenceParsers = {
 export type CursorReferences = Partial<Record<keyof AgentProviderRefs | 'mcpServerId' | 'mcpToolId', string>>;
 type PublicReferences = {
   readonly providerRefs?: AgentProviderRefs;
-  readonly source?: { method: 'cursor.native_identifiers'; payload: CursorReferences };
+  readonly source?: { method: 'cursor.native_identifiers'; payload: CursorReferences }
+    | { method: typeof CURSOR_RUN_SELECTION_SOURCE; payload: CursorRunSelection };
 };
 
 type Item = Omit<AgentItemSnapshot, 'itemId' | 'status' | 'title' | 'summary' | 'details'> & {
@@ -113,9 +116,27 @@ export function createCursorPublication(context: ProviderEventContext, display: 
     write([frame(value)]);
   }
 
-  function observation(type: AgentEvent['type'], payload: unknown, { providerRefs, source }: PublicReferences = {}) {
-    return createProviderRuntimeEvent({ context, occurredAt: new Date().toISOString(),
+  function observation(type: AgentEvent['type'], payload: unknown, { providerRefs, source }: PublicReferences = {},
+    occurredAt = new Date().toISOString()) {
+    return createProviderRuntimeEvent({ context, occurredAt,
       event: { type, payload, ...(providerRefs ? { providerRefs } : {}) }, ...(source ? { source } : {}) });
+  }
+
+  function terminal(payload: unknown, selection: CursorRunSelection) {
+    const occurredAt = new Date().toISOString();
+    const create = (report: CursorRunSelection) => observation('turn.completed', payload,
+      { source: { method: CURSOR_RUN_SELECTION_SOURCE, payload: report } }, occurredAt);
+    // Normalization can redact or truncate evidence. Only enqueue a lossless
+    // report, without changing the portable completion or emitting a second one.
+    function checked() {
+      try {
+        const output = create(selection);
+        if (output.evidence?.truncated) return create({ kind: 'unavailable', reason: 'limit' });
+        if (isDeepStrictEqual(parseCursorRunSelection(output.evidence), selection)) return output;
+      } catch { /* An unreadable attachment cannot stand in for the original. */ }
+      return create({ kind: 'unavailable', reason: 'invalid' });
+    }
+    push(checked());
   }
 
   function admitNativeReference(field: string, value: string) {
@@ -372,7 +393,7 @@ export function createCursorPublication(context: ProviderEventContext, display: 
   }
 
   return {
-    push, event, update, delta, nativeValue, endNativeText, projectedDelta, complete, plan, textSnapshot, textEvidence, references,
+    push, event, terminal, update, delta, nativeValue, endNativeText, projectedDelta, complete, plan, textSnapshot, textEvidence, references,
     textOverBound(items: number, bytes: number) { return items > limits.items || bytes > limits.bytes; },
     relaxChildTextOrder() { orderRelaxed('child'); },
     waitForConsumer() {
