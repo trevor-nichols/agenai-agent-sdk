@@ -89,6 +89,7 @@ test('a steer after OpenCode ended the turn\'s execution, which the application 
 
 test('a steer OpenCode delivers only into a later execution of its own is not delivered to the turn', { timeout: 30_000 }, async () => {
   const routed = Promise.withResolvers<void>();
+  let steering = false;
   const harness = await createOpenCodeHarness({ steered: true, events: [[...running, inbox('session.inbox.enqueued', STEER, 'steer'),
     { event: { type: 'session.execution.succeeded', data: { sessionID } } },
     { event: { type: 'session.execution.started', data: { sessionID } } }, inbox('session.inbox.delivered', STEER),
@@ -96,19 +97,23 @@ test('a steer OpenCode delivers only into a later execution of its own is not de
     { event: { type: 'session.step.started', data: { sessionID: READ_MARKER, index: 0 } } },
   ]] }, { options: { async fetch(url, init) {
     const response = await fetch(url, init);
-    if (new URL(String(url)).pathname === `/api/session/${READ_MARKER}`) routed.resolve();
-    // OpenCode can deliver the steer before the HTTP response reaches its caller.
-    if (init?.method === 'POST' && JSON.parse(String(init.body ?? '{}')).delivery === 'steer') await routed.promise;
+    const path = new URL(String(url)).pathname;
+    if (path === `/api/session/${READ_MARKER}`) routed.resolve();
+    // Either the receipt or the pending inbox lookup can identify the steer. Hold both until the
+    // router has seen the later delivery, or the first execution's end can trigger a valid withdrawal.
+    if (steering && (path === `/api/session/${sessionID}/prompt` || path === `/api/session/${sessionID}/inbox`)) await routed.promise;
     return response;
   } } });
   try {
     const session = await harness.createSession();
     const { execution, outputs } = await answering(session);
+    steering = true;
     const result = await steer(session, execution.turnId);
     assert.equal(result.status, 'delivery_uncertain', `OpenCode ran it in an execution no turn owns, got ${result.status}`);
+    assert.equal(result.error.code, 'opencode_steer_consumed_elsewhere');
     assert.equal(steers(harness), 1);
-    assert.deepEqual(cancels(harness), []);
     await drain(outputs);
+    assert.deepEqual(cancels(harness), []);
   } finally {
     routed.resolve();
     await harness.dispose();
