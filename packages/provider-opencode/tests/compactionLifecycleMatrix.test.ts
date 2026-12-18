@@ -4,6 +4,7 @@
 
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { setImmediate } from 'node:timers/promises';
 
 import type { AgentCleanupOutcome, AgentProviderOutput } from '@agen-ai/agent-runtime';
 
@@ -55,8 +56,13 @@ for (const limit of [1, 2, 8, undefined]) {
           const result = invoke(session, async (output) => {
             outputs.push(output);
             if (!controls || !isStart(output)) return;
-            if (pressure) await until(() => transport.events.filter(({ data }) => typeof data === 'object' && data !== null
-              && 'sessionID' in data && data.sessionID === CHILD).length >= capacity, 'the retained frames to reach ingress');
+            if (pressure) {
+              await until(() => transport.events.filter(({ data }) => typeof data === 'object' && data !== null
+                && 'sessionID' in data && data.sessionID === CHILD).length >= capacity, 'the transport to receive the retained frames');
+              // The transport records a whole batch in one transform. Let the reader drain those queued
+              // frames into ingress up to its bound before canceling or closing from the output callback.
+              await setImmediate();
+            }
             if (exit.name === 'cancel') abort.abort();
             else closing = Promise.resolve(session.close({ reason: 'shutdown' }));
           }, abort.signal);

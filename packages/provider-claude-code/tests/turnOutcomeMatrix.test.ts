@@ -5,6 +5,8 @@
 // payload the protocol accepts, and is success only from known success evidence with none of failure.
 
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import test from 'node:test';
 
 import { parseAgentSessionId, parseAgentTurnId } from '@agen-ai/agent-protocol';
@@ -13,24 +15,31 @@ import type { SDKResultMessage } from '@anthropic-ai/claude-agent-sdk';
 
 import { claudeCodeTurnOutcome } from '../src/node/session/turn.js';
 import { readInstalledSdkTypes } from './support/sdkSurface.js';
-import { schemaLiterals } from './support/schemaLiterals.js';
+import { claudeAgentSdkDirectory, schemaLiterals } from './support/schemaLiterals.js';
 
 const SUBTYPES = ['success', 'error_during_execution', 'error_max_turns', 'error_max_budget_usd', 'error_max_structured_output_retries', 'error_brand_new', undefined];
 const REASON_OUTCOMES = {
   completed: 'completed', stop_hook_prevented: 'completed', hook_stopped: 'completed', background_requested: 'completed',
   aborted_streaming: 'canceled', aborted_tools: 'canceled',
-  blocking_limit: 'failed', rapid_refill_breaker: 'failed', prompt_too_long: 'failed', image_error: 'failed',
+  blocking_limit: 'failed', rapid_refill_breaker: 'failed', five_hour_line_reached: 'failed', prompt_too_long: 'failed', image_error: 'failed',
   model_error: 'failed', api_error: 'failed', malformed_tool_use_exhausted: 'failed', tool_deferred: 'failed', max_turns: 'failed',
   budget_exhausted: 'failed', structured_output_retry_exhausted: 'failed', tool_deferred_unavailable: 'failed', turn_setup_failed: 'failed',
-} satisfies Record<NonNullable<SDKResultMessage['terminal_reason']>, 'completed' | 'failed' | 'canceled'>;
+} as const;
+type Outcome = 'completed' | 'failed' | 'canceled';
+// A named value can cover more than an older peer exposes. A new SDK reason must still fail compilation.
+const installed: Record<NonNullable<SDKResultMessage['terminal_reason']>, Outcome> = REASON_OUTCOMES;
 const ERRORS = [true, false, undefined, 'yes'];
 const ASSISTANT_ERRORS = [undefined, 'authentication_failed', 'rate_limit', 'unrecognized_error'];
 
 test('every combination of result evidence ends the turn with a valid payload, success only from known success', () => {
   const reasons = [...(schemaLiterals([readInstalledSdkTypes()]).get('terminal_reason') ?? [])];
-  assert.deepEqual(reasons.toSorted(), Object.keys(REASON_OUTCOMES).sort(), 'every SDK terminal reason needs a classification');
-  const oracle: Readonly<Record<string, 'completed' | 'failed' | 'canceled'>> = REASON_OUTCOMES;
-  const reasonCases = [undefined, ...reasons, 'future_terminal_reason'];
+  assert.ok(reasons.length > 0, 'the installed SDK must declare terminal reasons');
+  for (const reason of reasons) assert.ok(Object.hasOwn(installed, reason), `unclassified SDK terminal reason: ${reason}`);
+  const known = Object.keys(REASON_OUTCOMES);
+  const manifest = JSON.parse(readFileSync(join(claudeAgentSdkDirectory(), 'package.json'), 'utf8'));
+  if (manifest.version === '0.3.351') assert.deepEqual(reasons.toSorted(), known.toSorted(), 'the reviewed SDK must retain every reason');
+  const oracle: Readonly<Record<string, Outcome>> = installed;
+  const reasonCases = [undefined, ...known, 'future_terminal_reason'];
   let cases = 0;
   for (const subtype of SUBTYPES) for (const reason of reasonCases) for (const isError of ERRORS) for (const assistantError of ASSISTANT_ERRORS) {
     for (const interrupted of [true, false]) for (const structured of [true, false]) for (const output of [{ capital: 'Paris' }, undefined]) {
@@ -48,4 +57,17 @@ test('every combination of result evidence ends the turn with a valid payload, s
     }
   }
   assert.equal(cases, SUBTYPES.length * reasonCases.length * ERRORS.length * ASSISTANT_ERRORS.length * 2 * 2 * 2);
+});
+
+test('a five-hour stop preserves cancellation, assistant errors and execution limits', () => {
+  const stop = (subtype: string, interrupted: boolean, assistantError?: string) => {
+    const decided = claudeCodeTurnOutcome({ subtype, is_error: true, terminal_reason: 'five_hour_line_reached' },
+      { interrupted, structuredOutput: true }, assistantError);
+    return [decided.outcome, decided.error?.category, decided.error?.code];
+  };
+  assert.deepEqual(stop('success', false), ['failed', 'rate_limited', 'claude_code_five_hour_line_reached']);
+  assert.deepEqual(stop('success', false, 'authentication_failed'), ['failed', 'authentication', 'claude_code_authentication_failed']);
+  assert.deepEqual(stop('success', false, 'rate_limit'), ['failed', 'rate_limited', 'claude_code_rate_limit']);
+  assert.deepEqual(stop('error_max_budget_usd', false), ['failed', 'budget_exhausted', 'claude_code_error_max_budget_usd']);
+  assert.deepEqual(stop('error_during_execution', true), ['canceled', undefined, undefined]);
 });

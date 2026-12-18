@@ -5,8 +5,8 @@
 // passphrase, an Azure certificate with its password, a declared key beside a declared passphrase) is
 // also protected decrypted, in every form a tool prints it: PKCS#8 and PKCS#1 or SEC1, each as JSON
 // escapes it. Each attempt derives a key (scrypt costs tens of milliseconds), so attempts never run on
-// the event loop or inside a read's deadline: the reads queue them, and a background run starts once no
-// read is learning, in a worker thread, under its own bound. A bound that runs out ends the run with a
+// the event loop. Once credential discovery finishes, a worker thread tries queued passphrases under
+// its own bound, even if header policy is still pending. A bound that runs out ends the run with a
 // warning and keeps every attempt it did not finish for the next run (the next read or turn), never
 // dropping one; a turn during which attempts are pending, or start, warns. Nothing native ever waits for a run. At most one
 // worker exists: a run ends only once its worker has exited (a terminated worker still deriving a key in native code exits when the

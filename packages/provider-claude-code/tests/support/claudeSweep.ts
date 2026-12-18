@@ -10,14 +10,7 @@
 // one). tests/support/releases/2.1.328/ambient-sweep.json classifies each with its evidence; a name a
 // substitution leaves open holds `*` and is classified only by hand.
 
-import { readFileSync } from 'node:fs';
-
-/** Claude Code's own embedded modules, each distinct one once. */
-function claudeModules(executable: string): readonly string[] {
-  const text = readFileSync(executable).toString('latin1');
-  return [...new Set(text.split('\u0000// @bun').filter((module) => module.slice(0, 400).includes('(c) Anthropic PBC')))]
-    .map((module) => Buffer.from(module, 'latin1').toString('utf8'));
-}
+import { readClaudeCodeSource } from './claudeBinary.js';
 
 const MEMBER = /\benv(?:\?\.|\.)([A-Za-z_][A-Za-z0-9_]*)|\benv(?:\?\.)?\[\s*["'`]([^"'`$]+)["'`]\s*\]/gu;
 /** A destructuring of an environment object: `{A, B: b, C = d} = process.env`. */
@@ -122,14 +115,36 @@ const NOT_VARIABLES = new Set(['get', 'set', 'has', 'delete', 'keys', 'values', 
   'withdrawsUnansweredAsk', 'Blob']);
 
 export interface ClaudeCodeSweep {
+  readonly modules: readonly string[];
   readonly variables: ReadonlySet<string>;
+  readonly authentication: ReadonlySet<string>;
   readonly paths: ReadonlySet<string>;
+}
+
+/** Every member of Claude's authentication group needs explicit classification, even if its name looks ordinary. */
+function authenticationNames(modules: readonly string[], typedModule: string): ReadonlySet<string> {
+  const groups = modules.flatMap((code) => [...code.matchAll(/var ([\w$]+)=\{\};[\w$]+\(\1,(\{[^}]*\})\)/gu)]
+    .filter((match) => /[{,]ANTHROPIC_API_KEY:/u.test(match[2]!))
+    .map((match) => ({ code, body: match[2]! })));
+  if (groups.length !== 1) throw new Error(`the sweep found ${groups.length} authentication groups`);
+  const group = groups[0]!;
+  if (group.code !== typedModule) throw new Error('authentication group outside the typed environment module');
+  const names = new Set([...group.body.matchAll(GETTER)].map((match) => match[1]!));
+  if (names.size !== group.body.split(',').length) throw new Error('invalid authentication getter or duplicate name');
+  return names;
 }
 
 /** The sweep of `executable`: `typed` is an anchor of Claude's typed environment module. */
 export function sweepClaudeCode(executable: string, typed: string): ClaudeCodeSweep {
-  const modules = claudeModules(executable);
-  const variables = new Set<string>();
+  if (!typed.trim()) throw new Error('missing typed environment anchor');
+  const modules = readClaudeCodeSource(executable).modules('');
+  const typedModules = modules.filter((code) => code.includes(typed));
+  // Ordinary reads alone still produce hundreds of names when the getter map goes missing.
+  if (typedModules.length !== 1) throw new Error(`the sweep found ${typedModules.length} typed environment modules`);
+  const typedModule = typedModules[0]!;
+  const variables = new Set([...typedModule.matchAll(GETTER)].map((match) => match[1]!));
+  if (!variables.size) throw new Error('the sweep found no typed environment getters');
+  const authentication = authenticationNames(modules, typedModule);
   const paths = new Set<string>();
   for (const code of modules) {
     for (const match of code.matchAll(MEMBER)) {
@@ -149,12 +164,11 @@ export function sweepClaudeCode(executable: string, typed: string): ClaudeCodeSw
       }
     }
     for (const name of claudeCodeComputedReads(code)) variables.add(name);
-    if (code.includes(typed)) for (const match of code.matchAll(GETTER)) variables.add(match[1]!);
     for (const match of code.matchAll(PATH)) paths.add(match[1]!);
   }
   // A sweep that reads nothing fails rather than passing empty.
   if (modules.length === 0 || variables.size === 0 || paths.size === 0) {
     throw new Error(`the sweep of ${executable} read ${modules.length} modules, ${variables.size} variables and ${paths.size} paths`);
   }
-  return { variables, paths };
+  return { modules, variables, authentication, paths };
 }

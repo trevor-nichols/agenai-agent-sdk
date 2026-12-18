@@ -6,7 +6,7 @@ using only installed public entrypoints: `@agen-ai/agent-protocol`,
 It uses no native process, model, credentials, network, tools or storage. Its JSON evidence is
 explicitly `synthetic`; success qualifies no native provider mapping.
 
-Use coordinated package version 0.5.1. Agent Protocol V14 first shipped in 0.4.14; the earlier
+This example targets coordinated candidate 0.5.2. Agent Protocol V14 first shipped in 0.4.14; the earlier
 0.4.13 release implements Agent Protocol V13, which has no `usage.observed` event or
 `tokenUsage` capability. Read
 [UPGRADING-TO-AGENT14.md](../../UPGRADING-TO-AGENT14.md) for the migration.

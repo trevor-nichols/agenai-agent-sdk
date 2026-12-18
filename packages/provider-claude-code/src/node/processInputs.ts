@@ -7,6 +7,7 @@
 // with no I/O, and teaches the guard what it decides; a run with no I/O ends before any other event is handled. Every release of the process's held stderr calls it first (diagnostics.ts), from spawn
 // on, whether or not a report reader has started; so does each arrival the report reader hears.
 
+import { claudeCodeObservedSettings, claudeCodeSettingsKey, type ClaudeCodeSettingsObservation } from './configurationFiles.js';
 import type { ClaudeCodeConfigurationReport } from './configurationReport.js';
 import { claudeCodeReportedCredentials, type ClaudeCodeConfigurationContext } from './configuredCredentials.js';
 import type { ClaudeCodeLearnedValue } from './credentialVariables.js';
@@ -22,9 +23,87 @@ const NONE = JSON.stringify([{}, false]);
 export type ClaudeCodeReplyState = Readonly<{ pending: boolean; lookup: boolean }>;
 
 /** What the reader reads one process's configuration with (its record apart). */
-export type ClaudeCodeReportContext = Omit<ClaudeCodeConfigurationContext, 'onUnreadable' | 'locked'>;
+export type ClaudeCodeReportContext = Omit<ClaudeCodeConfigurationContext, 'onUnreadable' | 'locked' | 'trackPolicy'>;
+
+/**
+ * Each report owns its observed files, including removals. While its caller still waits, earlier
+ * reads can fill gaps for a deadline, even when they finish out of order. A later read can never
+ * supply policy to an older report. Masking independently retains every distinct credential spelling.
+ */
+function settingsHistory() {
+  type Order = { read: number; pass: number };
+  // Each current member maps to its last confirmed absence. First sight alone says nothing about older listings.
+  type Result = Order & { file: ClaudeCodeSettingsObservation; members?: ReadonlyMap<string, Order | undefined> };
+  const latest = new Map<string, Result>();
+  const waiting = new Map<number, Map<string, Result>>();
+  let sequence = 0;
+  return (wait?: AbortSignal) => {
+    const read = ++sequence;
+    const view = new Map(latest);
+    if (wait && !wait.aborted) {
+      waiting.set(read, view);
+      wait.addEventListener('abort', () => waiting.delete(read), { once: true });
+    }
+    let passes = 0;
+    return {
+      files(fallback: boolean) {
+        const sources = [...view.values()].filter((result) => fallback || result.read === read);
+        return claudeCodeObservedSettings(sources.map(({ file }) => file), fallback);
+      },
+      pass(changed?: () => void) {
+        const pass = ++passes;
+        const order = { read, pass };
+        const newer = (other: Order) => other.read > read || (other.read === read && other.pass > pass);
+        return (file: ClaudeCodeSettingsObservation) => {
+          const key = claudeCodeSettingsKey(file);
+          const remember = (snapshot: Map<string, Result>) => {
+            const known = snapshot.get(key);
+            if ('names' in file) {
+              // An absence ends the old file's lifetime, even when the listing arrives after
+              // its replacement. Keep any newer listing and results, and reject late old replies.
+              for (const [id, prior] of snapshot) {
+                if ('name' in prior.file && !file.names.has(prior.file.name) && !newer(prior)) snapshot.delete(id);
+              }
+              if (known?.members && newer(known)) {
+                const members = new Map(known.members);
+                for (const [name, absent] of members) {
+                  if (!file.names.has(name) && (!absent || !newer(absent))) members.set(name, order);
+                }
+                snapshot.set(key, { ...known, members });
+              } else {
+                const members = new Map<string, Order | undefined>();
+                for (const name of file.names) {
+                  const missing = known?.members && !known.members.has(name);
+                  members.set(name, missing ? { read: known.read, pass: known.pass } : known?.members?.get(name));
+                }
+                snapshot.set(key, { ...order, file, members });
+              }
+              return;
+            }
+            if (known && newer(known)) return;
+            if ('name' in file) {
+              const members = snapshot.get('drop-ins')?.members;
+              const absent = members?.get(file.name);
+              if (!members?.has(file.name) || (absent && newer(absent))) return;
+            }
+            snapshot.set(key, { ...order, file });
+          };
+          remember(view);
+          remember(latest);
+          for (const [other, snapshot] of waiting) if (read < other) remember(snapshot);
+          // Before the deadline, only the last member can complete the machine policy.
+          if (!('name' in file) || file.last || wait?.reason === 'unfinished') changed?.();
+        };
+      },
+    };
+  };
+}
 
 export interface ClaudeCodeProcessInputs {
+  readonly settingsRead: ReturnType<typeof settingsHistory>;
+  /** Collect policy while opening, but spend the shared wait on it only after requesting native credentials. */
+  readonly startupSettings: (unreadable: () => void) => Required<Pick<ClaudeCodeConfigurationContext, 'onSettingsFile' | 'onUnreadable' | 'trackPolicy'>>;
+  readonly takeStartupPolicy: () => Promise<boolean> | undefined;
   readonly record: ClaudeCodeFileRecord;
   readonly context: ClaudeCodeReportContext;
   /**
@@ -58,10 +137,28 @@ export function createClaudeCodeProcessInputs(context: ClaudeCodeReportContext, 
   let started = 0;
   let covered: string | undefined;
   let observer: ((state: ClaudeCodeReplyState) => void) | undefined;
+  const settingsRead = settingsHistory();
+  let startupPolicy: Promise<boolean> | undefined;
   const inputs = () => `${record.size()}:${taken}:${context.stores?.revision ?? 0}:${JSON.stringify([...context.plugins ?? []])}`;
   return Object.freeze({
     record,
     context,
+    settingsRead,
+    startupSettings(unreadable: () => void) {
+      return {
+        onSettingsFile: settingsRead().pass(),
+        onUnreadable: unreadable,
+        trackPolicy(policy: Promise<boolean>) {
+          // A failed launch may never reach its report. Observe rejection immediately either way.
+          startupPolicy = policy.catch(() => false);
+        },
+      };
+    },
+    takeStartupPolicy() {
+      const pending = startupPolicy;
+      startupPolicy = undefined;
+      return pending;
+    },
     begin: () => {
       const replies: Replies = { report: {}, settled: false, key: NONE };
       latest = replies;

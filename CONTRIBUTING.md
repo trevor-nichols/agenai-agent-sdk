@@ -60,7 +60,7 @@ hosted CI success from its configured workflow; no hosted Docker result is recor
 original operation/cleanup failures and exact resource identities when changing lifecycle code.
 Recovery is cleanup-only, and uncertain command outcomes must never be replayed automatically.
 
-Current source has seventeen coordinated packages with Agent Protocol V14, all declaring `0.5.1`:
+Current source has seventeen coordinated packages with Agent Protocol V14, all declaring `0.5.2`:
 the ten retained packages, `@agen-ai/provider-kit`, `@agen-ai/agent-host` and the five native providers. The
 published `0.4.14` family had fourteen names: the ten retained packages and the four controlled providers
 `@agen-ai/provider-claude`, `@agen-ai/provider-grok`, `@agen-ai/provider-opencode` and

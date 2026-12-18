@@ -11,7 +11,6 @@ import { createScriptedClaudeSdk, loadClaudeCodeFixture, type ClaudeCodeSdkFixtu
 import { approve, openTestInstance, openTestSession, runTestTurn, sessionConfiguration } from './support/harness.js';
 import { editedRecording } from './support/recordings.js';
 
-
 const completedPayload = (events: readonly AgentEvent[]) =>
   events.at(-1)!.payload as { outcome: string; error?: { code: string } };
 
@@ -43,6 +42,34 @@ test('a success result whose terminal reason is aborted_tools is canceled, never
   const { turn, session } = await oneTurn(t, editedRecording('native-turn', (events) => { events[245]!.message.terminal_reason = 'aborted_tools'; }));
   assert.equal(completedPayload(turn.events).outcome, 'canceled');
   await session.close({ reason: 'shutdown' });
+});
+
+test('a five-hour stop overrides a successful result and its JSON output exactly once', { timeout: 20_000 }, async (t) => {
+  const fixture = editedRecording('structured-output', (events) => {
+    const results = events.filter(({ kind, message }) => kind === 'message' && message?.type === 'result'
+      && message.subtype === 'success' && message.is_error === false && message.terminal_reason === 'completed');
+    assert.equal(results.length, 1);
+    assert.deepEqual(results[0]!.message.structured_output, { capital: 'Paris' });
+    results[0]!.message.terminal_reason = 'five_hour_line_reached';
+  });
+  const { instance, directory } = await openTestInstance(t, [fixture]);
+  const session = await instance.adapter.createSession({
+    sessionId: parseAgentSessionId('claude-five-hour'), workingDirectory: directory, configuration: sessionConfiguration,
+    output: { kind: 'json_schema', schema: { type: 'object', properties: { capital: { type: 'string' } }, required: ['capital'], additionalProperties: false } as never },
+    onBindingCreated: () => undefined,
+  });
+  try {
+    const { events } = await runTestTurn(session as never, 'Capital of France?', () => undefined);
+    const completions = events.filter((event) => event.type === 'turn.completed');
+    assert.equal(completions.length, 1);
+    const { payload } = completions[0]!;
+    assert.equal(payload.outcome, 'failed');
+    assert.equal(payload.error?.category, 'rate_limited');
+    assert.equal(payload.error?.code, 'claude_code_five_hour_line_reached');
+    assert.deepEqual(payload.structuredOutput, { kind: 'unavailable', reason: 'provider_error' });
+  } finally {
+    await session.close({ reason: 'shutdown' });
+  }
 });
 
 test('an unknown terminal reason on a success result is a failure, never success', { timeout: 20_000 }, async (t) => {

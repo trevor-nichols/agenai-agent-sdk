@@ -9,7 +9,7 @@ sessions; each returned session owns its binding and conversation-local operatio
 The runtime depends only on `@agen-ai/agent-protocol`. It has no concept of tenants, SaaS
 workspaces, assigned users, database rows, persistence sequence, visibility, billing, host boots,
 distributed leases, or storage policy. A host must authorize and select an instance before calling this SPI.
-Coordinated `0.5.1` implements Agent Protocol V14 token-usage telemetry and runtime approval-policy
+The coordinated `0.5.2` candidate implements Agent Protocol V14 token-usage telemetry and runtime approval-policy
 support, both introduced in `0.4.14`, and retains them after removing the controlled provider packages. The
 native providers (`@agen-ai/provider-codex`, `-grok-build`, `-opencode`, `-cursor` and `-claude-code`) report
 token usage; none advertises a normalized approval policy, because each exposes its harness's own permission
@@ -1328,7 +1328,7 @@ remains owned until its actual promise settles. Each later session (structured o
 resume, and branch) opens only after the previous session has closed, so a driver that admits one live
 session per instance can run the suite unchanged.
 
-Coordinated `0.5.1` implements Agent Protocol V14, introduced in `0.4.14`; the earlier `0.4.13` and `0.4.7`
+The coordinated `0.5.2` candidate implements Agent Protocol V14, introduced in `0.4.14`; the earlier `0.4.13` and `0.4.7`
 implement V13. Published `0.4.3` is the seven-package V12 release.
 The earlier `0.4.1` release retains V11.
 The earlier `0.4.0` release retains V10.

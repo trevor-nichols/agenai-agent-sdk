@@ -17,8 +17,10 @@ The provider reads known credential sources into memory to mask their values in 
 Install Codex with OpenAI's installer (`codex --version` should work in the application's
 environment), then install the coordinated SDK packages.
 
+Use matching local archives for the 0.5.2 candidate. Once published, install the packages together.
+
 ```sh
-npm install @agen-ai/agent-host@0.5.1 @agen-ai/agent-protocol@0.5.1 @agen-ai/provider-codex@0.5.1
+npm install @agen-ai/agent-host@0.5.2 @agen-ai/agent-protocol@0.5.2 @agen-ai/provider-codex@0.5.2
 ```
 
 To work from source, build the SDK in this repository's checkout (`pnpm install`, then

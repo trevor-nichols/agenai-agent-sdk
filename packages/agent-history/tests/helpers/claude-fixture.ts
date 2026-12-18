@@ -64,11 +64,14 @@ export async function seedClaudeLargeSession(fixture: ClaudeFixture, sessionId: 
   } finally { await file.close(); }
 }
 
-export async function forkClaudeFixture(fixture: ClaudeFixture, sessionId: string): Promise<string> {
+export async function forkClaudeFixture(fixture: ClaudeFixture, sessionId: string, upToMessageId?: string): Promise<string> {
   const source = `import {forkSession} from ${JSON.stringify(import.meta.resolve('@anthropic-ai/claude-agent-sdk'))};
-console.log(JSON.stringify(await forkSession(process.argv[1],{dir:process.argv[2],title:'Native surviving fork'})));`;
+process.stdout.write(JSON.stringify(await forkSession(process.argv[1],{
+  dir:process.argv[2],title:'Native surviving fork',upToMessageId:process.argv[3]
+})));`;
   const { stdout } = await execute('/usr/bin/prlimit', ['--as=4294967296', '--cpu=12', '--nofile=128', '--core=0', '--',
-    process.execPath, '--jitless', '--max-old-space-size=128', '--input-type=module', '--eval', source, sessionId, fixture.projectPath],
+    process.execPath, '--jitless', '--max-old-space-size=128', '--input-type=module', '--eval', source, sessionId, fixture.projectPath,
+    ...(upToMessageId === undefined ? [] : [upToMessageId])],
   { env: { PATH: '/usr/bin:/bin', HOME: fixture.root, CLAUDE_CONFIG_DIR: fixture.configHome }, timeout: 20000, maxBuffer: 32768 });
   const result: unknown = JSON.parse(stdout);
   if (result === null || typeof result !== 'object' || !('sessionId' in result) || typeof result.sessionId !== 'string') {

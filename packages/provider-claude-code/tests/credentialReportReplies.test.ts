@@ -15,8 +15,9 @@ import test, { type TestContext } from 'node:test';
 
 import { PLACEHOLDER, writeFiles } from './support/ambientTurns.js';
 import { temporaryDirectory } from './support/harness.js';
+import { withSlowSettings } from './support/learning.js';
 import { INITIALIZE, openRealPeer, until, type ScriptedClaudeCodePeerStep } from './support/realPeer.js';
-import { scripted, WITHHELD, type Diagnostic } from './support/reportPeer.js';
+import { reply, scripted, WITHHELD, type Diagnostic } from './support/reportPeer.js';
 import { sdkSpellings } from './support/tokenRequestStores.js';
 
 const ID = 'reply client+1';
@@ -30,6 +31,23 @@ const STATUS = { type: 'control_response', response: { subtype: 'success', reque
   response: { mcpServers: [{ name: 'svc', status: 'failed', transport: 'http', scope: 'local', source: 'local', config: DEFINITION }] } } };
 const FAILED = { type: 'control_response', response: { subtype: 'error', request_id: 'recorded-status-0', error: 'Claude Code did not answer.' } };
 const SETTINGS = { type: 'control_response', response: { subtype: 'success', request_id: 'recorded-settings-0', response: { effective: {}, sources: [] } } };
+
+test('a stalled policy scan preserves the opening budget for a reported startup credential', { timeout: 30_000 }, async (t) => {
+  const policy = await temporaryDirectory(t);
+  const secret = 'synthetic-settings-only-credential-0104';
+  const settings = reply('recorded-settings-0', { effective: { env: { ANTHROPIC_API_KEY: secret } }, sources: [] });
+  await withSlowSettings(join(policy, 'managed-settings.d/10-slow.json'), async () => {
+    const run = await scripted(t, {
+      responses: { initialize: [INITIALIZE], get_settings: [settings], mcp_status: [reply('recorded-status-0', { mcpServers: [] })] },
+      steps: [{ awaitControl: 'get_settings' }, { pause: 50 }, { respond: 'get_settings' }],
+    }, `process.stderr.write(${JSON.stringify(`startup: ${secret} end\n`)});`, undefined, {
+      env: { CLAUDE_CODE_MANAGED_SETTINGS_PATH: policy }, limits: { credentialReadMs: 750 },
+    });
+    assert.equal(await run.opened, true);
+    assert.equal(run.text(), `startup: ${PLACEHOLDER} end\n`);
+    assert.ok(!run.diagnostics.some((entry) => entry.reasonCode === 'claude_code_credentials_unsettled'));
+  });
+});
 
 /** A session over the real SDK and a scripted peer that writes `stderr` as it starts (and then, with `exit`, exits). */
 async function session(t: TestContext, responses: Readonly<Record<string, readonly unknown[]>>, steps: ScriptedClaudeCodePeerStep[], stderr: string, exit = false) {

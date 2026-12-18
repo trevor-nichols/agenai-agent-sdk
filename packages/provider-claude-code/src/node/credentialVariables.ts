@@ -3,7 +3,7 @@
 // ------------------------------------------------------------------------------------------------
 // From Claude Code's environment-variable and authentication references (the repository copies in
 // docs/integrations/agents/claude-code/, and the WIF reference they link for ANTHROPIC_IDENTITY_TOKEN)
-// and from the installed binary, which reads every name below. tests/credentialVariables.test.ts fails
+// and the credential names observed across releases. tests/credentialVariables.test.ts fails
 // when a documented or binary credential variable is neither listed here nor excluded with a reason.
 
 import {

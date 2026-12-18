@@ -191,8 +191,27 @@ test('a confined launch reaches only the unix sockets it makes, and is refused w
   assert.equal(probe(connect(join(host, 'relay.sock'))), process.platform === 'darwin' ? 'EPERM' : 'ENOENT', 'a host socket is out of reach');
   if (process.platform === 'linux') {
     // Nothing of /run or /var/run, Docker's socket with them, is bound: the namespace holds only what its allowlist names.
-    const inside = probe("const fs = require('fs'); process.stdout.write(JSON.stringify([...['/run', '/var/run', '/var/run/docker.sock', '/home'].map((path) => fs.existsSync(path)), fs.readdirSync('/var/tmp').length]))");
-    assert.equal(inside, JSON.stringify([false, false, false, false, 0]), 'nothing of /run, /var/run or /home, and a private /var/tmp');
+    // /var/tmp is a tmpfs. The qualification launcher may place Node below it. Walk only the
+    // exact path to the read-only executable, refusing extra entries and symlinks at every level.
+    const inside = probe(`
+      const fs = require('node:fs');
+      const path = require('node:path');
+      function privateTemporaryTree() {
+        let directory = '/var/tmp';
+        const node = fs.realpathSync(process.execPath);
+        if (!node.startsWith(directory + '/')) return fs.readdirSync(directory).length === 0;
+        for (const segment of path.relative(directory, node).split('/')) {
+          const entries = fs.readdirSync(directory, { withFileTypes: true });
+          if (entries.length !== 1 || entries[0].name !== segment) return false;
+          directory = path.join(directory, segment);
+          if (directory === node) return entries[0].isFile();
+          if (!entries[0].isDirectory()) return false;
+        }
+        return false;
+      }
+      process.stdout.write(JSON.stringify([...['/run', '/var/run', '/var/run/docker.sock', '/home'].map((name) => fs.existsSync(name)), privateTemporaryTree()]));
+    `);
+    assert.equal(inside, JSON.stringify([false, false, false, false, true]), 'nothing of /run, /var/run or /home, and a private /var/tmp');
     // A host process's root is no way back to the host's files: the launch's /proc lists only its own PID namespace, so it is not there.
     assert.equal(probe(connect(`/proc/${process.pid}/root${join(host, 'relay.sock')}`)), 'ENOENT', 'no host socket through a host process\'s root');
   }

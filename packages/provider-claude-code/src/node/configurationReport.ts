@@ -31,7 +31,7 @@ export interface ClaudeCodeReportedServer {
 export interface ClaudeCodeConfigurationReport {
   /** The `env` Claude Code applied from its settings, or undefined when it did not report it. */
   readonly settingsEnv?: Readonly<Record<string, string>>;
-  /** Enabled settings sources in native precedence order. */
+  /** Enabled settings sources in native precedence order. An empty list is explicit, absence is unknown. */
   readonly settingsSources?: readonly NativeRecord[];
   /** The hooks Claude Code's settings define, merged, and the `httpHookAllowedEnvVars` it applies to them. */
   readonly hooks?: Readonly<{ hooks: unknown; allowed?: readonly string[] }>;
@@ -91,7 +91,9 @@ function settingsReport(settings: NativeRecord): ClaudeCodeSettingsReport {
   const allowed = Array.isArray(effective.httpHookAllowedEnvVars) ? { allowed: nativeArray(effective.httpHookAllowedEnvVars)
     .filter((name): name is string => typeof name === 'string') } : {};
   const sources = nativeArray(settings.sources).filter(isNativeRecord);
-  return { settingsEnv: claudeCodeStringFields(effective.env), ...(sources.length ? { settingsSources: sources } : {}), hooks: { hooks: effective.hooks, ...allowed }, effective };
+  const listed = sources.length > 0 || (Array.isArray(settings.sources) && settings.sources.length === 0);
+  return { settingsEnv: claudeCodeStringFields(effective.env), ...(listed ? { settingsSources: sources } : {}),
+    hooks: { hooks: effective.hooks, ...allowed }, effective };
 }
 
 /** Each reply of the report as soon as it settles, apart from the other: what it reports, or how it failed. */

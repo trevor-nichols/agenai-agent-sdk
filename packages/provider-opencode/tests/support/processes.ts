@@ -5,6 +5,22 @@
 import { execFileSync } from 'node:child_process';
 import { readdirSync, readFileSync, readlinkSync } from 'node:fs';
 
+/** Inspect commands only for our children, or for one previously observed helper after its parent exits. */
+export function matchingHelpers(marker: string, knownPid?: number): number[] {
+  const candidates = knownPid === undefined
+    ? execFileSync('ps', ['-A', '-o', 'pid=,ppid='], { encoding: 'utf8' }).trim().split('\n')
+      .map((line) => line.trim().split(/\s+/u).map(Number))
+      .filter(([, parent]) => parent === process.pid).map(([pid]) => pid)
+    : [knownPid];
+  // Include this process so ps succeeds even when every candidate has already exited.
+  const selected = [process.pid, ...candidates].join(',');
+  const rows = execFileSync('ps', ['-ww', '-p', selected, '-o', 'pid=,ppid=,command='], { encoding: 'utf8' });
+  return rows.split('\n').filter((line) => line.includes(marker)).flatMap((line) => {
+    const [pid, parent] = line.trim().split(/\s+/u, 2).map(Number);
+    return pid && pid !== process.pid && (knownPid === undefined ? parent === process.pid : pid === knownPid) ? [pid] : [];
+  });
+}
+
 /** A stopped process its parent has not reaped yet is a zombie: it no longer runs. */
 export function alive(pid: number): boolean {
   try {

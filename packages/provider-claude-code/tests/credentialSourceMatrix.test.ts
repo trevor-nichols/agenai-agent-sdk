@@ -31,6 +31,7 @@ test('the default lane runs every shape on one source of each rule, and the spel
     assert.ok([...shown(source)].every((shape) => matrixPlans('exhaustive').some((plan) => plan.source === source && plan.shape.name === shape)));
     assert.equal(ruleRepresentatives.get(matrixRule(source)) !== undefined, true, source);
   }
+  assert.equal(familyOf('S3_SECRET_ACCESS_KEY'), 'environment');
   assert.equal(new Set(matrixSources.map(familyOf)).size, 3);
   assert.equal((['environment', 'configuration', 'stores'] as const).reduce((count, family) => count + matrixPlans('default', family).length, 0), plans.length);
 });

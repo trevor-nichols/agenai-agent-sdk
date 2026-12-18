@@ -8,6 +8,7 @@
 // prompt nothing has changed since the opening, so no read runs. After the prompt Claude waits for `arm`, writes its init and goes
 // on with the test's `tail`.
 
+import assert from 'node:assert/strict';
 import { writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { TestContext } from 'node:test';
@@ -37,6 +38,40 @@ export function shownOutput(output: AgentProviderOutput): string {
 }
 
 type Replies = (read: string) => ScriptedClaudeCodePeerStep[];
+
+/** Both reload requests are unanswered at close. Watch their original promises without adding an await to either method. */
+export function observeReportClose() {
+  const rejected: string[] = [];
+  // getSettings is present at runtime but absent from the SDK's Query declarations.
+  const watch = (query: { getSettings?: () => Promise<unknown>; mcpServerStatus: () => Promise<unknown> }) => {
+    for (const method of ['getSettings', 'mcpServerStatus'] as const) {
+      const call = query[method];
+      assert.ok(call, method);
+      query[method] = () => {
+        const pending = call.call(query);
+        void pending.catch(() => { rejected.push(method); });
+        return pending;
+      };
+    }
+  };
+  const sdk: NonNullable<ClaudeCodeProviderOptions['sdk']> = async () => {
+    const real = await import('@anthropic-ai/claude-agent-sdk');
+    return { ...real, async startup(params) {
+      const warm = await real.startup(params);
+      const start = warm.query.bind(warm);
+      warm.query = (prompt) => {
+        const query = start(prompt);
+        watch(query);
+        return query;
+      };
+      return warm;
+    } };
+  };
+  return { sdk, settingsFirst() {
+    assert.deepEqual([...rejected].sort(), ['getSettings', 'mcpServerStatus'], 'both outstanding reload requests rejected');
+    return rejected[0] === 'getSettings';
+  } };
+}
 
 export async function observedSession(t: TestContext, observe: Observed, root: string, settings: Readonly<{
   /**

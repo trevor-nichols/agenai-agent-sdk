@@ -79,7 +79,8 @@ const COMPLETED_REASONS = new Set(['completed', 'stop_hook_prevented', 'hook_sto
 const ABORTED_REASONS = new Set(['aborted_streaming', 'aborted_tools']);
 const FAILED_REASONS: Readonly<Record<string, AgentError['category']>> = Object.freeze({
   max_turns: 'execution_limit', budget_exhausted: 'budget_exhausted', prompt_too_long: 'context_limit',
-  blocking_limit: 'rate_limited', rapid_refill_breaker: 'rate_limited', image_error: 'invalid_request', model_error: 'provider',
+  blocking_limit: 'rate_limited', rapid_refill_breaker: 'rate_limited', five_hour_line_reached: 'rate_limited',
+  image_error: 'invalid_request', model_error: 'provider',
   api_error: 'provider', malformed_tool_use_exhausted: 'provider', structured_output_retry_exhausted: 'provider',
   tool_deferred: 'provider', tool_deferred_unavailable: 'provider', turn_setup_failed: 'provider',
 });

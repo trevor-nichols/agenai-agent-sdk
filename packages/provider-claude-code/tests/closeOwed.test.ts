@@ -7,12 +7,15 @@
 // mode controller's own outcome.
 
 import assert from 'node:assert/strict';
+import { writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import test from 'node:test';
 
 import { parseAgentTurnId } from '@agen-ai/agent-protocol';
 
 import type { ClaudeCodeDiagnostic } from '../src/node/diagnostics.js';
+import { temporaryDirectory } from './support/harness.js';
 import { controlsIn, INITIALIZE, openRealPeer, PEER_SESSION, peerUuid, until, userFramesIn } from './support/realPeer.js';
 
 type Peer = Awaited<ReturnType<typeof openRealPeer>>;
@@ -105,13 +108,17 @@ for (const direct of [true, false]) {
   // No registry close stops the turn: the reader still reading observes its prompt, and only close's interrupt is disposal's to report.
   test(`${route}: close's interrupt settling after dispose returned owed is reported once`, { timeout: 30_000 }, async (t) => {
     const reports: ClaudeCodeDiagnostic[] = [];
+    // Close emits its report only after the peer exits. Release the answer as soon as disposal has returned owed.
+    const disposed = join(await temporaryDirectory(t), 'disposed');
     const peer = await openRealPeer(t, { responses: { initialize: [INITIALIZE] }, termGrace: 6_000, steps: [
-      { awaitUser: 'p' }, { write: lifecycle('queued', 1) }, { awaitControl: 'interrupt' }, { pause: 2_500 }, { respond: 'interrupt' },
+      { awaitUser: 'p' }, { write: lifecycle('queued', 1) }, { awaitControl: 'interrupt' }, { awaitPath: disposed }, { respond: 'interrupt' },
       { write: lifecycle('cancelled', 2) }, { pause: 300 }, { write: aborted },
     ] }, { onDiagnostic: (entry) => reports.push(entry), limits: { interruptGraceMs: 4_000, disposeTimeoutMs: 1_000 } }, direct);
     const { reading } = await readingTurn(peer);
     owedResult(direct, await settled(peer.instance.dispose()));
     assert.deepEqual(late(reports), []);
+    assert.equal(await interruptAnswered(peer), false);
+    await writeFile(disposed, '');
     await until(() => late(reports).length > 0, 8_000);
     await delay(1_000);
     assert.deepEqual(late(reports), ['interrupt:answered']);

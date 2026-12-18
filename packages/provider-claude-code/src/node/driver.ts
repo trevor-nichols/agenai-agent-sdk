@@ -20,7 +20,7 @@ import { createClaudeCodeDisplayPolicy, withClaudeCodeDisplayPolicy } from './di
 import { ClaudeCodeProviderError } from './errors.js';
 import { claudeCodeCredentialValues, claudeCodeLogLocations, createClaudeCodeEnvironments } from './environment.js';
 import { probeClaudeCode, resolveClaudeCodeExecutable, type ClaudeCodeExecutable, type ClaudeCodeProbeResult } from './executable.js';
-import { claudeCodeFileRecord, type ClaudeCodeFileRecord } from './fileAccess.js';
+import { claudeCodeFileRecord } from './fileAccess.js';
 import { createClaudeCodeKeyUnlocker } from './keyUnlocking.js';
 import { createClaudeCodeLearning, type ClaudeCodeLearningBudget, type ClaudeCodeLearningRead } from './learning.js';
 import { validateClaudeCodeProviderOptions, type ClaudeCodeProviderOptions } from './options.js';
@@ -29,7 +29,7 @@ import { createClaudeCodeAccountQuota } from './ports/accountQuota.js';
 import { createClaudeCodeInstanceEnvironment } from './ports/environment.js';
 import { createClaudeCodeModelCatalog } from './ports/modelCatalog.js';
 import { createClaudeCodeNativeQueries } from './ports/nativeQuery.js';
-import { ClaudeCodeSecureStores, createClaudeCodeProcessInputs } from './processInputs.js';
+import { ClaudeCodeSecureStores, createClaudeCodeProcessInputs, type ClaudeCodeProcessInputs } from './processInputs.js';
 import { createClaudeCodeReadinessCheck } from './readiness.js';
 import {
   CLAUDE_CODE_MCP_FIELDS_UNREPORTED, CLAUDE_CODE_MCP_STATUS_UNREPORTED, CLAUDE_CODE_MCP_VALUES_PENDING, CLAUDE_CODE_STDERR_HOLD_EXCEEDED,
@@ -114,12 +114,17 @@ export function createClaudeCodeProviderDriver(options: ClaudeCodeProviderOption
       // Every read of the instance parses a JSON text once, whichever process or replay reads it (parsedJson.ts).
       const parsed = new ClaudeCodeParsedJson();
       /** The configuration files Claude Code will read when it starts in `directory` (learning.ts), kept in its process's `record`. */
-      const readFiles = (directory: string, record = claudeCodeFileRecord(), dynamic = options.mcpServers): ClaudeCodeLearningRead => (unreadable, locked) => record.record(() => claudeCodeReportedCredentials({}, {
-        env: environments.harness, cwd: directory, ...(environments.configDir ? { configDir: environments.configDir } : {}),
-        ...(dynamic ? { dynamic } : {}), onUnreadable: unreadable, onUntraced: traceLost, beforeStart: true, locked, stores, parsed }));
+      const readFiles = (directory: string, inputs?: ClaudeCodeProcessInputs, dynamic = options.mcpServers): ClaudeCodeLearningRead =>
+        (unreadable, locked) => {
+          const record = inputs?.record ?? claudeCodeFileRecord();
+          return record.record(() => claudeCodeReportedCredentials({}, {
+            ...(inputs ? inputs.startupSettings(unreadable) : { onUnreadable: unreadable }),
+            env: environments.harness, cwd: directory, ...(environments.configDir ? { configDir: environments.configDir } : {}),
+            ...(dynamic ? { dynamic } : {}), onUntraced: traceLost, beforeStart: true, locked, stores, parsed }));
+        };
       /** Before a probe, `claude auth` command or native read starts in `directory`: its own read, under its own budget. */
-      const beforeStart = async (directory: string, signal?: AbortSignal, record?: ClaudeCodeFileRecord, dynamic = options.mcpServers) => {
-        if (await learning.budget().wait(readFiles(directory, record, dynamic), signal ? AbortSignal.any([owner.signal, signal]) : owner.signal) === 'unfinished') unsettled();
+      const beforeStart = async (directory: string, signal?: AbortSignal, inputs?: ClaudeCodeProcessInputs, dynamic = options.mcpServers) => {
+        if (await learning.budget().wait(readFiles(directory, inputs, dynamic), signal ? AbortSignal.any([owner.signal, signal]) : owner.signal) === 'unfinished') unsettled();
         owner.signal.throwIfAborted();
       };
       /** A native read's inputs in `directory` (processInputs.ts): every release of its held stderr classifies them first. */

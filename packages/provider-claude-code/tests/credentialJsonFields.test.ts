@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { join } from 'node:path';
 import test from 'node:test';
 
 import { echoing, writeFiles } from './support/ambientTurns.js';
@@ -100,6 +101,22 @@ test('a settings reload learns the selected file field when a disabled scope wri
     ? [event.payload.delta] : []).join('');
   assert.equal(output, [hidden, hidden, probes[2]].join(' '));
 });
+
+for (const field of ['settings report', 'HTTP hook report']) {
+  test(`an empty settings source list preserves ${field} file spellings on reload`, async (t) => {
+    const home = await temporaryDirectory(t);
+    const scenario = cases[field]!(first, second, false);
+    const fixture = echoing(probes.join(' '), scenario.settings, scenario.effective, []);
+    const { instance, directory } = await openTestInstance(t, [fixture], { env: { HOME: home, CLAUDE_CONFIG_DIR: join(home, '.claude') } });
+    const { session } = await openTestSession(instance, directory);
+    await writeFiles(home, scenario.homeFiles!);
+    const turn = await runTestTurn(session as never, 'Name the capital.', () => undefined);
+    await session.close({ reason: 'shutdown' });
+    const output = turn.events.flatMap((event) => event.type === 'content.delta' && event.payload.streamKind === 'assistant_text'
+      ? [event.payload.delta] : []).join('');
+    assert.equal(output, [hidden, hidden, probes[2]].join(' '));
+  });
+}
 
 test('a repeated JSON object contributes spellings only from its final subtree', async (t) => {
   const scenario = { homeFiles: {

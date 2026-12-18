@@ -12,6 +12,7 @@
    "classify",
    "open <root>/managed/managed-settings.json ENOENT",
    "classify",
+   "readdir <root>/managed/managed-settings.d ENOENT",
    "stat <root>/.claude/.config.json ENOENT",
    "classify",
    "open <root>/.claude/.claude.json opened",

@@ -27,8 +27,10 @@ import { claudeCodeGoogleCredentials } from './ambientGoogle.js';
 import { claudeCodeMtlsCredentials, claudeCodeOtelKeyCredentials } from './ambientMtls.js';
 import { ambientFlag, ambientRecord, ambientText, type ClaudeCodeAmbientReader } from './ambientReader.js';
 import {
-  claudeCodeConfigurationRoot, claudeCodeListDirectory, claudeCodeManagedDirectory, claudeCodeReadJson, claudeCodeReadText, type ClaudeCodeConfigurationPlace,
+  claudeCodeConfigurationRoot, claudeCodeListDirectory, claudeCodeManagedDirectory, claudeCodeReadJson, claudeCodeReadText,
+  type ClaudeCodeSettingsFile, type ClaudeCodeConfigurationPlace,
 } from './configurationFiles.js';
+import type { ClaudeCodeSettingsReport } from './configurationReport.js';
 import type { ClaudeCodeLearnedValue } from './credentialVariables.js';
 import { claudeCodeFileMissing, claudeCodeFilesReplaying } from './fileAccess.js';
 import { nativeRecord, type NativeRecord } from './sdk/contracts.js';
@@ -46,9 +48,63 @@ export const claudeCodeRoute = (env: ClaudeCodeAmbientReader['env']): ClaudeCode
   CLAUDE_CODE_ROUTES.find(([flag]) => ambientFlag(env[flag]))?.[1] ?? 'firstParty';
 
 /** The credential helpers Claude Code's settings may name, each run only where its route asks for it. */
-export const CLAUDE_CODE_CREDENTIAL_HELPERS = Object.freeze(['apiKeyHelper', 'awsAuthRefresh', 'awsCredentialExport', 'gcpAuthRefresh',
+const ROUTED_HELPERS = Object.freeze(['apiKeyHelper', 'awsAuthRefresh', 'awsCredentialExport', 'gcpAuthRefresh',
   'otelHeadersHelper', 'proxyAuthHelper'] as const);
-type Helper = typeof CLAUDE_CODE_CREDENTIAL_HELPERS[number];
+type Helper = typeof ROUTED_HELPERS[number];
+const ROTATING_HEADERS = 'customHeadersHelper';
+export const CLAUDE_CODE_ROTATING_HEADERS_SITE = `helper:${ROTATING_HEADERS}`;
+export const CLAUDE_CODE_CREDENTIAL_HELPERS = Object.freeze([...ROUTED_HELPERS, ROTATING_HEADERS] as const);
+
+// Only the embedding host can establish managed routing. Settings can echo the flag without
+// changing the route, or report a different value while the host still controls it.
+export function claudeCodeHostManagesProvider(launch: ClaudeCodeConfigurationPlace['env']): boolean {
+  return ambientFlag(launch.CLAUDE_CODE_PROVIDER_MANAGED_BY_HOST);
+}
+
+/** Files stand in for a missing source list. With a list, only a machine gateway overriding
+ * remote policy can change the decision. Older replies can omit a managed source's origin. */
+export function claudeCodeNeedsHeaderFiles(report: ClaudeCodeSettingsReport): boolean {
+  return report.settingsSources === undefined || report.settingsSources.some(({ source, policyOrigin, settings }) =>
+    (source === 'managed' || source === 'policySettings') &&
+    (policyOrigin === 'remote' || (policyOrigin === undefined && Object.keys(nativeRecord(settings)).length > 0)));
+}
+
+/**
+ * Managed commands may run on gateway requests independently. A user command waits for native policy, which
+ * can supply static headers even without a file. A matching project or local command explains an ignored echo
+ * only if that source actually supplied it. With no source list, use the settings files from this same pass.
+ */
+export function claudeCodeRotatingHeaders(files: readonly ClaudeCodeSettingsFile[], report: ClaudeCodeSettingsReport,
+  launch: ClaudeCodeConfigurationPlace['env'], beforeStart = false): boolean {
+  if (claudeCodeHostManagesProvider(launch)) return false;
+  function command(document: NativeRecord | undefined): string | undefined {
+    const value = document?.[ROTATING_HEADERS];
+    return typeof value === 'string' && value.trim() ? value : undefined;
+  }
+  if (beforeStart) return false;
+  const remotePolicy = report.settingsSources !== undefined && claudeCodeNeedsHeaderFiles(report);
+  if (remotePolicy && files.some(({ origin, document }) => origin === 'machine' && command(document)
+    && typeof document?.forceLoginGatewayUrl === 'string' && document.forceLoginGatewayUrl.trim())) return true;
+  const effective = command(report.effective);
+  const sources = report.settingsSources?.map(({ source, settings }) => ({ source, document: nativeRecord(settings) })) ?? files;
+  let user = false;
+  let managedHeaders = false;
+  let unexplained = !!effective;
+  for (const { source, document } of sources) {
+    const helper = command(document);
+    if (source === 'managed' || source === 'policySettings') {
+      if (helper) return true;
+      // A candidate file can reveal a possible helper, but only Claude's source list confirms policy precedence.
+      if (report.settingsSources && typeof nativeRecord(document?.env).ANTHROPIC_CUSTOM_HEADERS === 'string') managedHeaders = true;
+    }
+    if (!helper) continue;
+    if (source === 'userSettings') user = true;
+    if (helper !== effective) continue;
+    if (source !== 'userSettings' && source !== 'projectSettings' && source !== 'localSettings') return true;
+    unexplained = false;
+  }
+  return unexplained || (user && !managedHeaders);
+}
 
 /**
  * Which cloud chains and helpers Claude Code uses on its route. Every route runs `apiKeyHelper` (a skip flag sends its output as the
@@ -91,7 +147,7 @@ async function settingsDocuments(place: ClaudeCodeConfigurationPlace, effective:
 
 /** Every credential helper the settings name (a helper's output is never visible). */
 const configuredHelpers = (documents: readonly (NativeRecord | undefined)[]): ReadonlySet<Helper> =>
-  new Set(CLAUDE_CODE_CREDENTIAL_HELPERS.filter((helper) => documents.some((file) => typeof file?.[helper] === 'string' && file[helper].trim() !== '')));
+  new Set(ROUTED_HELPERS.filter((helper) => documents.some((file) => typeof file?.[helper] === 'string' && file[helper].trim() !== '')));
 
 /**
  * Whether the settings turn on Claude's organization sign-in (`enforceAnthropicSignIn`, set to anything but `false`): from 2.1.332 the

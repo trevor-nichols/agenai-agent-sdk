@@ -12,7 +12,7 @@
 // go on with the set known so far while the caller warns once, content-free. Nothing published ever
 // waits: the guard learns a late read's values for every open stream from its next resolution, and
 // control signals never pass here. An encrypted key a read finds goes to the background unlocker, which
-// runs only once no read is learning, so its passphrase attempts never draw on a read's time (keyUnlocking.ts).
+// runs once all credential reads have settled. Header policy still counts against the caller's wait.
 
 import type { ClaudeCodeLearnedValue } from './credentialVariables.js';
 import type { ClaudeCodeCredentialGuard } from './credentials.js';
@@ -27,10 +27,13 @@ export type ClaudeCodeLearningOutcome = 'learned' | 'unfinished' | 'aborted';
 
 /**
  * A learning read: it calls `unreadable` for anything it needed and could not read, hands each encrypted key and what may open it to
- * `locked`, may `learn` values at once as each source of them settles, and returns what it learned.
+ * `locked`, may `learn` values at once as each source of them settles, and returns what it learned. The optional
+ * wait signal ends with the caller's learning outcome as its reason. It never cancels the read.
+ * Register header-only work with `trackPolicy` so the budget owns it independently of key discovery.
  */
 export type ClaudeCodeLearningRead = (unreadable: () => void, locked: (block: string, passphrases: readonly string[]) => void,
-  learn: (values: readonly ClaudeCodeLearnedValue[]) => void) => Promise<readonly ClaudeCodeLearnedValue[]>;
+  learn: (values: readonly ClaudeCodeLearnedValue[]) => void, wait?: AbortSignal,
+  trackPolicy?: (policy: Promise<void>) => void) => Promise<readonly ClaudeCodeLearnedValue[]>;
 
 /** Published in a turn whose prompt went on, or whose output goes on, before Claude Code's configuration was read in full. */
 export const CLAUDE_CODE_CREDENTIALS_UNSETTLED = Object.freeze({ type: 'runtime.warning', payload: Object.freeze({
@@ -88,16 +91,24 @@ export function createClaudeCodeLearning(guard: ClaudeCodeCredentialGuard | unde
   unlocker?: ClaudeCodeKeyUnlocker): ClaudeCodeLearning {
   let learning = 0;
   const locked = (block: string, passphrases: readonly string[]) => unlocker?.offer(block, passphrases);
-  /** One read of its own: whether it finished; its values are learned whenever they arrive. Once no read is learning, keys are opened. */
-  function start(read: ClaudeCodeLearningRead): Promise<boolean> {
+  /** Both phases belong to this read. Only credential discovery can still offer keys or passphrases. */
+  async function start(read: ClaudeCodeLearningRead, wait?: AbortSignal): Promise<boolean> {
     let complete = true;
+    const unreadable = () => { complete = false; };
+    const policies: Promise<void>[] = [];
+    const trackPolicy = (policy: Promise<void>) => { policies.push(policy.catch(unreadable)); };
     learning += 1;
-    return Promise.resolve().then(() => read(() => { complete = false; }, locked, (values) => guard?.learn(values)))
-      .then((values) => { guard?.learn(values); return complete; }, () => false)
-      .finally(() => {
-        learning -= 1;
-        if (learning === 0) unlocker?.run();
-      });
+    try {
+      const values = await Promise.resolve().then(() => read(unreadable, locked, (entries) => guard?.learn(entries), wait, trackPolicy));
+      guard?.learn(values);
+    } catch {
+      unreadable();
+    } finally {
+      learning -= 1;
+      if (learning === 0) unlocker?.run();
+    }
+    await Promise.all(policies);
+    return complete;
   }
 
   return Object.freeze({
@@ -109,7 +120,8 @@ export function createClaudeCodeLearning(guard: ClaudeCodeCredentialGuard | unde
           if (!guard) return 'learned';
           if (signal?.aborted) return 'aborted';
           const started = Date.now();
-          const finished = start(read);
+          const waiting = new AbortController();
+          const finished = start(read, waiting.signal);
           let timer: ReturnType<typeof setTimeout> | undefined;
           let onAbort: (() => void) | undefined;
           const outcome = await Promise.race([
@@ -124,6 +136,7 @@ export function createClaudeCodeLearning(guard: ClaudeCodeCredentialGuard | unde
           spent += Date.now() - started;
           if (onAbort) signal?.removeEventListener('abort', onAbort);
           if (outcome === 'unfinished') unfinished = true;
+          waiting.abort(outcome);
           return outcome;
         },
         unfinished: () => unfinished,

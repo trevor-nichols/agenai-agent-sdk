@@ -85,10 +85,10 @@ the provider was recorded against runs with a compatibility advisory in readines
 | Cursor | `npm install @cursor/sdk` (Cursor's agent runs inside your process) | `@agen-ai/provider-cursor` |
 | Claude Code | `npm install @anthropic-ai/claude-agent-sdk`, which brings Claude Code. An absolute `pathToClaudeCodeExecutable` wins; otherwise the provider runs the first `claude` on the `PATH`, then the SDK's bundled binary | `@agen-ai/provider-claude-code` |
 
-The packages install with npm, all at the same coordinated version:
+Once 0.5.2 is published, install the packages together with npm.
 
 ```sh
-npm install @agen-ai/agent-host@0.5.1 @agen-ai/agent-protocol@0.5.1 @agen-ai/provider-codex@0.5.1
+npm install @agen-ai/agent-host@0.5.2 @agen-ai/agent-protocol@0.5.2 @agen-ai/provider-codex@0.5.2
 ```
 
 To work from a clone of this repository instead, run `pnpm install` and `pnpm build`. Packed tarballs work only as

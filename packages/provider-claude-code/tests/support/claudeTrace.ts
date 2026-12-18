@@ -29,10 +29,39 @@ type Query = AsyncIterator<unknown> & { initializationResult(): Promise<unknown>
 export const claudeCodeTraceable = () => process.platform === 'linux' && spawnSync('strace', ['-V'], { stdio: 'ignore' }).status === 0;
 
 // strace pads the PID column (inside a PID namespace a short PID is right-aligned).
-export const CLAUDE_TRACE_SYSCALL = /^\s*(\d+)\s+(openat|open|stat|statx|newfstatat|lstat|execve)\((?:AT_FDCWD, |\d+, )?"((?:[^"\\]|\\.)*)"/u;
+export const CLAUDE_TRACE_SYSCALL = /^\s*(\d+)\s+(openat|open|stat|statx|newfstatat|lstat|execve)\((?:(?:AT_FDCWD|\d+),\s*)?"((?:[^"\\]|\\.)*)"/u;
+
+/**
+ * Reassemble interleaved calls at their original positions so a later exec cannot change the
+ * attribution of an earlier open. An unfinished open still counts as an attempted path access.
+ */
+export function joinedTraceCalls(lines: readonly string[]): readonly string[] {
+  const calls: string[] = [];
+  const pending = new Map<string, { index: number; call: string }>();
+  const unfinished = '<unfinished ...>';
+  for (const line of lines) {
+    const resume = /^\s*(\d+)\s+<\.\.\. (\w+) resumed>(.*)$/u.exec(line);
+    if (resume) {
+      const pid = resume[1]!;
+      const start = pending.get(pid);
+      if (!start || start.call !== resume[2]) throw new Error(`unmatched resumed ${resume[2]}`);
+      pending.delete(pid);
+      calls[start.index] = calls[start.index]!.slice(0, -unfinished.length).trimEnd() + resume[3]!;
+      continue;
+    }
+    const start = /^\s*(\d+)\s+(\w+)\(/u.exec(line);
+    if (!start) continue;
+    const pid = start[1]!;
+    if (pending.has(pid)) throw new Error(`overlapping ${start[2]} calls`);
+    if (line.endsWith(unfinished)) pending.set(pid, { index: calls.length, call: start[2]! });
+    calls.push(line);
+  }
+  for (const { call } of pending.values()) if (call === 'execve') throw new Error('incomplete execve trace');
+  return calls;
+}
 
 /** A path as strace writes it (`\\ooo` octal bytes, `\\n`, `\\t`, `\\"`, `\\\\`), as the UTF-8 text it names. */
-function unescaped(written: string): string {
+export function straceUnescaped(written: string): string {
   const bytes: number[] = [];
   for (let at = 0; at < written.length;) {
     const octal = /^\\([0-7]{1,3})/u.exec(written.slice(at));
@@ -45,10 +74,15 @@ function unescaped(written: string): string {
 }
 
 export interface ClaudeCodeTrace {
-  /** Every path traced, as written relative to the run's places, with how it was touched (`open`, `stat`, `exec`). */
+  /** Every path traced, as written relative to the run's places, including unsuccessful open and exec attempts. */
   readonly paths: Readonly<Record<string, readonly string[]>>;
   /** Each program a traced process executed, with the paths that process (and only it) opened. */
   readonly programs: Readonly<Record<string, readonly string[]>>;
+}
+
+/** A traced run with the terminal result frame its turn ended with. */
+export interface ClaudeCodeTraceRun extends ClaudeCodeTrace {
+  readonly result: Readonly<{ subtype: string; isError: boolean; costUsd: number }>;
 }
 
 /** The routes a trace runs: each with fake stores, every endpoint it could reach at a closed local port. */
@@ -103,7 +137,7 @@ function routed(route: ClaudeCodeTraceRoute, home: string): Readonly<{ env: Reco
  * The trace of one run on `route`, its root outside any repository (a walk up from the project ends at the root of the file system)
  * and its strace output at `output` (deleted after).
  */
-export async function traceClaudeCode(output: string, budgetMs = 90_000, route: ClaudeCodeTraceRoute = 'api-key'): Promise<ClaudeCodeTrace> {
+export async function traceClaudeCode(output: string, budgetMs = 90_000, route: ClaudeCodeTraceRoute = 'api-key'): Promise<ClaudeCodeTraceRun> {
   const sdk = require('@anthropic-ai/claude-agent-sdk') as { query(input: Record<string, unknown>): Query };
   const root = await realpath(await mkdtemp(join(tmpdir(), 'agen-ai-claude-trace-')));
   const running: { launch?: OwnedLaunch; query?: Query } = {};
@@ -147,9 +181,13 @@ export async function traceClaudeCode(output: string, budgetMs = 90_000, route: 
     const query = sdk.query({ prompt: prompt(), options: { cwd: project, env, settingSources: ['user', 'project', 'local'],
       plugins: [{ type: 'local', path: plugin }], spawnClaudeCodeProcess } });
     running.query = query;
-    let ended = false;
+    let ended: ClaudeCodeTraceRun['result'] | undefined;
     void (async () => {
-      try { for await (const frame of query as unknown as AsyncIterable<{ type?: string }>) if (frame.type === 'result') ended = true; } catch { /* closed */ }
+      try {
+        for await (const frame of query as unknown as AsyncIterable<{ type?: string; subtype?: string; is_error?: boolean; total_cost_usd?: number }>) {
+          if (frame.type === 'result') ended ??= { subtype: String(frame.subtype), isError: frame.is_error === true, costUsd: Number(frame.total_cost_usd) };
+        }
+      } catch { /* closed */ }
     })();
     await query.initializationResult();
     initialized();
@@ -183,32 +221,8 @@ export async function traceClaudeCode(output: string, budgetMs = 90_000, route: 
         .replace(/\/(claude|cc-socks)-\d+(?=\/|$)/gu, '/$1-<uid>').replace(/fswatch-probe-[A-Za-z0-9]+/gu, 'fswatch-probe-<id>')
         .replace(/\/(?:\d+)(?=\/|$)/gu, '/<pid>');
     };
-    const paths = new Map<string, Set<string>>();
-    const programOf = new Map<string, string>();
-    const programs = new Map<string, Set<string>>();
-    // The trace starts where Claude Code does: what the sandbox that launches it does first is not Claude's.
-    let claudeBegan = false;
-    let read = 0;
-    const lines = (await readFile(trace, 'utf8')).split('\n');
-    for (const line of lines) {
-      const match = CLAUDE_TRACE_SYSCALL.exec(line);
-      if (!match) continue;
-      read += 1;
-      const [, pid, call, written] = match as unknown as [string, string, string, string];
-      const path = relative(unescaped(written));
-      const kind = call === 'execve' ? 'exec' : call.includes('open') ? 'open' : 'stat';
-      if (kind === 'exec' && line.includes(') = 0')) programOf.set(pid, path);
-      claudeBegan ||= programOf.get(pid) === '<claude>';
-      if (!claudeBegan) continue;
-      paths.set(path, (paths.get(path) ?? new Set()).add(kind));
-      const program = programOf.get(pid) ?? '<claude>';
-      if (kind === 'open') programs.set(program, (programs.get(program) ?? new Set()).add(path));
-    }
-    // A parse that reads nothing fails rather than passing empty.
-    if (read === 0) throw new Error(`the trace parse read no call from its ${lines.length} lines`);
-    if (!claudeBegan || paths.size === 0) throw new Error(`the trace never saw Claude Code start (${read} calls read)`);
-    const sorted = (map: Map<string, Set<string>>) => Object.fromEntries([...map].sort(([a], [b]) => a.localeCompare(b)).map(([key, set]) => [key, [...set].sort()]));
-    return { paths: sorted(paths), programs: sorted(programs) };
+    const access = parseClaudeTrace((await readFile(trace, 'utf8')).split('\n'), relative);
+    return { ...access, result: ended! };
   } finally {
     await cleanUp(
       () => running.query?.close(),
@@ -217,4 +231,38 @@ export async function traceClaudeCode(output: string, budgetMs = 90_000, route: 
       () => removeAfterClose([running.launch], root, trace),
     );
   }
+}
+
+/** The path census includes attempts. Only successful opens belong to the executing program. */
+export function parseClaudeTrace(lines: readonly string[], relative: (path: string) => string): ClaudeCodeTrace {
+  const paths = new Map<string, Set<string>>();
+  const programOf = new Map<string, string>();
+  const programs = new Map<string, Set<string>>();
+  // The trace starts where Claude Code does: what the sandbox that launches it does first is not Claude's.
+  let claudeBegan = false;
+  let read = 0;
+  for (const line of joinedTraceCalls(lines)) {
+    const match = CLAUDE_TRACE_SYSCALL.exec(line);
+    if (!match) continue;
+    read += 1;
+    const pid = match[1]!;
+    const call = match[2]!;
+    const path = relative(straceUnescaped(match[3]!));
+    // This trace uses plain strace without descriptor annotations. Only a nonnegative
+    // descriptor proves an open. An errno, restart marker or unfinished call never does.
+    const result = /\)\s+=\s+(\d+)\s*$/u.exec(line)?.[1];
+    const kind = call === 'execve' ? (result === '0' ? 'exec' : 'exec-attempt')
+      : call === 'open' || call === 'openat' ? (result === undefined ? 'open-attempt' : 'open') : 'stat';
+    if (kind === 'exec') programOf.set(pid, path);
+    claudeBegan ||= programOf.get(pid) === '<claude>';
+    if (!claudeBegan) continue;
+    paths.set(path, (paths.get(path) ?? new Set()).add(kind));
+    const program = programOf.get(pid) ?? '<claude>';
+    if (kind === 'open') programs.set(program, (programs.get(program) ?? new Set()).add(path));
+  }
+  // A parse that reads nothing fails rather than passing empty.
+  if (read === 0) throw new Error(`the trace parse read no call from its ${lines.length} lines`);
+  if (!claudeBegan || paths.size === 0) throw new Error(`the trace never saw Claude Code start (${read} calls read)`);
+  const sorted = (map: Map<string, Set<string>>) => Object.fromEntries([...map].sort(([a], [b]) => a.localeCompare(b)).map(([key, set]) => [key, [...set].sort()]));
+  return { paths: sorted(paths), programs: sorted(programs) };
 }

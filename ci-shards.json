@@ -782,6 +782,7 @@
         "tests/credentialJsonFields.test.ts",
         "tests/credentialPairCases.test.ts",
         "tests/credentialProjectFiles.test.ts",
+        "tests/credentialPublication.test.ts",
         "tests/credentialReadings.test.ts",
         "tests/credentialReplayShard3.test.ts",
         "tests/credentialReplayShard4.test.ts",

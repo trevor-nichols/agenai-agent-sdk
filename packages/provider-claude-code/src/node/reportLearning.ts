@@ -13,6 +13,7 @@
 // reply the provider's own reading of the files stands in, which does not follow every loader, so output protection is incomplete,
 // as it is for a field the report leaves out that no file supplies.
 
+import { CLAUDE_CODE_ROTATING_HEADERS_SITE, claudeCodeNeedsHeaderFiles, claudeCodeRotatingHeaders } from './ambient.js';
 import {
   readClaudeCodeConfigurationReport, type ClaudeCodeConfigurationQuery, type ClaudeCodeConfigurationReport, type ClaudeCodeReplyOutcome,
   type ClaudeCodeReportedServer, type ClaudeCodeSettingsReport,
@@ -50,19 +51,38 @@ export interface ClaudeCodeReportHooks {
  */
 export function claudeCodeReportRead(query: () => ClaudeCodeConfigurationQuery | undefined, inputs: ClaudeCodeProcessInputs,
   hooks: ClaudeCodeReportHooks): ClaudeCodeLearningRead {
-  return async (unreadable, locked, learn) => {
+  return async (unreadable, locked, learn, wait, trackPolicy) => {
     const running = query();
     if (!running) return [];
     const { record, context } = inputs;
+    // Startup and the first pass can start before Claude tells us whether drop-ins matter.
+    // Observe failures immediately, but defer charging the budget until we know the sources.
+    const policies: Promise<boolean>[] = [];
+    const startup = inputs.takeStartupPolicy();
+    if (startup) policies.push(startup);
+    const collectPolicy = (policy: Promise<boolean>) => { policies.push(policy.catch(() => false)); };
     let servers: readonly ClaudeCodeReportedServer[] | undefined;
     let settings: ClaudeCodeSettingsReport | undefined;
     let [statusSettled, settingsSettled] = [false, false];
     const report = (): ClaudeCodeConfigurationReport => ({ ...settings, ...(servers ? { servers } : {}) });
     const pending = () => (settingsSettled ? {} : { settingsPending: true as const });
     const runs: Promise<unknown>[] = [];
-    const classified = () => { runs.push(inputs.classify().catch(() => undefined)); };
-    // The read's replies join every earlier read's of the process, none of which it discards.
     const take = inputs.begin();
+    const classified = () => { runs.push(inputs.classify().catch(() => undefined)); };
+    // The native sources settle the decision immediately, apart from a machine gateway command.
+    // Only at the caller's deadline may pending files use a previous observation. A complete pass
+    // also checks file-only policy, regardless of MCP timing.
+    const sources = inputs.settingsRead(wait);
+    const checkHeaders = () => {
+      const fallback = wait?.reason === 'unfinished';
+      if (!settings?.settingsSources && !fallback) return;
+      if (claudeCodeRotatingHeaders(sources.files(fallback), settings ?? {}, context.env)) {
+        context.onUntraced?.(CLAUDE_CODE_ROTATING_HEADERS_SITE);
+      }
+    };
+    wait?.addEventListener('abort', () => {
+      if (wait.reason === 'unfinished') checkHeaders();
+    }, { once: true });
     const arrived = () => {
       take(report(), settingsSettled);
       classified();
@@ -73,13 +93,12 @@ export function claudeCodeReportRead(query: () => ClaudeCodeConfigurationQuery |
     arrived();
     let last: Promise<readonly ClaudeCodeLearnedValue[]> | undefined;
     const pass = () => {
-      // Only a pass with both replies reports what it cannot trace: before, what it finds may still be decided otherwise.
+      // All other untraced sites and fields still require both replies.
       const both = statusSettled && settingsSettled;
-      const read = record.record(() => claudeCodeReportedCredentials(report(), { ...context, ...pending(), onUnreadable: unreadable, locked,
-        ...(both ? {} : { onUntraced: undefined, onDiverged: undefined, onFieldsHidden: undefined }) })).then((values) => {
-        learn(values);
-        return values;
-      });
+      const onSettingsFile = sources.pass(checkHeaders);
+      const read = record.record(() => claudeCodeReportedCredentials(report(), { ...context, ...pending(), onUnreadable: unreadable, locked, trackPolicy: collectPolicy,
+        onSettingsFile, onRotatingHeaders: context.onUntraced, currentSettingsFiles: () => sources.files(false),
+        ...(both ? {} : { onUntraced: undefined, onDiverged: undefined, onFieldsHidden: undefined }) }, learn));
       if (both) last = read;
       runs.push(read.catch(() => undefined));
       return read;
@@ -96,6 +115,7 @@ export function claudeCodeReportRead(query: () => ClaudeCodeConfigurationQuery |
         settings = reported;
         settingsSettled = true;
         arrived();
+        checkHeaders();
         // The settings reply settles every name Claude expands with, and which stores it names: the files are read with it.
         pass();
       },
@@ -103,8 +123,13 @@ export function claudeCodeReportRead(query: () => ClaudeCodeConfigurationQuery |
     const values = await (last ?? pass());
     unlisten();
     inputs.watch(undefined);
-    // Every run started so far, the last arrival's among them, has ended.
+    // Credential classifications are required regardless of which settings sources Claude used.
     for (let index = 0; index < runs.length; index += 1) await runs[index];
+    if (claudeCodeNeedsHeaderFiles(settings ?? {})) {
+      const completion = Promise.all(policies).then((results) => { if (results.includes(false)) unreadable(); });
+      if (trackPolicy) trackPolicy(completion);
+      else await completion;
+    }
     hooks.read();
     return values;
   };

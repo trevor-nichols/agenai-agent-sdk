@@ -1,8 +1,8 @@
 // ------------------------------------------------------------------------------------------------
 //                claudeBinary.ts - Reading the installed Claude Code's own expansion code (census, drift check)
 // ------------------------------------------------------------------------------------------------
-// The SDK's platform package ships Claude Code as one executable whose JavaScript modules are embedded
-// as text, each after a NUL and a `// @bun` header. These helpers find the module that defines a given
+// The recorded .328 and .332 executables embed JavaScript modules as text after NUL and `// @bun`.
+// Releases without those modules fail the source census. These helpers find the module that defines a given
 // anchor, cut an array literal out of it by bracket matching, and evaluate it with the arrays it
 // spreads resolved by name, so a test compares the provider's mirror with the binary it runs; and
 // they find a module's imports and exports, which claudeUses.ts follows to every use of a function.

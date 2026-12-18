@@ -13,11 +13,14 @@
 
 import { join, resolve } from 'node:path';
 
-import { claudeCodeConfigurationPlaces as places, claudeCodeGlobalConfigPath, claudeCodeReadJson, claudeCodeRealPath, type ClaudeCodeConfigurationPlace,
+import {
+  claudeCodeConfigurationPlaces as places, claudeCodeGlobalConfigPath, claudeCodeListDirectory, claudeCodeReadJson,
+  claudeCodeRealPath, type ClaudeCodeConfigurationPlace,
 } from './configurationReads.js';
 import { CLAUDE_CODE_SUBSTITUTION_ORIGINS, claudeCodeCredentialSyntax } from './credentialSources.js';
 import { copyCredentialFieldSpelling } from './credentialSpellings.js';
 import { copyCredentialOrigins, type CredentialOriginSpan } from './credentialProvenance.js';
+import { claudeCodePolicyRead } from './fileAccess.js';
 import { claudeCodeIsBundle, claudeCodeReadBundle } from './mcpbBundles.js';
 import { claudeCodePluginManifest } from './pluginEntries.js';
 import { claudeCodeProjectServers } from './projectMcpFiles.js';
@@ -224,26 +227,106 @@ export function claudeCodeServerDefinitions(inventory: readonly ClaudeCodeInvent
     .map((entry) => entry.found);
 }
 
+/** One result of a settings read. An absent document replaces the previous contents of that source. */
+export type ClaudeCodeSettingsFile = Readonly<{
+  source: 'userSettings' | 'projectSettings' | 'localSettings' | 'managed';
+  origin?: 'machine' | 'remote';
+  document: NativeRecord | undefined;
+}>;
+
+/** The base, directory membership and each named drop-in arrive independently. A pass owns one identity. */
+export type ClaudeCodeSettingsObservation = ClaudeCodeSettingsFile | Readonly<{ scan: symbol } & (
+  { base: NativeRecord | undefined } | { names: ReadonlySet<string> } | { name: string; fields: NativeRecord; last: boolean }
+)>;
+
+export function claudeCodeSettingsKey(file: ClaudeCodeSettingsObservation): string {
+  if ('source' in file) return file.origin ?? file.source;
+  if ('name' in file) return `drop-in/${file.name}`;
+  return 'names' in file ? 'drop-ins' : 'machine';
+}
+
+/** Apply only the current directory's members, in filename order. A deadline may fill pending
+ * files from an earlier pass. Otherwise only a complete scan can establish a machine warning. */
+export function claudeCodeObservedSettings(files: readonly ClaudeCodeSettingsObservation[], fallback: boolean): ClaudeCodeSettingsFile[] {
+  const sources = files.filter((file): file is ClaudeCodeSettingsFile => 'source' in file);
+  const base = files.find((file) => 'base' in file);
+  const directory = files.find((file) => 'names' in file);
+  if (!base && !directory) return sources;
+  if (!fallback && (!base || !directory || base.scan !== directory.scan)) return sources;
+  const entries = new Map(files.filter((file) => 'name' in file).map((file) => [file.name, file]));
+  const overrides: Record<string, unknown> = {};
+  for (const name of directory?.names ?? []) {
+    const entry = entries.get(name);
+    if (!fallback && entry?.scan !== directory?.scan) return sources;
+    if (entry) Object.assign(overrides, entry.fields);
+  }
+  const document = Object.keys(overrides).length ? { ...base?.base, ...overrides } : base?.base;
+  sources.push({ source: 'managed', origin: 'machine', document });
+  return sources;
+}
+
+// One slow file must not serialize the directory. Two readers let the other files progress
+// without opening a handle per entry. Only keep the two header fields, never MCP or env layers.
+async function machineHeaderOverrides(place: ClaudeCodeConfigurationPlace, scan: symbol, observe: (file: ClaudeCodeSettingsObservation) => void) {
+  const directory = join(claudeCodeManagedDirectory(place), 'managed-settings.d');
+  const entries = await claudeCodeListDirectory(directory, place, (entry) =>
+    (entry.isFile() || entry.isSymbolicLink()) && !entry.name.startsWith('.') && entry.name.endsWith('.json'));
+  const names = new Set([...entries].sort());
+  observe({ scan, names });
+  const pending = names.values();
+  let remaining = names.size;
+  async function readNext() {
+    for (const name of pending) {
+      const settings = await claudeCodeReadJson(join(directory, name), place);
+      const fields: Record<string, string> = {};
+      for (const key of ['customHeadersHelper', 'forceLoginGatewayUrl']) {
+        if (typeof settings?.[key] === 'string') fields[key] = settings[key];
+      }
+      remaining -= 1;
+      observe({ scan, name, fields, last: remaining === 0 });
+    }
+  }
+  await Promise.all(Array.from({ length: Math.min(2, names.size) }, readNext));
+}
+
+/** Ordinary settings feed credential and MCP reads immediately. Only header policy needs the drop-ins. */
+export function claudeCodeSettingsRead(place: ClaudeCodeConfigurationPlace, observe?: (file: ClaudeCodeSettingsObservation) => void,
+  scanHeaders = true) {
+  if (!observe) return { documents: claudeCodeSettingsFiles(place) };
+  const scan = Symbol();
+  const documents = claudeCodeSettingsFiles(place, (file) => {
+    observe(file.origin === 'machine' ? { scan, base: file.document } : file);
+  });
+  if (!scanHeaders) return { documents };
+  // Keep drop-in bytes out of the credential record and cache. Their errors only matter
+  // if the native sources still require file evidence once the reply settles.
+  let complete = true;
+  const policy = { env: place.env, onUnreadable: () => { complete = false; } };
+  const headers = claudeCodePolicyRead(() => machineHeaderOverrides(policy, scan, observe)).then(() => complete);
+  return { documents, headers };
+}
+
 /**
  * Every settings file Claude Code may read, lowest precedence first: user, project, local, then policy, which wins (without its report
  * of which sources it enabled). Each names the file it is (`identity`): from the home directory, the project's settings file is the
  * user's.
  */
-export async function claudeCodeSettingsFiles(place: ClaudeCodeConfigurationPlace) {
+export async function claudeCodeSettingsFiles(place: ClaudeCodeConfigurationPlace, observe?: (file: ClaudeCodeSettingsFile) => void) {
   const { root } = places(place);
   // A remote settings override file (CLAUDE_CODE_REMOTE_SETTINGS_PATH) stands in for the settings Claude would fetch.
   const paths = [
     ['userSettings', root && join(root, 'settings.json')],
     ['projectSettings', place.cwd && join(place.cwd, '.claude', 'settings.json')],
     ['localSettings', place.cwd && join(place.cwd, '.claude', 'settings.local.json')],
-    ['managed', join(claudeCodeManagedDirectory(place), 'managed-settings.json')],
-    ['managed', place.env.CLAUDE_CODE_REMOTE_SETTINGS_PATH?.trim()],
+    ['managed', join(claudeCodeManagedDirectory(place), 'managed-settings.json'), 'machine'],
+    ['managed', place.env.CLAUDE_CODE_REMOTE_SETTINGS_PATH?.trim(), 'remote'],
   ] as const;
-  const files = await Promise.all(paths.map(async ([source, path]) => {
+  const files = await Promise.all(paths.map(async ([source, path, origin]) => {
     if (!path) return undefined;
     let identity = resolve(path);
     const document = await claudeCodeReadJson(path, place, (found) => { identity = found; });
-    return document && { source, path, document, identity };
+    observe?.({ source, origin, document });
+    return document && { source, path, document, identity, origin };
   }));
   return files.filter((file) => !!file);
 }

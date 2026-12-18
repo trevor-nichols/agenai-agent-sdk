@@ -18,11 +18,10 @@ import { compareHarnessVersions, createProviderSessionBinding, type ProviderDisp
 import { claudeCodeOpeningSelections } from '../configuration.js';
 import { claudeCodeCallbackFailure, invokeClaudeCodeCallback, createClaudeCodeProcessReporter, emitClaudeCodeDiagnostic, type ClaudeCodeDiagnosticsOptions } from '../diagnostics.js';
 import { ClaudeCodeProviderError } from '../errors.js';
-import type { ClaudeCodeFileRecord } from '../fileAccess.js';
 import type { ClaudeCodeLearning, ClaudeCodeLearningBudget, ClaudeCodeLearningRead } from '../learning.js';
 import type { ClaudeCodeParsedJson } from '../parsedJson.js';
 import { claudeCodeAppliedMode } from '../permissionModes.js';
-import { createClaudeCodeProcessInputs, type ClaudeCodeSecureStores } from '../processInputs.js';
+import { createClaudeCodeProcessInputs, type ClaudeCodeProcessInputs, type ClaudeCodeSecureStores } from '../processInputs.js';
 import type { ClaudeCodeExecutionLimits, ClaudeCodeMcpServerConfig, ClaudeCodeProcessHost } from '../publicTypes.js';
 import { claudeCodeLaunchServers, createClaudeCodeQueryOptions, type ClaudeCodeSessionOpening } from '../queryOptions.js';
 import {
@@ -53,7 +52,7 @@ export interface ClaudeCodeOpeningOptions {
   readonly diagnostics: ClaudeCodeDiagnosticsOptions;
   readonly learning: ClaudeCodeLearning;
   /** The configuration files Claude Code will read when it starts in `cwd` (learning.ts). */
-  readonly readFiles: (cwd: string, record?: ClaudeCodeFileRecord, mcpServers?: ClaudeCodeOpeningOptions['mcpServers']) => ClaudeCodeLearningRead;
+  readonly readFiles: (cwd: string, inputs?: ClaudeCodeProcessInputs, mcpServers?: ClaudeCodeOpeningOptions['mcpServers']) => ClaudeCodeLearningRead;
   /** Aborted when the instance is disposed: no Claude Code starts after it. */
   readonly instance: AbortSignal;
   /** Why output protection is incomplete for this instance, in the order it happened. */
@@ -170,7 +169,7 @@ export async function openClaudeCodeSession(options: ClaudeCodeOpeningOptions, o
   const budget = opening.budget ?? options.learning.budget();
   let connection;
   try {
-    await budget.wait(options.readFiles(context.workingDirectory, inputs.record, mcpServers), stop);
+    await budget.wait(options.readFiles(context.workingDirectory, inputs, mcpServers), stop);
     // A conversation still closing has its Claude Code shutting down: the new one waits only for that end, never for a callback.
     const reopened = options.exits?.get(native.kind === 'branch' ? native.sourceSessionId : native.sessionId);
     if (native.kind !== 'create' && reopened) await abortable(reopened, stop);

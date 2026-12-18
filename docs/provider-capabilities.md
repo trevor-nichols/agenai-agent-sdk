@@ -10,8 +10,11 @@ exported by `@agen-ai/provider-kit`). The capability rows show that description'
 provider declares with its default options, signed in through the harness's own login rather than an API key.
 A materialized instance reports its own capabilities at run time, and they can differ from these defaults by
 sign-in route and by what the installed harness offers; read them from the instance when it matters.
-"Recorded against" names the harness release the provider's tests were recorded with. It is never a
-requirement: every provider runs the installed harness and adapts to its version.
+
+"Recorded against" identifies the versions used for reviewed recordings and compatibility checks.
+Each provider runs the installed harness and adapts to its version. For Claude Code, the SDK and CLI
+pair in the table covers [specific cases on Linux x64](../UPGRADING-TO-0.5.2.md#what-recorded-against-means).
+The public `/testing` examples still use the `claude-code-2.1.328` recordings.
 
 The Approvals row shows the normalized approval modes. Where "Approval remembrance" says "kept by the
 harness", an approval request can also offer the harness's own remembered options beside those modes, and the
@@ -29,7 +32,7 @@ The harness guides in [harnesses](harnesses/) explain each row in context.
 | API-key route | `OPENAI_API_KEY` | `XAI_API_KEY` | `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `OPENROUTER_API_KEY`, `GOOGLE_GENERATIVE_AI_API_KEY`, `OPENCODE_API_KEY`, any provider variable OpenCode reads | `GROK_BUILD_API_KEY`, `CURSOR_API_KEY` | `ANTHROPIC_API_KEY` |
 | Logged-in harness logins | `device_code`&#58; ChatGPT device code; `browser`&#58; ChatGPT browser redirect to Codex's local callback | `device_code`&#58; grok login --device-auth; `browser`&#58; grok login | `device_code`&#58; A model provider's device-code OAuth; `browser`&#58; A model provider's browser OAuth | `browser`&#58; Cursor SDK browser login (Cursor.auth.login(), stored in &#126;/.cursor/sdk/auth.json) | `terminal`&#58; claude auth login, with --claudeai when the installed CLI lists it, run by the user in their own terminal |
 | Other harness-documented credentials | `CODEX_ACCESS_TOKEN` (documented by the vendor; not verified here), A model provider's env&#95;key | `GROK_AUTH_PROVIDER_COMMAND` (authProviderCommand option), `model.api_key`, `model.env_key` | A model provider's configured env list, AWS default credential chain for Amazon Bedrock | Explicit SDK apiKey option via the provider’s credentials&#58; { apiKey } setting | `ANTHROPIC_AUTH_TOKEN`, `CLAUDE_CODE_OAUTH_TOKEN`, `apiKeyHelper`, `CLAUDE_CODE_USE_BEDROCK`, `AWS_BEARER_TOKEN_BEDROCK`, `CLAUDE_CODE_USE_VERTEX`, `CLAUDE_CODE_USE_FOUNDRY`, `ANTHROPIC_FOUNDRY_API_KEY` |
-| Recorded against | 0.172.0 | 1.0.89 | 2.2.5 | 1.5.2 | 2.1.328 (Agent SDK 0.3.328) |
+| Recorded against | 0.172.0 | 1.0.89 | 2.2.5 | 1.5.2 | 2.1.351 (Agent SDK 0.3.351) |
 | Login flows the provider starts | `device_code`, `browser` | `device_code`, `browser` | `device_code`, `browser` | `browser` | `terminal` |
 | Resume | supported | supported | supported | supported | supported |
 | Branching | `through_turn` | `through_turn` | `through_turn` | `unsupported` | `through_turn` |

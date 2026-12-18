@@ -17,7 +17,7 @@ import type { AgentProviderOutput } from '@agen-ai/agent-runtime';
 import { writeFiles } from './support/ambientTurns.js';
 import { temporaryDirectory } from './support/harness.js';
 import { expectBase, observeReads } from './support/observedReads.js';
-import { MASKED, OBSERVED_VALUE, observedSession, SAID, shownOutput } from './support/observedSession.js';
+import { MASKED, OBSERVED_VALUE, observedSession, observeReportClose, SAID, shownOutput } from './support/observedSession.js';
 import { result } from './support/planPeer.js';
 import { PEER_SESSION, peerUuid, until } from './support/realPeer.js';
 
@@ -25,6 +25,24 @@ const assistant = { type: 'assistant', parent_tool_use_id: null, session_id: PEE
   message: { id: 'msg_reloaded', role: 'assistant', model: 'claude-opus-5', content: [{ type: 'text', text: SAID }] } };
 const notice = { type: 'system', subtype: 'informational', content: SAID, session_id: PEER_SESSION, uuid: peerUuid(33_000) };
 const DECLARED = 'test-value-0330-declared-env';
+
+// reportLearning starts a pass on settings settlement and needs a final pass if status was still outstanding.
+// At close the SDK can reject in either order (mcpServerStatus can await getMcpStatus). For settings first,
+// these zero-based positions interleave one complete additional pass with the unchanged base. In the
+// independent .351 trace, taking each base call at its earliest match left exactly the reload-closing
+// pass at these positions. The paused reader also has held reads in flight. Select by SDK promises alone.
+const framePass = {
+  action: 'Claude writes its frame',
+  slots: [5, 6, 7, 8, 9, 11, 13, 15, 17, 19, 21, 23, 25, 27, 29, 31, 35, 36, 37, 41, 42, 43, 47, 48, 49, 51, 53, 55,
+    57, 59, 62, 63, 66, 67, 69, 74, 75, 76, 78, 82, 83, 84, 85, 87, 89, 91, 93, 95, 97, 99, 101, 103, 105, 107,
+    109],
+};
+const pausedPass = {
+  action: 'the held read',
+  slots: [7, 8, 9, 10, 11, 15, 19, 23, 27, 31, 35, 39, 47, 55, 63, 67, 73, 74, 75, 81, 82, 83, 89, 90, 91, 95, 99,
+    103, 109, 113, 123, 129, 133, 134, 137, 143, 144, 145, 146, 152, 153, 154, 155, 158, 161, 164, 167, 170, 173,
+    176, 179, 181, 183, 185, 187],
+};
 
 /** A home whose global configuration Claude reloads, and the observed reads of it. */
 async function home(t: Parameters<typeof temporaryDirectory>[0] & Parameters<typeof observeReads>[0]) {
@@ -55,7 +73,8 @@ for (const closing of [false, true]) {
   test(closing ? 'a reload\'s read held when the session begins to close, completing during the close\'s drain, masks the value in the frame Claude writes next'
     : 'a value the reload reads is masked in the frame Claude writes after it, an ordinary word beside it shown', { timeout: 60_000 }, async (t) => {
     const { root, config, observe, gains } = await home(t);
-    const turn = await observedSession(t, observe, root, { tail: (gate, replies) => closing
+    const report = closing ? observeReportClose() : undefined;
+    const turn = await observedSession(t, observe, root, { options: report && { sdk: report.sdk }, tail: (gate, replies) => closing
       ? [{ awaitControl: 'interrupt' }, { awaitPath: gate('frame') }, { write: assistant }, { respond: 'interrupt' }, { write: result('observed-prompt', 1) }, ...replies('reload')]
       : [{ awaitPath: gate('frame') }, { write: assistant }, ...replies('reload'), { awaitPath: gate('result') }, { write: result('observed-prompt', 1) }] });
     const reader = reading(observe, turn.execution.outputs);
@@ -88,7 +107,7 @@ for (const closing of [false, true]) {
     observe.output(`closed ${JSON.stringify(await close)}`);
     await reader.done.catch(() => undefined);
     await observe.quiet();
-    await expectBase(closing ? 'reload-closing' : 'reload-turn', observe.steps);
+    await expectBase(closing ? 'reload-closing' : 'reload-turn', observe.steps, report?.settingsFirst() ? framePass : undefined);
     assert.ok(reader.released.some((shown) => shown.includes('masked')), reader.released.join('\n'));
     assert.ok(!reader.released.some((shown) => shown.includes('SHOWN')), reader.released.join('\n'));
   });
@@ -131,7 +150,8 @@ test('Claude\'s stderr after a close that returned owed past its deadline masks 
 
 test('a notice queued for a paused reader, resumed after a clean close, masks a value the reload read completed after the close', { timeout: 60_000 }, async (t) => {
   const { root, config, observe, gains } = await home(t);
-  const turn = await observedSession(t, observe, root, { tail: (gate, replies) =>
+  const report = observeReportClose();
+  const turn = await observedSession(t, observe, root, { options: { sdk: report.sdk }, tail: (gate, replies) =>
     [{ awaitPath: gate('notice') }, { write: notice }, { write: result('observed-prompt', 1) }, ...replies('reload')] });
   const reader = turn.execution.outputs[Symbol.asyncIterator]();
   const released: string[] = [];
@@ -155,7 +175,7 @@ test('a notice queued for a paused reader, resumed after a clean close, masks a 
   observe.step('the reader resumes');
   for (let next = await reader.next(); !next.done; next = await reader.next()) take(next.value);
   await observe.quiet();
-  await expectBase('paused-reader-after-clean-close', observe.steps);
+  await expectBase('paused-reader-after-clean-close', observe.steps, report.settingsFirst() ? pausedPass : undefined);
   assert.ok(released.some((shown) => shown.includes('masked')), released.join('\n'));
   assert.ok(!released.some((shown) => shown.includes('SHOWN')), released.join('\n'));
 });
