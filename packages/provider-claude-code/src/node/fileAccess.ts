@@ -18,7 +18,7 @@ type Kept = Readonly<{ observations: Map<string, unknown[]>; listeners: Set<() =
 type Mode = Readonly<{ kind: 'record'; kept: Kept }>
   | Readonly<{ kind: 'replay'; kept: Kept; version: number; missing: Set<string>; misses: { count: number } }>;
 
-const mode = new AsyncLocalStorage<Mode>();
+const mode = new AsyncLocalStorage<Mode | undefined>();
 
 /** A result the record keeps, unless it holds the same already; whoever listens hears of it. */
 function keep(kept: Kept, key: string, result: unknown): void {
@@ -59,7 +59,9 @@ export const claudeCodeFilesReplaying = (): boolean => mode.getStore()?.kind ===
 
 /** Header-only policy has its own ordered observations. A replay must never escape to real I/O. */
 export function claudeCodePolicyRead(read: () => Promise<void>): Promise<void> {
-  return claudeCodeFilesReplaying() ? Promise.resolve() : mode.exit(read);
+  // Scope the empty store to this scan. On Node 22, exit() re-enables async hooks after
+  // starting the read, which can throw under a modified host and orphan the read's promise.
+  return claudeCodeFilesReplaying() ? Promise.resolve() : mode.run(undefined, read);
 }
 
 /** Whether `path` is among the reads the current replay found missing. */

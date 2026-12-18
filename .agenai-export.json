@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "sourceAuthority": "AgenAI private monorepo",
-  "sourceRevision": "43d0e2cdce48a534119fad7ff49d8f97668d2dfe",
+  "sourceRevision": "659de3b3e8fb52f74c5a648d7646c22dd03cc649",
   "publicRepository": "https://github.com/trevor-nichols/agenai-agent-sdk",
   "packages": [
     {
