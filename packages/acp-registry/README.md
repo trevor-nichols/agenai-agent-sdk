@@ -1,7 +1,7 @@
 # @agen-ai/acp-registry
 
 Optional ACP catalog validation, search, immutable planning and verified installation for Node.js 22 or newer.
-The coordinated release is `0.5.1`; earlier published releases, including `0.4.1`, retain their original
+The coordinated candidate is `0.5.2`. Earlier published releases, including `0.4.1`, retain their original
 archives and qualification. The package is ESM, MIT licensed and side-effect-free on import.
 The metadata graph depends only on `@agen-ai/validation` and exact `zod@4.4.3`. Explicit Node
 installation uses pinned tar, ZIP and bzip2 readers. Public contracts are plain TypeScript values

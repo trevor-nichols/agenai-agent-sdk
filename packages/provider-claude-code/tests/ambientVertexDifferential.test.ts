@@ -28,8 +28,8 @@ import { CLAUDE_CODE_LOOPBACK_ENV } from './support/netGuard.js';
 import { cleanUp, closeListener, removeAfterClose, spawnOwned, type OwnedLaunch } from './support/ownedLaunch.js';
 
 const require = createRequire(import.meta.url);
-type Query = AsyncIterator<unknown> & { initializationResult(): Promise<unknown>; close(): void };
-const sdk = (() => { try { return require('@anthropic-ai/claude-agent-sdk') as { query(input: Record<string, unknown>): Query }; } catch { return undefined; } })();
+type Query = AsyncIterable<{ type: string }> & { initializationResult(): Promise<unknown>; close(): void };
+const sdk = require('@anthropic-ai/claude-agent-sdk') as { query(input: Record<string, unknown>): Query };
 
 /** Far beyond any delay load causes; reaching it is reported as a timeout, never as a difference. */
 const BUDGET_MS = 240_000;
@@ -50,7 +50,6 @@ function jwt(bearer: string) {
 }
 
 test('the installed Claude Code authorizes Vertex requests with the service account key the provider learns', { timeout: BUDGET_MS + 60_000 }, async (t) => {
-  if (!sdk) return t.skip('The Claude Agent SDK is not installed.');
   const root = await realpath(await mkdtemp(join(tmpdir(), 'agen-ai-claude-ambient-')));
   const heard: (IncomingHttpHeaders & { path: string })[] = [];
   const listener = createServer((request, response) => {
@@ -79,6 +78,8 @@ test('the installed Claude Code authorizes Vertex requests with the service acco
     'home/.config/gcloud/application_default_credentials.json': DECOY,
   });
   const env = { PATH: process.env.PATH ?? '', HOME: home, CLAUDE_CONFIG_DIR: join(home, '.claude'), CLAUDE_CODE_USE_VERTEX: '1', CLOUD_ML_REGION: 'us-east5',
+    // Claude checks a custom universe against its STS host. Trust only the fixture's reserved domain in this launch.
+    CLAUDE_CODE_GOOGLE_CREDENTIAL_HOSTS: 'sts.fake-universe.invalid',
     ANTHROPIC_VERTEX_PROJECT_ID: 'fake-diff-project', GOOGLE_APPLICATION_CREDENTIALS: join(home, 'keys', 'account.json'), CLOUDSDK_CONFIG: join(home, '.config', 'gcloud'),
     GCE_METADATA_HOST: '127.0.0.1:9', GCE_METADATA_IP: '127.0.0.1:9', ANTHROPIC_VERTEX_BASE_URL: `http://127.0.0.1:${port}`,
     ...CLAUDE_CODE_LOOPBACK_ENV, CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1' };
@@ -97,12 +98,24 @@ test('the installed Claude Code authorizes Vertex requests with the service acco
   }
   const query = sdk.query({ prompt: prompt(), options: { cwd: project, env, settingSources: ['user', 'project', 'local'], spawnClaudeCodeProcess } });
   running.query = query;
-  void (async () => { try { for await (const _ of query as unknown as AsyncIterable<unknown>) { /* drain Claude's frames */ } } catch { /* closed */ } })();
+  // A credential refusal can arrive as a result with a success subtype. Never print the frame or count it as evidence.
+  let terminal: string | undefined;
+  void (async () => {
+    try {
+      for await (const frame of query) {
+        if (frame.type === 'result') terminal = 'Claude returned a result';
+      }
+      terminal ??= 'Claude closed the stream';
+    } catch {
+      terminal ??= 'The SDK stream failed';
+    }
+  })();
   await query.initializationResult();
   initialized();
   const started = Date.now();
   const authorized = () => heard.filter((request) => request.authorization?.startsWith('Bearer ') && request.path.includes('/publishers/anthropic/models/'));
   while (authorized().length === 0) {
+    if (terminal) assert.fail(`${terminal} before an authorized Vertex model request (heard ${heard.length} requests)`);
     if (Date.now() - started > BUDGET_MS) {
       assert.fail(`timed out after ${BUDGET_MS / 1000} s waiting for an authorized model request (heard: ${heard.map((request) => request.path).join(', ') || 'nothing'}): `
         + 'a timeout, not a credential difference');

@@ -430,7 +430,7 @@ turn cancellation code is `grok_build_turn_canceled`.
 
 ### Claude Code
 
-113 codes.
+115 codes.
 
 | Topic | Codes |
 | --- | --- |
@@ -441,7 +441,7 @@ turn cancellation code is `grok_build_turn_canceled`.
 | Harness version | `claude_code_version_probe_failed` |
 | Newer or unfamiliar harness data | `claude_code_additive_field`, `claude_code_configuration_mirror_diverged`, `claude_code_configuration_unknown`, `claude_code_frame_replayed`, `claude_code_operation_unknown`, `claude_code_permission_mode_unrecognized`, `claude_code_result_unrecognized`, `claude_code_terminal_reason_unrecognized`, `claude_code_tool_result_replayed`, `claude_code_unknown_message_kind`, `claude_code_unknown_message_kinds_not_itemized` |
 | Sign-in, sign-out and account | `claude_code_account_quota_failed`, `claude_code_account_quota_timeout`, `claude_code_account_quota_unsupported`, `claude_code_auth_method_unrecognized`, `claude_code_auth_process_group_unconfirmed`, `claude_code_auth_status_error`, `claude_code_auth_status_failed`, `claude_code_auth_status_malformed`, `claude_code_login_attempt_reused`, `claude_code_login_attempt_unknown`, `claude_code_login_failed`, `claude_code_login_flow_unsupported`, `claude_code_login_help_probe_failed`, `claude_code_login_in_progress`, `claude_code_login_required`, `claude_code_login_status_unavailable`, `claude_code_logout_failed`, `claude_code_logout_incomplete` |
-| Errors and warnings the harness reported | `claude_code_api_retry`, `claude_code_mirror_error`, `claude_code_notification`, `claude_code_plugin_install_failed`, `claude_code_rate_limit_warning`, `claude_code_rate_limited` |
+| Errors and warnings the harness reported | `claude_code_api_retry`, `claude_code_five_hour_line_reached`, `claude_code_mirror_error`, `claude_code_notification`, `claude_code_plugin_install_failed`, `claude_code_rate_limit_warning`, `claude_code_rate_limited`, `claude_code_usage_limit_retry` |
 | Not offered | `claude_code_request_unavailable`, `claude_code_session_unavailable`, `claude_code_stop_unavailable` |
 | Bounded waits and unconfirmed work | `claude_code_context_usage_unanswered`, `claude_code_mode_restore_ended_unconfirmed`, `claude_code_mode_restore_unconfirmed`, `claude_code_process_group_termination_unconfirmed`, `claude_code_setting_unconfirmed`, `claude_code_steering_unconfirmed`, `claude_code_stop_unconfirmed` |
 | Catalog and environment reads | `claude_code_catalog_discovery_failed`, `claude_code_catalog_discovery_timeout`, `claude_code_environment_discovery_failed`, `claude_code_environment_discovery_timeout` |

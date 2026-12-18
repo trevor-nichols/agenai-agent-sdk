@@ -17,7 +17,9 @@
 
 import { resolve } from 'node:path';
 
-import { claudeCodeAmbientCredentials } from './ambient.js';
+import {
+  CLAUDE_CODE_ROTATING_HEADERS_SITE, claudeCodeAmbientCredentials, claudeCodeHostManagesProvider, claudeCodeNeedsHeaderFiles, claudeCodeRotatingHeaders,
+} from './ambient.js';
 import { claudeCodeAddOAuthClient } from './ambientClaudeTokens.js';
 import { CLAUDE_CODE_URL_VARIABLES } from './credentialSources.js';
 import { claudeCodeUrlSecrets } from './credentialUrls.js';
@@ -26,7 +28,8 @@ import {
 } from './credentialVariables.js';
 import {
   claudeCodeConfiguredServers, claudeCodeGlobalConfig, claudeCodePluginServersUntraced, claudeCodeSensitiveOptions, claudeCodeSettingsFiles,
-  claudeCodeSettingsHooks, claudeCodeStringFields, type ClaudeCodeConfigurationPlace,
+  claudeCodeObservedSettings, claudeCodeSettingsHooks, claudeCodeSettingsRead, claudeCodeStringFields,
+  type ClaudeCodeConfigurationPlace, type ClaudeCodeSettingsFile, type ClaudeCodeSettingsObservation,
 } from './configurationFiles.js';
 import { claudeCodeStartingPlace } from './configurationReads.js';
 import type { ClaudeCodeConfigurationReport } from './configurationReport.js';
@@ -61,6 +64,13 @@ export interface ClaudeCodeConfigurationContext extends ClaudeCodeConfigurationP
    * or an agent's inline MCP server; an MCP bundle at a URL or one the provider cannot read.
    */
   readonly onUntraced?: (site: string) => void;
+  /** Only real file passes contribute to the current header policy. Credential replay remains historical. */
+  readonly onSettingsFile?: (file: ClaudeCodeSettingsObservation) => void;
+  /** Report passes share the latest observation of each source within that read. */
+  readonly currentSettingsFiles?: () => readonly ClaudeCodeSettingsFile[];
+  readonly onRotatingHeaders?: (site: string) => void;
+  /** Report whether the separate header scan completed so the caller can account for relevant scans. */
+  readonly trackPolicy?: (policy: Promise<boolean>) => void;
   /** Read before Claude Code starts: an option at a position Claude reports is left to the session's own read of that report. */
   readonly beforeStart?: boolean;
   /** A reported server whose configuration Claude leaves out or projects, which no definition supplies (protection is incomplete). */
@@ -76,7 +86,9 @@ export interface ClaudeCodeConfigurationContext extends ClaudeCodeConfigurationP
 
 /** A report omits JSON syntax. Relate a source to the known settings file it names. */
 function reportedSettingsSources(report: ClaudeCodeConfigurationReport, files: Awaited<ReturnType<typeof claudeCodeSettingsFiles>>) {
-  return report.settingsSources?.map((source) => {
+  // With no reported documents, continue matching file spellings and hook definitions against all candidates.
+  if (!report.settingsSources?.length) return undefined;
+  return report.settingsSources.map((source) => {
     const path = nativeString(source.path);
     const file = files.find((file) => path
       ? resolve(file.path) === resolve(path)
@@ -108,24 +120,70 @@ function reportedEnvironment(reported: Readonly<Record<string, string>>, documen
  * file not yet read (missing from the record) decides nothing, and while the settings reply is still to come (`settingsPending`) or
  * the global configuration is unread, an expansion consults only the names the settings reply set, Claude's top layer.
  */
-export async function claudeCodeReportedCredentials(report: ClaudeCodeConfigurationReport, given: ClaudeCodeConfigurationContext): Promise<readonly ClaudeCodeLearnedValue[]> {
+export async function claudeCodeReportedCredentials(report: ClaudeCodeConfigurationReport, given: ClaudeCodeConfigurationContext,
+  learn?: (values: readonly ClaudeCodeLearnedValue[]) => void): Promise<readonly ClaudeCodeLearnedValue[]> {
   const context = await claudeCodeStartingPlace(given);
+  const observed: ClaudeCodeSettingsObservation[] = [];
+  const documentsMissing = claudeCodeFilesMissing();
+  // Prelaunch probes without a subsequent report have no consumer for provisional header policy.
+  const observe = !claudeCodeFilesReplaying() && !claudeCodeHostManagesProvider(context.env)
+    && (!context.beforeStart || context.onSettingsFile !== undefined);
+  const settings = claudeCodeSettingsRead(context, !observe ? undefined : (file) => {
+    observed.push(file);
+    context.onSettingsFile?.(file);
+  }, claudeCodeNeedsHeaderFiles(report));
+  const layers = settings.documents.then(async (documents) => {
+    const spellingsPending = claudeCodeFilesMissing() > documentsMissing;
+    const globalMissing = claudeCodeFilesMissing();
+    const globalDocument = await claudeCodeGlobalConfig(context);
+    const settled = !context.settingsPending && claudeCodeFilesMissing() === globalMissing;
+    return { documents, spellingsPending, globalDocument, settled };
+  });
+  // A report can contain several passes. Teach the guard as soon as each finishes its stores.
+  const credentials = layers.then(async (configuration) => {
+    const values = await configuredValues(report, context, configuration);
+    learn?.(values);
+    return values;
+  });
+  if (!observe) return credentials;
+  const policy = Promise.all([layers, settings.headers]).then(([{ settled }, complete = true]) => {
+    if (!settled) return complete;
+    // A newer pass may have observed a deletion while this pass waited for global configuration or drop-ins.
+    const current = context.currentSettingsFiles?.() ?? claudeCodeObservedSettings(observed, false);
+    if (claudeCodeRotatingHeaders(current, report, context.env, context.beforeStart)) {
+      (context.onRotatingHeaders ?? context.onUntraced)?.(CLAUDE_CODE_ROTATING_HEADERS_SITE);
+    }
+    return complete;
+  });
+  if (context.trackPolicy) {
+    context.trackPolicy(policy);
+    return credentials;
+  }
+  // Standalone readers own both results themselves.
+  const [values, complete] = await Promise.all([credentials, policy]);
+  if (!complete) context.onUnreadable?.();
+  return values;
+}
+
+interface ConfigurationLayers {
+  readonly documents: Awaited<ReturnType<typeof claudeCodeSettingsFiles>>;
+  readonly spellingsPending: boolean;
+  readonly globalDocument: NativeRecord | undefined;
+  readonly settled: boolean;
+}
+
+async function configuredValues(report: ClaudeCodeConfigurationReport, context: ClaudeCodeConfigurationContext,
+  { documents, spellingsPending, globalDocument, settled }: ConfigurationLayers) {
   // Which settings sources Claude applies is Claude's to say (enabled sources, managed policy): its report, else every file it may read,
   // each a layer of its own.
-  const documentsMissing = claudeCodeFilesMissing();
-  const documents = await claudeCodeSettingsFiles(context);
-  const spellingsPending = claudeCodeFilesMissing() > documentsMissing;
   const sources = reportedSettingsSources(report, documents);
   const files = documents.map(({ document }) => claudeCodeStringFields(document.env));
   const hookFiles = sources ? sources.flatMap(({ document }) => document ? [document] : []) : documents.map(({ document }) => document);
   const fileHooks = claudeCodeSettingsHooks(hookFiles);
   const settingsLayers = report.settingsEnv ? [reportedEnvironment(report.settingsEnv, documents, sources)] : files;
-  const globalMissing = claudeCodeFilesMissing();
-  const globalDocument = await claudeCodeGlobalConfig(context);
   const globalEnv = claudeCodeStringFields(globalDocument?.env);
   // Every name is final once the settings reply has come (or will not) and the global configuration is read; before that, only the
   // names the settings reply sets.
-  const settled = !context.settingsPending && claudeCodeFilesMissing() === globalMissing;
   // What Claude expands a reference with: these layers are also where 2.1.332's expansion registry takes a launch variable's value from.
   const base = settled ? claudeCodeConfiguredEnvironment(context.env, globalEnv) : claudeCodeUnsettledEnvironment(() => context.onWaiting?.('value'));
   const env = context.settingsPending ? base : settingsLayers.reduce(claudeCodeConfiguredEnvironment, base);

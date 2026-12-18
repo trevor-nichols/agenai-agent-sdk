@@ -14,17 +14,15 @@ web tools, account state and self-updates. The provider passes no option that di
 
 ## Run a session
 
-The provider supports macOS and Linux with Node.js 22 or newer. Install the SDK beside this
-package; any release from 0.3.328 on is accepted. Install the coordinated
+The provider supports macOS and Linux with Node.js 22 or newer. Install
+`@anthropic-ai/claude-agent-sdk >=0.3.328` beside this package. While **0.5.2 is pending**,
+use a built SDK checkout (`pnpm install`, then `pnpm --filter '@agen-ai/*' build`) or a
+complete set of matching local archives. After publication, install the coordinated
 AgenAI packages together.
 
 ```sh
-pnpm add @agen-ai/agent-host@0.5.1 @agen-ai/agent-protocol@0.5.1 @agen-ai/provider-claude-code@0.5.1 @anthropic-ai/claude-agent-sdk
+pnpm add @agen-ai/agent-host@0.5.2 @agen-ai/agent-protocol@0.5.2 @agen-ai/provider-claude-code@0.5.2 @anthropic-ai/claude-agent-sdk
 ```
-
-To work from source, build the SDK in this repository's checkout (`pnpm install`, then
-`pnpm --filter '@agen-ai/*' build`) or install its complete set of matching local archives,
-with `@anthropic-ai/claude-agent-sdk` beside them.
 
 With a Claude Code sign-in or an exported `ANTHROPIC_API_KEY`, create a host and open a session.
 
@@ -52,16 +50,31 @@ try {
 }
 ```
 
-The provider runs the first executable `claude` on the child `PATH`, an absolute
-`pathToClaudeCodeExecutable`, or the binary bundled with the SDK (`'bundled'`, also the fallback
-when no `claude` is installed). Readiness reports the detected Claude Code and SDK versions. A
-newer release than the recorded 2.1.328 and 0.3.328 runs with a compatibility advisory. The census of
-what a release reads and expands is kept per release (`tests/support/releases/<version>/`, for 2.1.328
-and 2.1.332); the tests read the installed release's records, and a release with none fails only the
-drift checks. Each of
-Claude's short commands (`--version`, `--help`, `auth help login`, `auth status`) may run for
-`limits.probeTimeoutMs` (default 10,000); past it, that command counts as failed, with its own
-content-free diagnostic.
+### Executable and version advisories
+
+Set `pathToClaudeCodeExecutable` to an absolute path to select that file or to `'bundled'`
+to select the SDK's binary directly. Otherwise the provider runs the first executable
+`claude` on the child's `PATH`, falling back to the bundle when none is found. Each short
+command (`--version`, `--help`, `auth help login`, `auth status`) has its own
+`limits.probeTimeoutMs` deadline (default 10,000 ms) and content-free failure diagnostic.
+
+Readiness reports the following fields in `diagnostics.data`.
+
+| Component | Detected version | Advisory | Recorded against |
+| --- | --- | --- | --- |
+| Claude Code | `executable.claudeCodeVersion` | `compatibilityAdvisory` | 2.1.351 |
+| Claude Agent SDK | `sdkVersion` | `sdkCompatibilityAdvisory` | 0.3.351 |
+
+Check `executable.source` for `configured`, `path` or `bundled`. Each version is compared
+independently. A newer version gets `harness_version_newer_than_recorded`, an incomparable
+one gets `harness_version_unknown`, and an equal or older version gets no advisory. Neither
+advisory restricts launch or updates. A missing SDK still gives `missing_executable` with
+`claude_code_sdk_not_installed`. A configured or PATH executable that fails to report a
+version gives `missing_executable` with `claude_code_executable_unusable`.
+
+“Recorded against” identifies the pair used for the [reviewed recordings and checks](#testing)
+on Linux x64 (glibc), Node.js 24.18.0. The public `/testing` samples remain
+`claude-code-2.1.328`.
 
 ## Credentials and environment
 
@@ -203,7 +216,7 @@ ready, with Claude's method in the readiness diagnostics.
   A detached WebSearch or WebFetch result, or a background MCP notification with resource links,
   can arrive in a later turn. Its separate result item retains the originating tool call ID.
   One synthetic MCP resend can still repeat a value such as `from-project` when its text changes
-  and its structured mirror repeats the earlier value. Neither recorded release shows this shape.
+  and its structured mirror repeats the earlier value. The historical public samples do not show this shape.
 - Approvals offer exactly Claude Code's own choices: allow once, allow and remember (only when
   Claude suggested rules, carrying Claude's whole suggestion set), and deny. `defaultToNo` puts
   deny first and `suppressAlwaysAllowRule` removes the remembered choice. Claude Code owns what a
@@ -412,8 +425,23 @@ that moment is not delivered (the provider flushes it, and the runtime no longer
 
 `onDiagnostic` receives content-free codes: a process exit or startup failure with its exit status
 or signal, the stderr byte count and Claude Code's own log location; unfamiliar SDK message kinds
-(by kind, never payload); and a failed or timed-out short-lived read. API retries are
-`runtime.retrying` events, and rate limits are `runtime.warning` events.
+(by kind, never payload); and a failed or timed-out short-lived read.
+
+Claude Code owns request retries. A `runtime.retrying` event means the turn is still running.
+Do not resend the prompt. The event has `owner: 'provider'`. It reports `rate_limited` with
+`claude_code_usage_limit_retry` when `api_retry.usage_limit.resets_at` is a positive safe integer
+in Unix seconds and `rate_limit_type` is omitted or one of `five_hour`, `seven_day`,
+`seven_day_opus`, `seven_day_sonnet`, `seven_day_overage_included` or `overage`. Other retries
+keep `transport` and `claude_code_api_retry`. Valid counters survive independently. If
+`maxAttempts` would be less than `attempt`, only the maximum is omitted. The optional
+`delayMs` comes from Claude's retry delay, including zero. Claude may retry before the quota
+resets, so the reset time is omitted. A separate rate-limit notice can produce `runtime.warning`.
+
+When Claude ends a turn with `five_hour_line_reached` on a success result, `turn.completed`
+reports `failed`, category `rate_limited` and code `claude_code_five_hour_line_reached`, even
+when `is_error` is false. Requested structured output is `unavailable` with reason `provider_error`.
+Cancellation, assistant errors and explicit failure subtypes retain their existing precedence.
+
 `stderr` defaults to counting bytes without keeping them. A throw or rejection from an application
 callback such as `onBindingCreated`, `onProviderExecutionStarted`, an output or stderr observer, or
 the display policy reports `claude_code_application_callback_failed`. The opening, turn or control
@@ -425,11 +453,11 @@ Unfamiliar content blocks, deltas and tool results keep their data through shape
 
 ## Credential masking
 
-The provider learns the credential values Claude Code can use and replaces each with `[REDACTED]` in
-the published fields above, as the rules above settle streamed and cut text. Masking is bounded to the
-formats the vendors write: a string credential in a field that Claude Code, a library it bundles or the
-tool that writes the store writes or documents, read from a source the provider traces and meeting that
-source's admission rule below, is masked in every form Claude Code sends it. Most sources learn a value
+The provider replaces credentials it learns with `[REDACTED]` in the published fields above.
+Masking covers string credentials from the sources and in the formats described below, including
+the listed encodings used by Claude Code, its bundled libraries and credential stores. The
+2.1.351 observations cannot establish every way the executable might obtain or transform a value.
+Most sources learn a value
 of 8 characters or more; Claude Code's documented credential variables, the `apiKey` option,
 `extraSecretValues` and a plugin option its manifest marks sensitive are learned at any length. Formats
 only a hand edit can produce are listed under [Documented limitations](#documented-limitations), with the
@@ -482,9 +510,13 @@ PEM block and each private key block's PKCS#8 and PKCS#1 or SEC1 forms (`openssl
 and `openssl ec`). When another protected value, such as a declared passphrase or
 `CLAUDE_CODE_CLIENT_KEY_PASSPHRASE`, opens an encrypted block, the provider protects its decrypted
 forms as `openssl pkey -passin` prints them. Passphrase attempts
-derive a key (tens of milliseconds for an scrypt key), so they never run on the event loop or inside a
-read's time: once the reads have learned their values, a worker thread tries them under its own 5 s
-bound. A key is protected in the step its passphrase opens it, so a run the bound cuts short keeps every
+derive a key (tens of milliseconds for an scrypt key). Once credential reads have learned their
+values, a worker thread tries the passphrases under its own 5 s bound. A pending header policy scan
+cannot delay the worker. When opening a session, the provider starts observing header policy
+before launch and asks Claude for its settings immediately after the handshake. Only then does
+it wait for any outstanding policy reads within the remaining credential budget. Probes without
+a settings report skip the header-only scan. A key is protected in the step its
+passphrase opens it, so a run the bound cuts short keeps every
 key it already opened; a bound that runs out reports `claude_code_key_forms_pending` and keeps the attempts it did not
 finish for the next run; a turn during which attempts are pending or start publishes the same warning, and
 goes on without waiting. One worker exists at a time (a new run waits for the last one's worker to exit),
@@ -531,7 +563,7 @@ credential variable or a custom header map there is protected), and `mcpServerSt
 MCP server Claude loaded, with its scope, its source, its transport and, for the fields it carries, its
 configuration resolved. It carries no stdio server's `env`, no configuration for a WebSocket server, and
 for a managed server only its URL's origin and `(value set by your organization)` in place of each header
-value. In both recorded releases, a session whose transport persists gets every server with no
+value. In the historical 2.1.328 and 2.1.332 source records, a session whose transport persists gets every server with no
 configuration, and a persisted lane that redacts gets only each server's name and status (2.1.328 bytes
 322923114 and 293760792, 2.1.332 bytes 341356120 and 315576597). It also never says which variable a
 resolved value came from. A field the report omits or projects is taken from a definition of the
@@ -653,12 +685,10 @@ headers and stdio server entries each have one expansion pass. Claude
 blanks, toward every target, its own credentials, credential files and session variables, and the
 telemetry names (`OTEL_*` among them) its environment holds; toward a remote URL or header also
 third-party credentials, proxies and package-index settings and a few patterns. A value Claude blanks
-reaches nothing, so it is never learned. The sites each recorded release expands, its expanders, their
-syntax and its blank lists (the provider holds every release's) are recorded in `tests/support/releases/<version>/expansion-sites.json` with
-the provider's handling of each; `tests/expansionCensus.test.ts` reads the installed binary and fails
-when a site, an expander, a rule or a list changes, and `tests/expansionDifferential.test.ts` and
-`tests/configurationLoader.test.ts` check the provider's expansion against the installed Claude Code at
-every position. Beyond MCP servers the provider evaluates HTTP hooks' headers (in every settings file,
+reaches nothing, so it is never learned. The source records for 2.1.328 and 2.1.332 list expansion sites,
+syntax and blanking rules. The provider retains those protections. On 2.1.351 the private tests
+compare the arguments, environment, remote status and HTTP headers that the local receivers and
+the installed CLI report. They do not enumerate expansion sites in the binary. Beyond MCP servers the provider evaluates HTTP hooks' headers (in every settings file,
 and a plugin's `hooks/hooks.json` and manifest hooks), where Claude fills `$VAR` or `${VAR}` for
 upper-case names the hook's `allowedEnvVars` lists (narrowed by `httpHookAllowedEnvVars`), a plugin's
 LSP servers (`command`, `args`, `env`, `workspaceFolder`, `initializationOptions`, `settings`) and a
@@ -697,13 +727,14 @@ and named credential-store fields are learned whole at the eight-character floor
 such as `$UPPER_NAME`, `${A} ${B}` and `Bearer ${NAME}`. Every non-empty word inside a configuration reference is a literal of its own: a default, one
 nested in another default, a `:+` alternate and a `:?` message. A remote server's URL holds a map too: each query
 parameter is judged by its name, written literally or filled (`api_key` at 8 characters or more,
-`region` ordinary), and its password and each such secret are protected in every form Claude makes of
-them: as written, as the WHATWG parser serializes it, decoded (both readings of `+`), inside the
+`region` ordinary). The provider protects its password and each such secret as written, as the
+WHATWG parser serializes it, decoded (both readings of `+`) and inside the
 `Authorization: Basic` token Claude sends for the userinfo (a username alone included, each escape
-decoded to its byte as Claude's runtime decodes it). A value a reference put into the URL is protected
-in every text Claude builds from it (`tests/support/releases/<version>/url-texts.json`, with a drift check
-in `tests/urlTexts.test.ts`): the URL, its request target, its origin, the URL without its userinfo,
-Claude's own redaction, the resource and the protected-resource metadata URL. Same-shape twins (numbers
+decoded to its byte as Claude's runtime decodes it). The provider also protects an expanded value in
+the URL, request target, origin, URL without userinfo, Claude's own redaction, resource and
+protected-resource metadata URL. The 2.1.328 and 2.1.332 source inventories establish those forms.
+The 2.1.351 tests separately observe the request target, Basic authentication and Bearer selection
+on local receivers. Same-shape twins (numbers
 kept in range, a default port kept, several tried) only identify which units of each text the value
 supplies; a unit is masked whole (an escape with the rest of its UTF-8 sequence, a punycode label, an IP
 address, a port, judged after the parser's normalisation, so a fullwidth digit is a digit), as is one
@@ -728,12 +759,12 @@ manifest names) but not parsed, because Claude parses it with Bun's YAML parser 
 none. An MCP bundle (`.mcpb`) a plugin names is read in place, its `manifest.json` filled as Claude's
 `getMcpConfigForManifest` fills it; a bundle at a URL, or one the provider cannot read, is not. A
 plugin's hooks module (its `hooks/register.ts`) may set Claude's environment with `$.env.set`, which
-Claude's expander then reads, and nothing in a file says what it sets; the release's own built-in
-modules set nothing (`tests/hooksModuleCensus.test.ts` holds each release to that). Each of
-these is untraced too. Readiness then reports
-`outputProtection: { status: 'incomplete', reasonCode: 'claude_code_configuration_untraced' }`, with
-one content-free diagnostic, and the session's next turn carries a content-free `runtime.warning` with
-the same code; an application that knows the value declares it in `extraSecretValues`. A plugin is found under Claude Code's plugin
+Claude's expander then reads, and nothing in a file says what it sets. The 2.1.328 and 2.1.332
+source inspections found no assignments by built-in modules. The 2.1.351 HTTP hook observations
+do not enumerate built-in assignments. Each of
+these is untraced too. Readiness includes `claude_code_configuration_untraced` in
+`diagnostics.data.outputProtection.reasonCodes` as described under [Untraced sources](#untraced-sources).
+A plugin is found under Claude Code's plugin
 directory by its manifest's name, by `installed_plugins.json`, and by the root Claude's init gives it (a
 built-in plugin's is no directory and is never read); its manifest is its `plugin.json`, else its
 marketplace entry (`strict: false`), whose hooks Claude adds either way. Every known marketplace's
@@ -749,30 +780,25 @@ Claude reports nothing, every file it may read is used instead, managed settings
 
 #### The stores Claude Code and its bundled libraries read
 
-Claude Code also finds credentials on its own: through the cloud libraries it bundles, in its own
-credential files and sign-in stores, and in the Anthropic profile store. `tests/support/releases/<version>/ambient-stores.json`
-records each store, the bundled reader that reads it and when, and the credential fields each library
-reads (a field naming a file whose contents are the credential among them); `tests/ambientCensus.test.ts`
-fails when a reader changes or stops reading a listed field. The census comes from a mechanical sweep of
-the binary: `tests/support/releases/<version>/ambient-sweep.json` classifies every environment variable
-Claude's embedded code names as an `env` member or key (literal, or computed through a constant, a
-constant object's member, a wrapper called with a literal name, both cases of it where the wrapper reads
-either, or an iterated list), as a template read on any binding or passed to a call (its substitutions
-resolved where the module binds them), or as joined name parts, and every path literal it holds, by rule
-or by hand with its evidence, and `tests/ambientSweep.test.ts` fails on one nothing classifies. A name a
-substitution leaves open (`OTEL_EXPORTER_OTLP_*_HEADERS`) is a wildcard no rule settles: a census store
-names it or a hand group classifies it. A name read some other way (built at run time) is outside the
-sweep. A run-time trace checks
-it: `tests/ambientTrace.test.ts` runs the installed Claude Code under `strace` on Linux, in a throwaway
-home, on the API-key, federation, `user_oauth` profile and Bedrock routes, telemetry over gRPC with a
-client key, AWS SSO and AWS web identity, with fake stores and every endpoint a route could reach at a
-closed local port, through startup, an MCP server's and a plugin's loading and a turn that fails at
-the model request, and fails on any file it touches that neither the census nor the sweep's trace rules
-classify (`ambient-trace.json` is the recorded runs, checked on every platform; `TRACE_RECORD=1` on Linux
-records them, and the last three routes await that recording); it showed that Claude
-opens a cloud session's token files in every session. On every route the provider reads each store exactly as its library
-does (its own file chain and parser), and only reads it, and learns every entry it holds, never only
-the one Claude would select: every profile in AWS's shared `credentials` and `config` files (at
+Claude Code finds credentials through cloud libraries, its own sign-in stores and the Anthropic
+profile store. The private source records for 2.1.328 and 2.1.332 describe the stores, their
+readers and the fields that can hold credentials or name credential files. The source sweep
+classifies literal and statically resolvable variable and path names. Computed names can remain
+unknown. On 2.1.351 the tests check the documented names, SDK declarations and raw executable
+strings against independent dispositions. Three joined strings have ambiguous boundaries. The
+provider protects each exact supplied spelling at the ambient threshold, as well as the individual
+credential names. This does not establish whether Claude reads the joined spellings.
+
+On Linux the private drift tests also trace startup, MCP and plugin loading and a failed
+synthetic request under `strace`. The seven routes cover API key, federation, profile, Bedrock,
+gRPC telemetry, AWS SSO and AWS web identity. The historical checks retain both trace records.
+The 2.1.351 checks classify every observed path, including failed attempts. On the API-key
+route a lookup of the absent credentials file is expected. The other six routes must open
+each planted store file successfully. The trace matches split calls by thread and syscall
+and requires a returned file descriptor. This does not establish which bytes the library
+used. Local receivers separately check the selected Bedrock and Vertex identities.
+
+The provider learns entries beyond the selected profile. These include every profile in AWS's shared `credentials` and `config` files (at
 `AWS_SHARED_CREDENTIALS_FILE` and `AWS_CONFIG_FILE`, and under the home Claude is given), parsed by a
 port of the bundled ini parser, with each profile's web identity token file, every SSO and console-login
 cache entry and the token files the environment names (a file it cannot read, a token file that is a
@@ -854,27 +880,30 @@ learned as the file writes it (escapes such as `\/` or `\u002d`) and as JSON esc
 printing the file shows. A store, settings file, plugin, agent or skill reached through a symbolic link
 is read through it, as Claude follows it. A credential variable only a bundled library,
 or Claude's own undocumented environments, reads (`AWS_SECRET_ACCESS_KEY`, `GITHUB_TOKEN`,
-`CLAUDE_CODE_SESSION_ACCESS_TOKEN`, msal-node's `IDENTITY_HEADER` and `MSI_SECRET` and the rest) is
-learned the same way. The 30 URL variables whose userinfo or query Claude or a bundled library sends
+`CLAUDE_CODE_SESSION_ACCESS_TOKEN`, `CLAUDE_CODE_SESSION_IDENTITY_TOKEN`, msal-node's `IDENTITY_HEADER` and `MSI_SECRET` and the rest) is
+learned the same way. As a precaution, the provider also masks supplied values of
+`AWS_SECURITY_TOKEN`, `S3_SECRET_ACCESS_KEY` and `CLAUDE_CODE_MARKETPLACE_LOGIN_PASSWORD`
+at the same eight-character floor. The marketplace password name appears in Claude Code 2.1.345.
+These rules protect literal and JSON-escaped values. They do not establish that a particular
+release uses those values for authentication or sends a derived encoding. The 30 URL variables whose userinfo or query Claude or a bundled library sends
 (`CLAUDE_CODE_URL_VARIABLES`, the sweep's endpoint class: base URLs, proxies, credential endpoints) have
 their password and credential query learned by the literal URL rule, a documented one's password at any
 length. A URL Claude reads but sends neither from is classified by hand and not judged: `APP_URL`, which
 it only tests for a hosting platform's domain, the AWS SDK's `AWS_ENDPOINT_URL`, whose request builder
 drops both, an OpenTelemetry endpoint, whose HTTP exporter sends only its path and gRPC exporter only its
-host, and one Claude rejects or only compares. No other variable is read as a URL, so a `DATABASE_URL` or
-`REDIS_URL` Claude never reads leaves ordinary text alone. All of these are learned at the literal rule's 8-character floor, so LocalStack's
+host, and one Claude rejects or only compares. The provider does not treat unrelated variables
+such as `DATABASE_URL` or `REDIS_URL` as Claude Code URL inputs. The literal rule's 8-character floor applies, so LocalStack's
 `test` keys stay ordinary text; Claude's own documented credential variables keep any length. Key ids,
-regions and emails stay ordinary. Claude itself never reads `.npmrc` or `bunfig.toml`, though the
-executable embeds Bun's package manager: `tests/npmrcProbe.test.ts` makes each such file a FIFO and
-watches it for a reader through startup, an MCP server's start and a turn. Protection is partial only
-where the set can change unseen or a source cannot be read: on the route that uses it, what Claude gets
+regions and emails stay ordinary. The `.npmrc` and `bunfig.toml` probes in `tests/npmrcProbe.test.ts`
+observed no readers through startup, an MCP server's start and a turn. Protection can be incomplete
+when a source changes unseen or cannot be read. On the route that uses it, what Claude gets
 from a program or a service is untraced, with readiness `incomplete` (a credential process, an SSO
 sign-in, STS for a role or a web identity, a metadata endpoint, Google's and Entra ID's token services,
 the token a federation exchange mints until Claude caches it, a `user_oauth` profile's token Claude
 refreshes mid-session, read again only before the next turn, and likewise a host's credentials file Claude
 reads again when the host refreshes), as are Claude's keychain on macOS where the session may use it (above), a store field Claude's writers never produce, a credential descriptor Claude inherits and Claude's own
-`awsAuthRefresh`, `awsCredentialExport`, `gcpAuthRefresh`, `apiKeyHelper`, `otelHeadersHelper` and
-`proxyAuthHelper`.
+`awsAuthRefresh`, `awsCredentialExport`, `gcpAuthRefresh`, `apiKeyHelper`, `otelHeadersHelper`,
+`proxyAuthHelper` and `customHeadersHelper`.
 
 #### Derived spellings
 
@@ -920,7 +949,9 @@ The provider reads before the native step a credential could reach, as it waits 
 handshake: the files Claude Code will read before it starts Claude (a session, the version probe, a
 `claude auth` command, a native read), Claude's report once Claude has answered its handshake, and
 the report again before each turn's prompt is written. A reload Claude reports (an init, changed
-commands, an installed plugin) reads it again, and nothing waits for that. Each opening and each turn
+commands, an installed plugin) reads it again, and nothing waits for that. A value available only
+in a plugin directory first reported at init can appear in output before that read finishes. Declare
+known values in `extraSecretValues` before opening the session to cover that interval. Each opening and each turn
 start makes its own reads, never shared with another caller, under one budget of
 `limits.credentialReadMs` (default 3,000) of waiting on those reads (Claude Code's own start and
 handshake between them never draw on it); a read that does not finish
@@ -1058,13 +1089,46 @@ Over-masking learned from a document Claude Code rejects or never opens is an ac
 
 #### Untraced sources
 
-The provider cannot see what these produce. Each is reported untraced, with readiness
-`outputProtection: { status: 'incomplete', reasonCode: 'claude_code_configuration_untraced' }`, and is not
-masked; an application that knows such a value declares it in `extraSecretValues`.
+The provider cannot mask values it cannot see. Once it detects an untraced source, readiness
+reports `diagnostics.data.outputProtection.status` as `incomplete` and includes
+`claude_code_configuration_untraced` in `reasonCodes`. The first reason stays in `reasonCode`.
+This code produces one content-free diagnostic per instance and one content-free
+`runtime.warning` per session on the first turn that sees it. Declare known values in
+`extraSecretValues` before opening a session.
 
 - The output of Claude's credential helpers (`apiKeyHelper`, `awsAuthRefresh`, `awsCredentialExport`,
   `gcpAuthRefresh`, `otelHeadersHelper`, `proxyAuthHelper`) and of an MCP server's `headersHelper`.
-  Capturing it would require wrapping how Claude Code runs those commands. The provider runs them as Claude Code configures them.
+  Claude Code alone runs these commands.
+- From 2.1.341, [`customHeadersHelper`](https://code.claude.com/docs/en/settings-reference#customheadershelper)
+  can generate rotating HTTP headers for model requests and, under managed policy, gateway requests.
+  The provider reports incomplete protection for a user or managed command, including an effective
+  command whose source Claude leaves unclear. Project and local settings alone do not trigger it.
+  The provider uses Claude's reported sources when available, including an explicitly empty list.
+  If the list is missing or the read times out before the report arrives, it uses the available
+  file observations. A later reply can add a warning but cannot retract one.
+  A host-managed provider ignores the helper. AgenAI skips the header-only drop-in scan for
+  these launches and still reads the ordinary credential sources. It checks
+  [`CLAUDE_CODE_PROVIDER_MANAGED_BY_HOST`](https://code.claude.com/docs/en/env-vars) in the launch
+  environment. A settings file can echo the flag without establishing host control. The provider
+  suppresses the user command warning only when Claude reports `ANTHROPIC_CUSTOM_HEADERS` in a
+  loaded managed source. A candidate policy file or matching effective headers alone cannot
+  establish that Claude applied the policy. A managed command can still run. When paired with
+  `forceLoginGatewayUrl`, it can take precedence over remote policy. For these two fields the provider
+  applies `managed-settings.json` first, then non-hidden `managed-settings.d/*.json` files in filename
+  order. A later file can replace either field. The provider retains only those two fields and
+  directory membership for policy decisions. Changes to these drop-ins do not add credential
+  replay versions. The provider learns credentials from other stores while these drop-ins load.
+  Once Claude's source list rules out a machine gateway override, the provider stops waiting
+  for drop-ins and ignores their read errors. Ordinary credential reads still count against the
+  deadline. A missing source list, remote policy or a populated managed source of unknown origin
+  keeps the drop-in check in effect.
+  If the wait expires, it checks the available policy in the same order, using previous observations
+  only for pending files. When two scans list the same filename, their arrival order alone
+  cannot invalidate an earlier result. A confirmed removal prevents an old result from
+  applying to a replacement, even when the listing showing the removal arrives last. Each source's latest
+  observation wins, even if an earlier pass finishes later. The provider never invokes the command
+  or inspects its output. The diagnostic and turn warning omit the command and header contents. A known literal in
+  `extraSecretValues` covers that value only. Future rotations remain unknown.
 - Claude's macOS keychain items (`Claude Code-credentials`, `Claude Code-device-keys`), which the
   provider never reads, wherever the session may use what they hold.
 - From 2.1.332, the token an organization sign-in's helper mints (`enforceAnthropicSignIn`).
@@ -1133,31 +1197,38 @@ happened, `reasonCodes` lists every one in order, and each has its own diagnosti
 
 ### New harness releases
 
-The provider finds the installed Claude Code and adapts to its version at run time; versions are never
-pinned. When a new release is recorded (its `tests/support/releases/<version>/` census records and
-`fixtures/claude-code-<version>/` recordings), keep masking complete:
+The provider discovers the installed Claude Code at runtime. Recorded versions identify the
+evidence behind the advisories. They never restrict launch, updates or credential protection.
+A release review covers the following steps in the private repository.
 
 1. Refresh the documentation mirror (`docs/integrations/agents/claude-code/`, from the repository root with
    `pnpm docs:agents:upstream:sync --provider=claude-code`) and compare the credential variables and fields
    that `env-vars.md`, `settings.md`, `mcp.md` and `authentication.md` document with
    `src/node/credentialSources.ts`.
-2. Compare the release's credential stores and the fields their writers produce with the store readers
-   (`tests/ambientWriters.test.ts`, `tests/ambientCensus.test.ts` and `tests/ambientSweep.test.ts` read
-   the binary for this).
-3. Re-read the token-request encoders the provider learns spellings for: the bundled MCP SDK's client
-   authentication and refresh, cross-app access's `Basic` and token exchange, the enterprise gateway's
-   refresh and revocation, the hybrid gateway grant's refresh, the `hybridGatewayAuth` adapter's identity
-   provider refresh and the gateway refresh encoder it calls (a `URLSearchParams` body), Google's auth
-   library's form bodies (`URLSearchParams`, for refresh tokens, client secrets and subject tokens) and its
-   external account's `Basic` template, msal-node's body serializer, and the URL userinfo `Basic`.
-4. Check the watch items:
+2. Identify the exact SDK, CLI and platform. In `tests/support/release-methods.json` record
+   the reviewed digests and evidence method. For source-readable releases such as 2.1.328
+   and 2.1.332, compare readers, writers, loaders, helpers, expansion sites and encoders with
+   their original source records. For a packaged release such as 2.1.351, compare the two
+   configuration and surface records with fresh observations. Review the cases in
+   `tests/support/releases/<version>/behavior.json` independently, then repeat them on a
+   clean installation. Require the exact configuration selection, paths, settings, receiving
+   server data, warnings and published text each case names. Keep historical protections and
+   their attribution. A file open alone cannot establish which value was used. These checks
+   cannot enumerate hidden writers, built-in assignments or computed names.
+3. Review each token encoder and its partners. Distinguish actual local requests, prior source
+   evidence and standard encodings covered as a precaution. Use distinct synthetic records and
+   reject wrong partners and changed byte spellings. Cover MCP client authentication and refresh,
+   cross-app Basic and token exchange, enterprise gateway refresh and revocation, hybrid grant and
+   identity-provider refresh, the associated gateway form, Google refresh, client-secret and
+   subject-token forms, external-account Basic, Azure MSAL serialization and URL userinfo Basic.
+4. Check the following for drift.
    - whether Claude starts overriding the MCP SDK's client authentication or passing a client's
      `token_endpoint_auth_method`;
-   - Claude's MCP loaders: its configuration scopes, every string-literal case label of its per-scope file
-     loader (read with the TypeScript parser) and
-     its plugin servers' names (`tests/mcpLoaders.test.ts` pins them from the installed binary, and from
-     each recorded release's binary `AGEN_AI_CLAUDE_CODE_RELEASE_BINARIES` names; a new scope needs a
-     reader in `claudeCodeConfiguredServers`, and Claude's report covers it meanwhile); the store key's
+   - configuration scopes, plugin names, parent traversal, collisions and managed projection.
+     Keep the original parser checks for readable binaries. Exercise the selected servers on
+     the target. Compare all three verified executables in the private range run with
+     `AGEN_AI_CLAUDE_CODE_RELEASE_BINARIES`. A new scope needs a reader in
+     `claudeCodeConfiguredServers`. Verify the store key's
      shape (a name, `|`, 16 hex digits), whose name the
      pairing reads; the project scope's traversal of ancestor `.mcp.json` files (its start directory,
      order and skips, `src/node/projectMcpFiles.ts`); managed policy's servers, read as written; and where
@@ -1168,14 +1239,18 @@ pinned. When a new release is recorded (its `tests/support/releases/<version>/` 
      uses (`src/node/projectMcpFiles.ts`);
    - the identity provider's issuer key;
    - any new gateway sign-in record with a refresh token.
-5. Add each new string credential field with a planting test, and run `pnpm test:exhaustive`.
+5. Add every new credential field to the independent test contract. Verify publication with
+   the credential, ordinary text on the same route and ordinary text without it. Exercise the
+   default and exhaustive suites and the private baseline, target and range checks. Keep the
+   scope of each observation explicit. Stop on missing evidence, a changed protection or an
+   unexplained new candidate. A passing startup or recording replay cannot supply that evidence.
 6. When the release becomes the recorded release, set `CLAUDE_CODE_RECORDED_RELEASE` or
    `CLAUDE_AGENT_SDK_RECORDED_RELEASE` in `src/recordedReleases.ts`; the readiness advisories and
    `CLAUDE_CODE_PROVIDER_DESCRIPTION` both read them. Regenerate the capability matrix, whose "Recorded against"
    row comes from the description. The generator reads the built packages: in the monorepo,
    `pnpm agent-sdk:docs:capabilities` builds them first; in the public repository, run `pnpm build`, then
    `pnpm docs:capabilities`, then `pnpm check:capabilities`. Then update the copies written by hand: the version
-   paragraph under Run a session in this README, the Claude Code harness guide (`docs/harnesses/claude-code.md`)
+   table under Run a session in this README, the Claude Code harness guide (`docs/harnesses/claude-code.md`)
    and this package's entry in the public `CHANGELOG.md`.
 
 ## Host ownership contract
@@ -1402,6 +1477,19 @@ whether or not a turn is running, and their publications are held for the next t
 
 ## Testing
 
+The reviewed Claude Agent SDK 0.3.351 / Claude Code 2.1.351 recordings used the bundled
+executable on Linux x64 (glibc), Node.js 24.18.0. Signed-out checks covered initialization
+and discovery. Two authenticated SDK recordings covered local MCP tools, approvals and
+elicitation, and an interrupt while Bash approval was pending. The saved interrupt request
+map was reconstructed from the assistant tool call. Its original wire ID, description and
+command cannot be verified independently. These checks do not establish authenticated
+execution from the packaged candidate or on other platforms.
+
+Scripted inputs exercise the five-hour stop and usage retry. No live quota exhaustion or
+retry was observed. The 2.1.351 configuration and credential checks use controlled inputs
+and observed behavior. They cannot enumerate all native readers, writers or encodings.
+The public `CLAUDE_CODE_FIXTURE_RELEASE` remains `claude-code-2.1.328`.
+
 `pnpm test` loads `tests/support/homeGuard.ts` before anything else in every test file: a throwaway
 `HOME`, `CLAUDE_CONFIG_DIR`, `CODEX_HOME` and `XDG_*` directories (every other `XDG_*` variable
 cleared), and a `TMPDIR` outside the home, which each subprocess inherits. Any other inherited value
@@ -1489,10 +1577,10 @@ identifiers and display names, the help output's usage lines, `--permission-mode
 flags, the version line and the auth-status JSON fields, and protocol identifiers such as message types,
 capability, hook and event names, CLI flags and the `[structured-output-enforce]` and `<system-reminder>`
 tags. The tests construct the SDK's own message for a killed process where they compare it.
-`scripts/sanitize-fixtures.mjs` applies the catalog, name, category and progress-label rules to a new
-recording. The census records taken from Claude Code's binary
-(`tests/support/releases/`), and the tests that compare them or the binary's own text with the installed
-release, are not published.
+The private recording workflow checks the SDK, executable, route and scenario, then sanitizes the
+recording and binds its digest to a reviewed manifest. The recorder, release records, qualification
+tests and their helpers stay in the monorepo. Public testing still loads the historical .328 fixtures.
+The public suite retains documented credential checks and driver publication tests.
 
 A replay tests mapping and redaction, never timing: its drive deadline and the provider's
 `credentialReadMs`, `contextUsageReadMs` and `probeTimeoutMs` default to 60 seconds, and a comparison

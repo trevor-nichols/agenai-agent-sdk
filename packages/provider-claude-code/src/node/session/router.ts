@@ -46,6 +46,15 @@ export interface ClaudeCodeRouterContext {
 const TASK_OUTCOMES = Object.freeze({ success: ['completed'], failure: ['failed'], canceled: ['stopped', 'killed', 'cancelled', 'canceled'] });
 const HOOK_OUTCOMES = Object.freeze({ success: ['success'], failure: ['error'], canceled: ['cancelled'] });
 
+// SDKRateLimitInfo.rateLimitType. The retry can precede the reset, even by hours.
+const USAGE_LIMIT_TYPES = new Set(['five_hour', 'seven_day', 'seven_day_opus', 'seven_day_sonnet', 'seven_day_overage_included', 'overage']);
+
+function isUsageLimitRetry(value: unknown): boolean {
+  const { resets_at, rate_limit_type } = nativeRecord(value);
+  return (nativeCount(resets_at) ?? 0) > 0
+    && (rate_limit_type === undefined || (typeof rate_limit_type === 'string' && USAGE_LIMIT_TYPES.has(rate_limit_type)));
+}
+
 /** The subagent a frame belongs to, by Claude's own agent id (the task id), else by its parent tool use. */
 function subagentKey(context: ClaudeCodeRouterContext, message: NativeRecord): string | undefined {
   const parent = nativeString(message.parent_tool_use_id);
@@ -175,14 +184,21 @@ function routeSystem(context: ClaudeCodeRouterContext, turn: ClaudeCodeTurnState
       } } as AgentItemSnapshot);
       return;
     }
-    case 'api_retry':
+    case 'api_retry': {
+      const attempt = nativeCount(message.attempt);
+      const maximum = nativeCount(message.max_retries);
+      const delayMs = nativeCount(message.retry_delay_ms);
+      const error = isUsageLimitRetry(message.usage_limit)
+        ? claudeCodeError('claude_code_usage_limit_retry', 'Claude Code is waiting to retry after a usage limit.', 'rate_limited', { kind: 'retry' })
+        : claudeCodeError('claude_code_api_retry', 'Claude Code is retrying a model request.', 'transport', { kind: 'retry' });
       outputs.event({ type: 'runtime.retrying', payload: {
-        owner: 'provider', error: claudeCodeError('claude_code_api_retry', 'Claude Code is retrying a model request.', 'transport', { kind: 'retry' }),
-        ...(nativeCount(message.attempt) ? { attempt: nativeCount(message.attempt) } : {}),
-        ...(nativeCount(message.max_retries) ? { maxAttempts: nativeCount(message.max_retries) } : {}),
-        ...(nativeCount(message.retry_delay_ms) !== undefined ? { delayMs: nativeCount(message.retry_delay_ms) } : {}),
+        owner: 'provider', error,
+        ...(attempt ? { attempt } : {}),
+        ...(maximum && maximum >= (attempt ?? 0) ? { maxAttempts: maximum } : {}),
+        ...(delayMs !== undefined ? { delayMs } : {}),
       } });
       return;
+    }
     case 'hook_started':
     case 'hook_progress':
     case 'hook_response':

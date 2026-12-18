@@ -167,9 +167,12 @@ export function claudeCodeDirectoryEntries(path: string): Promise<readonly Diren
 const DIRECTORY_ENTRIES_LIMIT = 4096;
 
 /** A directory's entry names; none when it is absent, and (reported) when it cannot be listed or is past the limit. */
-export async function claudeCodeListDirectory(path: string, place: ClaudeCodeConfigurationPlace): Promise<readonly string[]> {
+export async function claudeCodeListDirectory(path: string, place: ClaudeCodeConfigurationPlace,
+  include?: (entry: Dirent) => boolean): Promise<readonly string[]> {
   const entries = await claudeCodeDirectoryEntries(path);
-  if (typeof entries !== 'string' && entries.length <= DIRECTORY_ENTRIES_LIMIT) return entries.map((entry) => entry.name);
+  if (typeof entries !== 'string' && entries.length <= DIRECTORY_ENTRIES_LIMIT) {
+    return (include ? entries.filter(include) : entries).map((entry) => entry.name);
+  }
   if (typeof entries === 'string' && ABSENT.has(entries)) return [];
   place.onUnreadable?.();
   return [];

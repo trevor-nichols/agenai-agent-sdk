@@ -736,6 +736,16 @@ export const ROUND12 = [
     test: "tests/emptyParses.test.ts", pattern: "padding of its PID column",
   },
   {
+    id: "r12-trace-accept-attempt",
+    file: "tests/support/claudeTrace.ts", old: "result === undefined ? 'open-attempt' : 'open'", new: "'open'",
+    test: "tests/emptyParses.test.ts", pattern: "successful file opens",
+  },
+  {
+    id: "r12-trace-drop-resume",
+    file: "tests/support/claudeTrace.ts", old: " + resume[3]!;", new: ";",
+    test: "tests/emptyParses.test.ts", pattern: "successful file opens",
+  },
+  {
     id: "r12-sweep-empty-passes",
     file: "tests/support/claudeSweep.ts", old: "  if (modules.length === 0 || variables.size === 0 || paths.size === 0) {", new: "  if (false) {",
     test: "tests/emptyParses.test.ts", pattern: "read nothing fail",

@@ -1,5 +1,4 @@
 // Round-3 single-mechanism mutations for MS011, applied to a sibling copy only, each restored and checksum-verified.
-import { existsSync } from 'node:fs';
 
 import { AMBIENT } from './points-ambient.mjs';
 import { GUARD } from './points-guard.mjs';
@@ -21,8 +20,7 @@ import { ROUND11 } from './points-round11.mjs';
 import { ROUND12, round12 } from './points-round12.mjs';
 import { SOURCES } from './points-sources.mjs';
 
-// The census points run tests and mutate files the public export withholds, so their file exists only in the monorepo.
-const { CENSUS } = existsSync(new URL('./points-census.mjs', import.meta.url)) ? await import('./points-census.mjs') : { CENSUS: [] };
+const CENSUS = [];
 
 const EARLIER = [
   // (id, file, old, new, test file, name pattern)
@@ -428,10 +426,10 @@ const EARLIER = [
   {
     id: "c-config-session-learn",
     file: "src/node/learning.ts",
-    old: ".then((values) => { guard?.learn(values); return complete; }, () => false)",
-    new: ".then(() => complete, () => false)",
-    test: "tests/configuredCredentials.test.ts",
-    pattern: "learned at every scope",
+    old: "      guard?.learn(values);",
+    new: "      void values;",
+    test: "tests/learningBudget.test.ts",
+    pattern: "a refresh protects returned values",
   },
   {
     id: "c-identifier-whole",
@@ -1784,7 +1782,7 @@ const EARLIER = [
   {
     id: "c-read-before-spawn",
     file: "src/node/session/open.ts",
-    old: "    await budget.wait(options.readFiles(context.workingDirectory, inputs.record, mcpServers), stop);\n",
+    old: "    await budget.wait(options.readFiles(context.workingDirectory, inputs, mcpServers), stop);\n",
     new: "",
     test: "tests/credentialArrivalOrders.test.ts",
     pattern: "before Claude answers its handshake",

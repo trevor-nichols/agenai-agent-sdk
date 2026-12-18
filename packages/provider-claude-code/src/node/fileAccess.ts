@@ -1,13 +1,14 @@
 // ------------------------------------------------------------------------------------------------
 //                fileAccess.ts - The file reads of one Claude Code process's configuration, kept for every later run
 // ------------------------------------------------------------------------------------------------
-// Every read the configuration readers make of the file system (a bounded file read, a directory's entries, a stat, a real path,
+// Every read the credential readers make of the file system (a bounded file read, a directory's entries, a stat, a real path,
 // a bundle's manifest) goes through one operation. Outside a record it reads the file system. A file pass reads it and keeps each
 // distinct result in the process's record; every other run of the reader replays the record with no I/O, so what a completed read
 // found stays available to every later run. A path read more than once keeps every version it was found in: a replay runs once for
 // each, the n-th run seeing each read's n-th version (else its last), so each version is judged with its own declarations and what
 // any of them protects is kept. A read nothing has kept is missing: the run counts every such miss, and what it decides waits. Every
 // result the record keeps, a read's first or another version of it, is told to whoever listens (the process's report reader).
+// Header-only drop-ins have a separate lifetime in processInputs.ts. Only their current policy matters.
 
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { isDeepStrictEqual } from 'node:util';
@@ -55,6 +56,11 @@ export const claudeCodeFilesMissing = (): number => {
 
 /** Whether the current run replays a record (no I/O). */
 export const claudeCodeFilesReplaying = (): boolean => mode.getStore()?.kind === 'replay';
+
+/** Header-only policy has its own ordered observations. A replay must never escape to real I/O. */
+export function claudeCodePolicyRead(read: () => Promise<void>): Promise<void> {
+  return claudeCodeFilesReplaying() ? Promise.resolve() : mode.exit(read);
+}
 
 /** Whether `path` is among the reads the current replay found missing. */
 export const claudeCodeFileMissing = (path: string): boolean => {

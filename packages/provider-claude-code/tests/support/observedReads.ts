@@ -200,14 +200,28 @@ export async function observeReads(t: TestContext, root: string, options: Readon
   };
 }
 
-/** Holds the scenario's trace to the base's; with CLAUDE_CODE_OBSERVATIONS_RECORD set, records it there instead. */
-export async function expectBase(scenario: string, steps: readonly ObservedStep[]): Promise<void> {
+const baseline = async (scenario: string) =>
+  JSON.parse(await readFile(new URL(`${scenario}.json`, OBSERVATIONS), 'utf8')) as ObservedStep[];
+
+/** Holds the scenario's trace to the base's. A settings-first close also requires the base's full post-settings pass. */
+export async function expectBase(scenario: string, steps: readonly ObservedStep[], extraPass?: {
+  action: string; slots: readonly number[];
+}): Promise<void> {
   const record = process.env.CLAUDE_CODE_OBSERVATIONS_RECORD;
   if (record) {
     await mkdir(record, { recursive: true });
     await writeFile(join(record, `${scenario}.json`), `${JSON.stringify(steps, undefined, 1)}\n`);
     return;
   }
-  const base = JSON.parse(await readFile(new URL(`${scenario}.json`, OBSERVATIONS), 'utf8')) as ObservedStep[];
+  const base = await baseline(scenario);
+  if (extraPass) {
+    const step = base.find(({ action }) => action === extraPass.action);
+    // A rejected settings request still needs drop-ins. Use the complete shutdown pass,
+    // since a successful reply with an empty source list skips the directory read.
+    const pass = (await baseline('reload-closing')).find(({ action }) => action === 'Claude writes its frame');
+    assert.ok(step && pass);
+    assert.equal(extraPass.slots.length, pass.observed.length);
+    extraPass.slots.forEach((slot, index) => step.observed.splice(slot, 0, pass.observed[index]!));
+  }
   assert.deepEqual(steps, base, `${scenario}: the reads observed what the base observed`);
 }

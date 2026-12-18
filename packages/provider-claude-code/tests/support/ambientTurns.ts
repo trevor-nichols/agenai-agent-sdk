@@ -22,7 +22,8 @@ export const BEDROCK = Object.freeze({ CLAUDE_CODE_USE_BEDROCK: '1', AWS_REGION:
 export const VERTEX = Object.freeze({ CLAUDE_CODE_USE_VERTEX: 'true', ANTHROPIC_VERTEX_PROJECT_ID: 'fake-project-0001', CLOUD_ML_REGION: 'us-east5' });
 
 /** A turn whose text is `text`, and Claude's report of its settings (the `env` it applied, and any `effective` settings beside it). */
-export function echoing(text: string, settingsEnv: Record<string, string> = {}, effective: Record<string, unknown> = {}): ClaudeCodeSdkFixture {
+export function echoing(text: string, settingsEnv: Record<string, string> = {}, effective: Record<string, unknown> = {},
+  sources?: readonly Record<string, unknown>[]): ClaudeCodeSdkFixture {
   const fixture = loadClaudeCodeFixture('structured-output');
   let first = true;
   const events = fixture.events.flatMap((event) => {
@@ -32,7 +33,7 @@ export function echoing(text: string, settingsEnv: Record<string, string> = {}, 
     first = false;
     return [{ ...event, message: { ...message, event: { ...message.event, delta: { ...message.event.delta, text } } } }];
   });
-  return { ...fixture, events: [...events, { kind: 'client_result', action: 'getSettings', result: { effective: { ...effective, env: settingsEnv }, sources: [] } },
+  return { ...fixture, events: [...events, { kind: 'client_result', action: 'getSettings', result: { effective: { ...effective, env: settingsEnv }, ...(sources !== undefined && { sources }) } },
     { kind: 'client_result', action: 'mcpServerStatus', result: [] }] } as ClaudeCodeSdkFixture;
 }
 
@@ -47,33 +48,37 @@ export async function writeFiles(root: string, entries: Record<string, unknown>)
 /**
  * Files written into the instance's directory before the session opens (`project`), the session's working directory below it
  * (`cwd`, else the directory itself), what else is written once that directory is known (`prepare`, given the working directory's
- * real path), and the scripted SDK's own input (`sdk`).
+ * real path), the scripted SDK's own input (`sdk`), and a chance to release held replies before the turn (`afterOpen`).
  */
 export interface AmbientTurnSetup {
+  readonly sources?: readonly Record<string, unknown>[];
   readonly project?: Record<string, unknown>;
   readonly cwd?: string;
   readonly prepare?: (cwd: string) => Promise<void>;
+  readonly afterOpen?: (diagnostics: unknown[]) => Promise<void>;
   readonly sdk?: Parameters<typeof openTestInstance>[3];
 }
 
 export async function ambientTurn(t: Parameters<typeof temporaryDirectory>[0], text: string, home: string, env: Record<string, string>,
   settingsEnv: Record<string, string> = {}, options: Omit<Parameters<typeof openTestInstance>[2] & object, 'env'> = {}, effective: Record<string, unknown> = {},
   setup: AmbientTurnSetup = {}) {
-  const { instance, directory, diagnostics } = await openTestInstance(t, [echoing(text, settingsEnv, effective)],
+  const { instance, directory, diagnostics } = await openTestInstance(t, [echoing(text, settingsEnv, effective, setup.sources)],
     { ...options, env: { PATH: '/usr/bin:/bin', HOME: home, CLAUDE_CONFIG_DIR: join(home, '.claude'), ...env } }, setup.sdk);
   if (setup.project) await writeFiles(directory, setup.project);
   const cwd = setup.cwd ? join(directory, setup.cwd) : directory;
   await mkdir(cwd, { recursive: true });
   await setup.prepare?.(await realpath(cwd));
   const { session } = await openTestSession(instance, cwd);
+  await setup.afterOpen?.(diagnostics);
   const turn = await runTestTurn(session as never, 'Name the capital.', () => undefined);
   await session.close({ reason: 'shutdown' });
   const readiness = await instance.checkReadiness();
   const untraced = diagnostics.filter((entry) => (entry as { reasonCode?: string }).reasonCode === UNTRACED).length;
   const warned = turn.events.some((event: { type: string; payload: unknown }) => event.type === 'runtime.warning' && (event.payload as { code: string }).code === UNTRACED);
-  const outputProtection = (readiness.diagnostics.data as { outputProtection?: { status?: string; reasonCode?: string } }).outputProtection;
+  const outputProtection = (readiness.diagnostics.data as { outputProtection?: { status?: string; reasonCode?: string; reasonCodes?: readonly string[] } }).outputProtection;
   const warnings = turn.events.flatMap((event: { type: string; payload: unknown }) => event.type === 'runtime.warning' ? [(event.payload as { code: string }).code] : []);
-  return { text: JSON.stringify(turn.outputs), untraced, warned, protection: outputProtection?.status, reasonCode: outputProtection?.reasonCode, warnings, diagnostics };
+  return { text: JSON.stringify(turn.outputs), untraced, warned, warnings, diagnostics, readiness, outputProtection,
+    protection: outputProtection?.status, reasonCode: outputProtection?.reasonCode };
 }
 
 /** The assistant's streamed text in an `ambientTurn`'s published outputs, its deltas joined. */
@@ -88,12 +93,13 @@ export function assistantText(published: string): string {
  * (keyUnlocking.ts): that turn's output, and how many turns warned before it.
  */
 export async function keyedTurn(t: Parameters<typeof temporaryDirectory>[0] & Parameters<typeof keyRunsOf>[0], text: string, home: string, env: Record<string, string>,
-  options: Omit<Parameters<typeof openTestInstance>[2] & object, 'env'> = {}, attempts = 30) {
+  options: Omit<Parameters<typeof openTestInstance>[2] & object, 'env'> = {},
+  { attempts = 30, settingsEnv = {} }: { attempts?: number; settingsEnv?: Record<string, string> } = {}) {
   // Calls in one test share its gate, and no run has a bound: each ends with its attempts. A turn that warns waits for the
   // end of the latest run this call started.
   const runs = keyRunsOf(t);
   const first = runs.length;
-  const { instance, directory } = await openTestInstance(t, Array.from({ length: attempts }, () => echoing(text, {})),
+  const { instance, directory } = await openTestInstance(t, Array.from({ length: attempts }, () => echoing(text, settingsEnv)),
     { ...options, env: { PATH: '/usr/bin:/bin', HOME: home, CLAUDE_CONFIG_DIR: join(home, '.claude'), ...env } });
   for (let index = 0; index < attempts; index += 1) {
     const { session } = await openTestSession(instance, directory, `claude-keyed-session-${index + 1}`);

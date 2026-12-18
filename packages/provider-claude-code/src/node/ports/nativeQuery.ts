@@ -20,7 +20,6 @@ import { claudeCodeLaunchServers, createClaudeCodeQueryOptions } from '../queryO
 import type { ClaudeAgentSdkModule } from '../sdk/contracts.js';
 import { waitForClaudeCodeCaller } from '../session/callerWait.js';
 import { openClaudeCodeConnection, type ClaudeCodeNativeConnection } from '../session/native.js';
-import type { ClaudeCodeFileRecord } from '../fileAccess.js';
 import type { ClaudeCodeProcessInputs } from '../processInputs.js';
 import type { ClaudeCodeReportHooks } from '../reportLearning.js';
 import type { ClaudeCodeProcessRegistry } from '../session/processRegistry.js';
@@ -36,7 +35,7 @@ export interface ClaudeCodeNativeQueriesInput {
   readonly stderr?: ProviderStderrOption;
   readonly timeoutMs?: number;
   /** Before Claude Code starts in `cwd`: the provider's read of the configuration it will load there (learning.ts). */
-  readonly beforeStart?: (cwd: string, signal?: AbortSignal, record?: ClaudeCodeFileRecord, mcpServers?: ClaudeCodeNativeQueriesInput['mcpServers']) => Promise<void>;
+  readonly beforeStart?: (cwd: string, signal?: AbortSignal, inputs?: ClaudeCodeProcessInputs, mcpServers?: ClaudeCodeNativeQueriesInput['mcpServers']) => Promise<void>;
   /**
    * Once Claude Code has answered its handshake: the provider's read of its report, which its stderr waits for, telling `hooks` how
    * the status reply settled and when the read ended (reportLearning.ts).
@@ -97,7 +96,7 @@ export function createClaudeCodeNativeQueries(input: ClaudeCodeNativeQueriesInpu
         stderr: reporter.onStderr, abortController: new AbortController(),
       });
       const sdk = await input.loadSdk();
-      await input.beforeStart?.(request.cwd, signal, inputs?.record, mcpServers);
+      await input.beforeStart?.(request.cwd, signal, inputs, mcpServers);
       signal.throwIfAborted();
       connection = await openClaudeCodeConnection({ sdk, options, signal, stderr: reporter.onStderr, onSpawned: reporter.spawned,
         ...(input.processes ? { registry: input.processes } : {}), ...(input.processHost ? { host: input.processHost } : {}) });

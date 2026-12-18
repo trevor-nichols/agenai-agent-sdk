@@ -1,6 +1,6 @@
 {
   "name": "@agen-ai/agent-history",
-  "version": "0.5.1",
+  "version": "0.5.2",
   "private": false,
   "description": "Provider-neutral native conversation catalogs, transcripts, search and explicit saved-session management.",
   "type": "module",

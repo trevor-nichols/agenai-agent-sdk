@@ -1,7 +1,7 @@
 // ------------------------------------------------------------------------------------------------
-//                recordedReleases.ts - The Claude Code and Claude Agent SDK releases the fixtures were recorded with
+//                recordedReleases.ts - Claude Code and Claude Agent SDK compatibility advisories
 // ------------------------------------------------------------------------------------------------
 
-/** The releases the fixtures were recorded with: labels for advisories, never requirements. */
-export const CLAUDE_CODE_RECORDED_RELEASE = '2.1.328';
-export const CLAUDE_AGENT_SDK_RECORDED_RELEASE = '0.3.328';
+/** The pair used for reviewed recordings and compatibility checks. Public sample fixtures retain their own release. */
+export const CLAUDE_CODE_RECORDED_RELEASE = '2.1.351';
+export const CLAUDE_AGENT_SDK_RECORDED_RELEASE = '0.3.351';

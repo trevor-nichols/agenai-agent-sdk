@@ -14,7 +14,8 @@ import test from 'node:test';
 
 import { googleFixtureCertificate } from './support/credentialSources.js';
 import { temporaryDirectory } from './support/harness.js';
-import { ambientTurn, keyedTurn, PLACEHOLDER, VERTEX, writeFiles } from './support/ambientTurns.js';
+import { ambientTurn, assistantText, keyedTurn, PLACEHOLDER, VERTEX, writeFiles } from './support/ambientTurns.js';
+import { withSlowSettings } from './support/learning.js';
 
 const key = (body: string) => `-----BEGIN PRIVATE KEY-----\n${body}\n-----END PRIVATE KEY-----\n`;
 const CERTIFICATE = '-----BEGIN CERTIFICATE-----\nFAKEpublicCertificateBody00000000000000000000001\n-----END CERTIFICATE-----\n';
@@ -84,6 +85,23 @@ function generated() {
     + `subject=CN = fake\nissuer=CN = fake\n${CERTIFICATE}`;
   return { pkcs1, pkcs8, encrypted, encryptedTraditional, bag, body: pkcs8.split('\n')[3]! };
 }
+
+test('a stalled policy drop-in cannot keep an encrypted client key queued across sessions', { timeout: 30_000 }, async (t) => {
+  const home = await temporaryDirectory(t);
+  const { encrypted, pkcs8, pkcs1, body } = generated();
+  await writeFiles(home, { 'keys/client.pem': encrypted });
+  await withSlowSettings(join(home, 'policy/managed-settings.d/slow.json'), async () => {
+    const run = await keyedTurn(t, `decrypted ${pkcs8} rsa ${pkcs1} end`, home, {
+      CLAUDE_CODE_MANAGED_SETTINGS_PATH: join(home, 'policy'),
+      CLAUDE_CODE_CLIENT_KEY_PASSPHRASE: 'fake-key-passphrase-0001',
+    }, { limits: { credentialReadMs: 300 } }, {
+      // The version probe must not be able to unlock this key before the session starts.
+      attempts: 3, settingsEnv: { CLAUDE_CODE_CLIENT_KEY: join(home, 'keys/client.pem') },
+    });
+    assert.ok(!run.text.includes(body));
+    assert.equal(assistantText(run.text), `decrypted ${PLACEHOLDER} rsa ${PLACEHOLDER} end`);
+  });
+});
 
 test('a key file holding more than the key yields the key block and the PKCS#8 form a library uses; an encrypted key with its passphrase too', {
   timeout: 120_000 }, async (t) => {

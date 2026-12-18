@@ -7,6 +7,7 @@
    "open <root>/work/near/.claude/settings.json ENOENT",
    "open <root>/work/near/.claude/settings.local.json ENOENT",
    "open <root>/managed/managed-settings.json ENOENT",
+   "readdir <root>/managed/managed-settings.d ENOENT",
    "stat <root>/.claude/.config.json ENOENT",
    "open <root>/.claude/.claude.json ENOENT",
    "readdir <root>/.claude/plugins ENOENT",

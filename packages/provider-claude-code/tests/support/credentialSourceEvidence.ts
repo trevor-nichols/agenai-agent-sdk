@@ -6,6 +6,17 @@ const envEvidence = Object.fromEntries([...ambientKeys, ...customHeaders, ...doc
 
 export const credentialSourceEvidence: Readonly<Partial<Record<TestCredentialSource, string>>> = {
   ...envEvidence,
+  ANTHROPIC_UNIX_SOCKETANTHROPIC_AUTH_TOKEN:
+    'Precaution for the ambiguous socket and auth token spelling in Claude Code 2.1.351 on Linux x64',
+  ANTHROPIC_WORK_IDANTHROPIC_WORK_SECRET:
+    'Precaution for the ambiguous work ID and secret spelling in Claude Code 2.1.351 on Linux x64',
+  AWS_ACCESS_KEY_IDS3_SECRET_ACCESS_KEYAWS_SECRET_ACCESS_KEYS3_REGIONAWS_REGIONS3_ENDPOINTAWS_ENDPOINTS3_BUCKETAWS_BUCKETAWS_SESSION_TOKEN:
+    'Precaution for the ambiguous AWS and S3 spelling in Claude Code 2.1.351 on Linux x64',
+
+  AWS_SECURITY_TOKEN: 'Claude Code 2.1.336 AWS credential names, also a legacy botocore session token name',
+  CLAUDE_CODE_MARKETPLACE_LOGIN_PASSWORD: 'Precaution for the login password name in Claude Code 2.1.345',
+  S3_SECRET_ACCESS_KEY: 'Bun S3 documentation, secretAccessKey environment variable in the bundled runtime',
+  CLAUDE_CODE_SESSION_IDENTITY_TOKEN: 'Claude Code 2.1.337 typed authentication group alongside CLAUDE_CODE_SESSION_ACCESS_TOKEN',
   'option.apiKey': 'env-vars.md:133, ANTHROPIC_API_KEY',
   'option.extraSecretValues': 'AgenAI provider README, Credential masking, application-declared credential values',
   'key.unlocked': 'AgenAI item 6, derived PEM forms',

@@ -10,9 +10,8 @@
 // values Claude delivered: never reference syntax Claude used as written (an unset reference, a settings
 // `env` entry, a hook header's `${NAME:-default}`), and a URL's credential-named query parameters and its
 // password in every form Claude sent them to the listener (the request target, the Basic token) and
-// reported. Plugin LSP servers and monitors use the same expander toward a local process as the stdio
-// server here; Claude starts neither in a session without a model turn, so their positions are pinned by
-// the census (tests/expansionCensus.test.ts).
+// reported. This session does not start plugin LSP servers or monitors. Only historical source checks
+// have identified the expanders used by those deferred branches.
 
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
@@ -51,8 +50,9 @@ const REFERENCES = ['${OTEL_EXPORTER_OTLP_ENDPOINT}', '${OTEL_SERVICE_NAME:-none
   '${DIFF_BARE_TOKEN}', '${DIFF_SETTINGS_FILLED}', 'Bearer ${GITHUB_TOKEN}'];
 const HOOK_HEADERS = { Authorization: 'Bearer $HOOK_TOKEN', 'X-Braced': '${HOOK_TOKEN}', 'X-Unlisted': '$DIFF_TOKEN', 'X-Lower': '$lower_name',
   'X-Npm': '$NPM_TOKEN', 'X-Own': '$CLAUDE_CODE_OAUTH_TOKEN', 'X-Default': '${HOOK_TOKEN:-x}', 'X-Otel': '$OTEL_SERVICE_NAME',
-  'X-Api-Key': '${API_KEY:-none}', 'X-Lower-Token': '${lower_token}' };
-const ALLOWED = ['HOOK_TOKEN', 'NPM_TOKEN', 'CLAUDE_CODE_OAUTH_TOKEN', 'OTEL_SERVICE_NAME', 'API_KEY'];
+  'X-Api-Key': '${API_KEY:-none}', 'X-Lower-Token': '${lower_token}',
+  'X-Neighbor': '${DIFF_REGION}|${UNSET_DIFF}|${UNSET_DIFF:-west}|$OTEL_SERVICE_NAME' };
+const ALLOWED = ['HOOK_TOKEN', 'NPM_TOKEN', 'CLAUDE_CODE_OAUTH_TOKEN', 'OTEL_SERVICE_NAME', 'API_KEY', 'DIFF_REGION', 'UNSET_DIFF'];
 /** A remote server at the listener, with a percent-encoded password and credential-named, ordinary and unexpanded query parameters. */
 const queryUrl = (port: number) => `http://agent:p%40ss-diff-fake-0001@127.0.0.1:${port}/mcp-query?api_key=fake-diff-query-key-01&region=eu`
   + '&client_secret=fake+diff%2Bplus-01&refresh_token=fake<diff>-angle-01&token=${DIFF_TOKEN}&unset_token=${DIFF_UNSET_TOKEN}';
@@ -173,6 +173,7 @@ test('the installed Claude Code\'s expansion is the provider\'s at every MCP pos
     for (const [name, text] of Object.entries(HOOK_HEADERS)) {
       assert.equal(entry.headers[name.toLowerCase()] ?? '', claudeCodeHookHeader(text, new Set(ALLOWED), new Set(), env).text, `${entry.path} hook header ${name}`);
     }
+    assert.equal(entry.headers['x-neighbor'], 'eu-diff-region-1||${UNSET_DIFF:-west}|', `${entry.path}: filled, missing, literal default and blanked`);
     assert.equal(entry.headers['x-api-key'], '${API_KEY:-none}', `${entry.path}: the hook expander has no default form`);
   }
 

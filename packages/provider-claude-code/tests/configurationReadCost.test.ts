@@ -28,6 +28,42 @@ import { writePluginHome, type PluginHomeShape } from './support/pluginHome.js';
 import { countWalks } from './support/spellingWalks.js';
 
 const SHAPE: PluginHomeShape = { marketplaces: 3, plugins: 6, listed: 20, installs: 4, directoryBytes: 0 };
+
+test('policy-only changes never add credential replays or classification notifications', async (t) => {
+  const home = await temporaryDirectory(t);
+  const policy = join(home, 'policy');
+  const directory = join(policy, 'managed-settings.d');
+  const env = { HOME: home, CLAUDE_CONFIG_DIR: join(home, '.claude'), CLAUDE_CODE_MANAGED_SETTINGS_PATH: policy };
+  const record = claudeCodeFileRecord();
+  // The project walk has a separate reason to list every subdirectory of the working tree.
+  const cwd = join(home, 'project');
+  const read = () => claudeCodeReportedCredentials({}, { env, cwd });
+  const scan = () => record.record(read);
+  await mkdir(cwd);
+  await mkdir(directory, { recursive: true });
+  await scan();
+  const size = record.size();
+  let notifications = 0;
+  const stop = record.listen(() => { notifications += 1; });
+  try {
+    for (let index = 0; index < 5; index += 1) {
+      await writeFile(join(directory, 'locale.json'), JSON.stringify({ language: `fixture-${index}` }));
+      await scan();
+    }
+  } finally {
+    stop();
+  }
+  const versions = (await record.replay(read)).length;
+  assert.deepEqual({ versions, notifications, added: record.size() - size }, { versions: 1, notifications: 0, added: 0 });
+  await mkdir(env.CLAUDE_CONFIG_DIR, { recursive: true });
+  const token = 'synthetic-settings-secret-0117';
+  await writeFile(join(env.CLAUDE_CONFIG_DIR, 'settings.json'), JSON.stringify({ env: { ANTHROPIC_AUTH_TOKEN: token } }));
+  await scan();
+  const replayed = await record.replay(read);
+  assert.equal(replayed.length, 2);
+  assert.ok(replayed.flat().map(claudeCodeLearnedText).includes(token));
+});
+
 /** Every file call on a path under `root`, as `<call> <path relative to root>`, counted. */
 function countCalls(t: TestContext, root: string): Map<string, number> {
   const calls = new Map<string, number>();

@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
 import { mkdir, readFile, readdir, stat, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import test from 'node:test';
 import { createClaudeHistory } from '../dist/claude.js';
 import { parseAgentHistoryConversationRef, type AgentHistory, type AgentHistoryMutationOperation } from '../dist/index.js';
-import { claudeSessionFile, createClaudeFixture, forkClaudeFixture, type ClaudeFixture } from './helpers/claude-fixture.js';
+import { claudeMessage, claudeSessionFile, createClaudeFixture, forkClaudeFixture, seedClaudeSession, type ClaudeFixture } from './helpers/claude-fixture.js';
 import { mutationLauncher } from './helpers/claude-cursor-launcher.js';
 
 const native = { skip: process.platform !== 'linux', timeout: 30000 };
@@ -17,6 +18,43 @@ function ref(history: AgentHistory, id: string) {
   return parseAgentHistoryConversationRef({ source: { providerKey: history.source.providerKey,
     sourceId: history.source.sourceId, generation: history.source.generation }, conversationId: id });
 }
+
+test('Claude standalone SDK forks through an anchor after a 4 MiB message without editing the source', native, async (t) => {
+  const fixture = await createClaudeFixture();
+  t.after(() => fixture.cleanup());
+  const id = fixture.ids.oversized;
+  const [first, middle, anchor, last] = [randomUUID(), randomUUID(), randomUUID(), randomUUID()];
+  const text = 'a' + 'x'.repeat(4 * 1024 * 1024 - 2) + 'z';
+  await seedClaudeSession(fixture, id, [
+    claudeMessage(id, first, null, 'user', 'Before'),
+    claudeMessage(id, middle, first, 'assistant', [{ type: 'text', text }]),
+    claudeMessage(id, anchor, middle, 'user', 'Through here'),
+    claudeMessage(id, last, anchor, 'assistant', [{ type: 'text', text: 'Later' }]),
+  ]);
+  const source = claudeSessionFile(fixture, id);
+  const originalFiles = await readdir(dirname(source));
+  const before = await readFile(source);
+  const child = await forkClaudeFixture(fixture, id, anchor);
+  assert.notEqual(child, id);
+  assert.deepEqual((await readdir(dirname(source))).sort(), [...originalFiles, `${child}.jsonl`].sort());
+  assert.ok((await readFile(source)).equals(before), 'source bytes changed');
+  const fork = await readFile(claudeSessionFile(fixture, child), 'utf8');
+  // Newer SDKs can prepend routing metadata. Neither it nor the title is a message in the parent chain.
+  const rows = fork.trim().split('\n').map((line) => JSON.parse(line))
+    .filter((row) => row.type !== 'custom-title' && row.type !== 'api-request-route');
+  assert.deepEqual(rows.map((row) => row.type), ['user', 'assistant', 'user']);
+  assert.equal(rows[0].message.content, 'Before');
+  assert.ok(rows[1].message.content[0].text === text, 'middle message changed');
+  assert.equal(rows[2].message.content, 'Through here');
+  assert.equal(new Set(rows.map((row) => row.uuid)).size, 3);
+  for (const [index, row] of rows.entries()) {
+    assert.equal(row.sessionId, child);
+    assert.equal(typeof row.uuid, 'string');
+    assert.ok(![first, middle, anchor, last].includes(row.uuid));
+    assert.equal(row.parentUuid, index === 0 ? null : rows[index - 1].uuid);
+  }
+  assert.deepEqual(await readdir(fixture.temporaryRoot), []);
+});
 
 test('Claude opt-in rename/delete use native effects, delete subagents, and preserve the native fork and foreign project', native, async () => {
   const fixture = await createClaudeFixture();

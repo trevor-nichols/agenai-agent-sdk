@@ -19,10 +19,24 @@ import { claudeCodeConfinable, claudeCodeLaunchDirectory, confined } from './sup
 import { cleanUp, closeListener, ownConnections, removeAfterClose, spawnOwned, type OwnedLaunch } from './support/ownedLaunch.js';
 import { rememberedSocket, sharedSocket, type Find } from './support/systemSockets.js';
 
-const SYSTEM = ['/usr', '/etc', '/bin', '/sbin', '/lib', '/lib32', '/lib64', '/libx32', '/usr/local/bin', '/usr/bin', '/usr/sbin'];
+const SYSTEM = ['/usr', '/etc', '/bin', '/sbin', '/lib', '/lib32', '/lib64', '/libx32'];
+const SYSTEM_PATH = [...SYSTEM, '/usr/local/bin', '/usr/bin', '/usr/sbin'];
 
-function bound(args: readonly string[]): string[] {
-  return args.flatMap((arg, index) => (arg === '--ro-bind' || arg === '--bind' ? [args[index + 1]!] : []));
+// For this launch there are no relays or extra readable trees. Node can itself be a scratch
+// executable under /var/tmp. Only its real file, read-only at the same path, belongs here.
+function bound(args: readonly string[], install: string, workspace: string, own: string): string[] {
+  const required = new Map([[install, '--ro-bind'], [realpathSync(process.execPath), '--ro-bind'], [workspace, '--bind'], [own, '--bind']]);
+  const paths: string[] = [];
+  for (const [index, flag] of args.entries()) {
+    if (flag !== '--ro-bind' && flag !== '--bind') continue;
+    const source = args[index + 1]!;
+    assert.equal(args[index + 2], source, 'a bind cannot redirect its source');
+    assert.equal(flag, SYSTEM.includes(source) ? '--ro-bind' : required.get(source), `unexpected bind of ${source}`);
+    required.delete(source);
+    paths.push(source);
+  }
+  assert.deepEqual([...required.keys()], [], 'missing launch binds');
+  return paths;
 }
 
 function packaged(root: string, name: string, files: readonly string[]): string {
@@ -47,16 +61,18 @@ test('a Linux launch binds no host runtime tree, a package only when its manifes
     const own = claudeCodeLaunchDirectory();
     t.after(() => rmSync(own, { recursive: true, force: true }));
     const [, args] = confined(binary, [], own, place);
-    const binds = bound(args);
+    const binds = bound(args, install, workspace, own);
     assert.ok(binds.includes(install), `${binary}: its install is bound as ${install}`);
     if (binary === unnamed) assert.ok(!binds.includes(join(root, 'unnamed')), 'a manifest that does not name the binary binds the file alone');
-    // The run's temporary root may lie under /tmp: the launch's own directory, its workspace and the binary's install are bound there, and
-    // nothing else of these trees, neither the tree itself, a sibling nor an ancestor of one of them.
-    const owned = [install, workspace, own];
-    assert.ok(owned.every((path) => binds.includes(path)), 'the launch\'s own trees are bound');
-    for (const runtime of ['/run', '/var/run', '/var', '/tmp', '/dev/shm', '/home']) {
-      const under = binds.filter((path) => path === runtime || path.startsWith(`${runtime}/`));
-      assert.deepEqual(under.filter((path) => !owned.includes(path)), [], `nothing of ${runtime} is bound but the launch's own trees`);
+    const node = realpathSync(process.execPath);
+    const slot = args.indexOf(node);
+    for (const replacement of [
+      [], ['--bind', node, node], ['--ro-bind', node, join(root, 'alias')], ['--ro-bind', dirname(node), dirname(node)],
+      ['--ro-bind', node, node, '--ro-bind', node, node], ['--ro-bind', node, node, '--ro-bind', root, root],
+    ]) {
+      const changed = [...args];
+      changed.splice(slot - 1, 3, ...replacement);
+      assert.throws(() => bound(changed, install, workspace, own), assert.AssertionError);
     }
     // The guest's /tmp and /var/tmp are private, mounted before every bind but the system's, so none of its own trees is hidden under them.
     const masks = ['/tmp', '/var/tmp'].map((tree) => args.findIndex((arg, index) => arg === '--tmpfs' && args[index + 1] === tree));
@@ -65,7 +81,7 @@ test('a Linux launch binds no host runtime tree, a package only when its manifes
     const path = args.find((arg) => arg.startsWith('PATH='))?.slice('PATH='.length).split(':') ?? [];
     assert.ok(path.length > 0, 'the launch runs with its own PATH');
     for (const entry of path) {
-      assert.ok(SYSTEM.includes(entry) || binds.some((tree) => entry === tree || tree.startsWith(`${entry}/`)), `PATH entry ${entry} is bound or the system's`);
+      assert.ok(SYSTEM_PATH.includes(entry) || binds.some((tree) => entry === tree || tree.startsWith(`${entry}/`)), `PATH entry ${entry} is bound or the system's`);
     }
     assert.ok(args.includes('--unshare-net'), 'a network namespace of its own, which holds only its loopback');
   }

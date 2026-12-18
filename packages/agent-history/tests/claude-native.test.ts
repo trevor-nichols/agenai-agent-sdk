@@ -123,6 +123,27 @@ test('Claude native catalog and one-record transcript pages preserve mixed text 
   assert.deepEqual(await readdir(fixture.temporaryRoot), []);
 });
 
+test('Claude one-record pages retain an unanswered prompt before a later answered turn', nativeOptions, async (t) => {
+  const fixture = await createClaudeFixture();
+  t.after(() => fixture.cleanup());
+  const id = fixture.ids.missing;
+  await seedClaudeSession(fixture, id, [
+    claudeMessage(id, 'first', null, 'user', 'Unanswered'),
+    claudeMessage(id, 'later', 'first', 'user', 'Later prompt'),
+    claudeMessage(id, 'reply', 'later', 'assistant', [{ type: 'text', text: 'Later reply' }]),
+  ]);
+  const history = await createClaudeHistory(options(fixture));
+  t.after(() => history.close());
+  const records = await transcriptRecords(history, conversation(history, id));
+  assert.deepEqual(records.map((row) => row.kind === 'message' ? [row.native?.historyAnchor, row.role, row.content] : row.kind), [
+    ['first', 'user', [{ kind: 'text', text: 'Unanswered' }]],
+    ['later', 'user', [{ kind: 'text', text: 'Later prompt' }]],
+    ['reply', 'assistant', [{ kind: 'text', text: 'Later reply' }]],
+  ]);
+  await history.close();
+  assert.deepEqual(await readdir(fixture.temporaryRoot), []);
+});
+
 test('Claude existing titled empty history is distinct from unavailable and missing sessions', nativeOptions, async (t) => {
   const fixture = await createClaudeFixture();
   t.after(() => fixture.cleanup());

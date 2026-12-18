@@ -10,21 +10,26 @@ The [package README](../../packages/provider-claude-code/README.md) is the full 
 
 ## Install
 
-Install the Claude Agent SDK beside the provider. Install the SDK packages together.
+Install `@anthropic-ai/claude-agent-sdk >=0.3.328` beside the provider. While the
+[0.5.2 candidate](../../UPGRADING-TO-0.5.2.md) is pending, use a built checkout or
+matching local archives for all AgenAI dependencies as described in
+[getting started](../getting-started.md#2-install-a-harness-and-its-provider).
+After publication, install the packages together.
 
 ```sh
-npm install @agen-ai/agent-host@0.5.1 @agen-ai/agent-protocol@0.5.1 @agen-ai/provider-claude-code@0.5.1 @anthropic-ai/claude-agent-sdk
+npm install @agen-ai/agent-host@0.5.2 @agen-ai/agent-protocol@0.5.2 @agen-ai/provider-claude-code@0.5.2 @anthropic-ai/claude-agent-sdk
 ```
 
-To work from source, use a built checkout of this repository or its matching local archives, as
-[getting started](../getting-started.md#2-install-a-harness-and-its-provider) describes, with
-`@anthropic-ai/claude-agent-sdk` beside them.
+An absolute `pathToClaudeCodeExecutable` selects that file. Set `'bundled'` to select the
+SDK's binary directly. Otherwise the provider tries the first executable `claude` on the
+child's `PATH`, then the bundle. To install Claude Code separately, use Anthropic's installer
+(`curl -fsSL https://claude.ai/install.sh | bash`).
 
-An absolute `pathToClaudeCodeExecutable` wins when set. Otherwise the provider runs the first executable `claude` on
-the child's `PATH`, then the binary bundled with the SDK. `'bundled'` selects the bundled binary directly. To install Claude
-Code itself, use Anthropic's installer (`curl -fsSL https://claude.ai/install.sh | bash`). Any SDK release from
-0.3.328 on is accepted. Readiness reports the detected Claude Code and SDK versions; a release newer than the
-recorded Claude Code 2.1.328 and SDK 0.3.328 runs with a compatibility advisory.
+Readiness reports the detected versions in `diagnostics.data`. A CLI newer than 2.1.351
+gets a `compatibilityAdvisory` and an SDK newer than 0.3.351 gets a separate
+`sdkCompatibilityAdvisory`. Neither prevents launch. “Recorded against” identifies the pair
+used for [specific recordings and checks](../../UPGRADING-TO-0.5.2.md#what-recorded-against-means)
+on Linux x64 (glibc), Node.js 24.18.0. Public `/testing` samples remain `claude-code-2.1.328`.
 
 ```ts
 import { createAgentHost } from '@agen-ai/agent-host';
@@ -153,6 +158,10 @@ macOS and Linux with Node.js 22 or newer. Windows is not supported.
 
 ## Limitations
 
+- Claude alone runs `customHeadersHelper`. When it may supply rotating headers, the provider
+  reports incomplete output protection. The warning omits commands and header values.
+  Declare known literals in `extraSecretValues` before opening a session. Future rotations
+  remain unknown. See [untraced sources](../../packages/provider-claude-code/README.md#untraced-sources).
 - After `/clear`, the session's stored binding still names the conversation it opened with, so closing and resuming
   restores the conversation from before the clear.
 - Steering is rejected while the turn's output is paused because the application is behind
@@ -167,6 +176,10 @@ macOS and Linux with Node.js 22 or newer. Windows is not supported.
 
 | Code | Cause | Fix |
 | --- | --- | --- |
+| `claude_code_five_hour_line_reached` | The turn failed at Claude's five-hour limit (`rate_limited`). | Show the stop. Requested structured output is unavailable. |
+| `claude_code_usage_limit_retry` | Claude is waiting to retry after a recognized usage limit (`rate_limited`). | Keep reading the turn. Do not resend the prompt. |
+| `claude_code_api_retry` | Claude is retrying without recognized usage-limit data (`transport`). | Keep reading the turn. The optional `delayMs` is the retry delay. |
+| `claude_code_configuration_untraced` | The provider cannot see some configuration values. | Check `diagnostics.data.outputProtection.reasonCodes` and review logging and display of output. |
 | `claude_code_login_required` | Claude Code reports no usable credential. | Run `claude auth login`, start the `terminal` flow, or configure an API key. |
 | `claude_code_plan_mode_not_applied` | A plan turn could not start from a mode Claude's `--help` lists. | Select a known `permission_mode` first. |
 | `claude_code_mode_not_restored` | Claude did not show the mode the provider wrote back after a plan turn. | Read the session catalog; select again. |
@@ -175,6 +188,7 @@ macOS and Linux with Node.js 22 or newer. Windows is not supported.
 | `claude_code_session_closed` | A call came after the session's close began. | Open or resume a session. |
 
 `onDiagnostic` receives content-free codes: a process exit or startup failure with its exit status or signal, the
-stderr byte count and Claude Code's own log location. API retries are `runtime.retrying` events, and rate limits are
-`runtime.warning` events. Pass `stderr: 'inherit'` to hand Claude Code's stderr to your process. See
+stderr byte count and Claude Code's own log location. API retries are `runtime.retrying` events.
+Separate rate-limit notices can produce `runtime.warning`. Only `turn.completed` gives the final
+turn outcome. Pass `stderr: 'inherit'` to hand Claude Code's stderr to your process. See
 [troubleshooting](../troubleshooting.md) for codes shared by every provider.

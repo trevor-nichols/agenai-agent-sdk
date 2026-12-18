@@ -6,83 +6,50 @@
 
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { chmod, readFile, writeFile } from 'node:fs/promises';
+import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import test from 'node:test';
 
-import { loadClaudeCodeCliProbes } from '@agen-ai/provider-claude-code/testing';
-
 import { claudeCodeLearnedText,
-  CLAUDE_CODE_AMBIENT_VARIABLES, CLAUDE_CODE_HEADER_MAP_VARIABLES, CLAUDE_CODE_OTEL_HEADER_VARIABLES, CLAUDE_CODE_PROBE_STRIPPED_VARIABLES,
   CLAUDE_CODE_SIGN_IN_VARIABLES, claudeCodeEntrySecrets, claudeCodeHeaderSecrets,
 } from '../src/node/credentialVariables.js';
 import { claudeCodeCredentialValues } from '../src/node/environment.js';
 import { installedClaudeCode } from './support/claudeBinary.js';
-import { openTestInstance, openTestSession, runTestTurn, temporaryDirectory } from './support/harness.js';
+import { openTestInstance, openTestSession, runTestTurn } from './support/harness.js';
+import { claudeAgentSdkDirectory } from './support/schemaLiterals.js';
 import { upstreamEchoing as echoing } from './support/upstreamEcho.js';
+import { joinedSpellings } from './support/credentialSourceContract.js';
+import {
+  checkProbeIsolation, checkVariableGroups, credentialCandidates, documentedCandidates, protectedNames, requireDispositions, variableTurn,
+} from './support/credentialVariableChecks.js';
 
-/** The credential variables Claude Code's documentation names, recorded with the page and rule they were read by. */
-const DOCUMENTED = new URL('./support/documented-credential-variables.json', import.meta.url);
-const LISTED = new Set<string>([...CLAUDE_CODE_SIGN_IN_VARIABLES, ...CLAUDE_CODE_AMBIENT_VARIABLES, ...CLAUDE_CODE_HEADER_MAP_VARIABLES,
-  ...CLAUDE_CODE_OTEL_HEADER_VARIABLES]);
+test('every documented credential variable is listed or excluded with a reason', async () => {
+  checkVariableGroups();
+  requireDispositions(await documentedCandidates());
+});
 
-/** Documented or binary names that look like credentials but carry none, each with Claude Code's own reason. */
-const NOT_SIGN_IN: Readonly<Record<string, string>> = {
-  ANTHROPIC_BETAS: 'beta header names',
-  ANTHROPIC_PROFILE: 'the name of a profile file, not its credential',
-  CLAUDE_CODE_ENABLE_GATEWAY_MODEL_DISCOVERY: 'an on/off switch',
-  CLAUDE_CODE_MAX_RETRIES: 'a retry count',
-  CLAUDE_CODE_SKIP_FOUNDRY_AUTH: 'an on/off switch',
-  ENABLE_PROMPT_CACHING_1H: 'an on/off switch',
-  CLAUDE_CODE_CLIENT_KEY: 'a file path; its passphrase is listed',
-  OTEL_EXPORTER_OTLP_CLIENT_KEY: 'a file path; the private key blocks of the file are learned (the otel.client-key store)',
-  OTEL_EXPORTER_OTLP_LOGS_CLIENT_KEY: 'a file path; the private key blocks of the file are learned (the otel.client-key store)',
-  OTEL_EXPORTER_OTLP_METRICS_CLIENT_KEY: 'a file path; the private key blocks of the file are learned (the otel.client-key store)',
-  OTEL_EXPORTER_OTLP_TRACES_CLIENT_KEY: 'a file path; the private key blocks of the file are learned (the otel.client-key store)',
-  OTEL_EXPORTER_OTLP_PROFILES_CLIENT_KEY: 'named only in Claude\'s lists of OpenTelemetry variables: it creates no profiles exporter',
-  OTEL_EXPORTER_OTLP_PROFILES_HEADERS: 'named only in Claude\'s lists of OpenTelemetry variables: it creates no profiles exporter',
-  GOOGLE_APPLICATION_CREDENTIALS: 'a file path read by Google\'s own chain',
-  CLAUDE_CODE_GATEWAY_HINT_HEADERS: 'an on/off switch',
-  AZURE_TOKEN_CREDENTIALS: 'selects Azure credential types, not a credential',
-  CLAUDE_CODE_CCR_AFFINITY_KEY: 'undocumented routing key for Claude Code\'s own remote sessions',
-  // Switches whose names hold a credential term: each is a boolean, never a credential.
-  AZURE_IDENTITY_DISABLE_MULTITENANTAUTH: 'a boolean that turns off Azure multi-tenant authentication',
-  CLAUDE_CODE_SKIP_ANTHROPIC_AWS_AUTH: 'a boolean that skips AWS authentication',
-  CLAUDE_CODE_SKIP_ANTHROPIC_GOOGLE_CLOUD_AUTH: 'a boolean that skips Google Cloud authentication',
-  CLAUDE_CODE_SKIP_AWS_CRED_CACHE: 'a boolean that skips the AWS credential cache',
-  CLAUDE_CODE_SKIP_BEDROCK_AUTH: 'a boolean that skips Bedrock authentication',
-  CLAUDE_CODE_SKIP_MANTLE_AUTH: 'a boolean that skips Mantle authentication',
-  CLAUDE_CODE_SKIP_VERTEX_AUTH: 'a boolean that skips Vertex authentication',
-};
-
-test('every documented and binary credential variable is listed or excluded with a reason', async (t) => {
+test('every binary credential variable is listed or excluded with a reason', async (t) => {
   const binary = installedClaudeCode();
   if (!binary) return t.skip('needs the installed Claude Code: the binary census reads the variable names it embeds');
-  const { names } = JSON.parse(await readFile(DOCUMENTED, 'utf8')) as { names: string[] };
-  assert.ok(names.length >= 10, `the documented list holds the page's table (${names.length} candidates)`);
-  const documented = [...names, 'ANTHROPIC_IDENTITY_TOKEN'];
   const strings = execFileSync('strings', ['-n', '8', binary], { maxBuffer: 1 << 30 }).toString('latin1');
-  const found = new Set(strings.match(/\b(?:ANTHROPIC|CLAUDE_CODE|AWS|AZURE|GOOGLE|MCP|OTEL)_[A-Z0-9_]*(?:KEY|TOKEN|SECRET|PASS(?:WORD|PHRASE|WD)?|PWD|CRED(?:ENTIALS?|S)?|COOKIES?|SIGNATURE|JWT|BEARER|DSN|AUTH|HEADERS)\b/gu) ?? []);
-  const unclassified = [...new Set([...documented, ...found])].filter((name) => !LISTED.has(name) && !(name in NOT_SIGN_IN)).sort();
-  assert.deepEqual(unclassified, []);
-  assert.deepEqual([...LISTED].filter((name) => !strings.includes(name)), [], 'every listed variable is read by the installed binary');
+  requireDispositions(credentialCandidates(strings));
+  // Check the union against the names present in each reviewed release. The marketplace pair
+  // appeared only in .345. This is evidence of spelling, not of how the binary uses a value.
+  const manifest = JSON.parse(await readFile(join(claudeAgentSdkDirectory(), 'package.json'), 'utf8'));
+  const release = /^2\.1\.(\d+)$/u.exec(manifest.claudeCodeVersion);
+  assert.ok(release, 'expected a Claude Code 2.1 release');
+  const patch = Number(release[1]);
+  const absent = [
+    ...(patch < 336 ? ['AWS_SECURITY_TOKEN'] : []),
+    ...(patch < 337 ? ['CLAUDE_CODE_SESSION_IDENTITY_TOKEN'] : []),
+    ...(patch === 345 ? [] : ['CLAUDE_CODE_MARKETPLACE_LOGIN_PASSWORD']),
+  ];
+  // Joined spellings have their own digest-specific checks in the private qualification suite.
+  const individual = protectedNames.filter((name) => !joinedSpellings.some((joined) => joined === name));
+  assert.deepEqual(individual.filter((name) => !strings.includes(name)).sort(), absent.sort(), 'unexpected change to the embedded names');
 });
 
-test('probes receive no sign-in variable or header map', async (t) => {
-  const directory = await temporaryDirectory(t);
-  const probes = loadClaudeCodeCliProbes() as { version: { bundled: string }; help: { bundled: string } };
-  await writeFile(join(directory, 'version.txt'), probes.version.bundled);
-  await writeFile(join(directory, 'help.txt'), probes.help.bundled);
-  const claude = join(directory, 'claude');
-  await writeFile(claude, `#!/bin/sh\ncase "$1" in\n  --version) env | cut -d= -f1 >> "${directory}/names.txt"; cat "${directory}/version.txt" ;;\n  --help) env | cut -d= -f1 >> "${directory}/names.txt"; cat "${directory}/help.txt" ;;\n  *) exit 2 ;;\nesac\n`);
-  await chmod(claude, 0o755);
-  const env = Object.fromEntries([['PATH', '/usr/bin:/bin'], ['HOME', directory],
-    ...CLAUDE_CODE_PROBE_STRIPPED_VARIABLES.map((name) => [name, `Bearer FAKE-${name}-credential-0000`])]);
-  const { instance } = await openTestInstance(t, [], { env, pathToClaudeCodeExecutable: claude });
-  await instance.checkReadiness();
-  const names = new Set((await readFile(join(directory, 'names.txt'), 'utf8')).split('\n'));
-  assert.deepEqual(CLAUDE_CODE_PROBE_STRIPPED_VARIABLES.filter((name) => names.has(name)), []);
-});
+test('probes receive no sign-in variable or header map', checkProbeIsolation);
 
 test('an ambient variable is replaced at the literal rule\'s 8-character floor, so LocalStack\'s test keys stay ordinary text', { timeout: 60_000 }, async (t) => {
   const published = async (env: Record<string, string>, sentence: string) => {
@@ -102,15 +69,8 @@ for (const name of CLAUDE_CODE_SIGN_IN_VARIABLES) {
   for (const explicit of [false, true]) {
     test(`an inherited ${name}${explicit ? ' beside an explicit key' : ''} is replaced in Claude's output`, async (t) => {
       const value = `FAKE-${name.toLowerCase()}-credential-value-0000`;
-      const { instance, directory } = await openTestInstance(t, [echoing(value)], {
-        env: { PATH: '/usr/bin:/bin', HOME: process.env.HOME!, CLAUDE_CONFIG_DIR: process.env.CLAUDE_CONFIG_DIR!, [name]: value },
-        ...(explicit ? { credentials: { apiKey: 'sk-ant-api03-FAKE-explicit-key-0000' } } : {}),
-      });
-      const { session } = await openTestSession(instance, directory);
-      const turn = await runTestTurn(session as never, 'Name the capital.', () => undefined);
-      const published = JSON.stringify(turn.outputs);
-      assert.ok(!published.includes(value), `${name} reached the public output`);
-      assert.ok(published.includes('upstream said [REDACTED] here'));
+      const credentials = explicit ? { apiKey: 'sk-ant-api03-FAKE-explicit-key-0000' } : 'harness-login';
+      await variableTurn(t, { [name]: value }, value, '[REDACTED]', { credentials, hidden: [value] });
     });
   }
 }

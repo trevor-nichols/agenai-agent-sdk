@@ -7,6 +7,22 @@ and a local Docker backend, for ten coordinated packages. Release `0.4.14` adds 
 packages, for fourteen. Release `0.5.0` replaces the controlled providers with `@agen-ai/provider-kit`,
 `@agen-ai/agent-host` and five native harness providers, for seventeen coordinated packages.
 
+## 0.5.2 - Pending
+
+This candidate keeps all seventeen packages on Agent Protocol V14. See
+[Upgrading to 0.5.2](UPGRADING-TO-0.5.2.md) for event handling and the scope of testing.
+
+- Claude Code now reports a five-hour stop as a failed `turn.completed` with
+  `claude_code_five_hour_line_reached`. A recognized usage-limit wait emits
+  `runtime.retrying` with `claude_code_usage_limit_retry`. Both use `rate_limited`.
+  Claude owns retries. An inconsistent retry maximum no longer hides the event.
+- A potential `customHeadersHelper` command now triggers the existing
+  `claude_code_configuration_untraced` warning when its rotating values could escape
+  masking. The provider also masks additional environment credentials.
+- The independent readiness advisories now use Claude Agent SDK 0.3.351 and Claude Code
+  2.1.351, the pair used for recordings and checks on Linux x64 (glibc), Node.js 24.18.0.
+  The SDK peer remains `>=0.3.328` and public samples remain `claude-code-2.1.328`.
+
 ## 0.5.1 - 2026-12-14
 
 This patch keeps all seventeen packages on Agent Protocol V14. Upgrade the installed family together.

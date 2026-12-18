@@ -9,11 +9,14 @@ import test from 'node:test';
 
 import { parseAgentInstanceId } from '@agen-ai/agent-protocol';
 import { createAgentProviderRegistry } from '@agen-ai/agent-runtime';
-import { createClaudeCodeProviderDriver, type ClaudeCodeProviderOptions } from '@agen-ai/provider-claude-code/node';
-import { createScriptedClaudeSdk } from '@agen-ai/provider-claude-code/testing';
+import { createClaudeCodeProviderDriver, type ClaudeCodeDiagnostic, type ClaudeCodeProviderOptions } from '@agen-ai/provider-claude-code/node';
+import { CLAUDE_CODE_FIXTURE_RELEASE, createScriptedClaudeSdk, loadClaudeCodeFixture } from '@agen-ai/provider-claude-code/testing';
 
-import { temporaryDirectory, writeProbeClaude } from './support/harness.js';
+import { openTestSession, temporaryDirectory, writeProbeClaude } from './support/harness.js';
 import { TEST_CREDENTIALS } from './support/testRoute.js';
+
+const NEWER = 'harness_version_newer_than_recorded';
+const UNKNOWN = 'harness_version_unknown';
 
 async function readiness(t: Parameters<typeof temporaryDirectory>[0], input: {
   readonly status?: 'loggedOut' | 'apiKey' | 'subscription';
@@ -29,11 +32,11 @@ async function readiness(t: Parameters<typeof temporaryDirectory>[0], input: {
     await mkdir(dirname(join(directory, path)), { recursive: true });
     await writeFile(join(directory, path), JSON.stringify(value));
   }
-  const diagnostics: unknown[] = [];
+  const diagnostics: ClaudeCodeDiagnostic[] = [];
   const executable = await writeProbeClaude(directory, input.status);
   if (input.claudeVersion) await writeFile(join(directory, 'version.txt'), `${input.claudeVersion} (Claude Code)\n`);
   if (input.statusJson) await writeFile(join(directory, 'status.txt'), JSON.stringify(input.statusJson));
-  const sdk = createScriptedClaudeSdk([], input.sdkVersion ? { version: input.sdkVersion } : {});
+  const sdk = createScriptedClaudeSdk([loadClaudeCodeFixture('questions')], input.sdkVersion ? { version: input.sdkVersion } : {});
   const driver = createClaudeCodeProviderDriver({
     sdk: async () => sdk, pathToClaudeCodeExecutable: executable, env: { PATH: '/usr/bin:/bin', HOME: directory, CLAUDE_CONFIG_DIR: join(directory, '.claude') },
     onDiagnostic: (diagnostic) => diagnostics.push(diagnostic), ...input.options,
@@ -43,16 +46,56 @@ async function readiness(t: Parameters<typeof temporaryDirectory>[0], input: {
   t.after(() => registry.dispose());
   const instance = registry.requireInstance(definition.instanceId);
   const result = await instance.checkReadiness();
-  return { instance, result, diagnostics, data: result.diagnostics.data as Record<string, unknown> & { authentication: Record<string, unknown> } };
+  const data = result.diagnostics.data as Record<string, unknown> & {
+    authentication: Record<string, unknown>;
+    compatibilityAdvisory?: { code: string };
+    sdkCompatibilityAdvisory?: { code: string };
+  };
+  return { instance, result, diagnostics, data, sdk, directory, executable };
+}
+
+/** The scripted SDK replays a public sample and records the executable selected for the session. */
+async function launch(t: Parameters<typeof readiness>[0], claudeVersion: string, sdkVersion: string) {
+  const { result, data, instance, sdk, directory, executable } = await readiness(t, { claudeVersion, sdkVersion });
+  assert.equal(result.status, 'ready');
+  assert.equal(result.version, claudeVersion);
+  assert.equal(data.sdkVersion, sdkVersion);
+  const { session } = await openTestSession(instance, directory);
+  await session.close({ reason: 'shutdown' });
+  assert.deepEqual(sdk.received.options.map((options) => options.pathToClaudeCodeExecutable), [executable]);
+  return [data.compatibilityAdvisory?.code, data.sdkCompatibilityAdvisory?.code];
 }
 
 test('a Claude Code and SDK newer than recorded run with advisories and are never refused', async (t) => {
-  const { result, data } = await readiness(t, { claudeVersion: '3.0.0', sdkVersion: '0.9.0' });
-  assert.equal(result.status, 'ready');
-  assert.equal(result.version, '3.0.0');
-  assert.equal(data.sdkVersion, '0.9.0');
-  assert.ok(data.compatibilityAdvisory, 'Claude Code advisory');
-  assert.ok(data.sdkCompatibilityAdvisory, 'SDK advisory');
+  assert.deepEqual(await launch(t, '2.1.352', '0.3.328'), [NEWER, undefined]);
+  assert.deepEqual(await launch(t, '2.1.328', '0.3.352'), [undefined, NEWER]);
+  assert.deepEqual(await launch(t, '2.1.352', '0.3.352'), [NEWER, NEWER]);
+  assert.deepEqual(await launch(t, '3.0.0', '0.9.0'), [NEWER, NEWER]);
+});
+
+test('an unknown SDK version advises without blocking a session', async (t) => {
+  assert.deepEqual(await launch(t, '2.1.351', 'development'), [undefined, UNKNOWN]);
+});
+
+test('a failed Claude Code version probe reports an unusable executable', async (t) => {
+  // A failing process can still print a plausible version. Its stdout must not make the configured binary ready.
+  const pathToClaudeCodeExecutable = join(await temporaryDirectory(t), 'claude');
+  await writeFile(pathToClaudeCodeExecutable, `#!/bin/sh
+if [ "$1" = "--version" ]; then
+  echo "2.1.351 (Claude Code)"
+  exit 1
+fi
+exec "$HOME/claude" "$@"
+`, { mode: 0o755 });
+  const { result, data, diagnostics } = await readiness(t, { sdkVersion: '0.3.352', options: { pathToClaudeCodeExecutable } });
+  assert.equal(result.status, 'missing_executable');
+  assert.equal(result.reason?.code, 'claude_code_executable_unusable');
+  assert.equal(result.version, undefined);
+  assert.equal(data.authentication.state, 'authenticated');
+  assert.deepEqual(data.executable, { source: 'configured' });
+  assert.equal(data.compatibilityAdvisory?.code, UNKNOWN);
+  assert.equal(data.sdkCompatibilityAdvisory?.code, NEWER);
+  assert.ok(diagnostics.some(({ reasonCode }) => reasonCode === 'claude_code_version_probe_failed'));
 });
 
 test('a plugin option the provider cannot trace, in a stdio server\'s env, makes readiness report protection incomplete', async (t) => {
@@ -64,7 +107,7 @@ test('a plugin option the provider cannot trace, in a stdio server\'s env, makes
     mcpServers: { vault: { command: '/bin/vault-mcp', env: { BOT_TOKEN: '${user_config.bot_token}' } } } } } });
   // Claude keeps the value in the system's secure store and never reports a stdio env, so the provider cannot learn it.
   assert.deepEqual(data.outputProtection, { status: 'incomplete', reasonCode: 'claude_code_configuration_untraced', reasonCodes: ['claude_code_configuration_untraced'] });
-  assert.equal(diagnostics.filter((entry) => (entry as { reasonCode?: string }).reasonCode === 'claude_code_configuration_untraced').length, 1);
+  assert.equal(diagnostics.filter(({ reasonCode }) => reasonCode === 'claude_code_configuration_untraced').length, 1);
 });
 
 test('an option in a stdio server\'s env is untraced before Claude reports, sensitive or not: readiness says so with no keychain in play', async (t) => {
@@ -80,11 +123,16 @@ test('an option in a stdio server\'s env is untraced before Claude reports, sens
 });
 
 test('the recorded releases need no advisory', async (t) => {
+  assert.equal(CLAUDE_CODE_FIXTURE_RELEASE, 'claude-code-2.1.328');
   const { result, data } = await readiness(t, {});
   assert.equal(result.status, 'ready');
   assert.equal(result.version, '2.1.328');
+  assert.equal(data.sdkVersion, '0.3.328');
   assert.equal(data.compatibilityAdvisory, undefined);
   assert.equal(data.sdkCompatibilityAdvisory, undefined);
+  assert.deepEqual(await launch(t, '2.1.328', '0.3.351'), [undefined, undefined]);
+  assert.deepEqual(await launch(t, '2.1.351', '0.3.328'), [undefined, undefined]);
+  assert.deepEqual(await launch(t, '2.1.351', '0.3.351'), [undefined, undefined]);
 });
 
 test('the logged-in route reads Claude status: signed out needs a login, a subscription is ready with its plan', async (t) => {

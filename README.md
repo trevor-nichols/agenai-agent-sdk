@@ -28,7 +28,9 @@ including starting the harness's own login flow.
 - [Getting started](docs/getting-started.md): from an empty directory to a completed turn, with both
   sign-in routes.
 - [Provider capabilities](docs/provider-capabilities.md): a table generated from each provider package.
-- [Troubleshooting](docs/troubleshooting.md): every reason code, harness stderr and display policies.
+- [Troubleshooting](docs/troubleshooting.md) covers reason codes, harness stderr and display policies.
+- [Upgrading to 0.5.2](UPGRADING-TO-0.5.2.md) covers Claude Code limits, rotating request headers
+  and the independent SDK and CLI version advisories.
 - [Upgrading to 0.5.0](UPGRADING-TO-0.5.0.md): moving to the native providers from the controlled
   `0.4.14` provider packages and from `@agen-ai/provider-acp`'s Grok mappings.
 
@@ -44,6 +46,11 @@ the earlier `protocolDialect` option were removed from generic ACP. Grok Build r
 `@agen-ai/provider-grok-build`.
 
 ## Releases
+
+**0.5.2 is a pending candidate.** The [Claude Code provider](docs/harnesses/claude-code.md)
+distinguishes a five-hour stop from a retry Claude still owns and warns when rotating headers
+can leave output protection incomplete. The patch keeps Agent Protocol V14 and the existing
+Claude Agent SDK peer range. See the [changelog](CHANGELOG.md#052---pending).
 
 The **0.5.1** patch keeps the seventeen packages on Agent Protocol V14. See the
 [changelog](CHANGELOG.md#051---2026-12-14) for the Cursor changes.
@@ -146,7 +153,7 @@ Write the host once. Adapt each agent once.
 
 All seventeen source packages are ESM, require Node.js 22 or newer, use explicit public entrypoints, and are
 MIT licensed. Imports have no side effects. The transport also distributes upstream Apache-2.0
-schema assets. Every source manifest declares `0.5.1`. The published `0.4.14` set includes
+schema assets. Every candidate package manifest declares `0.5.2`. The published `0.4.14` set includes
 eleven of these package names, including `@agen-ai/provider-opencode` with its earlier controlled
 implementation. `0.5.0` is the first release of the other six names:
 `@agen-ai/provider-kit`, `@agen-ai/agent-host`, `@agen-ai/provider-codex`,
@@ -232,21 +239,23 @@ filesystem or child-process operations or grant provider execution authority.
 
 ## Install
 
-Install the coordinated `0.5.1` runtime from npm:
+While `0.5.2` is pending, [build the checkout](#work-from-source) or use matching local
+archives for every SDK dependency. The npm commands below apply after publication.
 
 ```sh
-pnpm add @agen-ai/agent-runtime@0.5.1
+pnpm add @agen-ai/agent-runtime@0.5.2
 ```
 
 The protocol and validation packages are installed automatically. Install them directly when you
 need their public APIs without the runtime:
 
 ```sh
-pnpm add @agen-ai/validation@0.5.1 @agen-ai/agent-protocol@0.5.1
+pnpm add @agen-ai/validation@0.5.2 @agen-ai/agent-protocol@0.5.2
 ```
 
-Keep every SDK package at the same coordinated version, including optional packages. Run examples from
-a built checkout; the matching `v0.5.1` tag holds the release examples. Read
+Keep every SDK package at the same coordinated version, including optional packages. Run examples
+from the same built checkout as the packages. Read
+[UPGRADING-TO-0.5.2.md](UPGRADING-TO-0.5.2.md) for Claude Code,
 [UPGRADING-TO-0.5.1.md](UPGRADING-TO-0.5.1.md) for Cursor,
 [UPGRADING-TO-0.5.0.md](UPGRADING-TO-0.5.0.md) for the native providers,
 [UPGRADING-TO-0.4.14.md](UPGRADING-TO-0.4.14.md) for Agent Protocol V14,
@@ -257,7 +266,7 @@ a built checkout; the matching `v0.5.1` tag holds the release examples. Read
 [UPGRADING-TO-0.4.9.md](UPGRADING-TO-0.4.9.md) for the cleanup patch,
 [UPGRADING-TO-0.4.8.md](UPGRADING-TO-0.4.8.md) for Desktop coordination and typed stream closure,
 and [UPGRADING-TO-0.4.7.md](UPGRADING-TO-0.4.7.md) for explicit authentication recipes.
-Release 0.5.1 uses V14, which 0.4.14 introduced; sandbox recovery remains v3. Repository
+The 0.5.2 candidate keeps V14, which 0.4.14 introduced, and sandbox recovery v3. Repository
 `pnpm examples:*` commands require the matching built checkout; example source files are not additional
 npm entrypoints.
 
@@ -903,7 +912,7 @@ discovers Docker contexts, changes Desktop settings or falls back between archit
 
 Start with the complete [sandbox walkthrough](examples/sandbox/README.md) and runnable
 [`examples/sandbox/docker.ts`](examples/sandbox/docker.ts). After preparing its admitted image,
-run from the built matching checkout (after publication, `v0.5.1` for the published `0.5.1` packages):
+run the example from the built checkout that matches your packages.
 
 ```sh
 AGENAI_SANDBOX_TEST_ENGINE=unix:///var/run/docker.sock \

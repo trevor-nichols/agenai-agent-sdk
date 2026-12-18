@@ -30,7 +30,7 @@ const SPELLING_SHAPES = new Set(['padded', 'escaped token']);
 
 /** Where a source's value comes from: a variable, the application's options and Claude Code's configuration, or a store. */
 export function familyOf(source: TestCredentialSource): MatrixFamily {
-  if (/^[A-Za-z_]+$/u.test(source)) return 'environment';
+  if (/^[A-Za-z_][A-Za-z0-9_]*$/u.test(source)) return 'environment';
   return /^(?:option|settings|global\.env|mcp|hook|lsp|monitor|google\.source)\./u.test(source) ? 'configuration' : 'stores';
 }
 

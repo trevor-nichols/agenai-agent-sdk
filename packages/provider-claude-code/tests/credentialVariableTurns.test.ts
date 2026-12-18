@@ -12,6 +12,8 @@ import { claudeCodeLearnedText, CLAUDE_CODE_AMBIENT_VARIABLES, CLAUDE_CODE_HEADE
   CLAUDE_CODE_SIGN_IN_VARIABLES, claudeCodeHeaderSecrets } from '../src/node/credentialVariables.js';
 import { createClaudeCodeRedactor } from '../src/node/credentialText.js';
 import { claudeCodeCredentialValues, createClaudeCodeEnvironments } from '../src/node/environment.js';
+import { joinedSpellings } from './support/credentialSourceContract.js';
+import { checkSuppliedValue, variableTurn } from './support/credentialVariableChecks.js';
 import { blankValueTest } from './support/blankValues.js';
 import { openTestInstance, openTestSession, runTestTurn } from './support/harness.js';
 import { PLACEHOLDER } from './support/routes.js';
@@ -58,6 +60,29 @@ test('ANTHROPIC_CUSTOM_HEADERS fails closed: scheme, secret-named and unclassifi
   const { session } = await openTestSession(instance, directory);
   const published = JSON.stringify((await runTestTurn(session as never, 'Name the capital.', () => undefined)).outputs);
   assert.ok(published.includes('upstream said [REDACTED] [REDACTED] [REDACTED] in us-east-1 here'));
+});
+
+for (const name of ['AWS_SECURITY_TOKEN', 'CLAUDE_CODE_MARKETPLACE_LOGIN_PASSWORD', 'CLAUDE_CODE_SESSION_IDENTITY_TOKEN', 'S3_SECRET_ACCESS_KEY', ...joinedSpellings]) {
+  test(`a supplied ${name} stays available to Claude but out of probes and published text`, async (t) => {
+    const token = 'FAKE-identity-"inert"-0000';
+    await checkSuppliedValue(t, name, token);
+    const env = { [name]: token };
+    const { harness, probe } = createClaudeCodeEnvironments({ env, credentials: 'harness-login' });
+    assert.equal(harness[name], token);
+    assert.ok(!Object.hasOwn(probe, name));
+  });
+}
+
+test('an explicit key replaces an inherited key at SDK startup while both stay masked beside application-only secrets', async (t) => {
+  const inherited = 'FAKE-inherited-key-1234';
+  const apiKey = 'FAKE-explicit-key-1234';
+  const extra = 'FAKE-application-only-1234';
+  const env = { ANTHROPIC_API_KEY: inherited };
+  const options = { credentials: { apiKey }, extraSecretValues: [extra], hidden: [inherited, apiKey, extra] };
+  await variableTurn(t, env, `keys ${inherited} and ${apiKey}, extra ${extra}.`, 'keys [REDACTED] and [REDACTED], extra [REDACTED].', options);
+  const ordinary = 'keys kept on the counter.';
+  await variableTurn(t, env, ordinary, ordinary, options);
+  await variableTurn(t, {}, ordinary, ordinary);
 });
 
 test('non-secret sign-in configuration with short common values (a region, a project, a base URL) leaves ordinary text unaltered', { timeout: 30_000 }, async (t) => {
