@@ -1,5 +1,5 @@
 // ------------------------------------------------------------------------------------------------
-//                signOutTarget.ts - The provider an instance's model uses, and the integration sign-out clears (D32)
+//                signOutTarget.ts - The provider an instance's model uses, and its sign-out integration when no login was selected (D32)
 // ------------------------------------------------------------------------------------------------
 
 import { nativeId, nativeRecord } from '../events/types.js';

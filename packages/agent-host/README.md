@@ -217,17 +217,51 @@ Both routes of a harness look the same to the application:
   `getAuthentication` reports `authenticated` with method `harness_login` and the harness's own
   account label.
 
-When the harness is not signed in, start its own login with one of the instance's declared flows:
+For a signed-out instance, use the methods its provider offers. The object returned by
+`createAgentHost` implements `AgentHostWithAuthenticationMethods`. Existing structural
+implementations of `AgentHost` can still use the original flow-only calls.
+
+```ts
+const methods = await host.listAuthenticationMethods(instanceId, signal);
+if (methods === undefined) {
+  // On a flow-only provider, show one of the flows returned by getAuthentication.
+  const { flows } = await host.getAuthentication(instanceId, signal);
+  const flow = await chooseFlow(flows);
+  if (flow) await host.startAuthentication(instanceId, { flow });
+} else if (methods.length > 0) {
+  const choice = await chooseMethod(methods);
+  if (choice) await host.startAuthentication(instanceId, { flow: choice.flow, methodId: choice.methodId });
+}
+```
+
+An empty list means discovery succeeded and there is no available method. An omitted ID
+selects the only matching method or a provider-declared native default. An ambiguous choice,
+withdrawn ID or method from another flow fails with `agent_host_authentication_flow_unsupported`.
+Start rechecks the list before opening a login. Repeating the same active choice returns the
+existing attempt. A conflicting choice needs a separate attempt after completion or cancellation.
+The host bounds discovery during start and the subsequent login separately by `authenticationTimeoutMs`.
+
+A provider that supports device login can be used directly when its choice is unambiguous.
 
 ```ts
 const started = await host.startAuthentication(instanceId, { flow: 'device_code' });
 for await (const state of host.watchAuthentication(instanceId, signal)) {
+  if (state.flowId !== started.flowId) break;
   if (state.phase === 'waiting' && state.interaction?.kind === 'device_code') {
     show(state.interaction.verificationUrl, state.interaction.userCode);
   }
   if (['succeeded', 'failed', 'canceled', 'expired'].includes(state.phase)) break;
 }
 ```
+
+Treat a challenge as private to that user and flow. Display the device code on the user's
+screen and have them enter it on the provider's website. Never log or save a challenge,
+execute a command from a state or relay input from an older flow. A slow watcher receives
+the phase history with superseded challenges removed. Native prompts can expire earlier
+than the host timeout. A replacement prompt remains bounded by the original login deadline.
+Aborting the watcher drops its queue.
+Use `cancelAuthentication(instanceId, flowId)` to cancel the underlying login. Check the
+resulting account before launching work. A completed login alone cannot prove a billing route.
 
 A state carries the account (`status`, `method`, `accountLabel`, `planLabel`), the declared
 `flows`, the flow's `phase` (`idle`, `starting`, `waiting`, `verifying`, `succeeded`, `failed`,
@@ -252,7 +286,9 @@ login starts only once the previous attempt's ending has published its result. A
 fence's retry, a refused input and disposal all join the same native cancel, so no second cancel is
 dispatched beside one in flight. The first starts it in the moment it is called, past a command
 still in flight (typed input the harness releases only when the attempt is canceled), and starting
-it closes the attempt's input admission. No terminal phase is published while the ending is
+it closes the attempt's input admission and clears its challenge from current and queued states.
+Clear any displayed challenge when `interaction` becomes `null`, even if the phase is still
+`waiting`. No terminal phase is published while the ending is
 unsettled: only the harness's own outcome or a definitive cancel receipt decides the attempt. The ending is resolved from the native work the attempt
 still owns (its reader, typed input in flight, a fence), never from the phase it published, so a
 terminal reader phase does not hide it; an attempt whose reader already decided it, with no input in

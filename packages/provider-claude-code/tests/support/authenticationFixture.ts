@@ -73,6 +73,7 @@ export async function createAuthenticationFixture(t: TestContext, options: Authe
       ...(configDir === undefined ? {} : { configDir }),
       onDiagnostic: (diagnostic) => diagnostics.push(diagnostic),
       onChanged: () => { changes += 1; },
+      loginMethods: async () => ['--claudeai', '--console', '--sso'],
       statusTimeoutMs: 5_000, loginPollMs: 50, loginTimeoutMs: 15_000,
       ...options.input, ...overrides,
     });
@@ -138,6 +139,7 @@ export function settledWithin<Value>(promise: Promise<Value>, milliseconds: numb
 export function startLogin(fixture: Pick<AuthenticationFixture, 'authentication'>, attemptId: string, extra: Readonly<{
   signal?: AbortSignal;
   deadlineAt?: string;
+  methodId?: string;
 }> = {}) {
   return fixture.authentication.start({ attemptId, flow: 'terminal', ...extra })[Symbol.asyncIterator]();
 }

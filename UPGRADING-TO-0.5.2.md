@@ -1,8 +1,7 @@
 # Upgrading to 0.5.2
 
-**Pending candidate.** To try this patch before publication, use a [built checkout](README.md#work-from-source)
-or matching local archives for every direct and transitive `@agen-ai` dependency. After publication,
-upgrade all installed SDK packages together and check your lockfile. The seventeen packages keep
+Use the matching `v0.5.2` checkout or upgrade all installed SDK packages together
+and check your lockfile. The seventeen packages keep
 Agent Protocol V14 and sandbox recovery v3. No driver configuration or event schema changes are
 required. For earlier upgrades, see the [Cursor changes](UPGRADING-TO-0.5.1.md) and the
 [native provider migration](UPGRADING-TO-0.5.0.md).

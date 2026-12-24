@@ -163,7 +163,7 @@ const BREAKS: readonly Readonly<{ name: string; files: Readonly<Record<string, (
     files: { 'src/node/driver.ts': (source) => replaceOnce(source, 'listConfiguration: (input?: AgentInstanceReadInput) => readWithin(input?.signal,',
       'listConfiguration: (input?: AgentInstanceReadInput) => readWithin(lifetime.signal,') } },
   { name: 'a joined sign-out receipt without its caller\'s signal', rejected: reaches('unowned-signal', 'src/node/authentication/authStore.ts', 'join'),
-    files: { 'src/node/authentication/authStore.ts': (source) => replaceOnce(source, 'callers.join(work, () => ACCEPTED, signal,', 'callers.join(work, () => ACCEPTED, undefined,') } },
+    files: { 'src/node/authentication/authStore.ts': (source) => replaceOnce(source, 'callers.join(work, onAbort, signal,', 'callers.join(work, onAbort, undefined,') } },
   { name: 'a request answer waiting on its turn\'s signal', rejected: reaches('unguarded-await', 'src/node/providerSession.ts', 'startTurn().resolveRequest'),
     files: { 'src/node/providerSession.ts': (source) => replaceOnce(source,
       "const caller = 'callerSignal' in request ? request.callerSignal ?? undefined : request.signal;", 'const caller = turnInput.signal;') } },

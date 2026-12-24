@@ -12,9 +12,10 @@ import {
 } from '@agen-ai/agent-runtime';
 
 import { claudeCodePublished, claudeCodePublishedField } from '../credentials.js';
+import { ClaudeCodeProviderError } from '../errors.js';
 import { CLAUDE_CODE_CALLBACK_FAILED, invokeClaudeCodeCallback, emitClaudeCodeDiagnostic, type ClaudeCodeDiagnostic } from '../diagnostics.js';
 import {
-  claudeCodeLoginCommand,
+  claudeCodeLoginMethods,
   claudeCodeLoginProgress,
   startClaudeCodeLogin,
   type ClaudeCodeLoginResult,
@@ -141,6 +142,15 @@ export function createClaudeCodeAuthentication(input: ClaudeCodeAuthenticationIn
 
   const authentication: Authentication = {
     kind: 'supported',
+    async listMethods(options) {
+      const signal = options?.signal ? AbortSignal.any([input.instance, options.signal]) : input.instance;
+      signal.throwIfAborted();
+      if (input.commandPath() === undefined) throw new ClaudeCodeProviderError('claude_code_executable_not_found', 'The installed Claude Code executable was not found.');
+      const pending = track(input.loginMethods(signal));
+      const flags = await waitForClaudeCodeCaller(pending, signal);
+      if (flags === undefined) throw new ClaudeCodeProviderError('claude_code_login_help_probe_failed', 'Claude Code could not list its sign-in methods.');
+      return claudeCodeLoginMethods(flags);
+    },
     start(request) {
       input.instance.throwIfAborted();
       request.signal?.throwIfAborted();
@@ -166,17 +176,13 @@ export function createClaudeCodeAuthentication(input: ClaudeCodeAuthenticationIn
             const login = startClaudeCodeLogin({
               request, ownerSignal: input.instance, lifetime, observe: (signal) => observe(signal, claudeCodeBackgroundWrite), redact, now,
               omitted: () => report({ reasonCode: 'claude_code_login_command_private', exitCode: null, signal: null, stderrBytes: 0, harnessLogs: input.harnessLogs }),
-              interaction: claudeCodeLoginCommand({
-                commandPath: input.commandPath(), loginMethods: input.loginMethods ?? ['--claudeai'],
-                ...(input.configDir === undefined ? {} : { configDir: input.configDir }),
-              }),
+              commandPath: input.commandPath(), loginMethods: input.loginMethods, onChanged: changed,
+              ...(input.configDir === undefined ? {} : { configDir: input.configDir }),
               loginPollMs: input.loginPollMs ?? DEFAULT_LOGIN_POLL_MS,
               loginTimeoutMs: input.loginTimeoutMs ?? DEFAULT_LOGIN_TIMEOUT_MS,
             });
             void login.prompt.then((output) => { if (output) prompt(output); }, () => undefined);
-            const result = await login.finished;
-            if (result.status === 'completed') changed();
-            return result;
+            return await login.finished;
           } finally {
             active = false;
             release();

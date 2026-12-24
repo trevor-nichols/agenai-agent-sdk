@@ -1,8 +1,7 @@
-import { appendFileSync, readFileSync, writeFileSync } from 'node:fs';
+import { appendFileSync, writeFileSync } from 'node:fs';
 import { createInterface } from 'node:readline';
 import { spawn } from 'node:child_process';
 
-const scope = 'https://auth.x.ai::b1a00492-073a-47ea-816f-4c329264a828';
 const target = 'xai_grok_shell::remote::model_source::oai';
 const prefetch = 'xai_grok_shell::agent::remote_config::fetch';
 const manager = 'xai_grok_shell::agent::remote_config::manager';
@@ -12,8 +11,7 @@ const catalog = { result: { currentModelId: 'grok-4.7', availableModels: [{ mode
   description: 'PRIVATE-UNRETAINED-CATALOG-FIELD', _meta: { totalContextTokens: 500000, agentType: 'grok-build-plan',
     supportsReasoningEffort: true, reasoningEffort: 'high', reasoningEfforts: [{ id: 'high', value: 'high', label: 'High', default: true }] } }] } };
 
-export async function scriptedPeer(scenario) {
-  const args = process.argv.slice(2); const log = args[args.indexOf('--debug-file') + 1];
+async function scriptedPeer(scenario, log) {
   const trace = `${process.env.GROK_HOME}/methods.jsonl`;
   const send = (id, result, extra = '') => process.stdout.write(JSON.stringify({ jsonrpc: '2.0', id, result }) + '\n' + extra);
   const append = (data) => appendFileSync(log, data, { mode: 0o600 });
@@ -32,10 +30,8 @@ export async function scriptedPeer(scenario) {
         _meta: { privateAccount: 'PRIVATE-UNRETAINED-INITIALIZATION', plausibleFallbackCatalog: { currentModelId: 'grok-4.6', availableModels: [{ modelId: 'grok-4.6', name: 'Grok 4.6' }] } } });
     } else if (message.method === 'authenticate') send(message.id, { privateAccount: 'PRIVATE-UNRETAINED-AUTHENTICATE' });
     else if (message.method === '_x.ai/auth/info') {
-      const account = JSON.parse(readFileSync(process.env.GROK_AUTH_PATH, 'utf8'))[scope];
-      send(message.id, { methodId: 'cached_token', email: scenario === 'wrong-account' ? 'other@example.invalid' : account.email,
-        principalType: account.principal_type ?? null, principalId: account.principal_id ?? null,
-        teamId: account.team_id ?? null, organizationId: account.organization_id ?? null, firstName: 'PRIVATE-UNRETAINED-AUTH-INFO' });
+      send(message.id, { methodId: 'cached_token', email: scenario === 'wrong-account' ? 'other@example.invalid' : 'private@example.invalid',
+        firstName: 'PRIVATE-UNRETAINED-AUTH-INFO' });
       if (scenario === 'fallback') {
         append(line('WARN', prefetch, 'Failed to fetch models error=PRIVATE-UNRETAINED-HTTP-BODY'));
         append(line('WARN', manager, 'model catalog: falling back to bundled defaults only')); input.close(); process.stdin.destroy(); break;
@@ -62,3 +58,5 @@ export async function scriptedPeer(scenario) {
     append(line('WARN', prefetch, 'Failed to fetch models error=PRIVATE-UNRETAINED-DELAYED-FAILURE')); resolve();
   }, 20_000));
 }
+
+await scriptedPeer(process.argv[2], process.argv[3]);

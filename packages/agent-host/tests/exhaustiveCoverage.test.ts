@@ -68,13 +68,16 @@ test("every host timer has its own time event", () => {
   const files = readdirSync(SOURCE, { recursive: true, encoding: "utf8" }).filter((file) => file.endsWith(".ts") && file !== "limits.ts");
   const timers = files.flatMap((file) => [...readFileSync(`${SOURCE}${file}`, "utf8").matchAll(/startHostTimer\(([^,]+),/gu)]
     .map((match) => `${file} ${match[1]!.trim()}`));
-  assert.deepEqual(timers.sort(), Object.keys(TIMER_EVENTS).sort());
-  assert.deepEqual(Object.values(TIMER_EVENTS).filter((event) => !known(event)), []);
+  const expected = Object.entries(TIMER_EVENTS).flatMap(([timer, events]) => events.map(() => timer));
+  assert.deepEqual(timers.sort(), expected.sort());
+  const events = Object.values(TIMER_EVENTS).flat();
+  assert.equal(new Set(events).size, events.length);
+  assert.deepEqual(events.filter((event) => !known(event)), []);
 });
 
 /** A release answers for an operation dispatched earlier in its sequence; a call or time event for those dispatched after it. */
 const COVERAGE_DEPTH = 3;
-const tables = { PUBLIC_EVENTS, NATIVE_EVENTS, PROVIDER_EVENTS, SHAPES, TIMER: Object.fromEntries(Object.entries(TIMER_EVENTS).map(([timer, event]) => [timer, [event]])) };
+const tables = { PUBLIC_EVENTS, NATIVE_EVENTS, PROVIDER_EVENTS, SHAPES, TIMER: TIMER_EVENTS };
 
 test("each world offers only events of its alphabet, and every mapped event is offered and reaches its operation", { timeout: 1_800_000 }, async () => {
   const offered = new Set<string>();

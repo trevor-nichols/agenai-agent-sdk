@@ -135,8 +135,13 @@ export class OpenCodeWriteCallers implements OpenCodeWriteOwner {
     this.cleanupJoins.add(owner);
   }
 
+  /** A disposal observer can wait for cleanup but cannot authorize a new native write. */
+  hasWaitingCaller(): boolean {
+    return this.pending.size > 0;
+  }
+
   waitState(): OpenCodeWriteWait {
-    if (this.pending.size > 0) return 'waiting';
+    if (this.hasWaitingCaller()) return 'waiting';
     let hadCaller = this.hadCaller;
     for (const owner of this.participants) {
       const state = owner.waitState();

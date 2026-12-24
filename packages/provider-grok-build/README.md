@@ -26,10 +26,10 @@ curl -fsSL https://x.ai/cli/install.sh | bash
 grok --version
 ```
 
-Use matching local archives for the 0.5.2 candidate. Once published, install the packages together.
+Use matching local archives for the 0.5.3 candidate. Once published, install the packages together.
 
 ```sh
-pnpm add @agen-ai/agent-host@0.5.2 @agen-ai/agent-protocol@0.5.2 @agen-ai/provider-grok-build@0.5.2
+pnpm add @agen-ai/agent-host@0.5.3 @agen-ai/agent-protocol@0.5.3 @agen-ai/provider-grok-build@0.5.3
 ```
 
 To work from source, build the SDK in this repository's checkout (`pnpm install`, then

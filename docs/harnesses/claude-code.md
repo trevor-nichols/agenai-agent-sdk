@@ -11,13 +11,13 @@ The [package README](../../packages/provider-claude-code/README.md) is the full 
 ## Install
 
 Install `@anthropic-ai/claude-agent-sdk >=0.3.328` beside the provider. While the
-[0.5.2 candidate](../../UPGRADING-TO-0.5.2.md) is pending, use a built checkout or
+[0.5.3 candidate](../../UPGRADING-TO-0.5.3.md) is pending, use a built checkout or
 matching local archives for all AgenAI dependencies as described in
 [getting started](../getting-started.md#2-install-a-harness-and-its-provider).
 After publication, install the packages together.
 
 ```sh
-npm install @agen-ai/agent-host@0.5.2 @agen-ai/agent-protocol@0.5.2 @agen-ai/provider-claude-code@0.5.2 @anthropic-ai/claude-agent-sdk
+npm install @agen-ai/agent-host@0.5.3 @agen-ai/agent-protocol@0.5.3 @agen-ai/provider-claude-code@0.5.3 @anthropic-ai/claude-agent-sdk
 ```
 
 An absolute `pathToClaudeCodeExecutable` selects that file. Set `'bundled'` to select the
@@ -50,6 +50,9 @@ servers beside Claude Code's own, and `executionLimits` passes Claude Code's `ma
 
 ## Sign in
 
+Keep subscription, Console and SSO sign-in local. The [sandbox example](../../examples/sandbox/claude/README.md)
+takes an explicit Anthropic key. An isolated reusable Claude guest login remains unverified.
+
 ### API key
 
 Claude Code instances take their settings from the driver options, so the key is a driver option:
@@ -69,11 +72,16 @@ own. When Claude Code reports no usable credential, readiness reports `claude_co
 reports by a method it does not name (such as an OAuth token in the environment) is ready, with Claude's method in
 the readiness diagnostics.
 
-Claude Code's login runs in a terminal, so the provider offers one flow:
+Use `host.listAuthenticationMethods(instanceId)` to discover the installed CLI's `terminal`
+choices. Pass the selected `{ flow, methodId }` back to `host.startAuthentication`. The default
+when offered is `claudeai` for a Claude subscription. `console` uses API billing. `sso` displays
+the native SSO command, but CLI status cannot verify SSO. The provider reports
+`claude_code_login_sso_unverified` if sign-in changes on that route.
 
-| Flow | What happens | What you show |
-| --- | --- | --- |
-| `terminal` | The interaction is a `command`: Claude Code's own `claude auth login` (with `--claudeai` when the installed CLI lists it, and `CLAUDE_CONFIG_DIR` when `configDir` is set). The provider watches `claude auth status` and completes when a new sign-in appears. | The command, for the user to run in their own terminal. |
+Show the `command` interaction for the person to run in their own terminal. It uses
+`claude auth login` with the selected flag and, when configured, `CLAUDE_CONFIG_DIR`. The
+provider polls native status and checks the selected route. After a mismatch, inspect
+the current sign-in before proceeding. Claude may have changed accounts.
 
 An account signed in before the attempt never counts as new. One login or logout owns a config home at a time,
 symlinked homes included.

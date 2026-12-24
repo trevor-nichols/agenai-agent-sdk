@@ -94,8 +94,8 @@ test('a configured model whose provider OpenCode has not activated still needs a
   }
 });
 
-test('an environment connection alone authenticates with an API key, as OpenCode uses it', async () => {
-  const harness = await createOpenCodeHarness({ events: ['native-turn'], integrations: integrations({ anthropic: [ENVIRONMENT] }) }, harnessLogin);
+test('an environment connection for the model integration authenticates with an API key', async () => {
+  const harness = await createOpenCodeHarness({ events: ['native-turn'], integrations: integrations({ openai: [{ ...ENVIRONMENT, name: 'OPENAI_API_KEY' }] }) }, harnessLogin);
   try {
     const state = await harness.instance.authenticationState!.read();
     assert.deepEqual([state.status, state.method, state.accountLabel], ['authenticated', 'api_key', undefined]);
@@ -130,3 +130,26 @@ test('readiness before the first probe reports connections as unknown and starts
     await harness.dispose();
   }
 });
+
+for (const [count, scenario, connections, expected] of [
+  [63, 'two usable accounts', [ACCOUNT, { ...ACCOUNT, id: 'cred_other' }], { status: 'unknown' }],
+  [63, 'a mixed account and key route', [ACCOUNT, ENVIRONMENT], { status: 'unknown' }],
+  [64, 'an environment-only route', [ENVIRONMENT], { status: 'authenticated', method: 'api_key' }],
+  [64, 'a single account', [ACCOUNT], { status: 'authenticated', method: 'harness_login', accountLabel: ACCOUNT.label }],
+] as const) {
+  test(`readiness truncation after ${count} unrelated entries preserves evidence for ${scenario}`, async () => {
+    const unrelated = Array.from({ length: count }, (_, index) => ({ ...ACCOUNT, id: `cred_other_${index}` }));
+    const harness = await createOpenCodeHarness({ events: ['native-turn'],
+      integrations: integrations({ anthropic: unrelated, openai: connections }) }, harnessLogin);
+    try {
+      const { checkedAt: _checkedAt, ...state } = await harness.instance.authenticationState!.read();
+      assert.deepEqual(state, expected);
+      const { authentication } = await readiness(harness);
+      assert.ok(Array.isArray(authentication.connections));
+      assert.equal(authentication.connections.length, 64);
+      assert.ok(!JSON.stringify(authentication).includes('cred_other_'));
+    } finally {
+      await harness.dispose();
+    }
+  });
+}

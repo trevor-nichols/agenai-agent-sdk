@@ -7,6 +7,7 @@ import type {
   AgentAuthenticationInput,
   AgentAuthenticationProgress,
   AgentProviderAuthentication,
+  AgentProviderAuthenticationMethod,
   AgentProviderOperationResult,
   AgentProviderOutput,
 } from "@agen-ai/agent-runtime";
@@ -15,8 +16,8 @@ import { hostError } from "../errors.js";
 import { providerFailure } from "../failures.js";
 import type { Admission, Fence, InstanceLedger, NativeEntry } from "../ledger.js";
 import { refused, settled, uncertain, type Outcome } from "../outcome.js";
-import { startNative } from "./calls.js";
-import { isOwnAbort, type LoginReader, type Recovery } from "./contracts.js";
+import { callNative, startNative } from "./calls.js";
+import { forCaller, isOwnAbort, untilAborted, type LoginReader, type Recovery } from "./contracts.js";
 import { dispatched } from "./endings.js";
 
 type CancelReason = "user_requested" | "timeout" | "shutdown" | "other";
@@ -95,6 +96,12 @@ export function nativeLogin(ledger: InstanceLedger, login: AgentProviderAuthenti
   };
 
   return Object.freeze({
+    async listLoginMethods(caller?: AbortSignal): Promise<readonly AgentProviderAuthenticationMethod[] | undefined> {
+      if (login.kind !== "supported" || login.listMethods === undefined) return undefined;
+      const list = login.listMethods;
+      const result = callNative(ledger, "read", "work", (signal) => list.call(login, { signal }), caller);
+      return forCaller(caller, "The harness could not list its login methods.", untilAborted(result, caller));
+    },
     signIn: login.kind !== "supported" ? null : Object.freeze({ respond: login.respond !== undefined, signOut: login.signOut !== undefined }),
 
     /**
@@ -102,7 +109,7 @@ export function nativeLogin(ledger: InstanceLedger, login: AgentProviderAuthenti
      * runs. A throw other than the host's own abort leaves the login possibly live, and the entry becomes its fence,
      * unless a definitive cancel already ended the attempt: then the throw is only its reader's cleanup ending.
      */
-    beginLogin(start: Readonly<{ attemptId: string; flow: AgentAuthenticationFlow; deadlineAt: string }>, reader: LoginReader)
+    beginLogin(start: Readonly<{ attemptId: string; flow: AgentAuthenticationFlow; methodId?: string; deadlineAt: string }>, reader: LoginReader)
       : Readonly<{ abort: (reason: unknown) => void; finished: Promise<Fence | null> }> {
       const port = requireLogin();
       const entry = ledger.start("login", "admitted");

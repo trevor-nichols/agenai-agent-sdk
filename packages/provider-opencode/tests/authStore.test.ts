@@ -6,51 +6,63 @@ import assert from 'node:assert/strict';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import test from 'node:test';
+import { setTimeout as delay } from 'node:timers/promises';
 
-import { parseAgentInstanceId } from '@agen-ai/agent-protocol';
-import { createAgentProviderRegistry, type AgentProviderOutput, type ValidatedMaterializedAgentProviderInstance } from '@agen-ai/agent-runtime';
-
-import { OPENCODE_PROVIDER_KEY } from '../src/index.js';
-import { openCodeRecordingPath } from '../src/testing/index.js';
 import { createAttachedOpenCodeInstance, createOpenCodeAttachHarness } from './support/attachHarness.js';
-import { createOpenCodeHarness, type OpenCodeHarness, until } from './support/harness.js';
-import { openCodeTestDriver } from './support/openCodeDriver.js';
+import { calls, catalogs, completeLogin, integrations, login, options, outcome, port, providers, sameHome } from './support/authStoreFixtures.js';
+import { createOpenCodeHarness, type OpenCodeHarness } from './support/harness.js';
+import { createTransport } from './support/transport.js';
 
-const catalogs = JSON.parse(readFileSync(openCodeRecordingPath('catalogs'), 'utf8'));
-const options = { limits: { loginPollIntervalMs: 20, serverStartTimeoutMs: 10_000 } };
-
-/** Two OpenAI accounts and an Anthropic one; OpenCode's default model is OpenAI's. */
-function integrations() {
-  const connections: Record<string, unknown[]> = {
-    openai: [{ type: 'credential', id: 'cred_openai_key', label: 'OpenAI', method: 'key' },
-      { type: 'credential', id: 'cred_openai_oauth', label: 'OpenAI 2', method: 'oauth' }],
-    anthropic: [{ type: 'credential', id: 'cred_anthropic', label: 'Anthropic', method: 'key' }],
-  };
-  return { ...catalogs.integrations, data: catalogs.integrations.data.map((entry: { id: string }) => ({ ...entry, connections: connections[entry.id] ?? [] })) };
-}
-const providers = { data: [...catalogs.providers.data, { id: 'anthropic', integrationID: 'anthropic', name: 'Anthropic' }] };
 const CANCEL_FAILURES = 2;
 
-function port(instance: ValidatedMaterializedAgentProviderInstance) {
-  const authentication = instance.adapter.authentication;
-  assert.ok(authentication.kind === 'supported' && authentication.signOut);
-  return { ...authentication, signOut: authentication.signOut };
-}
-const login = (instance: ValidatedMaterializedAgentProviderInstance, attemptId: string, methodId = 'openai:chatgpt-browser') =>
-  port(instance).start({ attemptId, flow: 'browser', methodId })[Symbol.asyncIterator]();
-const outcome = (output: IteratorResult<AgentProviderOutput>) =>
-  output.value?.kind === 'authentication' ? [output.value.progress.status, output.value.progress.error?.code].filter(Boolean) : [];
-const calls = (requests: readonly Readonly<Record<string, any>>[], method: string, prefix: string) =>
-  requests.filter((entry) => entry.kind === 'request' && entry.method === method && entry.path.startsWith(prefix)).map((entry) => entry.path).sort();
-
-/** A second instance on the harness's OpenCode binary and home, so on the same auth store. */
-async function sameHome(harness: OpenCodeHarness) {
-  const instanceId = parseAgentInstanceId('opencode-same-home');
-  const registry = await createAgentProviderRegistry({ drivers: [openCodeTestDriver(options)], definitions: [{
-    providerKey: OPENCODE_PROVIDER_KEY, instanceId,
-    driverConfiguration: { binaryPath: join(harness.root, 'bin', 'opencode'), env: { PATH: process.env.PATH ?? '/usr/bin:/bin', HOME: harness.home } },
-  }] });
-  return { instance: registry.requireInstance(instanceId), dispose: () => registry.dispose() };
+for (const [ending, scenario] of [
+  ['canceled', 'method missing'], ['expired', 'method missing'], ['canceled', 'method available'], ['canceled', 'process failure'],
+] as const) {
+  test(`a login that ends during preflight stays ${ending} (${scenario})`, async () => {
+    const entered = Promise.withResolvers<void>();
+    const release = Promise.withResolvers<void>();
+    const timeoutMs = 2_000;
+    let checkedIntegration = false;
+    const harness = await createOpenCodeAttachHarness({ events: ['native-turn'], integrations: integrations(), providers }, {
+      options: { ...options, limits: { ...options.limits, ...(ending === 'expired' ? { loginTimeoutMs: timeoutMs } : {}) },
+        async fetch(url, init) {
+          const path = new URL(String(url)).pathname;
+          if (scenario === 'process failure' && checkedIntegration && path === '/api/info') {
+            entered.resolve();
+            await release.promise;
+            return new Response(null, { status: 503 });
+          }
+          const response = await fetch(url, init);
+          if (path !== '/api/integration/openai') return response;
+          checkedIntegration = true;
+          if (scenario === 'process failure') return response;
+          entered.resolve();
+          await release.promise;
+          if (scenario === 'method available') return response;
+          const body = await response.json();
+          body.data.methods = [];
+          return Response.json(body);
+        } },
+    });
+    const attemptId = 'login:end-during-preflight';
+    const reader = login(harness.instance, attemptId);
+    try {
+      const starting = reader.next();
+      await Promise.race([entered.promise, starting.then(() => assert.fail('The integration check never started.'))]);
+      if (ending === 'canceled') assert.deepEqual(await port(harness.instance).cancel({ attemptId }), { status: 'canceled' });
+      else await delay(timeoutMs + 20);
+      const info = calls(harness.requests(), 'GET', '/api/info');
+      release.resolve();
+      assert.deepEqual(outcome(await starting), [ending]);
+      assert.deepEqual(calls(harness.requests(), 'GET', '/api/info'), info, 'no further process lookup');
+      assert.deepEqual(calls(harness.requests(), 'POST', '/api/integration/'), []);
+      assert.equal((await reader.next()).done, true);
+    } finally {
+      release.resolve();
+      await reader.return?.();
+      await harness.dispose();
+    }
+  });
 }
 
 test('two instances attached to one OpenCode: a login on one refuses the other\'s login and sign-out until OpenCode confirms its cancel', async () => {
@@ -145,24 +157,226 @@ test('disposing an instance whose login waits for the user keeps the store until
   }
 });
 
-test('two instances on one OpenCode home: an unsettled sign-out refuses the other\'s login, and its retry there keeps the original integration', async () => {
-  const harness = await createOpenCodeHarness({ events: ['native-turn'], integrations: integrations(), providers, credentialRemovalFailures: 1 },
-    { options, driverConfiguration: { credentials: 'harness-login' } });
-  const second = await sameHome(harness);
+test('unbound instances cannot assume the same sign-out target and invalidate their cached accounts together', async () => {
+  const harness = await createOpenCodeAttachHarness({ events: ['native-turn'], integrations: integrations(), providers }, { options });
+  const second = await createAttachedOpenCodeInstance({ url: harness.server().url, options });
   try {
-    assert.deepEqual(await port(harness.instance).signOut(), { status: 'accepted' }, 'OpenCode refused one OpenAI removal');
-    assert.deepEqual(outcome(await login(second.instance, 'login:during-sign-out').next()), ['failed', 'opencode_sign_out_in_progress']);
-    const scenario = join(harness.root, 'bin', 'opencode-peer', 'scenario.json');
-    writeFileSync(scenario, JSON.stringify({ ...JSON.parse(readFileSync(scenario, 'utf8')), defaultModel: { id: 'model', providerID: 'anthropic' } }));
-    assert.deepEqual(await port(second.instance).signOut(), { status: 'completed' });
-    assert.deepEqual(calls(harness.requests(), 'DELETE', '/api/credential/'),
-      ['/api/credential/cred_openai_key', '/api/credential/cred_openai_key', '/api/credential/cred_openai_oauth'], 'Anthropic\'s account stays');
-    const after = login(harness.instance, 'login:after-sign-out');
-    assert.deepEqual(outcome(await after.next()), ['awaiting_user']);
-    await port(harness.instance).cancel({ attemptId: 'login:after-sign-out' });
-    await after.return?.();
+    const state = second.instance.authenticationState!;
+    assert.equal((await state.read()).status, 'authenticated');
+    const [first, other] = await Promise.all([port(harness.instance).signOut(), port(second.instance).signOut()]);
+    assert.deepEqual(first, { status: 'completed' });
+    assert.deepEqual([other.status, other.error?.code], ['failed', 'opencode_sign_out_in_progress']);
+    assert.deepEqual(calls(harness.requests(), 'DELETE', '/api/credential/'), ['/api/credential/cred_openai_key']);
+    assert.equal((await state.read()).status, 'unauthenticated');
   } finally {
     await second.dispose();
+    await harness.dispose();
+  }
+});
+
+for (const change of ['multiple accounts', 'key', 'forgotten on cancel'] as const) {
+  test(`an unbound native save invalidates account and catalog observations on every instance (${change})`, async () => {
+    const transport = createTransport({ answer({ path, body }) {
+      if (path !== '/api/integration/openai') return [];
+      const { data } = body as { data: { connections: { id: string; method: string }[] } };
+      const added = data.connections.find(({ id }) => id !== 'cred_openai_key');
+      if (added && change === 'key') added.method = 'key';
+      else if (added) data.connections.push({ ...added, id: 'cred_unrelated' });
+      return [];
+    } });
+    const harness = await createOpenCodeHarness({ events: ['native-turn'], integrations: integrations(), providers,
+      modelChanges: [{ models: [{ id: 'fresh', providerID: 'openai' }] }],
+      oauth: { 'openai:chatgpt-browser': { polls: 0, outcome: 'complete', sweptOnCancel: change === 'forgotten on cancel' } } },
+    { options: { ...options, fetch: transport.fetch }, driverConfiguration: { credentials: 'harness-login' } });
+    const other = await sameHome(harness);
+    const states = () => Promise.all([harness.instance, other.instance].map(async (instance) => (await instance.authenticationState!.read()).status));
+    const attemptId = 'login:ambiguous';
+    const attempt = login(harness.instance, attemptId);
+    try {
+      assert.deepEqual(await states(), ['authenticated', 'authenticated']);
+      assert.deepEqual(outcome(await attempt.next()), ['awaiting_user']);
+      if (change === 'forgotten on cancel') {
+        assert.deepEqual(await port(harness.instance).cancel({ attemptId }), { status: 'canceled' });
+      } else {
+        assert.deepEqual(outcome(await attempt.next()), ['failed', 'opencode_login_unconfirmed']);
+      }
+      // The fixture applies a model change to the next probe only. Let the other instance consume it first.
+      harness.armModelChange();
+      const catalog = await other.instance.configuration!.listConfiguration();
+      assert.deepEqual(await states(), ['unknown', 'unknown']);
+      const model = catalog.fields.find((field) => field.key === 'model');
+      assert.ok(model?.fieldKind === 'single_select' && model.options.some((option) => option.optionId === 'openai/fresh'));
+      assert.equal((await port(harness.instance).signOut()).error?.code, 'opencode_sign_out_account_ambiguous');
+      assert.deepEqual(calls(harness.requests(), 'DELETE', '/api/credential/'), []);
+    } finally {
+      await attempt.return?.();
+      await other.dispose();
+      await harness.dispose();
+    }
+  });
+}
+
+function pluginHarness(request = fetch) {
+  return createOpenCodeHarness({ events: ['native-turn'], credentialRemovalFailures: 1,
+    defaultModel: { id: 'model', providerID: 'corp' }, providers: { data: [{ id: 'corp', integrationID: 'corp' }] },
+    integrations: { data: [{ id: 'corp', name: 'Company', methods: [{ type: 'oauth', id: 'work', label: 'Work' }], connections: [] }] },
+    oauth: { 'corp:work': { polls: 0, outcome: 'complete' } } },
+  { options: { ...options, fetch: request }, driverConfiguration: { credentials: 'harness-login' } });
+}
+
+/** The plugin reuses its saved credential id but reports another method to the next server. */
+function changeMethod(harness: OpenCodeHarness, method: string | undefined) {
+  const path = join(harness.root, 'bin', 'opencode-peer', 'accounts.json');
+  const store = JSON.parse(readFileSync(path, 'utf8'));
+  store.integrations.data[0].connections[0].method = method;
+  writeFileSync(path, JSON.stringify(store));
+}
+
+test('an unsettled OAuth removal checks the original method even on an unbound retry from another instance', async () => {
+  const harness = await pluginHarness();
+  const second = await sameHome(harness);
+  const removals = () => calls(harness.requests(), 'DELETE', '/api/credential/');
+  try {
+    await completeLogin(harness.instance, 'login:work', 'corp:work');
+    const owner = port(harness.instance);
+    const other = port(second.instance);
+    assert.deepEqual(await owner.signOut(), { status: 'accepted' });
+    const [original] = removals();
+    assert.ok(original);
+    const state = harness.instance.authenticationState!;
+    assert.equal((await state.read()).status, 'authenticated');
+    changeMethod(harness, 'key');
+    assert.deepEqual(await other.signOut(), { status: 'accepted' });
+    assert.equal((await state.read()).status, 'unknown');
+    assert.deepEqual(await owner.signOut(), { status: 'accepted' });
+    await harness.instance.dispose();
+    assert.deepEqual(await other.signOut(), { status: 'accepted' });
+    changeMethod(harness, undefined);
+    assert.deepEqual(await other.signOut(), { status: 'accepted' });
+    assert.deepEqual(removals(), [original]);
+    assert.deepEqual(outcome(await login(second.instance, 'login:blocked', 'corp:work').next()), ['failed', 'opencode_sign_out_in_progress']);
+    changeMethod(harness, 'oauth');
+    assert.deepEqual(await other.signOut(), { status: 'completed' });
+    assert.deepEqual(removals(), [original, original]);
+  } finally {
+    await second.dispose();
+    await harness.dispose();
+  }
+});
+
+test('an unbound key removal refuses a same-id OAuth join and a retry against a replacement', async () => {
+  const entered = Promise.withResolvers<void>();
+  const release = Promise.withResolvers<void>();
+  const harness = await pluginHarness(async (url, init) => {
+    const response = await fetch(url, init);
+    if (init?.method === 'DELETE') { entered.resolve(); await release.promise; }
+    return response;
+  });
+  const second = await sameHome(harness);
+  const removals = () => calls(harness.requests(), 'DELETE', '/api/credential/');
+  try {
+    await completeLogin(second.instance, 'login:work', 'corp:work');
+    const unbound = port(harness.instance);
+    const bound = port(second.instance);
+    changeMethod(harness, 'key');
+    const removal = Promise.resolve(unbound.signOut());
+    await Promise.race([entered.promise, removal.then(() => assert.fail('The key removal never started.'))]);
+    const joining = bound.signOut();
+    release.resolve();
+    assert.deepEqual(await removal, { status: 'accepted' });
+    for (const result of [await joining, await bound.signOut()]) {
+      assert.deepEqual([result.status, result.error?.code], ['failed', 'opencode_sign_out_in_progress']);
+    }
+    const [original] = removals();
+    assert.ok(original);
+    changeMethod(harness, 'oauth');
+    assert.deepEqual(await unbound.signOut(), { status: 'accepted' });
+    assert.deepEqual(removals(), [original]);
+    changeMethod(harness, 'key');
+    assert.deepEqual(await unbound.signOut(), { status: 'completed' });
+    assert.deepEqual(removals(), [original, original]);
+  } finally {
+    release.resolve();
+    await second.dispose();
+    await harness.dispose();
+  }
+});
+
+test('two bound instances sharing OpenCode cannot join or retry a sign-out for a different credential', async () => {
+  const entered = Promise.withResolvers<void>();
+  const release = Promise.withResolvers<void>();
+  const harness = await createOpenCodeAttachHarness({ events: ['native-turn'], integrations: integrations(), providers,
+    credentialRemovalFailures: 1, oauth: { 'openai:chatgpt-browser': { polls: 0, outcome: 'complete' } } }, { options: { ...options, async fetch(url, init) {
+    const response = await fetch(url, init);
+    if (init?.method === 'DELETE') { entered.resolve(); await release.promise; }
+    return response;
+  } } });
+  const second = await createAttachedOpenCodeInstance({ url: harness.server().url, options });
+  try {
+    await completeLogin(harness.instance, 'login:first-credential');
+    await completeLogin(second.instance, 'login:second-credential');
+    const firstAccount = port(harness.instance);
+    const secondAccount = port(second.instance);
+    const removal = Promise.resolve(firstAccount.signOut());
+    const simultaneous = secondAccount.signOut();
+    await Promise.race([entered.promise, removal.then(() => assert.fail('Sign-out ended before the expected removal.'))]);
+    const overlapping = secondAccount.signOut();
+    release.resolve();
+    assert.deepEqual(await removal, { status: 'accepted' });
+    const retry = secondAccount.signOut();
+    for (const result of await Promise.all([simultaneous, overlapping, retry])) {
+      assert.deepEqual([result.status, result.error?.code], ['failed', 'opencode_sign_out_in_progress']);
+    }
+    const removals = () => calls(harness.requests(), 'DELETE', '/api/credential/');
+    const [original] = removals();
+    assert.ok(original);
+    assert.deepEqual(removals(), [original]);
+    assert.deepEqual(await firstAccount.signOut(), { status: 'completed' });
+    assert.deepEqual(removals(), [original, original], 'only the original credential was retried');
+    assert.equal((await second.instance.authenticationState!.read()).status, 'authenticated');
+    assert.deepEqual(await secondAccount.signOut(), { status: 'completed' });
+    assert.equal(removals().length, 3);
+    assert.equal(new Set(removals()).size, 2, 'the second instance removed its own account');
+  } finally {
+    release.resolve();
+    await second.dispose();
+    await harness.dispose();
+  }
+});
+
+test('a late login-method probe cannot republish a signed-out credential', async () => {
+  const entered = Promise.withResolvers<void>();
+  const release = Promise.withResolvers<void>();
+  let hold = false;
+  const harness = await createOpenCodeAttachHarness({ events: ['native-turn'], integrations: integrations(), providers,
+    oauth: { 'openai:chatgpt-browser': { polls: 0, outcome: 'complete' } } }, { options: { ...options, async fetch(url, init) {
+    const response = await fetch(url, init);
+    if (hold && new URL(String(url)).pathname === '/api/integration') {
+      hold = false;
+      entered.resolve();
+      await release.promise;
+    }
+    return response;
+  } } });
+  try {
+    await completeLogin(harness.instance, 'login:late-methods');
+    const auth = port(harness.instance);
+    assert.ok(auth.listMethods);
+    const state = harness.instance.authenticationState!;
+    assert.equal((await state.read()).status, 'authenticated');
+    hold = true;
+    const methods = Promise.resolve(auth.listMethods());
+    await Promise.race([entered.promise, methods.then(() => assert.fail('Method discovery skipped its required refresh.'))]);
+    assert.deepEqual(await auth.signOut(), { status: 'completed' });
+    release.resolve();
+    await methods;
+    assert.equal((await state.read()).status, 'unknown');
+    const probes = () => calls(harness.requests(), 'GET', '/api/integration').length;
+    const before = probes();
+    await harness.instance.configuration!.listConfiguration();
+    assert.ok(probes() > before, 'the stale settings did not become the new catalog');
+  } finally {
+    release.resolve();
     await harness.dispose();
   }
 });
@@ -191,43 +405,6 @@ for (const native of [true, false]) {
       await harness.dispose();
     }
     assert.equal(requests, before);
-  });
-}
-
-for (const keepWaiting of [true, false]) {
-  test(`joined sign-out reports each late native outcome only when its last application caller leaves (waiting=${keepWaiting})`, async () => {
-    const late: unknown[] = [];
-    const entered = Promise.withResolvers<void>();
-    const release = Promise.withResolvers<void>();
-    const harness = await createOpenCodeHarness({ events: ['native-turn'], integrations: integrations(), providers }, {
-      driverConfiguration: { credentials: 'harness-login' },
-      options: {
-        onDiagnostic(entry) { if (entry.reasonCode === 'opencode_write_settled_unawaited') late.push([entry.operation, entry.outcome]); },
-        async fetch(url, init) {
-          const reply = await fetch(url, init);
-          if (init?.method === 'DELETE') { entered.resolve(); await release.promise; }
-          return reply;
-        },
-      },
-    });
-    try {
-      const first = new AbortController();
-      const second = new AbortController();
-      const auth = port(harness.instance);
-      const one = auth.signOut({ signal: first.signal });
-      await entered.promise;
-      const two = auth.signOut({ signal: second.signal });
-      first.abort();
-      if (!keepWaiting) second.abort();
-      assert.equal((await one).status, 'accepted');
-      release.resolve();
-      assert.equal((await two).status, keepWaiting ? 'completed' : 'accepted');
-      if (!keepWaiting) await until(() => late.length === 2, 'both departed sign-out receipts');
-    } finally {
-      release.resolve();
-      await harness.dispose();
-    }
-    assert.deepEqual(late, keepWaiting ? [] : Array(2).fill(['credential.remove', 'answered']));
   });
 }
 

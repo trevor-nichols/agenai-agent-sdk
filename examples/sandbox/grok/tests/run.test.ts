@@ -221,7 +221,7 @@ for (const firstStopFails of [false, true]) {
   });
 }
 
-for (const incompatible of ['identity', 'auth_route', 'model'] as const) {
+for (const incompatible of ['identity', 'auth_route', 'cached_token', 'model'] as const) {
   test(`Grok rejects incompatible native ${incompatible} before prompt dispatch`, { timeout: 5000 }, async (t) => {
     const peer = await peerFixture();
     t.after(() => peer.fixture.owner.destroy());
@@ -233,6 +233,7 @@ for (const incompatible of ['identity', 'auth_route', 'model'] as const) {
     assert(nativeResult !== null && typeof nativeResult === 'object' && !Array.isArray(nativeResult));
     peer.send({ ...nativeInitializeResponse, id: initialize.id, result: { ...nativeResult,
       ...(incompatible === 'identity' ? { _meta: { agentVersion: '9.9.9' } } : {}),
+      ...(incompatible === 'cached_token' ? { authMethods: [{ id: 'cached_token', name: 'Saved login' }] } : {}),
       ...(incompatible === 'auth_route' ? { authMethods: [{ id: 'browser', name: 'Unselected browser route' }] } : {}),
     } });
     if (incompatible === 'model') {

@@ -5,10 +5,12 @@
 export {
   AGENT_HOST_ERROR_CODES, AgentHostCleanupError, AgentHostError, AgentSessionStoreConflictError, type AgentHostErrorCode, type AgentHostStoreDiagnostics,
 } from "./errors.js";
+export type { AgentProviderAuthenticationMethod } from "@agen-ai/agent-runtime";
 export { createAgentHost } from "./host.js";
 export { createInMemoryAgentSessionStore } from "./store.js";
 export type {
   AgentHost,
+  AgentHostWithAuthenticationMethods,
   AgentHostAuthenticationPhase,
   AgentHostAuthenticationState,
   AgentHostBranchInput,

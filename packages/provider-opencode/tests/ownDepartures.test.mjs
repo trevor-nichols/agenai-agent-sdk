@@ -29,11 +29,10 @@ const STEERABLE = [...openCodeSyntheticTurn([{ event: { type: 'session.text.star
   data: { sessionID: OPENCODE_TEST_SESSION, assistantMessageID: 'msg_steer_target', ordinal: 0 } } }]).slice(0, -1),
 { gate: 'steer', event: { ...ENQUEUED, data: { ...ENQUEUED.data, sessionID: OPENCODE_TEST_SESSION, inboxID: 'msg_peer_steer' } } }, INTERRUPTED];
 const catalogs = JSON.parse(readFileSync(openCodeRecordingPath('catalogs'), 'utf8'));
-/** Two saved OpenAI accounts for the sign-out to remove; OpenCode's default model is OpenAI's. */
+/** One saved OpenAI account for the sign-out to remove; OpenCode's default model is OpenAI's. */
 const SIGNED_IN = {
   integrations: { ...catalogs.integrations, data: catalogs.integrations.data.map((entry) => ({ ...entry,
-    connections: entry.id !== 'openai' ? [] : [{ type: 'credential', id: 'cred_openai_key', label: 'OpenAI', method: 'key' },
-      { type: 'credential', id: 'cred_openai_oauth', label: 'OpenAI 2', method: 'oauth' }] })) },
+    connections: entry.id !== 'openai' ? [] : [{ type: 'credential', id: 'cred_openai_key', label: 'OpenAI', method: 'key' }] })) },
   providers: { data: [...catalogs.providers.data, { id: 'anthropic', integrationID: 'anthropic', name: 'Anthropic' }] },
 };
 const outcome = (work) => Promise.resolve(work).then((value) => value?.status ?? (value?.done === false ? 'output' : 'resolved'),

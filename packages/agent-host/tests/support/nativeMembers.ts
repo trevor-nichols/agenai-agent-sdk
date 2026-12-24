@@ -8,7 +8,7 @@
  */
 export const SURFACE: Readonly<Record<string, "effect" | "dispatch" | "read" | "state" | "signal">> = {
   closeSession: "effect", endTurn: "effect", steer: "dispatch", cancelLogin: "effect", respondLogin: "effect", signOut: "effect",
-  readCatalog: "read", readSignIn: "read", openSession: "read", beginTurn: "read", beginLogin: "read",
+  readCatalog: "read", readSignIn: "read", listLoginMethods: "read", openSession: "read", beginTurn: "read", beginLogin: "read",
   instanceId: "state", capabilities: "state", ledger: "state", publishesCatalog: "state", resumes: "state", branches: "state",
   installed: "state", isOpen: "state", fenced: "state", failedClose: "state", ending: "state", signIn: "state", signingOut: "state", loginFence: "state",
   loginFences: "state", abortLogins: "signal", abortLogin: "signal",

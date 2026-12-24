@@ -85,10 +85,10 @@ the provider was recorded against runs with a compatibility advisory in readines
 | Cursor | `npm install @cursor/sdk` (Cursor's agent runs inside your process) | `@agen-ai/provider-cursor` |
 | Claude Code | `npm install @anthropic-ai/claude-agent-sdk`, which brings Claude Code. An absolute `pathToClaudeCodeExecutable` wins; otherwise the provider runs the first `claude` on the `PATH`, then the SDK's bundled binary | `@agen-ai/provider-claude-code` |
 
-Once 0.5.2 is published, install the packages together with npm.
+Once 0.5.3 is published, install the packages together with npm.
 
 ```sh
-npm install @agen-ai/agent-host@0.5.2 @agen-ai/agent-protocol@0.5.2 @agen-ai/provider-codex@0.5.2
+npm install @agen-ai/agent-host@0.5.3 @agen-ai/agent-protocol@0.5.3 @agen-ai/provider-codex@0.5.3
 ```
 
 To work from a clone of this repository instead, run `pnpm install` and `pnpm build`. Packed tarballs work only as
@@ -98,14 +98,18 @@ a complete matching set:
 - point every `@agen-ai/*` dependency, transitive ones included, at its tarball, as
   `pnpm test:external-consumer` does.
 
-The `0.4.14` packages on npm are the previous release, and `@agen-ai/provider-opencode@0.4.14` is its earlier
-controlled implementation, now deprecated; don't mix them in.
+The published 0.5.2 set predates the [login selection and sandbox changes](../UPGRADING-TO-0.5.3.md).
+Keep it separate from the candidate. The earlier controlled `@agen-ai/provider-opencode@0.4.14` is deprecated.
 
 Check the harness works in the same environment your application runs in, for example `codex --version`.
 
 ## 3. Sign in
 
-Every provider supports the same two routes, and they look the same to your application:
+These instructions use the local harness. For a fresh Docker guest, start with
+[choosing a sandbox sign-in route](../examples/sandbox/authentication.md). Keep local logins
+with the harness that created them.
+
+Every local provider supports two routes.
 
 - **An API key.** The key goes in the provider's `credentials` option, and the provider hands it to the harness in
   the vendor's own variable or option. The harness never stores it.
@@ -189,13 +193,23 @@ If the account is `authenticated`, you are done: sessions use that login as it i
 harness's own command (`codex login`, `grok login`, `opencode auth login`, `claude auth login`, or Cursor's SDK
 login), and the harness keeps the login in its own home.
 
-If not, start the harness's own login with one of the declared flows and relay what it asks for:
+If the user needs to sign in, call `host.listAuthenticationMethods(instanceId)` on a host created by
+`createAgentHost`. An empty list means no method is available. For a nonempty list, offer the exact
+choices and pass the selected `{ flow, methodId }` to `host.startAuthentication`. When discovery
+returns `undefined`, use the flows in `state.flows`. A flow alone also works for a unique match
+or an explicit provider default. See [host authentication](../packages/agent-host/README.md) for
+selection and cancellation.
+
+These are the possible interactions, subject to the installed harness and selected integration.
 - Codex, Grok Build and OpenCode: `browser` or `device_code`;
 - Cursor: `browser`;
 - Claude Code: `terminal`.
 
-A flow the harness doesn't declare is refused with `agent_host_authentication_flow_unsupported`.
-`watchAuthentication` yields the current state first and then every change:
+If a choice disappears or is ambiguous, refresh the list and let the user choose again.
+`watchAuthentication` yields the current state first and then every change. This local terminal
+example assumes an unambiguous device flow. Only use it in a private, unrecorded terminal.
+In an application, render challenges temporarily for the account owner and clear them on expiry
+or cancellation. Never send interactions to logs or telemetry.
 
 ```ts
 import { createInterface } from 'node:readline/promises';

@@ -56,7 +56,7 @@ test("a driver without listMethods validates and starts exactly as before", asyn
 test("the selected methodId reaches the provider's start, and listed methods come back validated", async () => {
   const starts: AgentProviderAuthenticationStartInput[] = [];
   const methods = [
-    { methodId: "openai:chatgpt-browser", label: "OpenAI: Sign in with ChatGPT", flow: "browser" },
+    { defaultForFlow: true, methodId: "openai:chatgpt-browser", label: "OpenAI: Sign in with ChatGPT", flow: "browser" },
     { methodId: "xai:device", label: "xAI: SuperGrok Subscription", flow: "device_code" },
   ];
   const { authentication, dispose } = await validated(recording(starts, () => methods));
@@ -72,6 +72,11 @@ test("the selected methodId reaches the provider's start, and listed methods com
 test("the validator still refuses an undeclared flow, and listed methods must be unique and use declared flows", async () => {
   for (const [label, methods] of [
     ["a flow the capabilities do not declare", [{ methodId: "harness:terminal", label: "Terminal", flow: "terminal" }]],
+    ["two defaults for one flow", [
+      { methodId: "one", flow: "browser", label: "One", defaultForFlow: true },
+      { methodId: "two", flow: "browser", label: "Two", defaultForFlow: true },
+    ]],
+    ["a non-boolean default", [{ methodId: "one", flow: "browser", label: "One", defaultForFlow: "yes" }]],
     ["a duplicate method id", [{ methodId: "a:b", label: "One", flow: "browser" }, { methodId: "a:b", label: "Two", flow: "browser" }]],
     ["a label that is not canonical text", [{ methodId: "a:b", label: " padded ", flow: "browser" }]],
   ] as const) {

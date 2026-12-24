@@ -1,3 +1,7 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs/promises';
+import { syncBuiltinESMExports } from 'node:module';
+import type { TestContext } from 'node:test';
 import { Readable, Writable } from 'node:stream';
 import { setImmediate } from 'node:timers/promises';
 import {
@@ -6,6 +10,22 @@ import {
   type SandboxNetworkPolicy, type SandboxProcessExit, type SandboxProcessSpec,
 } from '@agen-ai/sandbox';
 import { createSandboxBackend, type SandboxBackendDriver } from '@agen-ai/sandbox/backend';
+
+/** Check the public file reader's entry points, including existing named ESM imports. */
+export function assertNoCredentialReads(t: TestContext): () => void {
+  const probes = [t.mock.method(fs, 'lstat'), t.mock.method(fs, 'open'), t.mock.method(fs, 'readFile')];
+  syncBuiltinESMExports();
+  let checked = false;
+  function checkReads() {
+    if (checked) return;
+    checked = true;
+    for (const { mock } of probes) mock.restore();
+    syncBuiltinESMExports();
+    for (const { mock } of probes) assert.equal(mock.callCount(), 0);
+  }
+  t.after(checkReads);
+  return checkReads;
+}
 
 /** A memory-only driver at the public backend boundary; it never reads host credentials. */
 export function createCredentialFixture({ bootstrap = false, firstStopFails = false, finishOnEof = true, startGate, network = { kind: 'isolated' } }:

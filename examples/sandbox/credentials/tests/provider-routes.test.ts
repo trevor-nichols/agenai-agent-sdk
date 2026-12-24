@@ -112,7 +112,7 @@ test('Grok, OpenCode and Cursor reject a missing or empty credential selection b
     [reserveSandboxCursor, { guestExecutable: '/opt/agenai/native/cursor-agent', model: 'caller-selected-model', task }],
   ] as const;
   for (const [reserve, input] of inputs) {
-    for (const credential of [undefined, null, {}, { kind: 'api_key' }]) {
+    for (const credential of [undefined, null, {}, { kind: 'api_key' }, { kind: 'api_key', value: '  \t' }]) {
       const selection = credential === undefined ? input : { ...input, credential };
       assert.throws(() => Reflect.apply(reserve, undefined, [sandbox, selection]), TypeError);
     }

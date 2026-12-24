@@ -1,13 +1,11 @@
-import { isAbsolute, join, normalize } from 'node:path';
+import { isAbsolute, normalize } from 'node:path';
 
 export const endpoint = 'https://cli-chat-proxy.grok.com/v1/models';
-export const nativeIdentity = Object.freeze({ executable: '/usr/local/bin/grok', bytes: 166639048,
-  sha256: '3aa36883574b263088e5addffe241f55430e8daaee1a0c4934b02180007a9761' });
 export const limits = Object.freeze({ overallMs: 45_000, requestMs: 30_000, cleanupMs: 30_000, eofGraceMs: 10_000, termGraceMs: 2000,
   outboundRequests: 4, inboundMessages: 128, inboundFrameBytes: 256 * 1024, outboundFrameBytes: 64 * 1024,
   debugBytes: 1024 * 1024, debugLineBytes: 16 * 1024, projectedEvents: 64, projectedBytes: 16 * 1024,
-  resultBytes: 256 * 1024, configBytes: 16 * 1024, credentialBytes: 64 * 1024 });
-export const failureCodes = Object.freeze(['configuration', 'native_identity', 'spawn', 'request_timeout', 'observation_timeout',
+  resultBytes: 256 * 1024, configBytes: 16 * 1024 });
+export const failureCodes = Object.freeze(['configuration', 'spawn', 'request_timeout', 'observation_timeout',
   'protocol', 'request_limit', 'inbound_limit', 'frame_limit', 'debug_limit', 'projection_limit', 'native_request',
   'remote_fetch_failed', 'remote_unproven', 'authentication', 'catalog_invalid', 'cancelled', 'native_exit', 'cleanup_incomplete']);
 export const eventKinds = Object.freeze(['http_fetch_started', 'http_fetch_completed', 'prefetch_completed',
@@ -45,27 +43,15 @@ function path(value) {
 }
 
 export function parseGuestConfig(value) {
-  object(value, ['format', 'observation', 'native', 'profile', 'project', 'authFile']);
-  member(value.format, ['agenai.native-catalog-guest-config.v1']); member(value.observation, ['native', 'scripted']);
-  object(value.native, ['executable', 'sha256', 'bytes']); path(value.native.executable);
-  if (!/^[a-f0-9]{64}$/u.test(value.native.sha256)) reject('configuration'); integer(value.native.bytes, 512 * 1024 ** 2);
-  if (value.observation === 'native' && Object.keys(nativeIdentity).some((key) => value.native[key] !== nativeIdentity[key])) reject('native_identity');
-  path(value.profile); path(value.project); path(value.authFile);
-  if (value.profile === value.project || value.authFile.startsWith(value.profile + '/') || value.authFile.startsWith(value.project + '/')) reject('configuration');
+  object(value, ['format', 'observation', 'scenario', 'profile', 'project']);
+  member(value.format, ['agenai.native-catalog-guest-config.v1']);
+  member(value.observation, ['scripted']);
+  member(value.scenario, ['success', 'no-cache', 'graceful-delay', 'fallback', 'unproven', 'wrong-account',
+    'malformed', 'oversized', 'log-limit', 'catalog-invalid', 'terminal-request', 'inbound-limit',
+    'late-failure', 'forced-stop', 'cancel', 'cleanup-failure']);
+  path(value.profile); path(value.project);
+  if (value.profile === value.project) reject('configuration');
   return structuredClone(value);
-}
-
-export function nativeLaunch(config) {
-  const exclusions = Object.fromEntries(['CLAUDE', 'CURSOR', 'CODEX'].flatMap((vendor) =>
-    (vendor === 'CODEX' ? ['SESSIONS'] : ['SKILLS', 'RULES', 'AGENTS', 'MCPS', 'HOOKS', 'SESSIONS'])
-      .map((surface) => [`GROK_${vendor}_${surface}_ENABLED`, '0'])));
-  return { executable: config.native.executable,
-    args: ['--debug', '--debug-file', join(config.profile, 'catalog-diagnostic.log'), '--no-auto-update', 'agent', '--no-leader', 'stdio'],
-    cwd: config.project, env: { HOME: '/home/sandbox', TMPDIR: '/tmp',
-      PATH: '/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin', LANG: 'C.UTF-8', LC_ALL: 'C.UTF-8',
-      GROK_HOME: config.profile, GROK_AUTH_PATH: config.authFile, HTTP_PROXY: 'http://127.0.0.1:3128', HTTPS_PROXY: 'http://127.0.0.1:3128',
-      GROK_DISABLE_AUTOUPDATER: '1', GROK_TELEMETRY_ENABLED: 'false', GROK_TRACE_UPLOAD: 'false', GROK_INSTRUMENTATION: 'disabled',
-      GROK_FOLDER_TRUST: '0', GROK_AUTO_WAKE: '0', GROK_WORKER_THREADS: '1', GROK_SUBAGENT_WORKER_THREADS: '1', GROK_GIX_STATUS_THREADS: '1', ...exclusions } };
 }
 
 export function parseCatalog(value) {
@@ -127,12 +113,10 @@ export function refreshConfirmed(events) {
 
 export function parseGuestResult(value) {
   object(value, ['format', 'observation', 'status', 'runtime', 'transport', 'refresh', 'authentication', 'catalog', 'requests', 'modelTasks', 'termination', 'cleanup', 'failure']);
-  member(value.format, ['agenai.native-catalog-guest.v1']); member(value.observation, ['native', 'scripted']); member(value.status, ['passed', 'failed', 'unproven']);
+  member(value.format, ['agenai.native-catalog-guest.v1']); member(value.observation, ['scripted']); member(value.status, ['passed', 'failed', 'unproven']);
   object(value.runtime, ['node', 'platform', 'architecture', 'uid', 'gid']);
   if (!/^v\d+\.\d+\.\d+$/u.test(value.runtime.node)) reject(); member(value.runtime.platform, ['linux', 'darwin']); member(value.runtime.architecture, ['x64', 'arm64']);
   for (const id of [value.runtime.uid, value.runtime.gid]) if (!Number.isSafeInteger(id) || id < 0 || id > 2 ** 31 - 1) reject();
-  if (value.observation === 'native' && value.status === 'passed' && (value.runtime.node !== 'v24.18.0' || value.runtime.platform !== 'linux'
-    || value.runtime.architecture !== 'arm64' || value.runtime.uid !== 65534 || value.runtime.gid !== 65534)) reject('native_identity');
   object(value.transport, ['status', 'protocolVersion']); member(value.transport.status, ['initialized', 'failed', 'not_started']); member(value.transport.protocolVersion, [1, null]);
   object(value.refresh, ['status', 'endpoint', 'events']); member(value.refresh.status, ['confirmed', 'failed', 'unproven']); member(value.refresh.endpoint, [endpoint]);
   const events = array(value.refresh.events, limits.projectedEvents).map((event, index) => {

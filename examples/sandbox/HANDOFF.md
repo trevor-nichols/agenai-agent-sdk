@@ -1,5 +1,10 @@
 # SDK sandbox platform and consumer handoff
 
+For the current checkout, start with [authentication choices and migration](authentication.md).
+The [Linux device qualification](native-auth/README.md#linux-evidence) covers Codex only.
+Older API key and saved-login results below describe those archives. These examples no longer
+accept exported accounts, saved files or session tokens. No Desktop device result is implied.
+
 This handoff records historical sandbox qualification. Use the matching release checkout and
 installed SDK package set for the commands.
 

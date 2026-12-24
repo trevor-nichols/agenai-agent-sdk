@@ -15,13 +15,13 @@ web tools, account state and self-updates. The provider passes no option that di
 ## Run a session
 
 The provider supports macOS and Linux with Node.js 22 or newer. Install
-`@anthropic-ai/claude-agent-sdk >=0.3.328` beside this package. While **0.5.2 is pending**,
+`@anthropic-ai/claude-agent-sdk >=0.3.328` beside this package. While **0.5.3 is pending**,
 use a built SDK checkout (`pnpm install`, then `pnpm --filter '@agen-ai/*' build`) or a
 complete set of matching local archives. After publication, install the coordinated
 AgenAI packages together.
 
 ```sh
-pnpm add @agen-ai/agent-host@0.5.2 @agen-ai/agent-protocol@0.5.2 @agen-ai/provider-claude-code@0.5.2 @anthropic-ai/claude-agent-sdk
+pnpm add @agen-ai/agent-host@0.5.3 @agen-ai/agent-protocol@0.5.3 @agen-ai/provider-claude-code@0.5.3 @anthropic-ai/claude-agent-sdk
 ```
 
 With a Claude Code sign-in or an exported `ANTHROPIC_API_KEY`, create a host and open a session.
@@ -90,13 +90,29 @@ described under [Credential masking](#credential-masking). `clientApp` sets `CLA
 `mcpServers` adds MCP servers beside Claude Code's own. `executionLimits` passes Claude Code's
 `maxTurns`, `maxBudgetUsd` and `taskBudget` only when set.
 
-The runtime exposes authentication state on both routes. On the logged-in route it also offers the
-`terminal` login flow and sign-out; with an API key Claude's status reports that key, so login and
-sign-out are unsupported there. Starting the login shows Claude
-Code's own command (`claude auth login`, with `--claudeai` when the installed CLI lists it, and
-`CLAUDE_CONFIG_DIR` when `configDir` is set) for the user to run in their own terminal. The
-provider watches `claude auth status` and completes when a new sign-in appears. An account signed
-in before the attempt never counts as new. `signOut` runs `claude auth logout`; a caller that stops
+The runtime exposes authentication state on both routes. Only the logged-in route offers the
+`terminal` flow and sign-out. The provider reads `claude auth help login` when you call
+`authentication.listMethods()` and again when you start a login. Pass a returned `methodId`
+alongside `flow: 'terminal'`. A removed or unknown choice fails before any prompt appears.
+A failed help probe rejects discovery and blocks sign-in, including requests without a method ID.
+An empty list means the help command succeeded and listed no recognized login flags.
+
+| Method ID | Native flag | What a changed `claude auth status --json` can confirm |
+| --- | --- | --- |
+| `claudeai` | `--claudeai` | A first-party Claude subscription login without a competing key source. This is the default when available. |
+| `console` | `--console` | A first-party Console login with a `/login managed key`. Console uses API usage billing. An environment key cannot confirm this login. |
+| `sso` | `--sso` | Claude can start SSO but its status cannot confirm how the user signed in. A changed authenticated account yields `claude_code_login_sso_unverified`. |
+
+The provider shows the selected command for the user to run in their own terminal. It includes
+`CLAUDE_CONFIG_DIR` when `configDir` is set and withholds the whole command if it contains a
+known credential. Never execute progress text automatically. A direct provider call without
+`methodId` preserves the original command, `claude auth login` with `--claudeai` when listed.
+The provider polls for a change in native sign-in status. An unchanged sign-in cannot complete the
+attempt. A different authenticated route fails with `claude_code_login_route_mismatch`. Check
+the actual state after a failure because Claude may have changed accounts. A successful route
+check does not identify a particular person or organization.
+
+`signOut` runs `claude auth logout`. A caller that stops
 waiting gets `accepted` at once. The instance owns the logout command and the fresh status read
 that confirms it. Concurrent public status reads share one command. Aborting a read rejects that
 caller's wait. A call after settlement starts a fresh command, including an immediate retry after
@@ -1092,8 +1108,9 @@ Over-masking learned from a document Claude Code rejects or never opens is an ac
 The provider cannot mask values it cannot see. Once it detects an untraced source, readiness
 reports `diagnostics.data.outputProtection.status` as `incomplete` and includes
 `claude_code_configuration_untraced` in `reasonCodes`. The first reason stays in `reasonCode`.
-This code produces one content-free diagnostic per instance and one content-free
-`runtime.warning` per session on the first turn that sees it. Declare known values in
+This code produces one diagnostic per instance and one `runtime.warning` per session on the
+first turn that sees it. The diagnostic has an empty `harnessLogs` list because the warning
+can arrive before the provider learns which values to mask in paths. Declare known values in
 `extraSecretValues` before opening a session.
 
 - The output of Claude's credential helpers (`apiKeyHelper`, `awsAuthRefresh`, `awsCredentialExport`,

@@ -13,6 +13,7 @@ import { guardTextFields } from '../credentialFields.js';
 import { openCodeBuilt } from '../fittedPositions.js';
 import type { OpenCodeCredentialGuard } from '../credentials.js';
 import { openCodeCallerWait } from '../joinedCalls.js';
+import type { OpenCodeAccountIdentity } from './connections.js';
 import type { OpenCodeAuthenticationView } from './view.js';
 
 const FRESH_MS = 60_000;
@@ -28,17 +29,22 @@ export interface OpenCodeAuthenticationViewCache {
  * OpenCode still authenticates by its own configuration when it lists the instance's model provider as active.
  */
 export function openCodeAuthenticationState(credentials: OpenCodeCredentials, view: OpenCodeAuthenticationView | undefined,
-  checkedAt: string): AgentAuthenticationState {
+  checkedAt: string, selected?: OpenCodeAccountIdentity): AgentAuthenticationState {
   if (credentials !== 'harness-login') return createAgentAuthenticationState({ status: 'authenticated', method: 'api_key', checkedAt });
   if (view === undefined) return createAgentAuthenticationState({ status: 'unknown', checkedAt });
-  const usable = view.connections.filter((connection) => !connection.needsAuth);
-  const account = usable.find((connection) => connection.type !== 'environment');
-  if (account) {
-    return openCodeBuilt({ status: 'authenticated', method: 'harness_login', checkedAt, accountLabel: account.label ?? account.integrationId },
+  const integrationId = selected?.integrationId ?? view.modelIntegrationId;
+  const route = integrationId ? view.usableByIntegration.get(integrationId) : undefined;
+  if (route === 'ambiguous' || (integrationId && view.integrations.filter((id) => id === integrationId).length > 1)
+    || (selected && (route?.credentialId !== selected.credentialId || route.method !== selected.method))) {
+    return createAgentAuthenticationState({ status: 'unknown', checkedAt });
+  }
+  if (route?.type === 'environment') return createAgentAuthenticationState({ status: 'authenticated', method: 'api_key', checkedAt });
+  if (route) {
+    return openCodeBuilt({ status: 'authenticated', method: 'harness_login', checkedAt, accountLabel: route.label ?? route.integrationId },
       createAgentAuthenticationState);
   }
-  if (usable.length > 0) return createAgentAuthenticationState({ status: 'authenticated', method: 'api_key', checkedAt });
-  if (view.modelProvider?.active) return createAgentAuthenticationState({ status: 'authenticated', method: 'harness_login', checkedAt });
+  if (selected || !view.modelProvider) return createAgentAuthenticationState({ status: 'unknown', checkedAt });
+  if (view.modelProvider.active) return createAgentAuthenticationState({ status: 'authenticated', method: 'harness_login', checkedAt });
   return createAgentAuthenticationState({ status: 'unauthenticated', checkedAt });
 }
 
@@ -47,6 +53,7 @@ export function createOpenCodeAuthenticationStatePort(input: {
   /** The instance's credential values, replaced in labels OpenCode reports. */
   readonly guard: OpenCodeCredentialGuard;
   readonly cache: OpenCodeAuthenticationViewCache;
+  readonly selected: () => OpenCodeAccountIdentity | undefined;
   readonly now: () => Date;
 }): AgentInstanceAuthenticationStatePort {
   const read = async (signal?: AbortSignal) => {
@@ -56,7 +63,10 @@ export function createOpenCodeAuthenticationStatePort(input: {
       await input.cache.refresh(signal).catch(() => undefined);
       signal?.throwIfAborted();
     }
-    const state = openCodeAuthenticationState(input.credentials, input.cache.current()?.view, input.now().toISOString());
+    const current = input.cache.current();
+    const now = input.now();
+    const fresh = current && now.getTime() - current.checkedAt <= FRESH_MS ? current.view : undefined;
+    const state = openCodeAuthenticationState(input.credentials, fresh, now.toISOString(), input.selected());
     await input.guard.refreshed();
     const guarded = guardTextFields(input.guard, state, ['accountLabel', 'planLabel']);
     return guarded === state ? state : createAgentAuthenticationState(guarded);

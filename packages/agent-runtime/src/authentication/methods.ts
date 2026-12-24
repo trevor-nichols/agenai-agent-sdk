@@ -14,6 +14,8 @@ export interface AgentProviderAuthenticationMethod {
   readonly label: string;
   /** How the user completes it. */
   readonly flow: AgentAuthenticationFlow;
+  /** Explicit native default for callers that historically selected only this flow. At most one per flow. */
+  readonly defaultForFlow?: true;
 }
 
 export interface AgentProviderAuthenticationListMethodsInput {
@@ -32,6 +34,7 @@ export function parseAgentProviderAuthenticationMethods(
     throw new TypeError(`Authentication methods must be an array of at most ${AGENT_AUTHENTICATION_METHODS_MAX_LENGTH} entries.`);
   }
   const seen = new Set<string>();
+  const defaults = new Set<AgentAuthenticationFlow>();
   return Object.freeze(value.map((entry: unknown) => {
     if (entry === null || typeof entry !== "object" || Array.isArray(entry)) throw new TypeError("Authentication method must be an object.");
     const method = entry as Record<string, unknown>;
@@ -42,8 +45,14 @@ export function parseAgentProviderAuthenticationMethods(
     if (!AGENT_AUTHENTICATION_FLOWS.includes(flow) || !declaredFlows.includes(flow)) {
       throw new TypeError("Authentication method flow is not declared by provider capabilities.");
     }
+    const defaultForFlow = method.defaultForFlow;
+    if (defaultForFlow !== undefined) {
+      if (defaultForFlow !== true || defaults.has(flow)) throw new TypeError("Only one native default may be declared per flow.");
+      defaults.add(flow);
+    }
     return Object.freeze({
       methodId,
+      ...(defaultForFlow === true ? { defaultForFlow } : {}),
       label: parseAgentCanonicalText(method.label, "Authentication method label", AGENT_AUTHENTICATION_METHOD_LABEL_MAX_LENGTH),
       flow,
     });

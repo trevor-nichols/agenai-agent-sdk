@@ -36,6 +36,7 @@ type DockerLegacySandboxConfig = DockerSandboxBaseConfig & (
 ) & Readonly<{ coordination?: undefined; coordinator?: undefined }>;
 
 type DockerCoordinatedConfig = Omit<DockerSandboxBaseConfig, 'profile'> & Readonly<{
+  account?: undefined;
   profile: DockerDesktopSandboxProfile;
   egress: DockerSandboxEgressConfig & Readonly<{ routeAuthority: DockerDesktopRouteAuthorityBinding['identity'] }>;
   egressAuthority: DockerDesktopRouteAuthorityBinding;
@@ -44,7 +45,17 @@ type DockerCoordinatedConfig = Omit<DockerSandboxBaseConfig, 'profile'> & Readon
 
 export type DockerCoordinatedSandboxConfig = DockerCoordinatedConfig & Readonly<{ coordinator: DesktopCoordinatorBinding }>;
 export type DockerCoordinatedCleanupConfig = DockerCoordinatedConfig & Readonly<{ coordinator?: undefined }>;
-export type DockerSandboxConfig = DockerLegacySandboxConfig | DockerCoordinatedSandboxConfig | DockerCoordinatedCleanupConfig;
+
+// Only the Node account lease supplies this capability. The public options remain strict data.
+interface ManagedAccount {
+  readonly name: string;
+  readonly binding: string;
+  /** Verify current lease and volume identity, returning the Engine mountpoint for readback only. */
+  verify(): Promise<string>;
+}
+
+export type DockerSandboxConfig = (DockerLegacySandboxConfig & { readonly account?: ManagedAccount })
+  | DockerCoordinatedSandboxConfig | DockerCoordinatedCleanupConfig;
 
 const userSchema = z.strictObject({ uid: z.number().int().min(1).max(262_143), gid: z.number().int().min(1).max(262_143) });
 const imageDigestSchema = z.string().regex(/^sha256:[a-f0-9]{64}$/u);

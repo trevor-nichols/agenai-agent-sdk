@@ -18,10 +18,10 @@ import { FINISH, reached } from "./reach.js";
  * its readiness, as one without an authentication-state port; typed input in flight while the reader's and the receipts'
  * newer prompts disable and enable input.
  */
-export const LOGIN_PREFIXES = ["waiting", "input", "signed_in", "receipts", "readiness", "prompts"] as const;
+export const LOGIN_PREFIXES = ["waiting", "input", "signed_in", "receipts", "readiness", "prompts", "discovery"] as const;
 export const LOGIN_TIMEOUT_MS = 60_000;
 export const LOGIN_COMMANDS = ["respond", "respond#2", "cancel", "start", "expire", "read", "read-abort", "catalog", "catalog-abort",
-  "sign_out", "dispose", "retry"] as const;
+  "sign_out", "dispose", "retry", "methods", "method-deadline"] as const;
 /** Teardowns dispatch at once and settle, or expose their cleanup owner, without waiting for any deadline. */
 const TEARDOWNS = ["dispose", "cancel", "retry"];
 const TRACE = process.env.AGENT_HOST_ENUMERATION_TRACE === "1";
@@ -41,6 +41,7 @@ const valuesFor = (prefix: string) => (kind: LoginLatch): readonly string[] => {
   return LOGIN_VALUES[kind].filter((value) => !PROMPTS.has(value));
 };
 const commandsFor = (prefix: string): readonly string[] => {
+  if (prefix === "discovery") return ["methods", "method-deadline"];
   if (prefix === "signed_in") return ["sign_out", "read", "read-abort", "catalog", "catalog-abort", "dispose"];
   if (prefix === "readiness") return ["read", "read-abort", "catalog", "dispose"];
   if (prefix === "receipts") return ["cancel", "expire", "dispose"];
@@ -54,13 +55,21 @@ export async function loginWorld(prefix: string): Promise<World> {
   const decisions: Decisions = new Map();
   const respondNow = () => issueNow("respond", { target: latest, data: "code-1\n" });
   const signedIn = prefix === "signed_in" || prefix === "readiness";
-  const { native, install } = scriptedLogin(latches, signedIn ? "authenticated" : "unauthenticated", {
+  const { native, install, login } = scriptedLogin(latches, signedIn ? "authenticated" : "unauthenticated", {
     dispatched: (kind, attemptId) => violations.push(...checkDispatch(native, kind, attemptId)),
     validating: () => { if (!used.has("respond")) respondNow(); },
     values: valuesFor(prefix),
   });
-  const { driver, definition } = fakeDriver({ authentication: { flows: ["terminal"] } }, (instance) => install(instance,
-    { readiness: prefix === "readiness", catalog: true }));
+  let picker: Promise<void> | undefined;
+  const { driver, definition } = fakeDriver({ authentication: { flows: ["terminal"] } }, (instance) => {
+    const installed = install(instance, { readiness: prefix === "readiness", catalog: true });
+    if (prefix !== "discovery") return installed;
+    return { ...installed, adapter: { ...installed.adapter, authentication: { ...login, async listMethods() {
+      reached("AgentProviderAuthentication.listMethods");
+      await picker;
+      return [{ flow: "terminal", methodId: "work", label: "Work" }] as const;
+    } } } };
+  });
   const host = await createAgentHost({ drivers: [driver], instances: [definition], limits: { authenticationTimeoutMs: LOGIN_TIMEOUT_MS } });
   const id = definition.instanceId;
   const calls: LoginCall[] = [];
@@ -144,7 +153,7 @@ export async function loginWorld(prefix: string): Promise<World> {
   await settle();
   latches.find("read")!.release("ok");
   await settle();
-  if (!signedIn) await start();
+  if (!signedIn && prefix !== "discovery") await start();
   if (prefix === "input" || prefix === "receipts" || prefix === "prompts") {
     respond("respond");
     await settle();
@@ -160,7 +169,23 @@ export async function loginWorld(prefix: string): Promise<World> {
       if (!applyRelease(latches, event)) {
         used.add(event);
         latches.advance();
-        if (event === "respond" || event === "respond#2") respond(event);
+        if (event === "methods") {
+          const methods = await host.listAuthenticationMethods(id);
+          if (methods?.[0]?.methodId !== "work") violations.push("missing-login-method");
+        } else if (event === "method-deadline") {
+          const late = Promise.withResolvers<void>();
+          picker = late.promise;
+          const call = await start();
+          mock.timers.tick(LOGIN_TIMEOUT_MS);
+          await settle();
+          if (!call.settled || call.settled.ok || codeOf(call.settled.error) !== "agent_host_authentication_failed") {
+            violations.push("unbounded-method-discovery");
+          }
+          picker = undefined;
+          late.resolve();
+          await settle();
+          if (native.attempts.size > 0) violations.push("late-method-started-login");
+        } else if (event === "respond" || event === "respond#2") respond(event);
         else if (event === "cancel") issue("cancel", () => host.cancelAuthentication(id, latest), { target: latest });
         else if (event === "start") issue("start", () => host.startAuthentication(id, { flow: "terminal" }));
         else if (event === "expire") {

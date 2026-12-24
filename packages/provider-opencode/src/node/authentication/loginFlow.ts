@@ -22,7 +22,7 @@ import type { OpenCodeServer } from '../nativeServer.js';
 import type { OpenCodeServerConnection } from '../serverConnection.js';
 import { OpenCodeTransportError } from '../transport/client.js';
 import { openCodeAuthStore } from './authStore.js';
-import { readOpenCodeIntegrationAccounts, readOpenCodeIntegrations, type OpenCodeLoginMethod } from './connections.js';
+import { readOpenCodeIntegrationAccounts, readOpenCodeIntegrations, type OpenCodeAccountIdentity, type OpenCodeLoginMethod } from './connections.js';
 import { createOpenCodeLoginAttempt, readOpenCodeProcess, reportOpenCodeLoginUnread, type OpenCodeLoginAttempt,
   type OpenCodeLoginSettlement } from './loginAttempt.js';
 import { OpenCodeLoginError, startOpenCodeOAuth } from './oauthAttempt.js';
@@ -30,12 +30,13 @@ import { OpenCodeLoginError, startOpenCodeOAuth } from './oauthAttempt.js';
 export interface OpenCodeLoginFlowInput {
   readonly connection: OpenCodeServerConnection;
   readonly directory: () => Promise<string>;
-  readonly listMethods: (signal?: AbortSignal) => Promise<readonly OpenCodeLoginMethod[]>;
+  readonly listMethods: (signal?: AbortSignal, refresh?: boolean) => Promise<readonly OpenCodeLoginMethod[]>;
   readonly display: OpenCodeDisplay;
   /** The application's diagnostic sink: a login id left out of a published progress is reported there, never silently. */
   readonly failures: OpenCodeFailureReporter;
-  /** OpenCode saved the account: refresh what readiness, sign-in state and the catalog report. */
-  readonly onSaved: (server: OpenCodeServer) => Promise<void>;
+  /** Invalidate observations at native settlement. Only a confirmed account replaces the login binding. */
+  readonly settleAccounts: (account?: OpenCodeAccountIdentity) => number;
+  readonly refreshAfterLogin: (server: OpenCodeServer, login: Extract<OpenCodeLoginSettlement, { kind: 'complete' }>) => Promise<void>;
   readonly loginTimeoutMs: number;
   readonly pollIntervalMs: number;
   readonly now: () => Date;
@@ -50,6 +51,12 @@ const REFUSALS = Object.freeze({
 });
 /** The errors OpenCode 2.2.5 declares for an OAuth start (400, 401, 404): it created no attempt. */
 const REFUSED_START = new Set(['invalid_request', 'unauthorized', 'not_found', 'conflict']);
+
+function chosenMethod(methods: readonly OpenCodeLoginMethod[], request: AgentProviderAuthenticationStartInput) {
+  const matches = methods.filter((method) => method.flow === request.flow
+    && (request.methodId === undefined || method.methodId === request.methodId));
+  return matches.length === 1 ? matches[0] : undefined;
+}
 
 function loginError(code: string, message: string): AgentError {
   return Object.freeze({ category: 'authentication', code, message, recovery: Object.freeze({ kind: 'user_action', action: 'authenticate' }) });
@@ -116,23 +123,40 @@ export function createOpenCodeLoginFlow(input: OpenCodeLoginFlowInput): Readonly
     // resumes the generator that would clear it.
     const timer = setTimeout(() => attempt.end('expired'), Math.max(0, deadline - Date.now()));
     timer.unref();
+    // A terminal decision made during preflight takes precedence over the response that arrived later.
+    let preflight = true;
+    const preflightEnd = () => {
+      if (Date.now() >= deadline) attempt.end('expired');
+      const ending = attempt.ending();
+      if (ending === 'aborted') throw abortReason(request);
+      return ending ? progress(ending) : undefined;
+    };
     const aborted = () => attempt.end('aborted');
     request.signal?.addEventListener('abort', aborted, { once: true });
     try {
       const server = await input.connection.launcher(await input.directory(), `login:${attempt.attemptId}`)({ onEvent: () => undefined });
       attempt.hold(server);
+      const afterLaunch = preflightEnd();
+      if (afterLaunch) return afterLaunch;
       const listed = await readOpenCodeIntegrations(server.client, input.display);
-      if (attempt.ending() || !listed.methods.some((candidate) => candidate.methodId === method.methodId)) {
-        const ending = attempt.ending();
-        if (ending === 'aborted') throw abortReason(request);
-        return ending ? progress(ending) : failed('opencode_login_method_unavailable', 'OpenCode no longer offers this login.');
+      const afterList = preflightEnd();
+      if (afterList) return afterList;
+      if (listed.methodsTruncated || chosenMethod(listed.methods, request)?.methodId !== method.methodId
+        || listed.integrations.filter((id) => id === method.integrationId).length !== 1) {
+        return failed('opencode_login_method_unavailable', 'OpenCode no longer offers this login.');
       }
-      const before = new Set((await readOpenCodeIntegrationAccounts(server.client, method.integrationId)).accounts.map((account) => account.id));
+      const current = await readOpenCodeIntegrationAccounts(server.client, method.integrationId, {
+        method, implicit: request.methodId === undefined,
+      }).catch(() => undefined);
+      const afterDetail = preflightEnd();
+      if (afterDetail) return afterDetail;
+      if (!current) return failed('opencode_login_method_unavailable', 'OpenCode could not confirm the selected login method.');
+      const before = new Set(current.accounts.map((account) => account.id));
       const process = server.owned ? undefined : await readOpenCodeProcess(server.client);
-      const beforeStart = attempt.ending();
-      if (beforeStart === 'aborted') throw abortReason(request);
-      if (beforeStart) return progress(beforeStart);
+      const beforeStart = preflightEnd();
+      if (beforeStart) return beforeStart;
       attempt.asking(method, before, process);
+      preflight = false;
       let opened: Awaited<ReturnType<typeof startOpenCodeOAuth>>;
       try {
         opened = await startOpenCodeOAuth(server.client, method, writeOwner, server.owned ? undefined : attempt.concluded, request.signal);
@@ -168,7 +192,7 @@ export function createOpenCodeLoginFlow(input: OpenCodeLoginFlowInput): Readonly
       const settlement = await follow(attempt, request);
       const ending = attempt.ending();
       if (settlement.kind === 'complete') {
-        await input.onSaved(server).catch(() => undefined);
+        await input.refreshAfterLogin(server, settlement).catch(() => undefined);
         return progress('completed', { accountLabel: input.display.text(settlement.label, 200, 'authentication.account') ?? method.integrationId });
       }
       if (settlement.kind === 'canceled') {
@@ -178,8 +202,13 @@ export function createOpenCodeLoginFlow(input: OpenCodeLoginFlowInput): Readonly
       if (settlement.kind === 'lost') return failed('opencode_login_attempt_lost', 'OpenCode no longer holds this login attempt.');
       if (settlement.kind === 'expired') return progress('expired');
       if (settlement.kind === 'failed') return failed('opencode_login_failed', 'OpenCode reported that the login failed.');
-      return failed('opencode_login_unconfirmed', 'OpenCode lists no new account for this login.');
+      return failed('opencode_login_unconfirmed', 'OpenCode could not identify one new OAuth account for this login.');
     } catch (error) {
+      // A rejected lookup skips the checks above. After dispatch only native settlement can end the attempt.
+      if (preflight) {
+        const ended = preflightEnd();
+        if (ended) return ended;
+      }
       const ending = attempt.ending();
       if (request.signal?.aborted || ending === 'aborted' || attempt.state() === 'held') throw error;
       return ending && attempt.state() === 'none' ? progress(ending)
@@ -206,7 +235,7 @@ export function createOpenCodeLoginFlow(input: OpenCodeLoginFlowInput): Readonly
     const callers = new OpenCodeWriteCallers();
     callers.include(cleanupCallers);
     const leave = callers.wait();
-    const attempt = createOpenCodeLoginAttempt({ attemptId, owner, mode: input.connection.mode, reader: callers,
+    const attempt = createOpenCodeLoginAttempt({ attemptId, owner, mode: input.connection.mode, reader: callers, settleAccounts: input.settleAccounts,
       reconnect: async () => input.connection.launcher(await input.directory(), `login:${attemptId}`)({ onEvent: () => undefined }) });
     const entry = { attempt, entered: false, delivered: false, canceledBeforeRead: false };
     attempts.set(attemptId, entry);
@@ -220,16 +249,15 @@ export function createOpenCodeLoginFlow(input: OpenCodeLoginFlowInput): Readonly
         else {
           try {
             const methods = attempt.ending() ? [] : await input.listMethods(signal).catch(() => []);
-            const candidates = methods.filter((method) => method.flow === request.flow
-              && (request.methodId === undefined || method.methodId === request.methodId));
+            const method = chosenMethod(methods, request);
             const ending = attempt.ending();
             signal?.throwIfAborted();
             if (ending === 'aborted') throw abortReason(request);
             if (ending) terminal = createAgentAuthenticationOutput({ attemptId, status: ending, occurredAt: input.now().toISOString() });
-            else if (candidates.length !== 1) {
+            else if (!method) {
               terminal = refuse('opencode_login_method_unavailable', request.methodId === undefined
                 ? 'Choose one of the OpenCode login methods for this flow.' : 'OpenCode does not offer this login method for this flow.');
-            } else terminal = yield* run(attempt, candidates[0]!, request, callers);
+            } else terminal = yield* run(attempt, method, request, callers);
           } finally {
             await attempt.close();
             if (attempt.settlement()) store.releaseLogin(attempt.claim);
@@ -258,7 +286,7 @@ export function createOpenCodeLoginFlow(input: OpenCodeLoginFlowInput): Readonly
     authentication: Object.freeze({
       kind: 'supported' as const,
       start,
-      listMethods: (options: { signal?: AbortSignal } = {}) => openCodeCallerWait(input.listMethods(options.signal), options.signal)
+      listMethods: (options: { signal?: AbortSignal } = {}) => openCodeCallerWait(input.listMethods(options.signal, true), options.signal)
         .then((methods) => methods.map(({ methodId, label, flow }) =>
           Object.freeze({ methodId, label: (input.display.excerpt(label, METHOD_LABEL_MAX, 'single_line') ?? label).text, flow }))),
       // The cancel is the attempt's, which the auth store owns: the caller's abort ends only its own wait. Its receipt is the

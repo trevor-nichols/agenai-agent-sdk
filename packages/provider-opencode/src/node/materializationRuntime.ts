@@ -29,6 +29,7 @@ import { OPENCODE_SAVED_ACCOUNTS_ROUTE } from './savedAccounts.js';
 import { openCodeFailsWithin } from './exitGrace.js';
 import { untilOpenCodeStartAborted } from './serverHandshake.js';
 import { bindOpenCodeSession, OpenCodeSessionRuntimeError } from './sessionBinding.js';
+import type { OpenCodeEffectiveSettingsSource } from './settingsSource.js';
 import { OPENCODE_ANCESTRY_UNREAD, openCodeSessionLookup, readOpenCodeResumedSession, reconcileOpenCodeRequests } from './sessionTree.js';
 import { createOpenCodeTeardown, type OpenCodeExecutionSettled, type OpenCodeTeardown } from './teardown.js';
 import type { OpenCodeHttpClient } from './transport/client.js';
@@ -54,7 +55,7 @@ export function createOpenCodeMaterializationRuntime(input: {
   /** Every session on a spawned server is this provider session's; on an attached server, another root's sessions belong to other clients. */
   readonly server: 'spawned' | 'attached';
   readonly sessionMarker?: OpenCodeSessionMarker;
-  readonly onSettings?: (settings: OpenCodeEffectiveSettings) => void;
+  readonly beginSettingsRead?: OpenCodeEffectiveSettingsSource['beginObservation'];
   /** A content-free warning the opening raises (an ancestry read past its budget). */
   readonly warn?: (reasonCode: string) => void;
   readonly ingressLimits?: OpenCodeIngressLimits;
@@ -123,6 +124,7 @@ export function createOpenCodeMaterializationRuntime(input: {
     const reads = { begun: 0, kept: 0 };
     const refreshSettings = async (signal?: AbortSignal, budget = createOpenCodeReadBudget(server.requestTimeoutMs)) => {
       const begun = ++reads.begun;
+      const observe = input.beginSettingsRead?.();
       const read = await readOpenCodeEffectiveSettings({ client: openCodeBudgetedClient(server.client, budget), display: input.display, budget,
         ...(signal ? { signal } : {}), ...(server.version ? { version: server.version } : {}),
         ...(server.stateDirectory ? { stateDirectory: server.stateDirectory } : {}) });
@@ -131,7 +133,8 @@ export function createOpenCodeMaterializationRuntime(input: {
       if (begun < reads.kept) return effective;
       reads.kept = begun;
       effective = read;
-      input.onSettings?.(effective);
+      if (read.unread) input.warn?.('opencode_catalog_read_late');
+      observe?.(effective);
       return effective;
     };
     let mcpServers: readonly OpenCodeRawText[] = [];

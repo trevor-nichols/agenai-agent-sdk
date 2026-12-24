@@ -149,6 +149,13 @@ export function openCodeGoogleAccountRoute(credential: Json | undefined, depth =
           urls: [option(credential, 'token_url'), option(credential, 'service_account_impersonation_url'),
             option(credential, 'cloud_resource_manager_url')] } };
     }
+    case 'gdch_service_account':
+      // GdchClient.fromJSON checks the version strictly but accepts truthy fields including a numeric project.
+      if (credential.format_version === '1' && credential.project && credential.private_key_id
+        && credential.private_key && credential.name && credential.token_uri) {
+        return { universe: credential.universe_domain || defaultUniverse, route: { kind: 'jwt', key: credential.private_key } };
+      }
+      return undefined;
     default:
       if (credential.client_email && credential.private_key) {
         return { universe: credential.universe_domain || defaultUniverse, route: { kind: 'jwt', key: credential.private_key } };

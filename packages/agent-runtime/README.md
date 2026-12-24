@@ -9,7 +9,7 @@ sessions; each returned session owns its binding and conversation-local operatio
 The runtime depends only on `@agen-ai/agent-protocol`. It has no concept of tenants, SaaS
 workspaces, assigned users, database rows, persistence sequence, visibility, billing, host boots,
 distributed leases, or storage policy. A host must authorize and select an instance before calling this SPI.
-The coordinated `0.5.2` candidate implements Agent Protocol V14 token-usage telemetry and runtime approval-policy
+The coordinated `0.5.3` candidate implements Agent Protocol V14 token-usage telemetry and runtime approval-policy
 support, both introduced in `0.4.14`, and retains them after removing the controlled provider packages. The
 native providers (`@agen-ai/provider-codex`, `-grok-build`, `-opencode`, `-cursor` and `-claude-code`) report
 token usage; none advertises a normalized approval policy, because each exposes its harness's own permission
@@ -1101,7 +1101,14 @@ settled, or at once when the read never reached the provider, and never passes i
 The observer's own failures are ignored: one that throws or returns a rejected promise changes
 nothing about the read and is never reported as an unhandled rejection or uncaught exception.
 
-The harness performs and stores every login. A supported `AgentProviderAuthentication` still starts
+The harness performs and stores every login. The optional `listMethods({ signal })` port returns
+native choices with a `methodId`, label and declared flow. IDs must be unique within the instance.
+When a harness has a documented default, it may mark exactly one method per flow with
+`defaultForFlow: true`. Without a default, callers must disambiguate multiple matching methods.
+Pass the selected ID to `start` and recheck availability in the provider before native dispatch.
+An absent port preserves flow-only selection. An empty list means no methods are available.
+
+A supported `AgentProviderAuthentication` still starts
 and cancels the harness's own login flow, and may add `respond` (the user's typed input for a
 terminal login, at most 4,096 characters) and `signOut` (the harness's own sign-out). Each
 `awaiting_user` progress may carry an `interaction` to show the user:
@@ -1328,7 +1335,7 @@ remains owned until its actual promise settles. Each later session (structured o
 resume, and branch) opens only after the previous session has closed, so a driver that admits one live
 session per instance can run the suite unchanged.
 
-The coordinated `0.5.2` candidate implements Agent Protocol V14, introduced in `0.4.14`; the earlier `0.4.13` and `0.4.7`
+The coordinated `0.5.3` candidate implements Agent Protocol V14, introduced in `0.4.14`; the earlier `0.4.13` and `0.4.7`
 implement V13. Published `0.4.3` is the seven-package V12 release.
 The earlier `0.4.1` release retains V11.
 The earlier `0.4.0` release retains V10.

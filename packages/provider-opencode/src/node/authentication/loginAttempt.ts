@@ -11,15 +11,17 @@ import type { OpenCodeNative } from '../raw.js';
 import type { OpenCodeHttpClient } from '../transport/client.js';
 import { OpenCodeWriteCallers, type OpenCodeOutcome, type OpenCodeWriteOwner } from '../joinedCalls.js';
 import type { OpenCodeLoginClaim } from './authStore.js';
-import { readOpenCodeIntegrationAccounts, type OpenCodeLoginMethod } from './connections.js';
+import { readOpenCodeIntegrationAccounts, type OpenCodeAccountIdentity, type OpenCodeLoginMethod } from './connections.js';
 import { cancelOpenCodeOAuth, readOpenCodeOAuthStatus, type OpenCodeOAuthStatus } from './oauthAttempt.js';
 
 export type OpenCodeLoginEnding = 'canceled' | 'expired' | 'aborted';
 
-/** How the attempt ended: the provider's confirmed cancel or the end of the process holding it, or OpenCode's own outcome. */
-export type OpenCodeLoginSettlement =
-  | Readonly<{ kind: 'canceled' | 'expired' | 'failed' | 'lost' | 'unconfirmed' }>
-  | Readonly<{ kind: 'complete'; label: OpenCodeNative | undefined }>;
+type UnboundLogin = Readonly<{ kind: 'canceled' | 'expired' | 'failed' | 'lost' | 'unconfirmed' }>;
+type SavedLogin = Readonly<{ kind: 'complete'; account: OpenCodeAccountIdentity; label: OpenCodeNative | undefined }>;
+type NativeOutcome = UnboundLogin | SavedLogin;
+
+/** Only the first confirmed outcome binds an account and assigns its store revision. */
+export type OpenCodeLoginSettlement = UnboundLogin | (SavedLogin & { readonly revision: number });
 
 type Client = Pick<OpenCodeHttpClient, 'request'>;
 /** What OpenCode may hold: nothing, the attempt it answered with, or one whose answer never arrived. */
@@ -100,6 +102,7 @@ export function createOpenCodeLoginAttempt(input: Readonly<{
   owner: symbol;
   mode: 'spawn' | 'attach';
   reader: OpenCodeWriteOwner;
+  settleAccounts: (account?: OpenCodeAccountIdentity) => number;
   /** A connection for a round on an attached server after the login stopped following. */
   reconnect: () => Promise<OpenCodeServer>;
 }>): OpenCodeLoginAttempt {
@@ -122,8 +125,15 @@ export function createOpenCodeLoginAttempt(input: Readonly<{
   };
   let round: Promise<OpenCodeLoginSettlement | undefined> | undefined;
   const concluded = Promise.withResolvers<void>();
-  const conclude = (value: OpenCodeLoginSettlement) => {
-    settlement ??= value;
+  const conclude = (value: NativeOutcome) => {
+    if (settlement) return settlement;
+    // Cancellation can discover a native save while the reader remains paused. Even an unbound
+    // outcome (including a forgotten attempt) can leave account and catalog observations stale.
+    if (value.kind === 'complete') settlement = { ...value, revision: input.settleAccounts(value.account) };
+    else {
+      settlement = value;
+      if (native.kind !== 'none') input.settleAccounts();
+    }
     concluded.resolve();
     return settlement;
   };
@@ -132,17 +142,21 @@ export function createOpenCodeLoginAttempt(input: Readonly<{
    * `complete` counts only with an account OpenCode did not list before the attempt; an unread list stays unknown. A
    * status the provider does not know completes on such an account too, and otherwise settles nothing.
    */
-  async function outcome(client: Client, status: Exclude<OpenCodeOAuthStatus, 'pending'>): Promise<OpenCodeLoginSettlement | undefined> {
+  async function outcome(client: Client, status: Exclude<OpenCodeOAuthStatus, 'pending'>): Promise<NativeOutcome | undefined> {
     if (status !== 'complete' && status !== 'unknown') return { kind: status };
     const accounts = (await readOpenCodeIntegrationAccounts(client, method!.integrationId).catch(() => undefined))?.accounts;
     if (!accounts) return undefined;
-    const saved = accounts.find((account) => !before.has(account.id) && !account.needsAuth);
-    return saved ? { kind: 'complete', label: saved.label } : status === 'unknown' ? undefined : { kind: 'unconfirmed' };
+    const added = accounts.filter((account) => !before.has(account.id));
+    const [saved] = added;
+    if (added.length === 1 && saved?.method === 'oauth' && !saved.needsAuth) {
+      return { kind: 'complete', account: { integrationId: method!.integrationId, credentialId: saved.id, method: saved.method }, label: saved.label };
+    }
+    return status === 'unknown' ? undefined : { kind: 'unconfirmed' };
   }
 
   /** `pending` after the cancel: OpenCode is saving the account. Undefined: no answer. */
   async function cancelOnce(client: Client, started: Extract<Native, { kind: 'started' }>):
-    Promise<OpenCodeLoginSettlement | 'pending' | undefined> {
+    Promise<NativeOutcome | 'pending' | undefined> {
     try {
       await cancelOpenCodeOAuth(client, started.method, started.id, concluded.promise, callers);
     } catch {

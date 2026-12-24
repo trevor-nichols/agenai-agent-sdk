@@ -55,6 +55,7 @@ export async function runSandboxBridgeExamples({ repoRoot, consumerRoot, run }) 
   await copyFile(path.join(repoRoot, "scripts/architecture/agent-sdk-consumers/sandbox/neutral-guard.mjs"), guard);
   const grok = await runBridgeTests({ root: consumerRoot, directory: "platform-dist/examples/sandbox/grok/tests", guard, run,
     fileTests: ["credentials.test.js"] });
+  const nativeAuth = await runCompiledTests({ root: consumerRoot, directory: "platform-dist/examples/sandbox/native-auth/tests", guard, run });
   const shared = await runCompiledTests({ root: consumerRoot, directory: "platform-dist/examples/sandbox/credentials/tests", guard, run });
   const codex = await runBridgeTests({ root: consumerRoot, directory: "platform-dist/examples/sandbox/codex/tests", guard, run,
     fileTests: ["auth-file.test.js"] });
@@ -86,8 +87,8 @@ export async function runSandboxBridgeExamples({ repoRoot, consumerRoot, run }) 
   const claude = await runBridgeTests({ root, directory: "dist/tests", guard: claudeGuard, run, fileTests: ["credentials.test.js"] });
   const { version: sdk } = JSON.parse(await readFile(path.join(root, "node_modules/@anthropic-ai/claude-agent-sdk/package.json"), "utf8"));
   return { proof: "packed-sandbox-native-bridge-examples", grok, claude: { ...claude, sdk, consumerRoot: root },
-    credentials: { shared, codex, cursor, opencode },
-    examples: (await Promise.all(["grok", "claude", "credentials", "codex", "opencode", "cursor"]
+    nativeAuth, credentials: { shared, codex, cursor, opencode },
+    examples: (await Promise.all(["grok", "claude", "credentials", "codex", "opencode", "cursor", "native-auth"]
       .map((directory) => exampleIdentities(consumerRoot, `examples/sandbox/${directory}`)))).flat(),
     nativeExecution: "not_run", authentication: "not_run" };
 }

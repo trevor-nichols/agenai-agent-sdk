@@ -1,6 +1,6 @@
 # @agen-ai/sandbox-docker
 
-Explicit local Docker Engine resources for `@agen-ai/sandbox`, in the coordinated `0.5.2` candidate. It implements bounded provisioning, binary process streams, file import, terminal compute removal, retained file export and cleanup-only recovery, with opt-in Linux and explicitly prepared Desktop restricted HTTPS infrastructure. The optional `@agen-ai/sandbox/acp` bridge composes process streams with the public Node ACP provider. Read the [0.5.0 upgrade guide](../../UPGRADING-TO-0.5.0.md) when upgrading the complete SDK family.
+Explicit local Docker Engine resources for `@agen-ai/sandbox`, in the coordinated `0.5.3` candidate. It implements bounded provisioning, binary process streams, file import, terminal compute removal, retained file export and cleanup-only recovery, with opt-in Linux and explicitly prepared Desktop restricted HTTPS infrastructure. The optional `@agen-ai/sandbox/acp` bridge composes process streams with the public Node ACP provider. Read the [0.5.0 upgrade guide](../../UPGRADING-TO-0.5.0.md) when upgrading the complete SDK family.
 
 The preceding `0.4.13` coordinator correction distinguishes an absent coordinator store from a corrupt one; its [upgrade guide](../../UPGRADING-TO-0.4.13.md) retains the explicit coordinator-helper preparation requirement. Earlier `0.4.11` added bounded CONNECT User-Agent admission, and `0.4.10` introduced administrative uncertain-create recovery while preserving original-owner cleanup retry. Existing helper images require explicit rebuilding according to their corresponding migration guides; updating npm packages does not rebuild them.
 
@@ -20,6 +20,28 @@ const backend = createDockerSandboxBackend({
 ```
 
 Construction and `backend.reserve(request, recovery)` are synchronous and inert. Startup verifies the explicitly selected spill directory, daemon and existing image before native resource acquisition. No environment-derived endpoint, image pull, image build, tool installation, host environment or Docker credential discovery occurs. The selected image must have no declared volumes; prepare a trusted image separately and provide its exact local image ID. UID and GID must each be nonzero and fit the archive ownership range 1–262143.
+
+## Retain a single guest account on Linux
+
+`createDockerAccountStore` from `@agen-ai/sandbox-docker/node` is an opt-in storage primitive for a trusted local Linux x64 application. Ordinary backends stay disposable. The only admitted layout is the candidate Codex ChatGPT device store. Storage tests use synthetic data. Check the provider example for current live sign-in qualification.
+
+Use one stable backend configuration, an existing canonical private directory (0700) on a local filesystem, a stable authorized owner and a trust boundary chosen by the application. The controller uses `/usr/bin/flock` on one directory per account. Keep its parent directories trusted and prevent external changes, copies and rollback. Preserve the directory, the original Engine, namespace, image digest and configuration until removal. Losing them can orphan the account. Use a trusted image with `/bin/sh` and GNU coreutils. The image must follow the environment rules below and declare no exposed ports or labels beginning with `ai.agen.`. Dataset mounts and Desktop are unavailable in this mode.
+
+```ts
+import { createDockerAccountStore } from '@agen-ai/sandbox-docker/node';
+
+const accounts = createDockerAccountStore({ backend: backendOptions, directory, owner, trustBoundary });
+const reference = await accounts.create({ provider: 'codex', method: 'chatgptDeviceCode' });
+```
+
+Save the opaque reference privately so even an interrupted login can be reconciled. It never supplies authorization by itself. Each `accounts.withLease(reference, purpose, request, operation)` gives the operation one fresh `sandbox` and a synchronous `verifyIdentity` function. The store owns reservation, checkpointing and destruction. The trusted caller owns native authentication, validation of an opaque user and workspace identity, process output drainage and settlement. Call `verifyIdentity` exactly once after native confirmation and **before** dispatching any work or logout. Never pass tokens. Await every operation and keep challenges and native diagnostics private. The storage API cannot determine what a guest process actually did.
+
+- Use `login` once for a pending reference. The SDK creates an empty 0700 named volume with a network-disabled initializer. Only compute receives it at `/account`. Its only permitted entries after success are a nonempty 0600 `auth.json` and an optional empty 0600 `auth.json.lock`. The metadata helper checks ownership and forbids links or additional entries. It never returns file contents.
+- Use `work` for one task at a time. A busy account fails immediately. Other accounts have independent locks. `inspect` reports journal state only. After an interruption, `reconcile` cleans verified disposable resources without retrying native work. If the result is `needs_verification`, use `verify` to check the original identity before resuming.
+- The SDK saves each disposable resource ID before deleting that resource. If the journal cannot be written, restore access to it and run `reconcile`. Cleanup can release resources already recorded while the account stays locked for recovery. Keep the journal. A resource that appears during cleanup needs another explicit `reconcile` to record its identity before removal. When the original controller closes admission before sending a create request, it records that fact in the account journal. Recovery still checks for name conflicts. Without that evidence, a missing name alone cannot settle the create. A conflict blocks cleanup until ownership can be verified. In either case, expect `needs_reconciliation` while the reservation is unresolved.
+- `logout` closes work admission before native sign-out. Once the logout intent is durable, even a failed lookup of the guest image disables reuse. A request that cannot acquire authority or the lock has not begun logout. `remove` separately purges local storage by verified identity and can be retried. Local absence does not establish remote revocation. Use a fresh reference to replace an account.
+
+The workload user can read and change the retained credential. Anyone controlling Docker or the trusted application can too. Do not use this feature for untrusted projects, tenants, agents or images. A metadata check cannot prevent intentional disclosure or validate the contents of a file. The default backend accepts no caller-provided account mount.
 
 ## Prepare the guest image
 

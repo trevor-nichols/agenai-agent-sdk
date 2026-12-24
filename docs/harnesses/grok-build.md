@@ -17,10 +17,10 @@ curl -fsSL https://x.ai/cli/install.sh | bash
 grok --version
 ```
 
-Use matching local archives for the 0.5.2 candidate. Once published, install the packages together.
+Use matching local archives for the 0.5.3 candidate. Once published, install the packages together.
 
 ```sh
-npm install @agen-ai/agent-host@0.5.2 @agen-ai/agent-protocol@0.5.2 @agen-ai/provider-grok-build@0.5.2
+npm install @agen-ai/agent-host@0.5.3 @agen-ai/agent-protocol@0.5.3 @agen-ai/provider-grok-build@0.5.3
 ```
 
 To work from source, use a built checkout of this repository or its matching local archives, as
@@ -47,6 +47,10 @@ const host = await createAgentHost({
 Grok and the commands it runs can read the inherited environment. Set `env` to replace it.
 
 ## Sign in
+
+The [sandbox example](../../examples/sandbox/grok/README.md) uses an explicit xAI key.
+The live account catalog requires an independently verified guest account and is unavailable.
+Keep Grok's local login with the native application.
 
 ### API key
 

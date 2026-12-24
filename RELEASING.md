@@ -1,28 +1,33 @@
 # Releasing
 
-## Coordinated 0.5.2 candidate
+## Coordinated 0.5.3 candidate
 
 **Pending publication.** The private standalone root and all seventeen package manifests
-declare `0.5.2`. The package set, publication order and Agent Protocol V14 are unchanged.
-Review the [changelog](CHANGELOG.md#052---pending) and [upgrade guide](UPGRADING-TO-0.5.2.md).
+declare `0.5.3`. The package set, publication order and Agent Protocol V14 are unchanged.
+Review the [changelog](CHANGELOG.md#053---pending) and [upgrade guide](UPGRADING-TO-0.5.3.md).
 
 For [source preparation](#source-preparation), use the same reviewed lockfile in clean
 Node.js 22 and 24 checkouts. Run `pnpm install --frozen-lockfile`, `node scripts/ci/check-shards.mjs`,
 `pnpm check` and `node scripts/release/verify-release-set.mjs` in each. Expect
-`Coordinated 0.5.2 release set admitted (17 packages).` Keep the Claude Code recordings
-and signed-out checks separate from any authenticated test of the exact packed archives.
-Only the historical `claude-code-2.1.328` sample set ships with the provider.
+`Coordinated 0.5.3 release set admitted (17 packages).` Run the [authentication checks](UPGRADING-TO-0.5.3.md#verify-the-candidate)
+separately from source checks. Keep any live evidence tied to its platform and archives.
 
 Stop here for candidate preparation. Only after separate authorization, follow the
 [routine release](#routine-release). Recheck ownership, empty stage queues and the existing
 GitHub publisher for all seventeen packages. Read the versions and tags for those names
-and the three removed names below. Stop on a failed or empty lookup or an existing `0.5.2`.
-Use `v0.5.2` for the approved tag and verify the full set on `beta` before any separately
+and the three removed names below. Stop on a failed or empty lookup or an existing `0.5.3`.
+Use `v0.5.3` for the approved tag and verify the full set on `beta` before any separately
 approved promotion.
+
+## Coordinated 0.5.2 release
+
+All seventeen packages shipped at 0.5.2. Use the matching `v0.5.2` checkout and
+[upgrade guide](UPGRADING-TO-0.5.2.md) for the Claude Code changes. The recorded versions
+are independent of the public replay samples.
 
 ## Coordinated 0.5.1 release
 
-The preceding seventeen-package patch covered Cursor. See the
+The 0.5.1 patch covered Cursor. See the
 [changelog](CHANGELOG.md#051---2026-12-14) and [upgrade guide](UPGRADING-TO-0.5.1.md).
 Use the matching `v0.5.1` checkout for work on that release.
 

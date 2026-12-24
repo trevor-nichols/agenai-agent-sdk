@@ -47,14 +47,14 @@ export interface ClaudeCodeAuthenticationInput {
   readonly owe?: (operation: string, receipt: Promise<unknown>) => unknown;
   readonly harnessLogs: readonly string[];
   readonly now?: () => Date;
-  /** Login methods from `claude auth help login`; `--claudeai` is passed only when listed. Default `['--claudeai']`. */
-  readonly loginMethods?: readonly string[];
+  /** Undefined on probe failure. Only a successful help read can report an empty list of known flags. */
+  readonly loginMethods: (signal: AbortSignal) => Promise<readonly string[] | undefined>;
   readonly statusTimeoutMs?: number;
   readonly logoutTimeoutMs?: number;
   readonly loginPollMs?: number;
   readonly loginTimeoutMs?: number;
-  /** Called after a login or a sign-out completes, so readiness and catalogs refresh. */
   readonly disposalWrites?: import('../session/callerWait.js').ClaudeCodeWriteOwner;
+  /** Refresh account-dependent reads even when a changed account fails the selected method check. */
   readonly onChanged: () => void;
 }
 
@@ -71,6 +71,8 @@ export interface ClaudeCodeAuthenticationOwner {
 export interface ClaudeCodeAccountObservation {
   readonly status: ClaudeCodeAuthStatus;
   readonly fingerprint?: string;
+  /** First-party account route attested by native status before masking. */
+  readonly loginRoute?: 'claudeai' | 'console';
 }
 
 /** An error with a provider-written message, published from here on. */

@@ -133,12 +133,20 @@ If a value was published anyway:
    `credentialEnvKeys` for a custom `model.env_key`.
 3. If other people see the text, also pass a display policy (see "Show harness text to other people" above).
 
+### A sandbox rejects a login
+
+If a task example rejects a token or file, [migrate that input](../examples/sandbox/authentication.md#migrate-copied-recipes).
+Retain the original login. For the [Linux Codex device example](../examples/sandbox/native-auth/README.md),
+`sign_in_required` means there is no usable account. Check `inspect` before creating a new one.
+Wait for the owner on `busy`. On `needs_reconciliation`, run `reconcile` with the same directory
+and images before any new work. Never switch to a different account or key automatically.
+
 ### A login flow does not finish
 
 | Code | Cause | Fix |
 | --- | --- | --- |
 | `agent_host_authentication_in_progress` | Another login or sign-out is running on the instance. | Wait for it, or cancel it. |
-| `agent_host_authentication_flow_unsupported` | The instance does not declare that flow. | Use one of `state.flows`. |
+| `agent_host_authentication_flow_unsupported` | The flow or selected method is unavailable or ambiguous. | Refresh `listAuthenticationMethods` and use the chosen flow and method ID. If discovery is unavailable, use `state.flows`. |
 | `agent_host_authentication_incomplete` | The harness's login ended without a result. | Start the login again. |
 | `agent_host_authentication_unsettled` | The harness has not confirmed the login or sign-out ended. | Call the error's `retryCleanup()`, which cancels again. |
 | `codex_login_in_progress`, `grok_build_login_in_progress`, `opencode_login_in_progress` | Another program in this process is changing the same harness home. | Wait for it, or cancel it. |
@@ -253,7 +261,7 @@ failure codes, carried in an error's `failure` or in an authentication state's `
 | `agent_host_store_conflict` | Another owner holds the stored record. | Resume through the current owner. |
 | `agent_host_store_failed` | The session store failed or returned a value the host cannot read. | Check the store. |
 | `agent_host_authentication_unsupported` | The instance offers no harness login. | Use the configured route. |
-| `agent_host_authentication_flow_unsupported` | The instance does not offer that flow. | Use one of `state.flows`. |
+| `agent_host_authentication_flow_unsupported` | The flow or selected method is unavailable or ambiguous. | Refresh `listAuthenticationMethods` and use the chosen flow and method ID. If discovery is unavailable, use `state.flows`. |
 | `agent_host_authentication_flow_unknown` | The flow id is no longer active. | Read the current state. |
 | `agent_host_authentication_in_progress` | A sign-in or sign-out is running on the instance. | Finish or cancel it. |
 | `agent_host_authentication_input_unsupported` | The sign-in is not waiting for typed input. | Send input only while `interaction.acceptsInput`. |
@@ -393,7 +401,7 @@ turn cancellation code is `grok_build_turn_canceled`.
 | Display and protocol bounds | `opencode_display_part_unpublished`, `opencode_form_display_altered`, `opencode_permission_display_altered`, `opencode_plan_truncated` |
 | Harness version | `opencode_version_newer_than_recorded`, `opencode_version_unrecognized`, `opencode_version_unreported` |
 | Newer or unfamiliar harness data | `opencode_content_reference_unknown`, `opencode_event_fragment_discarded`, `opencode_event_unrecognized`, `opencode_field_unrecognized`, `opencode_fork_anchor_unknown`, `opencode_step_finish_unknown`, `opencode_value_unrecognized` |
-| Sign-in, sign-out and account | `opencode_login_attempt_lost`, `opencode_login_attempt_reused`, `opencode_login_failed`, `opencode_login_in_progress`, `opencode_login_method_unavailable`, `opencode_login_required`, `opencode_login_response_unrecognized`, `opencode_login_start_unconfirmed`, `opencode_login_unavailable`, `opencode_login_unconfirmed`, `opencode_mcp_server_needs_auth`, `opencode_server_unauthorized`, `opencode_sign_out_connection_unrecognized`, `opencode_sign_out_in_progress`, `opencode_sign_out_integration_undetermined`, `opencode_sign_out_unavailable` |
+| Sign-in, sign-out and account | `opencode_login_attempt_lost`, `opencode_login_attempt_reused`, `opencode_login_failed`, `opencode_login_in_progress`, `opencode_login_method_unavailable`, `opencode_login_methods_unavailable`, `opencode_login_required`, `opencode_login_response_unrecognized`, `opencode_login_start_unconfirmed`, `opencode_login_unavailable`, `opencode_login_unconfirmed`, `opencode_mcp_server_needs_auth`, `opencode_server_unauthorized`, `opencode_sign_out_connection_unrecognized`, `opencode_sign_out_account_ambiguous`, `opencode_sign_out_in_progress`, `opencode_sign_out_integration_undetermined`, `opencode_sign_out_unavailable` |
 | Errors and warnings the harness reported | `opencode_execution_failed`, `opencode_model_call_retrying`, `opencode_retry_action`, `opencode_step_content_filtered`, `opencode_step_failed`, `opencode_step_finish_error`, `opencode_step_output_limit`, `opencode_turn_execution_failed` |
 | Not offered | `opencode_api_unavailable`, `opencode_collaboration_control_unsupported`, `opencode_collaboration_spawn_unsupported`, `opencode_fork_unavailable`, `opencode_image_input_unadvertised`, `opencode_operation_unavailable`, `opencode_operation_unsupported`, `opencode_permission_option_unoffered`, `opencode_plan_agent_unavailable`, `opencode_process_stdio_unavailable`, `opencode_provider_unavailable`, `opencode_question_field_unoffered`, `opencode_request_unavailable`, `opencode_settings_unavailable`, `opencode_working_directory_unavailable` |
 | Bounded waits and unconfirmed work | `opencode_cleanup_deadline_exceeded`, `opencode_close_deadline_exceeded`, `opencode_collaboration_steer_unconfirmed`, `opencode_collaboration_stop_unconfirmed`, `opencode_inbox_cleanup_unconfirmed`, `opencode_instance_dispose_deadline_exceeded`, `opencode_interrupt_unconfirmed`, `opencode_process_start_timeout`, `opencode_request_answer_unconfirmed`, `opencode_request_settlement_unconfirmed`, `opencode_session_create_unconfirmed`, `opencode_setting_unconfirmed`, `opencode_steer_unconfirmed` |
@@ -440,7 +448,7 @@ turn cancellation code is `grok_build_turn_canceled`.
 | Display and protocol bounds | `claude_code_request_display_altered`, `claude_code_request_display_generic`, `claude_code_text_unfitted` |
 | Harness version | `claude_code_version_probe_failed` |
 | Newer or unfamiliar harness data | `claude_code_additive_field`, `claude_code_configuration_mirror_diverged`, `claude_code_configuration_unknown`, `claude_code_frame_replayed`, `claude_code_operation_unknown`, `claude_code_permission_mode_unrecognized`, `claude_code_result_unrecognized`, `claude_code_terminal_reason_unrecognized`, `claude_code_tool_result_replayed`, `claude_code_unknown_message_kind`, `claude_code_unknown_message_kinds_not_itemized` |
-| Sign-in, sign-out and account | `claude_code_account_quota_failed`, `claude_code_account_quota_timeout`, `claude_code_account_quota_unsupported`, `claude_code_auth_method_unrecognized`, `claude_code_auth_process_group_unconfirmed`, `claude_code_auth_status_error`, `claude_code_auth_status_failed`, `claude_code_auth_status_malformed`, `claude_code_login_attempt_reused`, `claude_code_login_attempt_unknown`, `claude_code_login_failed`, `claude_code_login_flow_unsupported`, `claude_code_login_help_probe_failed`, `claude_code_login_in_progress`, `claude_code_login_required`, `claude_code_login_status_unavailable`, `claude_code_logout_failed`, `claude_code_logout_incomplete` |
+| Sign-in, sign-out and account | `claude_code_account_quota_failed`, `claude_code_account_quota_timeout`, `claude_code_account_quota_unsupported`, `claude_code_auth_method_unrecognized`, `claude_code_auth_process_group_unconfirmed`, `claude_code_auth_status_error`, `claude_code_auth_status_failed`, `claude_code_auth_status_malformed`, `claude_code_login_attempt_reused`, `claude_code_login_attempt_unknown`, `claude_code_login_failed`, `claude_code_login_flow_unsupported`, `claude_code_login_help_probe_failed`, `claude_code_login_in_progress`, `claude_code_login_method_unsupported`, `claude_code_login_required`, `claude_code_login_route_mismatch`, `claude_code_login_sso_unverified`, `claude_code_login_status_unavailable`, `claude_code_logout_failed`, `claude_code_logout_incomplete` |
 | Errors and warnings the harness reported | `claude_code_api_retry`, `claude_code_five_hour_line_reached`, `claude_code_mirror_error`, `claude_code_notification`, `claude_code_plugin_install_failed`, `claude_code_rate_limit_warning`, `claude_code_rate_limited`, `claude_code_usage_limit_retry` |
 | Not offered | `claude_code_request_unavailable`, `claude_code_session_unavailable`, `claude_code_stop_unavailable` |
 | Bounded waits and unconfirmed work | `claude_code_context_usage_unanswered`, `claude_code_mode_restore_ended_unconfirmed`, `claude_code_mode_restore_unconfirmed`, `claude_code_process_group_termination_unconfirmed`, `claude_code_setting_unconfirmed`, `claude_code_steering_unconfirmed`, `claude_code_stop_unconfirmed` |

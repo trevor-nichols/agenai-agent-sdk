@@ -90,6 +90,10 @@ background, never dropped, after a wait that grows while rounds try nothing new.
   `AWS_SESSION_TOKEN` and the container route's `AWS_CONTAINER_AUTHORIZATION_TOKEN`), as the environment OpenCode
   receives holds them, inherited ones included. Documented sign-in variables are admitted at any length. Inferred
   variables and the bundled libraries' ambient variables use the eight-character floor.
+  The Linux 2.6.7 inventory includes `GEMINI_API_KEY`, `GOOGLE_API_KEY` and `DEEPGRAM_API_KEY`
+  as direct sign-in variables at any length. The bundled terminal library's `OSC7577_TOKEN`
+  uses the eight-character minimum. Integration-specific gateway keys still come from the
+  native method catalog.
 
 ### Configuration fields
 
@@ -363,8 +367,10 @@ for an OpenCode without that route, one its configuration names or its environme
 - Google Vertex's application default credentials, every place the Vertex loader can find them: the file
   `GOOGLE_APPLICATION_CREDENTIALS` names, and `application_default_credentials.json` in `CLOUDSDK_CONFIG` (`~` its home)
   and in `$HOME/.config/gcloud`. For each file, the guard follows `GoogleAuth.fromJSON` by credential type and
-  validates the client and any nested client before following a supplier. Rejected JSON and rejected client
-  configurations contribute no spellings. The guard protects each accepted private key, client secret or refresh
+  validates the client and any nested client before following a supplier. This includes the signing key
+  in a valid Google Distributed Cloud v1 service account with a named identity and no client email. Rejected JSON
+  and rejected client configurations contribute no spellings. The guard protects each accepted private key, client
+  secret or refresh
   token, and the Basic authentication value the external account routes construct from `${client_id}:${client_secret}`
   as Google's template literal builds it (an external authorized user without a client ID sends `undefined:<secret>`).
   A value Google sends in a form body (a refresh route's token, the OAuth client's secret, the subject token of the STS
@@ -745,20 +751,39 @@ runs (OpenCode's configured model, else its default model) and whether OpenCode 
 (`GET /api/provider`). OpenCode serves some models with no account at all: in a fresh home, OpenCode 2.2.5's default
 model is its free `opencode/big-pickle`. A harness-login instance reports `missing_credentials` only when OpenCode
 lists no connection and does not list that provider as active; sessions still open, and OpenCode's own error explains
-a failed turn. `authenticationState` reports `api_key` for `providerEnv` or environment-only connections,
-`harness_login` with OpenCode's account label for saved accounts, `harness_login` without a label when OpenCode runs
-the instance's model with its own configuration, and `unauthenticated` otherwise.
+a failed turn.
 
-OpenCode's own provider logins are available through the runtime authentication port:
+On the `providerEnv` route, `authenticationState` reports `api_key`. On the harness-login route, a successful login
+binds the instance to that integration and credential ID. State reads use only that usable OAuth account. If a later
+read cannot find it, the state is `unknown`. Another saved account, an environment key or a free model cannot
+stand in for it. The binding stays in memory on this instance until another login succeeds. It does not change
+OpenCode's configured model, select an inference account, or prove which account OpenCode will charge.
 
-1. `listMethods()` returns each OAuth method OpenCode lists that finishes without typing into OpenCode, with `methodId`
-   `<integration>:<method>`, OpenCode's own label, and flow `browser` or `device_code`. Key, form, pasted-code and
-   command methods are not listed: finish those with `opencode auth login` or `/connect`.
-2. `start({ flow, methodId })` asks OpenCode to begin that login and yields its interaction: the authorization URL, or
-   the verification URL and code. Without `methodId`, it starts the one method of that flow, if exactly one exists.
-3. Follow the yielded outputs. The login completes when OpenCode reports success and lists an account it did not list
-   before; it fails, expires or is canceled with OpenCode's own outcome. The terminal output is published after the
-   login's own cleanup: its server has stopped and the auth store is free for the next login.
+Readiness diagnostics show at most 64 connections. The state checks all connections on the relevant integration,
+including those outside that sample. A login that finishes while being canceled binds its account as soon as
+OpenCode confirms the save, even if the caller closes the reader at the prompt.
+
+Before a login, the state uses the model provider's own `integrationID`. One usable saved account yields
+`harness_login` and its label. Multiple possible accounts or a mix of an account and a variable yield `unknown`.
+Environment-only connections yield `api_key`. An active model provider without a usable connection can still
+run through OpenCode's own configuration and yields `harness_login` without an account label. An inactive provider
+without a connection yields `unauthenticated`. A failed refresh cannot renew stale account evidence.
+
+OpenCode's own provider logins are available through the runtime authentication port.
+
+1. `listMethods()` refreshes OpenCode's integrations and lists the OAuth methods that finish without typing into
+   OpenCode. Each has a `methodId` of the form `<integration>:<method>`, a native label and a `browser` or
+   `device_code` flow. Discovery fails if the catalog exceeds 2,048 integrations or 256 eligible methods,
+   since a partial list could hide an ambiguous choice. Use `opencode auth login` or `/connect` for key, form, pasted-code and command methods.
+2. `start({ attemptId, flow, methodId })` rechecks the ID and flow against the live catalog and the selected
+   integration before asking OpenCode to start OAuth. Without `methodId`, the same single method must still be
+   available for the flow. A stale or ambiguous choice fails before the OAuth request. A plugin may offer login
+   independently of the model currently configured. The interaction supplies an authorization URL or a verification
+   URL and code.
+3. Follow the yielded outputs. To confirm a login, the selected integration must list exactly one newly saved
+   credential, and it must be a usable OAuth account. The attempt status has no credential ID, so this comparison
+   cannot distinguish another client saving a single OAuth account concurrently. Avoid other logins on the same
+   store during the attempt. The terminal output follows login cleanup and release of the auth store.
 4. `cancel` before the first read returns `canceled` and the iterator ends without starting OAuth. For a started
    attempt the provider sends OpenCode's cancel and reads its status after the 204. A cancel caller still waiting
    receives the cancel's own result: `canceled` once the attempt is gone or its spawned server has stopped,
@@ -777,8 +802,10 @@ the same store shares one owner. While a login is in progress on any of them, an
 `opencode_login_in_progress` and `signOut` fails with the same code, removing nothing; an unsettled sign-out refuses
 logins with `opencode_sign_out_in_progress`. A login keeps the store until OpenCode settles its attempt, even after its
 iterator has ended or its instance was disposed; the next login or sign-out on the store asks OpenCode once more first.
-Concurrent sign-outs share one operation, as do callers canceling the same login. An already-aborted call rejects
-before starting work. A cancel caller that aborts while the shared native work continues receives `accepted`.
+Concurrent sign-outs on one instance share the same operation. A different instance can join if it already
+participated in that removal or its login binding identifies the same integration, credential ID and method. Otherwise it receives
+`opencode_sign_out_in_progress` and must try again after settlement. Callers canceling the same login share one operation.
+An already-aborted call rejects before starting work. A cancel caller that aborts while the shared native work continues receives `accepted`.
 A sign-in reader remains live between reads and owns the OAuth write through response recovery and cleanup.
 An abort ends its outstanding `next()` or `return()` wait while native recovery continues. Every cancellation the
 attempt sends (at its expiry, as its reader leaves, or for a cancel caller) carries the attempt's outcome for its reader,
@@ -796,27 +823,44 @@ POST settles, disposal of the sending instance reports `opencode_instance_dispos
 `integration.connect.oauth` in `owed`. A start
 OpenCode refuses with one of its declared errors (400, 401, 404) created nothing and fails at once.
 
-`signOut()`, offered on the logged-in route, is OpenCode's own sign-out for the one integration the instance signs in
-to, and removes nothing else. That integration is found from OpenCode's own configuration and metadata:
+`signOut()` is available on the harness-login route. It removes at most one saved credential with OpenCode's
+`DELETE /api/credential/{id}`. After a successful login it targets that exact integration, credential ID and
+credential method (`oauth`), even if the default model changes. Repeating sign-out keeps the same target.
 
-1. the provider of the model set in OpenCode's configuration (`model` in `opencode.json`, as `GET /api/config` reports
-   it), or, when none is set, the provider of OpenCode's default model (`GET /api/model/default`);
-2. that provider's integration, from OpenCode's provider record (`integrationID` in `GET /api/provider/{id}`; nothing
-   else in the record, such as its settings, is read).
+Without a login binding, the provider reads the configured model from `GET /api/config`, falling back to
+`GET /api/model/default` when no model is set. It uses `integrationID` from `GET /api/provider/{id}` to locate the
+integration and checks its full account list through `GET /api/integration/{id}`. Multiple saved accounts without
+a binding, a missing credential method or a method that conflicts with the login binding cause a new sign-out to
+fail with `opencode_sign_out_account_ambiguous`. An unclear integration fails with
+`opencode_sign_out_integration_undetermined`. An unknown connection type fails with
+`opencode_sign_out_connection_unrecognized`. These checks run before any removal. Use `opencode auth logout`
+to choose an account manually. Environment variables remain untouched.
 
-Every account OpenCode saved for that integration, as `GET /api/integration/{id}` lists it in full, is removed with
-OpenCode's own `DELETE /api/credential/{id}`; no key is read. Accounts of other integrations stay, so signing out of
-an OpenAI-backed instance keeps the user's Anthropic login. `signOut` reports `completed` once OpenCode lists no saved
-account for that integration, `failed` with `opencode_sign_out_connection_unrecognized` when OpenCode still lists a
-connection of a kind the provider does not know, and `accepted` otherwise. An `accepted` sign-out keeps the auth store
-and its integration: signing out again, from any instance on the store, retries that same integration even when
-OpenCode's configured or default model has changed meanwhile. A fresh sign-out, after one that settled, finds the
-integration again, so it can target a different integration when OpenCode's default model has changed. When the
-integration cannot be told (no configured or default model, a provider OpenCode does not know, a configuration that is
-not a list of documents or has a `model` that cannot be read), it reports `failed` with
-`opencode_sign_out_integration_undetermined`, removes nothing, and tells the user to run `opencode auth logout`.
-Environment connections are the application's variables, not accounts, and stay. An instance on `providerEnv` offers
-no sign-out, because its key belongs to the application.
+A sign-out reports `completed` when the target account is gone. An unconfirmed removal returns `accepted` and
+keeps the store reserved. An explicit retry from the original instance, an instance bound to the same account
+or an unbound instance uses the original integration, credential ID and method. A different binding receives
+`opencode_sign_out_in_progress`. If another instance settles the removal, the next `signOut()` on an instance
+still awaiting confirmation returns the settled result once without another request. This includes cleanup
+during host disposal. A later fresh sign-out on an unbound instance resolves the model integration again.
+A successful new login on that same instance establishes a new binding for subsequent sign-outs.
+
+An abort while waiting for the store or selecting the account fails with `opencode_sign_out_unavailable`.
+Before the first removal, at least one caller must still be waiting. Once a removal has been dispatched,
+a caller that stops waiting receives `accepted`. The same target stays reserved if the subsequent account
+list contains a connection type the provider cannot interpret.
+
+If OpenCode still lists that ID with a different or missing method, the retry returns `accepted` without another
+removal and keeps the store reserved. A retry can remove the credential once the original method is visible again.
+To resolve a persistent mismatch, inspect the account in OpenCode and use `opencode auth logout` if you want
+to remove it. Call `signOut()` again to confirm the ID is gone and release the store. If another client recreates
+a credential with the same integration, ID and method, the provider cannot distinguish it from the original.
+
+When a native login attempt settles, every instance sharing its store discards earlier account and catalog
+observations. This includes an unconfirmed save and cancellation of an attempt OpenCode has already forgotten.
+Only a confirmed new OAuth account replaces a login binding. A refreshed list after sign-out or a conflict
+during account selection also invalidates cached observations. A paused login reader still receives its original completion after sign-out
+without restoring the earlier account. A session keeps the catalog it requested before the change, but that
+response cannot replace the instance's newer catalog.
 
 ## Working directories and server modes
 
@@ -824,8 +868,11 @@ Each session runs in its own `cwd`, which must be an existing directory. `server
 
 - `{ kind: 'spawn' }` (default) starts one `opencode serve --hostname 127.0.0.1 --port 0` per session in the session's
   directory, with a fresh random server password, and stops it when the session closes. `limits.maxLiveProcesses`
-  caps concurrent servers. `homePath` gives OpenCode its own home: it becomes `HOME`, and inherited `XDG_*`
-  directories are dropped so OpenCode derives its own.
+  caps concurrent servers. `homePath` sets `HOME` and drops inherited XDG cache, configuration, data and state
+  directories. Pass an explicit minimal `env` to replace the parent environment. Otherwise OpenCode still inherits
+  variables such as `CLAUDE_CONFIG_DIR` and provider keys. The workspace, machine-wide managed settings, service
+  account files and absolute paths can remain accessible. Use an isolated filesystem or VM when those must be
+  separate too. The masking pass follows the native credential sources visible to that environment.
 - `{ kind: 'attach', url, password?, stateDirectory? }` uses a server the application runs and never stops. The
   provider addresses each session's directory through OpenCode's own directory routing. `binaryPath`, `homePath`,
   `credentials` and `env` are refused in attach mode. A request from a session OpenCode places under another root, or
@@ -1239,7 +1286,7 @@ still reaches the application.
   login ends `opencode_login_unconfirmed`. Sign-out never removes a connection of an unknown type,
   and one left behind is no proof that no account is: the sign-out fails with `opencode_sign_out_connection_unrecognized`
   and names `opencode auth logout`. An OAuth attempt of an unknown mode is followed like `auto`. An unknown attempt
-  status settles nothing by itself: the login completes when OpenCode lists a new account, and otherwise stays open,
+  status settles nothing by itself: the login completes only with one new usable OAuth account and otherwise stays open,
   as `pending` leaves it, until OpenCode reports a status the provider knows or forgets the attempt; a cancel meanwhile
   stays `accepted`, and OpenCode's attempt is never canceled for it.
 - An unknown OpenCode Go window status keeps the window, makes the reading `partial` and leaves the allowance
@@ -1337,9 +1384,9 @@ The provider meets every provider obligation in `@agen-ai/agent-host`'s "What th
 - Results are definitive only when OpenCode has finished: a login cancel returns `canceled` or `completed` after
   OpenCode confirms the attempt is gone (or its spawned login server has stopped), whether or not a reader holds the
   login, and `accepted` otherwise, with the login still owned, or when its own caller left first; a cancel of an attempt
-  that already ended returns that outcome; an attempt gone after the cancel is `completed` when OpenCode lists an account it did not list
+  that already ended returns that outcome; an attempt gone after the cancel is `completed` when OpenCode lists exactly one new usable OAuth account absent
   before the login (OpenCode forgets an attempt it completed as it forgets a cancelled one); a login iterator that throws `opencode_login_start_unconfirmed` leaves its attempt owned the same
-  way; `signOut` returns `completed` only once OpenCode lists no saved account for the instance's integration, and
+  way. `signOut` returns `completed` only once the target account is absent and
   `failed`, with nothing removed, when that integration cannot be told or OpenCode cannot be read before anything is
   removed. The target execution's terminal event releases every waiting turn interrupt caller. A caller receives
   `completed` when OpenCode's acknowledgment and the execution's end confirm its interrupt, or when a spawned root's
@@ -1496,8 +1543,8 @@ settling each one.
 - A spawned `opencode serve` runs in its own process group and survives an application that is killed without
   disposing the provider. Dispose the host on `SIGINT` and `SIGTERM`, and prefer attach mode for long-lived servers.
 - At most 100 options per configuration field.
-- Logins that need typing into OpenCode are not offered. Sign-out removes the saved accounts of the instance's one
-  integration only; to remove another account, or one account of several, use `opencode auth logout`.
+- Logins that need typing into OpenCode are not offered. Sign-out removes at most one saved account.
+  To choose a different account, use `opencode auth logout`.
 - A held sign-out whose integration OpenCode stops listing stays `accepted`, because its accounts cannot be listed
   without reading OpenCode's stored credentials; logins on that auth store stay refused until the application restarts.
   On a spawned server, an abort that arrives while OpenCode is saving an account reports `canceled`, though OpenCode

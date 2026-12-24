@@ -22,7 +22,7 @@ import { createRecordHold, returnOnFailure, type RecordHold } from "./records.js
 import { createAgentHostSession } from "./session.js";
 import { createInMemoryAgentSessionStore } from "./store.js";
 import { guardStore } from "./storeBoundary.js";
-import type { AgentHost, AgentHostAuthenticationState, AgentHostSession, AgentHostSessionRecord, CreateAgentHostInput } from "./types.js";
+import type { AgentHost, AgentHostWithAuthenticationMethods, AgentHostAuthenticationState, AgentHostSession, AgentHostSessionRecord, CreateAgentHostInput } from "./types.js";
 
 const DEFAULT_AUTHENTICATION_TIMEOUT_MS = 300_000;
 const DEFAULT_INTERRUPT_TIMEOUT_MS = 30_000;
@@ -43,7 +43,7 @@ type Opened = Readonly<{ context: AgentHostSessionContext; live: LiveSession; ho
 //                Host Construction
 // ------------------------------------------------------------------------------------------------
 
-export async function createAgentHost(input: CreateAgentHostInput): Promise<AgentHost> {
+export async function createAgentHost(input: CreateAgentHostInput): Promise<AgentHostWithAuthenticationMethods> {
   const limits = validateAgentHostLimits(input.limits);
   const store = guardStore(input.store ?? createInMemoryAgentSessionStore());
   const disposedError = () => hostError("agent_host_disposed", "The agent host is disposed.");
@@ -196,7 +196,7 @@ export async function createAgentHost(input: CreateAgentHostInput): Promise<Agen
   //                Host Operations
   // ------------------------------------------------------------------------------------------------
 
-  const host: AgentHost = Object.freeze({
+  const host: AgentHostWithAuthenticationMethods = Object.freeze({
     async openSession(open: Parameters<AgentHost["openSession"]>[0]) {
       const instance = requireInstance(open.instanceId);
       context(instance).assertOpenable();
@@ -243,8 +243,12 @@ export async function createAgentHost(input: CreateAgentHostInput): Promise<Agen
       signal?.throwIfAborted();
       return login(requireInstance(instanceId)).read(signal);
     },
-    startAuthentication: async (instanceId: string, { flow }: Parameters<AgentHost["startAuthentication"]>[1]) =>
-      login(requireInstance(instanceId)).start(flow),
+    async listAuthenticationMethods(instanceId: string, signal?: AbortSignal) {
+      signal?.throwIfAborted();
+      return requireInstance(instanceId).listLoginMethods(signal);
+    },
+    startAuthentication: async (instanceId: string, { flow, methodId }: Parameters<AgentHost["startAuthentication"]>[1]) =>
+      login(requireInstance(instanceId)).start(flow, methodId),
     respondToAuthentication: async (instanceId: string, { flowId, input: data }: Parameters<AgentHost["respondToAuthentication"]>[1]) =>
       login(requireInstance(instanceId)).respond(flowId, data),
     cancelAuthentication: async (instanceId: string, flowId: string) => login(requireInstance(instanceId)).cancel(flowId),

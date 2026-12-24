@@ -75,7 +75,7 @@ test('the built entrypoints load without process, environment or file effects', 
   assert.deepEqual(JSON.parse(child.stdout), {
     root: ['CODEX_PROVIDER_DESCRIPTION', 'CODEX_PROVIDER_KEY', 'createCodexCapabilities'],
     provider: 'codex',
-    node: ['createCodexProviderDriver'],
+    node: ['CodexGuestError', 'createCodexProviderDriver', 'prepareCodexGuest', 'runCodexGuest'],
     testing: [
       'CODEX_EFFECTIVE_CONFIGURATION',
       'CODEX_RECORDED_TURNS',

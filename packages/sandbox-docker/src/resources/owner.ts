@@ -49,6 +49,8 @@ export class DockerResourceOwner implements SandboxDriverReservation, SandboxCle
   private destroyActual: Promise<void> | undefined;
   private checkpoint: ((record: SandboxRecoveryRecord) => Promise<void>) | undefined;
   private checkpointTail: Promise<void> = Promise.resolve();
+  // Track each resource separately so a later journal failure cannot block cleanup of an already recorded ID.
+  private readonly accountIdentityWrites = new Map<ResourceRole, Promise<void>>();
   private readonly returnedIds = new Map<ResourceRole, string>();
   private readonly createEffects = new Map<ResourceRole, Promise<unknown>>();
   private readonly absent = new Set<ResourceRole>();
@@ -90,6 +92,14 @@ export class DockerResourceOwner implements SandboxDriverReservation, SandboxCle
 
   get id() { return this.current.sandboxId; }
   get recoveryRecord(): SandboxRecoveryRecord { return this.current; }
+
+  /** After admission closes, only the original owner can attest that an intended create never entered dispatch. */
+  undispatchedCreates(record: SandboxRecoveryRecord): string[] | undefined {
+    if (!this.closed || !this.request || !this.config.account || record.operationId !== this.current.operationId) return undefined;
+    const names = record.resources.filter(({ role, identity }) => identity.kind === 'creating' && !this.createEffects.has(role))
+      .map(({ name }) => name);
+    return names.length ? names : undefined;
+  }
 
   start(options: SandboxDriverStartOptions): Promise<SandboxDriverReady> {
     if (this.startActual || !this.request) return Promise.reject(new SandboxStateError('Docker resource startup is once-only.'));
@@ -342,6 +352,10 @@ export class DockerResourceOwner implements SandboxDriverReservation, SandboxCle
     this.assertOpen(signal);
     await this.assertAuthority(signal);
     await this.updateIdentity(role, { kind: 'creating' });
+    if (role === 'compute' && this.config.account) {
+      this.assertOpen(signal);
+      await this.config.account.verify();
+    }
     this.assertOpen(signal);
     const effect = create(this.resource(role)).then((created) => {
       this.returnedIds.set(role, created.id);
@@ -365,6 +379,10 @@ export class DockerResourceOwner implements SandboxDriverReservation, SandboxCle
     if (this.member) return this.member.start(role, signal, { ready, validate, beginReadiness });
     const resource = this.resource(role);
     if (resource.identity.kind !== 'identified') throw new SandboxStateError('Docker startup requires its original identified resource.');
+    if (role === 'compute' && this.config.account) {
+      await this.requirePresent(role, signal);
+      this.assertOpen(signal);
+    }
     beginReadiness?.();
     await this.api.request('POST', `${DOCKER_API}/containers/${resource.identity.id}/start`, { signal });
     await ready;
@@ -496,14 +514,18 @@ export class DockerResourceOwner implements SandboxDriverReservation, SandboxCle
     if (resource.identity.kind === 'planned') return undefined;
     // Only the original owner can prove that a persisted intent never reached create dispatch.
     if (this.request !== undefined && !this.createEffects.has(role)) return undefined;
+    // Recovered account owners may remove only identities already checkpointed by recoverReservation.
+    // A late create needs another reconciliation to save its ID before an irreversible removal.
+    if (this.config.account && !this.request && resource.identity.kind === 'creating') {
+      throw new SandboxStateError('Reconcile the account again to establish the Docker resource identity.');
+    }
     const reference = resource.identity.kind === 'identified' ? resource.identity.id : this.returnedIds.get(role) ?? resource.name;
     const inspection = await inspectResource(this.api, this.config, this.current, resource, reference, signal);
     if (!inspection && resource.identity.kind === 'creating') {
       throw new SandboxStateError('Docker acquisition entered without a settled resource identity; an absent name cannot prove absence.');
     }
     if (inspection && resource.identity.kind === 'creating') {
-      this.publishCleanup({ ...this.current, resources: this.current.resources.map((candidate) => candidate.role === role ? { ...candidate,
-        identity: { kind: 'identified', id: inspection.id, fingerprint: inspection.fingerprint } } : candidate) });
+      void this.updateIdentity(role, { kind: 'identified', id: inspection.id, fingerprint: inspection.fingerprint });
     }
     return inspection;
   }
@@ -526,9 +548,21 @@ export class DockerResourceOwner implements SandboxDriverReservation, SandboxCle
 
   private async deleteResourcePhysical(role: ResourceRole): Promise<void> {
     if (this.absent.has(role) || this.resource(role).identity.kind === 'planned') return;
+    if (this.config.account && this.request && this.createEffects.has(role)) {
+      // A dropped create reply can leave only a name. Discover it before waiting for the exact identity,
+      // then recheck daemon and resource by ID after persistence, even on a cleanup retry.
+      if (this.resource(role).identity.kind === 'creating') {
+        await this.assertAuthority();
+        await this.resolveResource(role);
+      }
+      const saved = this.accountIdentityWrites.get(role);
+      if (!saved) throw new SandboxStateError('Account cleanup requires a checkpointed Docker resource identity.');
+      await saved;
+    }
     await this.assertAuthority();
     const inspection = await this.resolveResource(role);
     if (!inspection) { this.absent.add(role); return; }
+    if (this.config.account && !inspection.container) await this.config.account.verify();
     await removeInspectedDockerResource(this.api, role, inspection, () => this.resolveResource(role));
     this.absent.add(role);
   }
@@ -545,25 +579,18 @@ export class DockerResourceOwner implements SandboxDriverReservation, SandboxCle
 
   private updateIdentity(role: ResourceRole, identity: SandboxRecoveryResource['identity']): Promise<void> {
     const next = { ...this.current, resources: this.current.resources.map((resource) => resource.role === role ? { ...resource, identity } : resource) };
-    return this.publish(next);
+    const writing = this.publish(next);
+    if (this.config.account && identity.kind === 'identified') this.accountIdentityWrites.set(role, writing);
+    return writing;
   }
 
   private cleanupPhase(phase: SandboxRecoveryRecord['phase']): void {
-    if (this.current.authority.kind === 'verified') this.publishCleanup({ ...this.current, phase });
+    if (this.current.authority.kind === 'verified') void this.publish({ ...this.current, phase });
   }
 
-  private publishCleanup(record: SandboxRecoveryRecord): void {
+  private publish(record: SandboxRecoveryRecord): Promise<void> {
     this.current = parseSandboxRecoveryRecord(record);
-    this.submitCheckpoint(this.current);
-  }
-
-  private async publish(record: SandboxRecoveryRecord): Promise<void> {
-    this.current = parseSandboxRecoveryRecord(record);
-    await this.submitCheckpoint(this.current);
-  }
-
-  private submitCheckpoint(record: SandboxRecoveryRecord): Promise<void> {
-    const writing = this.member ? this.member.checkpoint(record) : this.checkpoint?.(record) ?? Promise.resolve();
+    const writing = this.member ? this.member.checkpoint(this.current) : this.checkpoint?.(this.current) ?? Promise.resolve();
     this.checkpointTail = Promise.allSettled([this.checkpointTail, writing]).then(() => {});
     return writing;
   }

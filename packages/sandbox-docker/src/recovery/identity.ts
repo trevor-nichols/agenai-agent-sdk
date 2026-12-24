@@ -8,6 +8,7 @@ import type { SandboxRecoveryRecord, SandboxRecoveryResource, SandboxRequest } f
 import type { DockerSandboxConfig } from '../policy/config.js';
 import { DOCKER_BACKEND_ID } from '../policy/config.js';
 import { dockerBackendRevision, dockerCoordinatedBackendRevision } from '../policy/profiles.js';
+import { accountMount } from '../datasets/mounts.js';
 
 export type ResourceRole = SandboxRecoveryResource['role'];
 
@@ -26,6 +27,7 @@ export function desktopBridgeName(record: SandboxRecoveryRecord): string {
 export function configurationDigest(config: DockerSandboxConfig): string {
   const configuration = { profile: config.profile, endpoint: config.endpoint, user: config.user,
     imageDigest: config.imageDigest, datasets: config.datasets, egress: config.egress, filesystem: config.filesystem };
+  if (config.account) return digest({ ...configuration, account: { binding: config.account.binding, mount: accountMount(config.account.name) } });
   return config.coordination === undefined ? digest(configuration) : digest({ ...configuration,
     namespace: config.namespace, spillDirectory: config.spillDirectory, coordination: config.coordination });
 }
