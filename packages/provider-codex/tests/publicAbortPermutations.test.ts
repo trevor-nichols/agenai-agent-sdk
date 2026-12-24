@@ -1,9 +1,12 @@
 import './support/requireHomeGuard.js';
 import assert from 'node:assert/strict';
+import { PassThrough } from 'node:stream';
 import test from 'node:test';
+import { setImmediate as yieldToIO } from 'node:timers/promises';
 
 import { parseAgentManagedContentId } from '@agen-ai/agent-protocol';
 
+import { CodexGuestError, runCodexGuest } from '../src/node/index.js';
 import { isCodexAppServerRequest } from '../src/node/protocol.js';
 
 import { createCloseCallGraph } from './support/closeCallGraph.js';
@@ -14,9 +17,42 @@ import { discoverLifecycleSurface, lifecycleMethodKey } from './support/publicLi
 import { settleWithin, waitUntil } from './support/providerExecutionReader.js';
 
 const keys = new Set(discoverLifecycleSurface(createCloseCallGraph()).map(({ path }) => lifecycleMethodKey(path)));
+const guestMethod = './node:runCodexGuest';
 
 test('every discovered method has an abort case or a recorded reason it has no caller wait', () => {
-  assert.deepEqual([...keys].sort(), [...Object.keys(publicAbortCases), ...Object.keys(publicLifecycleExceptions)].sort());
+  assert.deepEqual([...keys].sort(), [guestMethod, ...Object.keys(publicAbortCases), ...Object.keys(publicLifecycleExceptions)].sort());
+});
+
+// This standalone entry owns a sandbox reservation even when its caller arrives cancelled.
+test(`${guestMethod}: a pre-aborted guest joins stop after both EOFs and leader exit`, { timeout: 5_000 }, async () => {
+  const stdin = new PassThrough();
+  const stdout = new PassThrough();
+  const stderr = new PassThrough();
+  const release = Promise.withResolvers<void>();
+  let stops = 0;
+  let settled = false;
+  const result = runCodexGuest({
+    purpose: 'verify', signal: AbortSignal.abort(),
+    streams: { stdin, stdout, stderr, exit: Promise.resolve({ kind: 'exited', code: 0 }) },
+    verifyIdentity: () => assert.fail('A cancelled guest cannot authorize work'),
+    stop() {
+      stops++;
+      stdout.end();
+      stderr.end();
+      stdin.destroy();
+      return release.promise;
+    },
+  }).finally(() => { settled = true; });
+  const cancelled = assert.rejects(result, (error) => error instanceof CodexGuestError && error.code === 'cancelled');
+  try {
+    await yieldToIO();
+    assert.equal(stops, 1);
+    assert.equal(settled, false);
+  } finally {
+    release.resolve();
+    await cancelled;
+  }
+  assert.equal(stops, 1);
 });
 
 for (const api of ENTRY_POINTS) {

@@ -9,12 +9,13 @@ import test from 'node:test';
 
 import { codexForwardedOwners, codexSendCensus } from './support/sendCensus.js';
 
-test("every write to Codex goes through the connection: calls only through request, besides the handshake's notification and replies to Codex's own requests", { timeout: 60_000 }, () => {
+test('the provider connection and the isolated guest each have a single native transport writer', { timeout: 60_000 }, () => {
   const { sites, notifications, notifyFrames, rpcMethods, ownerSites } = codexSendCensus();
   assert.deepEqual(sites, [
     'src/node/client/connection.ts CodexAppServerConnection.notify transport.send',
     'src/node/client/connection.ts CodexAppServerConnection.reply transport.send',
     'src/node/client/connection.ts CodexAppServerConnection.request transport.send',
+    'src/node/guest/transport.ts nativeChannel stdin.write',
     'src/node/processTransport.ts createCodexAppServerProcessTransport.send stdin.write',
   ]);
   assert.deepEqual(notifications, ['initialized']);
