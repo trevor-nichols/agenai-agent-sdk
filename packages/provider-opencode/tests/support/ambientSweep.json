@@ -12,8 +12,8 @@
   "not-applicable": "swept by shape but no environment variable, file or store field OpenCode reads: a constant, a code, a URL route, a module path, a pattern"
  },
  "reasons": {
-  "catalog": "OpenCode's integration catalog lists it (`signInVariables.json`'s recorded catalog), so it is learned from the catalog OpenCode reports",
-  "documented": "OpenCode's own code signs in with it and no catalog lists it: a documented variable, learned at any length (`credentialRoutes.ts`)",
+  "catalog": "OpenCode's integration catalog lists it (the recorded catalog in `signInVariables.json` or a later binary's explicit env method registration), so it is learned from the catalog OpenCode reports",
+  "documented": "OpenCode's own code reads it directly for authentication, independently of the catalog: learned at any length (`credentialRoutes.ts`)",
   "library": "only a bundled library reads it: learned at the floor from a launched server's environment (`ambient/environment.ts`)",
   "library-prefix": "a bundled library builds it from a prefix (the AWS SDK's `AWS_BEARER_TOKEN_<SERVICE>`): learned at the floor (`ambient/environment.ts`)",
   "library-headers": "OpenTelemetry's headers: each whose name the header rule calls secret is learned at the floor (`ambient/environment.ts`)",
@@ -58,7 +58,8 @@
   "configuration-field": "a configuration field of a request, a schema or a settings object",
   "api-field": "a field of a model API's or protocol's messages: token counts, session operations, ids",
   "copilot-auto": "GitHub Copilot's Auto routing session token, which OpenCode 2.4.2 mints from the saved account's token (`POST <baseURL>/auto`), holds in memory and sends as `Copilot-Session-Token`: no store, variable or report holds it, so it is untraced and protection reported partial once OpenCode can use GitHub Copilot (`ambient/usage.ts`)",
-  "opencode-handoff": "OpenCode's PTY restart handoff, which a server hands its replacement in this variable (JSON: its `ticket`), read and removed by the replacement: its ticket learned, also as JSON writes it (`ambient/environment.ts`)"
+  "opencode-handoff": "OpenCode's PTY restart handoff, which a server hands its replacement in this variable (JSON: its `ticket`), read and removed by the replacement: its ticket learned, also as JSON writes it (`ambient/environment.ts`)",
+  "google-assertion": "The Google Distributed Cloud service account client signs a short-lived subject_token with the account's private key. The key is learned from the Google store and the derived assertion is untraced when Vertex is available (`ambient/google.ts`, `ambient/usage.ts`)."
  },
  "variables": {
   "$": [
@@ -15758,6 +15759,1240 @@
      [
       "$XDG_STATE_HOME|$HOME/.local/state/opencode/pty/<name>/service.json"
      ]
+    ]
+   }
+  },
+  "2.6.7": {
+   "source": "OpenCode 2.6.7, installed linux-x64 binary read offline by tests/support/binarySweep.ts. Each item absent from the 2.2.5 sweep has its count and the observed use here. Gateway plugins register their key arrays as env methods, as does WebSearchProvider.register for Perplexity. Google and Deepgram read API keys directly in their provider auth helpers. OpenTUI passes OSC7577_TOKEN to setProgramResume, and OpenCode clears it at startup. The minified path aliases message and code resolve to the existing opencode-next.db and gcloud stores. No execution or file trace.",
+   "variables": {
+    "migration_v1_api_message": [
+     "not-applicable",
+     "not-a-variable",
+     {
+      "linux-x64": 2
+     },
+     "Session migration SQL creates a temporary table of V1 API messages."
+    ],
+    "idle_session_timeout": [
+     "not-applicable",
+     "not-a-variable",
+     {
+      "linux-x64": 4
+     },
+     "The PostgreSQL client resets this pg_settings parameter with set_config."
+    ],
+    "OPENTUI_LIB_PATH": [
+     "ordinary",
+     "configuration",
+     {
+      "linux-x64": 3
+     },
+     "OpenTUI selects its native library path from the environment."
+    ],
+    "OSC7577_TOKEN": [
+     "credential-variable",
+     "library",
+     {
+      "linux-x64": 2
+     },
+     "OpenTUI reads a terminal program resume token from process.env for process stdout."
+    ],
+    "OT_COLOR_ANSI_*": [
+     "not-applicable",
+     "not-a-variable",
+     {
+      "linux-x64": 1
+     },
+     "OpenTUI indexes its ANSI color constants by palette number."
+    ],
+    "OPENCODE_WEB_DIR": [
+     "ordinary",
+     "configuration",
+     {
+      "linux-x64": 2
+     },
+     "The web asset loader checks for a custom directory before serving embedded files."
+    ],
+    "OPENCODE_DISABLE_CLAUDE_CODE_PROMPT": [
+     "ordinary",
+     "configuration",
+     {
+      "linux-x64": 1
+     },
+     "The Claude compatibility flag controls prompt loading."
+    ],
+    "OPENCODE_SERVICE_REGISTRATION_INTERVAL_MS": [
+     "ordinary",
+     "test-hook",
+     {
+      "linux-x64": 1
+     },
+     "The test-home branch reads the service registration interval as a number."
+    ],
+    "OPENCODE_SERVICE_BIND_TIMEOUT_MS": [
+     "ordinary",
+     "test-hook",
+     {
+      "linux-x64": 1
+     },
+     "The test-home branch reads the service bind timeout as a number."
+    ],
+    "OPENCODE_FLAGS": [
+     "ordinary",
+     "configuration",
+     {
+      "linux-x64": 2
+     },
+     "Flag overrides load the environment default."
+    ],
+    "OPENCODE_DISABLE_GZIP": [
+     "ordinary",
+     "configuration",
+     {
+      "linux-x64": 1
+     },
+     "The compression check reads a boolean switch."
+    ],
+    "OPENCODE_RIPGREP_PATH": [
+     "ordinary",
+     "configuration",
+     {
+      "linux-x64": 1
+     },
+     "The ripgrep locator checks for an executable at this path."
+    ],
+    "OPENCODE_BROWSER_ALLOW_PRIVATE_LAN": [
+     "ordinary",
+     "configuration",
+     {
+      "linux-x64": 1
+     },
+     "Browser network policy reads the private LAN switch."
+    ],
+    "release_date": [
+     "not-applicable",
+     "not-a-variable",
+     {
+      "linux-x64": 1
+     },
+     "The model description copies its release date."
+    ],
+    "tool_call": [
+     "not-applicable",
+     "not-a-variable",
+     {
+      "linux-x64": 1
+     },
+     "The model capability builder reads tool support."
+    ],
+    "reasoning_options": [
+     "not-applicable",
+     "not-a-variable",
+     {
+      "linux-x64": 1
+     },
+     "The reasoning capability builder reads effort options."
+    ],
+    "cache_read": [
+     "not-applicable",
+     "not-a-variable",
+     {
+      "linux-x64": 1
+     },
+     "The price mapper reads the cached input cost."
+    ],
+    "cache_write": [
+     "not-applicable",
+     "not-a-variable",
+     {
+      "linux-x64": 1
+     },
+     "The price mapper reads the cache write cost."
+    ],
+    "OPENTUNNEL_API": [
+     "ordinary",
+     "configuration",
+     {
+      "linux-x64": 1
+     },
+     "OpenTunnel accepts a custom API endpoint."
+    ],
+    "XDG_RUNTIME_DIR": [
+     "ordinary",
+     "configuration",
+     {
+      "linux-x64": 2
+     },
+     "The terminal process uses this runtime directory for TMPDIR."
+    ],
+    "BIFROST_BASE_URL": [
+     "ordinary",
+     "configuration",
+     {
+      "linux-x64": 3
+     },
+     "Bifrost resolves the provider endpoint from settings or this variable."
+    ],
+    "KONG_BASE_URL": [
+     "ordinary",
+     "configuration",
+     {
+      "linux-x64": 3
+     },
+     "Kong resolves the gateway endpoint from settings or this variable."
+    ],
+    "LITELLM_BASE_URL": [
+     "ordinary",
+     "configuration",
+     {
+      "linux-x64": 1
+     },
+     "LiteLLM looks up the first populated base URL in its endpoint list."
+    ],
+    "LITELLM_PROXY_URL": [
+     "ordinary",
+     "configuration",
+     {
+      "linux-x64": 1
+     },
+     "LiteLLM looks up the first populated proxy URL in its endpoint list."
+    ],
+    "PORTKEY_BASE_URL": [
+     "ordinary",
+     "configuration",
+     {
+      "linux-x64": 2
+     },
+     "Portkey resolves the gateway endpoint from settings or this variable."
+    ],
+    "COPILOT_GITHUB_TOKEN": [
+     "credential-variable",
+     "catalog",
+     {
+      "linux-x64": 2
+     },
+     "The GitHub Copilot integration registers this name in an env method."
+    ],
+    "BIFROST_API_KEY": [
+     "credential-variable",
+     "catalog",
+     {
+      "linux-x64": 1
+     },
+     "The Bifrost integration registers its virtual key array in an env method."
+    ],
+    "KONG_API_KEY": [
+     "credential-variable",
+     "catalog",
+     {
+      "linux-x64": 1
+     },
+     "The Kong integration registers its API key array in an env method."
+    ],
+    "LITELLM_API_KEY": [
+     "credential-variable",
+     "catalog",
+     {
+      "linux-x64": 1
+     },
+     "The LiteLLM integration registers both API key names in an env method."
+    ],
+    "LITELLM_PROXY_API_KEY": [
+     "credential-variable",
+     "catalog",
+     {
+      "linux-x64": 1
+     },
+     "The LiteLLM integration registers both API key names in an env method."
+    ],
+    "PORTKEY_API_KEY": [
+     "credential-variable",
+     "catalog",
+     {
+      "linux-x64": 1
+     },
+     "The Portkey integration registers its API key array in an env method."
+    ],
+    "PERPLEXITY_API_KEY": [
+     "credential-variable",
+     "catalog",
+     {
+      "linux-x64": 1
+     },
+     "WebSearchProvider.register installs the Perplexity search key in an env method."
+    ],
+    "ARK_API_KEY": [
+     "credential-variable",
+     "documented",
+     {
+      "linux-x64": 1
+     },
+     "The Volcengine video provider passes this key name directly to its auth helper."
+    ],
+    "MALFORMED_RESPONSE": [
+     "not-applicable",
+     "not-a-variable",
+     {
+      "linux-x64": 2
+     },
+     "Gemini response handling tests this model finish reason."
+    ],
+    "MALFORMED_FUNCTION_CALL": [
+     "not-applicable",
+     "not-a-variable",
+     {
+      "linux-x64": 2
+     },
+     "Gemini response handling tests this model finish reason."
+    ],
+    "UNEXPECTED_TOOL_CALL": [
+     "not-applicable",
+     "not-a-variable",
+     {
+      "linux-x64": 2
+     },
+     "Gemini response handling tests this model finish reason."
+    ],
+    "MALFORMED_TOOL_CALL": [
+     "not-applicable",
+     "not-a-variable",
+     {
+      "linux-x64": 1
+     },
+     "Gemini response handling tests this model finish reason."
+    ],
+    "MISSING_THOUGHT_SIGNATURE": [
+     "not-applicable",
+     "not-a-variable",
+     {
+      "linux-x64": 1
+     },
+     "Gemini response handling tests this model finish reason."
+    ],
+    "TOO_MANY_TOOL_CALLS": [
+     "not-applicable",
+     "not-a-variable",
+     {
+      "linux-x64": 1
+     },
+     "Gemini response handling tests this model finish reason."
+    ],
+    "NO_IMAGE": [
+     "not-applicable",
+     "not-a-variable",
+     {
+      "linux-x64": 1
+     },
+     "Gemini response handling tests this model finish reason."
+    ],
+    "GEMINI_API_KEY": [
+     "credential-variable",
+     "documented",
+     {
+      "linux-x64": 2
+     },
+     "The Google provider's auth helper accepts this name for the x-goog-api-key header."
+    ],
+    "GOOGLE_API_KEY": [
+     "credential-variable",
+     "documented",
+     {
+      "linux-x64": 2
+     },
+     "The Google provider's auth helper accepts this name for the x-goog-api-key header."
+    ],
+    "DEEPGRAM_API_KEY": [
+     "credential-variable",
+     "documented",
+     {
+      "linux-x64": 1
+     },
+     "The Deepgram provider's auth helper uses this name with the Token scheme."
+    ],
+    "BYTEPLUS_API_KEY": [
+     "credential-variable",
+     "documented",
+     {
+      "linux-x64": 1
+     },
+     "The BytePlus video provider passes this key name directly to its auth helper."
+    ],
+    "OPENCODE_STORY_MEDIA": [
+     "ordinary",
+     "configuration",
+     {
+      "linux-x64": 1
+     },
+     "The media story loader selects a fixture directory."
+    ]
+   },
+   "paths": {
+    "/lib/node_modules/*": [
+     "not-applicable",
+     "module-path",
+     {
+      "linux-x64": 1
+     },
+     "The npm resolver matches a global package installation suffix."
+    ],
+    "*/npm": [
+     "ordinary",
+     "executable",
+     {
+      "linux-x64": 2
+     },
+     "The npm launcher checks for a sibling npm executable."
+    ],
+    "*/*.rejected": [
+     "ordinary",
+     "opencode-state",
+     {
+      "linux-x64": 1
+     },
+     "The npm cache writes an empty rejection marker."
+    ],
+    "*/projects": [
+     "ordinary",
+     "tool-file",
+     {
+      "linux-x64": 1
+     },
+     "The Claude compatibility check lists its project folders."
+    ],
+    "*/*/*.jsonl": [
+     "ordinary",
+     "tool-file",
+     {
+      "linux-x64": 1
+     },
+     "The Claude compatibility check stats session transcripts under each project."
+    ],
+    "*/../../desktop/target/web": [
+     "not-applicable",
+     "module-path",
+     {
+      "linux-x64": 1
+     },
+     "The CLI asset loader resolves the desktop web bundle."
+    ],
+    ".svg.body": [
+     "not-applicable",
+     "pattern",
+     {
+      "linux-x64": 1
+     },
+     "The web server maps this extension to an SVG response."
+    ],
+    ".dic": [
+     "not-applicable",
+     "pattern",
+     {
+      "linux-x64": 1
+     },
+     "The web server maps this extension to plain text."
+    ],
+    ".aff": [
+     "not-applicable",
+     "pattern",
+     {
+      "linux-x64": 1
+     },
+     "The web server maps this extension to plain text."
+    ],
+    ".psbcpack": [
+     "not-applicable",
+     "pattern",
+     {
+      "linux-x64": 1
+     },
+     "The web server maps this extension to a binary response."
+    ],
+    "*/plugin.toml": [
+     "ordinary",
+     "opencode-state",
+     {
+      "linux-x64": 1
+     },
+     "Plugin GUI discovery checks a manifest under the plugin directory."
+    ],
+    "*/gui-experimental": [
+     "not-applicable",
+     "module-path",
+     {
+      "linux-x64": 1
+     },
+     "Plugin GUI discovery resolves a package export."
+    ],
+    "*/blobs": [
+     "ordinary",
+     "opencode-state",
+     {
+      "linux-x64": 4
+     },
+     "The blob migration uses the data directory."
+    ],
+    "*/scratch/*": [
+     "ordinary",
+     "opencode-state",
+     {
+      "linux-x64": 1
+     },
+     "Scratch directory creation chooses a random child name."
+    ],
+    "*/scratch": [
+     "ordinary",
+     "opencode-state",
+     {
+      "linux-x64": 1
+     },
+     "Scratch directory resolution starts from the data directory."
+    ],
+    ".icns": [
+     "not-applicable",
+     "pattern",
+     {
+      "linux-x64": 1
+     },
+     "App icon selection compares the file extension."
+    ],
+    "*/.png/image/png/*/*/*": [
+     "not-applicable",
+     "pattern",
+     {
+      "linux-x64": 1
+     },
+     "Icon conversion passes the PNG suffix and MIME type as separate arguments."
+    ],
+    "*/ProgramData/opencode": [
+     "ordinary",
+     "opencode-state",
+     {
+      "linux-x64": 1
+     },
+     "Managed configuration discovery joins the Windows system drive and ProgramData."
+    ],
+    "*/project/*": [
+     "ordinary",
+     "opencode-state",
+     {
+      "linux-x64": 1
+     },
+     "Project configuration discovery uses the project ID."
+    ],
+    "/usr/bin/plutil": [
+     "ordinary",
+     "executable",
+     {
+      "linux-x64": 1
+     },
+     "The macOS configuration reader invokes plutil to convert a plist to JSON."
+    ],
+    "*/.opencode-copy-*.tmp": [
+     "ordinary",
+     "project-file",
+     {
+      "linux-x64": 2
+     },
+     "File copies stage streamed bytes in a temporary sibling."
+    ],
+    "public/*": [
+     "ordinary",
+     "project-file",
+     {
+      "linux-x64": 1
+     },
+     "The virtual filesystem resolves the destination basename for a move."
+    ],
+    "files/*": [
+     "ordinary",
+     "project-file",
+     {
+      "linux-x64": 2
+     },
+     "The file service resolves a user-supplied path."
+    ],
+    "machine/home-key": [
+     "credential-store",
+     "opencode-store",
+     {
+      "linux-x64": 1
+     },
+     "The machine identity loader reads a 32-byte seed under the OpenCode state directory.",
+     [
+      "$XDG_STATE_HOME|$HOME/.local/state/opencode/machine/home-key"
+     ]
+    ],
+    ".opencode.ai": [
+     "not-applicable",
+     "url-route",
+     {
+      "linux-x64": 2
+     },
+     "A hostname check accepts subdomains of opencode.ai."
+    ],
+    "url/*": [
+     "ordinary",
+     "opencode-state",
+     {
+      "linux-x64": 2
+     },
+     "The file listing walks a relative path under its root."
+    ],
+    "*/codemode": [
+     "ordinary",
+     "opencode-state",
+     {
+      "linux-x64": 1
+     },
+     "The code mode cache uses a named directory under cache."
+    ],
+    "*/*.**": [
+     "ordinary",
+     "opencode-state",
+     {
+      "linux-x64": 1
+     },
+     "Code mode stages cache writes with a random UUID."
+    ],
+    "/.exec(i.body??": [
+     "not-applicable",
+     "pattern",
+     {
+      "linux-x64": 1
+     },
+     "The response parser matches a provider limitName with a regular expression."
+    ],
+    "*/--%": [
+     "ordinary",
+     "opencode-state",
+     {
+      "linux-x64": 1
+     },
+     "The skill downloader resolves destination files inside each skill's root."
+    ],
+    "member/*": [
+     "ordinary",
+     "project-file",
+     {
+      "linux-x64": 1
+     },
+     "Snapshot restore resolves member paths against the project."
+    ],
+    "*/*.*.*.tmp": [
+     "ordinary",
+     "opencode-state",
+     {
+      "linux-x64": 1
+     },
+     "The embedded executable installer stages a temporary file before rename."
+    ],
+    "*/AppData/Local/Temp/opencode-shell/*.out": [
+     "ordinary",
+     "opencode-state",
+     {
+      "linux-x64": 1
+     },
+     "Windows shell output files use the user's local temp directory."
+    ],
+    "*/opencode-shell-*/*.out": [
+     "ordinary",
+     "opencode-state",
+     {
+      "linux-x64": 1
+     },
+     "The fallback shell output path uses a per-user temp directory."
+    ],
+    "*/.cache/opencode/shell/*.out": [
+     "ordinary",
+     "opencode-state",
+     {
+      "linux-x64": 1
+     },
+     "Shell output files use the user's OpenCode cache."
+    ],
+    "rg/*.out": [
+     "ordinary",
+     "opencode-state",
+     {
+      "linux-x64": 1
+     },
+     "The local shell runner names output files by command ID."
+    ],
+    "member/ripgrep-*-*/rg": [
+     "ordinary",
+     "executable",
+     {
+      "linux-x64": 1
+     },
+     "The ripgrep installer locates the binary inside the extracted archive."
+    ],
+    "*/ripgrep": [
+     "ordinary",
+     "directory",
+     {
+      "linux-x64": 1
+     },
+     "The ripgrep installer creates a tool directory under bin."
+    ],
+    "*/16.0.0/rg": [
+     "ordinary",
+     "executable",
+     {
+      "linux-x64": 1
+     },
+     "The ripgrep resolver selects the versioned rg executable."
+    ],
+    ".css": [
+     "not-applicable",
+     "pattern",
+     {
+      "linux-x64": 1
+     },
+     "Plugin source discovery filters stylesheets by extension."
+    ],
+    ".wgsl": [
+     "not-applicable",
+     "pattern",
+     {
+      "linux-x64": 1
+     },
+     "Plugin source discovery filters shader files by extension."
+    ],
+    "*/videos/*/*.mp4": [
+     "ordinary",
+     "opencode-state",
+     {
+      "linux-x64": 1
+     },
+     "Video jobs use a session-specific MP4 output path."
+    ],
+    ".metadata.google.internal": [
+     "not-applicable",
+     "url-route",
+     {
+      "linux-x64": 1
+     },
+     "The host check matches a cloud metadata DNS suffix."
+    ],
+    "*/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent": [
+     "not-applicable",
+     "url-route",
+     {
+      "linux-x64": 1
+     },
+     "Google's bidirectional generation client builds a WebSocket endpoint."
+    ],
+    "*/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContentConstrained": [
+     "not-applicable",
+     "url-route",
+     {
+      "linux-x64": 1
+     },
+     "Google's ephemeral mode builds a constrained WebSocket endpoint."
+    ],
+    "/etc/hosts": [
+     "ordinary",
+     "system-file",
+     {
+      "linux-x64": 1
+     },
+     "Host resolution reads the system hosts file."
+    ],
+    "message/opencode-next.db": [
+     "credential-store",
+     "saved-accounts",
+     {
+      "linux-x64": 1
+     },
+     "The previous V2 database migration joins the data directory and opencode-next.db.",
+     [
+      "$XDG_DATA_HOME|$HOME/.local/share/opencode/opencode-next.db"
+     ]
+    ],
+    "message/*": [
+     "ordinary",
+     "project-file",
+     {
+      "linux-x64": 6
+     },
+     "The message attachment resolver builds candidate file paths."
+    ],
+    "*/prompt-media": [
+     "ordinary",
+     "opencode-state",
+     {
+      "linux-x64": 1
+     },
+     "The prompt loader resolves its media directory."
+    ],
+    "/.exec(e?.response?.body??": [
+     "not-applicable",
+     "pattern",
+     {
+      "linux-x64": 3
+     },
+     "The response parser matches a resetsAt timestamp with a regular expression."
+    ],
+    "*/media": [
+     "ordinary",
+     "opencode-state",
+     {
+      "linux-x64": 1
+     },
+     "The CLI uses its media cache directory."
+    ],
+    "ref/HEAD": [
+     "ordinary",
+     "project-file",
+     {
+      "linux-x64": 1
+     },
+     "The Git watcher reads the HEAD reference."
+    ],
+    "ref/branch": [
+     "ordinary",
+     "project-file",
+     {
+      "linux-x64": 1
+     },
+     "The Mercurial watcher reads the current branch."
+    ],
+    "*/AGENTS.md": [
+     "ordinary",
+     "opencode-state",
+     {
+      "linux-x64": 1
+     },
+     "Instruction discovery resolves the user's OpenCode configuration file."
+    ],
+    "*/.claude/CLAUDE.md": [
+     "ordinary",
+     "tool-file",
+     {
+      "linux-x64": 1
+     },
+     "Claude compatibility resolves the user's global Claude instructions."
+    ],
+    "paths/*": [
+     "ordinary",
+     "opencode-state",
+     {
+      "linux-x64": 1
+     },
+     "The file service reports relative paths in its results."
+    ],
+    "*/memory": [
+     "ordinary",
+     "opencode-state",
+     {
+      "linux-x64": 2
+     },
+     "The home memory plugin prepares a memory folder."
+    ],
+    "*/docs": [
+     "ordinary",
+     "opencode-state",
+     {
+      "linux-x64": 2
+     },
+     "The home memory plugin prepares a documents folder."
+    ],
+    "*/scripts": [
+     "ordinary",
+     "opencode-state",
+     {
+      "linux-x64": 2
+     },
+     "The home memory plugin prepares a scripts folder."
+    ],
+    "*/files": [
+     "ordinary",
+     "opencode-state",
+     {
+      "linux-x64": 1
+     },
+     "The home memory plugin creates the files workspace under data."
+    ],
+    "*/memory/projects": [
+     "ordinary",
+     "opencode-state",
+     {
+      "linux-x64": 1
+     },
+     "The home memory plugin creates project-specific memory folders."
+    ],
+    "*/claude-websearch": [
+     "ordinary",
+     "opencode-state",
+     {
+      "linux-x64": 1
+     },
+     "Claude web search starts the CLI in a dedicated cache directory."
+    ],
+    "*/%": [
+     "not-applicable",
+     "pattern",
+     {
+      "linux-x64": 1
+     },
+     "SQL LIKE appends a wildcard to a directory prefix."
+    ],
+    "*/v1/models": [
+     "not-applicable",
+     "url-route",
+     {
+      "linux-x64": 2
+     },
+     "The provider client lists models over HTTP."
+    ],
+    "*/api/accounts/oauth/revoke": [
+     "not-applicable",
+     "url-route",
+     {
+      "linux-x64": 1
+     },
+     "The OpenAI OAuth client builds its account revocation URL."
+    ],
+    "*/meta": [
+     "not-applicable",
+     "url-route",
+     {
+      "linux-x64": 1
+     },
+     "Provider discovery sends a metadata request."
+    ],
+    "*/auto": [
+     "not-applicable",
+     "url-route",
+     {
+      "linux-x64": 1
+     },
+     "Copilot posts to Auto to obtain a routing session."
+    ],
+    "*/oauth/revoke": [
+     "not-applicable",
+     "url-route",
+     {
+      "linux-x64": 1
+     },
+     "The OAuth client posts a refresh token to its revocation endpoint."
+    ],
+    "*/v1/model/info": [
+     "not-applicable",
+     "url-route",
+     {
+      "linux-x64": 2
+     },
+     "LiteLLM discovery resolves the model information route."
+    ],
+    "*/team/info": [
+     "not-applicable",
+     "url-route",
+     {
+      "linux-x64": 1
+     },
+     "LiteLLM queries a team information endpoint."
+    ],
+    "*/.well-known/litellm-cli-auth": [
+     "not-applicable",
+     "url-route",
+     {
+      "linux-x64": 1
+     },
+     "LiteLLM reads CLI authentication discovery metadata over HTTP."
+    ],
+    "*/api/event-watches/stream": [
+     "not-applicable",
+     "url-route",
+     {
+      "linux-x64": 1
+     },
+     "The Console event watcher opens a WebSocket stream."
+    ],
+    "*/auth/oauth/revoke": [
+     "not-applicable",
+     "url-route",
+     {
+      "linux-x64": 1
+     },
+     "The OAuth client posts a refresh token to the auth revocation endpoint."
+    ],
+    "*/api/v2/skills/*": [
+     "not-applicable",
+     "url-route",
+     {
+      "linux-x64": 1
+     },
+     "The skill client queries an escaped skill slug."
+    ],
+    "*/revoke": [
+     "not-applicable",
+     "url-route",
+     {
+      "linux-x64": 1
+     },
+     "The OAuth client sends a revocation request."
+    ],
+    "/.exec(t);if(!n||!n[1])return;try{return new URL(n[1])}catch{return}}async function WuH(e,t,r=fetch){let s=await mr(e,": [
+     "not-applicable",
+     "pattern",
+     {
+      "linux-x64": 1
+     },
+     "The resource metadata parser matches a URL with a regular expression."
+    ],
+    ".done": [
+     "not-applicable",
+     "pattern",
+     {
+      "linux-x64": 1
+     },
+     "The response event handler compares a completion suffix."
+    ],
+    "*/cancel": [
+     "not-applicable",
+     "url-route",
+     {
+      "linux-x64": 1
+     },
+     "The model client builds a cancellation route."
+    ],
+    "*/*/content": [
+     "not-applicable",
+     "url-route",
+     {
+      "linux-x64": 1
+     },
+     "The media client resolves a content URL from a token."
+    ],
+    "*/../../../../test/fixture/media": [
+     "not-applicable",
+     "module-path",
+     {
+      "linux-x64": 1
+     },
+     "The media story resolves its default test fixtures."
+    ],
+    "code/.config/gcloud": [
+     "credential-store",
+     "google-store",
+     {
+      "linux-x64": 1
+     },
+     "Google's ADC discovery looks under the home directory for the gcloud configuration.",
+     [
+      "$CLOUDSDK_CONFIG|$HOME/.config/gcloud/application_default_credentials.json"
+     ]
+    ]
+   },
+   "fields": {
+    "ot_session_program_resume": [
+     "not-applicable",
+     "api-field",
+     {
+      "linux-x64": 1
+     },
+     "OpenTUI calls the native session resume function."
+    ],
+    "token_len": [
+     "not-applicable",
+     "api-field",
+     {
+      "linux-x64": 1
+     },
+     "The OpenTUI native struct stores the token byte count."
+    ],
+    "ot_session_post_stdout": [
+     "not-applicable",
+     "api-field",
+     {
+      "linux-x64": 1
+     },
+     "OpenTUI calls its native stdout function."
+    ],
+    "ot_session_drop_output": [
+     "not-applicable",
+     "api-field",
+     {
+      "linux-x64": 1
+     },
+     "OpenTUI calls its native output discard function."
+    ],
+    "chunk_key": [
+     "not-applicable",
+     "api-field",
+     {
+      "linux-x64": 1
+     },
+     "The chunk query reads a pagination boundary."
+    ],
+    "output_path": [
+     "not-applicable",
+     "api-field",
+     {
+      "linux-x64": 1
+     },
+     "The shell result reports the pipe output path."
+    ],
+    "session_search": [
+     "not-applicable",
+     "api-field",
+     {
+      "linux-x64": 1
+     },
+     "The session index migration names a search table."
+    ],
+    "max_input_tokens": [
+     "not-applicable",
+     "api-field",
+     {
+      "linux-x64": 6
+     },
+     "Provider model metadata reports an input limit."
+    ],
+    "next_page_token": [
+     "not-applicable",
+     "api-field",
+     {
+      "linux-x64": 2
+     },
+     "The list response supplies a page cursor."
+    ],
+    "session_token": [
+     "credential-store",
+     "copilot-auto",
+     {
+      "linux-x64": 1
+     },
+     "Copilot Auto holds its returned routing token in memory until expiry."
+    ],
+    "input_cost_per_token": [
+     "not-applicable",
+     "api-field",
+     {
+      "linux-x64": 4
+     },
+     "Model metadata reports the input rate."
+    ],
+    "output_cost_per_token": [
+     "not-applicable",
+     "api-field",
+     {
+      "linux-x64": 2
+     },
+     "Model metadata reports the output rate."
+    ],
+    "cache_read_input_token_cost": [
+     "not-applicable",
+     "api-field",
+     {
+      "linux-x64": 1
+     },
+     "Model metadata reports the cache read rate."
+    ],
+    "cache_creation_input_token_cost": [
+     "not-applicable",
+     "api-field",
+     {
+      "linux-x64": 1
+     },
+     "Model metadata reports the cache write rate."
+    ],
+    "client_credentials": [
+     "not-applicable",
+     "configuration-field",
+     {
+      "linux-x64": 3
+     },
+     "OAuth client metadata specifies the grant type."
+    ],
+    "image_tokens": [
+     "not-applicable",
+     "api-field",
+     {
+      "linux-x64": 2
+     },
+     "The model response reports image usage."
+    ],
+    "input_token_details": [
+     "not-applicable",
+     "api-field",
+     {
+      "linux-x64": 1
+     },
+     "The model response reports input usage details."
+    ],
+    "audio_tokens": [
+     "not-applicable",
+     "api-field",
+     {
+      "linux-x64": 1
+     },
+     "The model response reports audio usage."
+    ],
+    "continuation_token": [
+     "not-applicable",
+     "api-field",
+     {
+      "linux-x64": 5
+     },
+     "The interaction stream carries a continuation cursor."
+    ],
+    "input_tokens_by_modality": [
+     "not-applicable",
+     "api-field",
+     {
+      "linux-x64": 2
+     },
+     "The model response groups input usage by modality."
+    ],
+    "output_tokens_by_modality": [
+     "not-applicable",
+     "api-field",
+     {
+      "linux-x64": 1
+     },
+     "The model response groups output usage by modality."
+    ],
+    "token_count": [
+     "not-applicable",
+     "api-field",
+     {
+      "linux-x64": 1
+     },
+     "The embedding result reports usage."
+    ],
+    "encrypted_key": [
+     "not-applicable",
+     "api-field",
+     {
+      "linux-x64": 9
+     },
+     "The JWE serializer copies an encrypted key into its wire envelope."
+    ],
+    "token_uri": [
+     "credential-store",
+     "google-field",
+     {
+      "linux-x64": 3
+     },
+     "GdchClient.fromJSON requires the service account token endpoint."
+    ],
+    "ca_cert_path": [
+     "credential-store",
+     "google-field",
+     {
+      "linux-x64": 2
+     },
+     "GdchClient.fromJSON accepts a public CA certificate path."
+    ],
+    "subject_token": [
+     "credential-store",
+     "google-assertion",
+     {
+      "linux-x64": 4
+     },
+     "The GDCH token exchange sends a signed assertion and removes it from error data."
     ]
    }
   }

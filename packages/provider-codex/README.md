@@ -9,18 +9,32 @@ The provider reads known credential sources into memory to mask their values in 
 | Entry | Use |
 | --- | --- |
 | `@agen-ai/provider-codex` | `CODEX_PROVIDER_KEY`, `CODEX_PROVIDER_DESCRIPTION` (the provider's `ProviderDescription`), per-instance configuration types, `createCodexCapabilities` (no side effects) |
-| `@agen-ai/provider-codex/node` | `createCodexProviderDriver(options)` and its `CodexProviderOptions` |
+| `@agen-ai/provider-codex/node` | `createCodexProviderDriver(options)` and its `CodexProviderOptions`, plus the optional `prepareCodexGuest` and `runCodexGuest` qualification helpers |
 | `@agen-ai/provider-codex/testing` | A scripted Codex that replays recorded codex-cli traffic, in-process or as an executable |
+
+## Isolated Linux qualification
+
+For an explicit single-user test, see the [native guest example](../../examples/sandbox/native-auth/README.md).
+`prepareCodexGuest(directory)` stages the small Node supervisor in a fresh image build context.
+It neither builds an image nor installs Codex. Use a trusted Linux image containing the installed native binary.
+`runCodexGuest` owns the supervisor's binary streams for exactly one operation. Supply a callback to stop the
+entire guest and a synchronous identity verifier. Only a matching ChatGPT user and workspace may proceed.
+The work test uses a fixed, minimal prompt and returns no raw model text. This is a qualification helper.
+
+For login, supply a private `onChallenge` display. It must return after presenting the device prompt,
+remove it on abort and keep all codes out of logs and recordings. Cancel by aborting the signal.
+Keep the account lease through all cleanup, including failed stops. Never share this account with untrusted
+guests. A process with the same user or Docker authority can access its credentials.
 
 ## Install
 
 Install Codex with OpenAI's installer (`codex --version` should work in the application's
 environment), then install the coordinated SDK packages.
 
-Use matching local archives for the 0.5.2 candidate. Once published, install the packages together.
+Use matching local archives for the 0.5.3 candidate. Once published, install the packages together.
 
 ```sh
-npm install @agen-ai/agent-host@0.5.2 @agen-ai/agent-protocol@0.5.2 @agen-ai/provider-codex@0.5.2
+npm install @agen-ai/agent-host@0.5.3 @agen-ai/agent-protocol@0.5.3 @agen-ai/provider-codex@0.5.3
 ```
 
 To work from source, build the SDK in this repository's checkout (`pnpm install`, then

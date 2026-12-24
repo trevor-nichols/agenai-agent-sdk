@@ -17,10 +17,10 @@ curl -fsSL https://chatgpt.com/codex/install.sh | sh
 codex --version
 ```
 
-Use matching local archives for the 0.5.2 candidate. Once published, install the packages together.
+Use matching local archives for the 0.5.3 candidate. Once published, install the packages together.
 
 ```sh
-npm install @agen-ai/agent-host@0.5.2 @agen-ai/agent-protocol@0.5.2 @agen-ai/provider-codex@0.5.2
+npm install @agen-ai/agent-host@0.5.3 @agen-ai/agent-protocol@0.5.3 @agen-ai/provider-codex@0.5.3
 ```
 
 To work from source, use a built checkout of this repository or its matching local archives, as
@@ -49,6 +49,10 @@ Codex, and every command it runs, can read that environment; pass an explicit `e
 unrelated secrets.
 
 ## Sign in
+
+For Docker, [choose the appropriate route](../../examples/sandbox/authentication.md).
+The CLI task example takes an OpenAI key. A separate Linux x64 test signs in with ChatGPT
+by device code inside a fresh guest and verifies the same account across later guests.
 
 ### API key
 

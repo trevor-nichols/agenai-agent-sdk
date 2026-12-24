@@ -19,7 +19,7 @@ import { claudeCodeCallbackFailure, emitClaudeCodeDiagnostic, invokeClaudeCodeCa
 import { createClaudeCodeDisplayPolicy, withClaudeCodeDisplayPolicy } from './displayText.js';
 import { ClaudeCodeProviderError } from './errors.js';
 import { claudeCodeCredentialValues, claudeCodeLogLocations, createClaudeCodeEnvironments } from './environment.js';
-import { probeClaudeCode, resolveClaudeCodeExecutable, type ClaudeCodeExecutable, type ClaudeCodeProbeResult } from './executable.js';
+import { probeClaudeCode, probeClaudeCodeLoginMethods, resolveClaudeCodeExecutable, type ClaudeCodeExecutable, type ClaudeCodeProbeResult } from './executable.js';
 import { claudeCodeFileRecord } from './fileAccess.js';
 import { createClaudeCodeKeyUnlocker } from './keyUnlocking.js';
 import { createClaudeCodeLearning, type ClaudeCodeLearningBudget, type ClaudeCodeLearningRead } from './learning.js';
@@ -103,8 +103,10 @@ export function createClaudeCodeProviderDriver(options: ClaudeCodeProviderOption
       // stderr past the bound, with one diagnostic for each process.
       const incomplete: string[] = [];
       const recorded = (reasonCode: string) => !incomplete.includes(reasonCode) && incomplete.push(reasonCode) > 0;
+      // A configuration warning can arrive before the guard has learned the credentials in these paths.
       const diagnose = (reasonCode: string, outcome?: string) => emitClaudeCodeDiagnostic(diagnostics, {
-        reasonCode, exitCode: null, signal: null, stderrBytes: 0, harnessLogs, ...(outcome ? { outcome } : {}) });
+        reasonCode, exitCode: null, signal: null, stderrBytes: 0,
+        harnessLogs: reasonCode === 'claude_code_configuration_untraced' ? [] : harnessLogs, ...(outcome ? { outcome } : {}) });
       const protectionLost = (reasonCode: string) => { if (recorded(reasonCode)) diagnose(reasonCode); };
       const processProtectionLost = (reasonCode: string, outcome?: string) => { recorded(reasonCode); diagnose(reasonCode, outcome); };
       const traceLost = () => protectionLost('claude_code_configuration_untraced');
@@ -146,10 +148,11 @@ export function createClaudeCodeProviderDriver(options: ClaudeCodeProviderOption
       // Disposal joins probes, openings, reads, and every process the instance still owns.
       const processes = createClaudeCodeProcessRegistry();
       const ledger = createClaudeCodeLedger(processes);
-      const runProbe = (signal: AbortSignal) => probeClaudeCode({
+      const probeInput = (signal: AbortSignal) => ({
         commandPath: resolveExecutable().commandPath, env: environments.probe, cwd, signal, registry: processes, ...(probeTimeoutMs ? { timeoutMs: probeTimeoutMs } : {}),
-        onFailure: (reasonCode) => emitClaudeCodeDiagnostic(diagnostics, { reasonCode, exitCode: null, signal: null, stderrBytes: 0, harnessLogs }),
+        onFailure: (reasonCode: string) => emitClaudeCodeDiagnostic(diagnostics, { reasonCode, exitCode: null, signal: null, stderrBytes: 0, harnessLogs }),
       });
+      const runProbe = (signal: AbortSignal) => probeClaudeCode(probeInput(signal));
       let probed: { promise: Promise<ClaudeCodeProbeResult>; callers: number; finished: boolean; controller: AbortController } | undefined;
       const probe = (signal?: AbortSignal) => {
         owner.signal.throwIfAborted();
@@ -196,6 +199,10 @@ export function createClaudeCodeProviderDriver(options: ClaudeCodeProviderOption
         ...(environments.configDir ? { configDir: environments.configDir } : {}), cwd, harnessLogs, disposalWrites,
         ...(options.onDiagnostic ? { onDiagnostic: options.onDiagnostic } : {}), ...(guard ? { guard } : {}), now,
         beforeStart: (signal) => beforeStart(cwd, signal), processes, owe: ledger.owe,
+        async loginMethods(signal) {
+          await beforeStart(cwd, signal);
+          return probeClaudeCodeLoginMethods(probeInput(signal));
+        },
         ...(options.limits?.loginTimeoutMs ? { loginTimeoutMs: options.limits.loginTimeoutMs } : {}),
         ...(probeTimeoutMs ? { statusTimeoutMs: probeTimeoutMs } : {}),
         onChanged: () => { models.invalidate(); quota.invalidate(); probed = undefined; },

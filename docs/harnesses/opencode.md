@@ -16,10 +16,10 @@ curl -fsSL https://opencode.ai/v2/install | bash
 opencode --version
 ```
 
-Use matching local archives for the 0.5.2 candidate. Once published, install the packages together.
+Use matching local archives for the 0.5.3 candidate. Once published, install the packages together.
 
 ```sh
-npm install @agen-ai/agent-host@0.5.2 @agen-ai/agent-protocol@0.5.2 @agen-ai/provider-opencode@0.5.2
+npm install @agen-ai/agent-host@0.5.3 @agen-ai/agent-protocol@0.5.3 @agen-ai/provider-opencode@0.5.3
 ```
 
 To work from source, use a built checkout of this repository or its matching local archives, as
@@ -51,6 +51,10 @@ environment (or `env`) plus any `providerEnv`, and every tool, plugin and MCP se
 
 ## Sign in
 
+The [sandbox example](../../examples/sandbox/opencode/README.md) takes a key for the selected
+provider and model. Use the local integration for native sign-in. Leave its account database,
+history and permissions on that machine.
+
 OpenCode keeps every credential itself, for each model provider it can use.
 
 ### API key
@@ -69,9 +73,10 @@ application. Attach mode refuses `credentials`, because the server you run alrea
 
 With the default `credentials: 'harness-login'`, OpenCode uses the accounts it already saved with
 `opencode auth login` or `/connect`. `getAuthentication` reports method `harness_login` with OpenCode's account
-label. OpenCode also serves some models with no account at all (in a fresh home its default model is a free one), so
-an instance reports itself signed out only when OpenCode lists no connection and does not list the model's provider
-as active.
+label when a single saved account matches. After a login, the instance follows the exact selected
+integration and credential. Otherwise, it uses the configured or default model's integration.
+Ambiguous saved accounts can yield `unknown`. Free models can be ready in an empty home, so
+readiness alone cannot establish account identity or which account will be billed.
 
 To sign in from your application, start one of OpenCode's own provider logins:
 
@@ -81,30 +86,45 @@ To sign in from your application, start one of OpenCode's own provider logins:
 | `device_code` | Starts a device-code OAuth login. | The verification URL and code. |
 
 Only OAuth methods that finish without typing into OpenCode are offered. Key, form, pasted-code and command methods
-are finished with `opencode auth login` or `/connect` instead. `@agen-ai/agent-host` passes only the flow, so the
-provider starts the one method OpenCode lists for that flow; when OpenCode lists several, choose one through the
-runtime's authentication port with its `methodId` (see the package README). A login completes when OpenCode reports
-success and lists an account it did not list before.
+are finished with `opencode auth login` or `/connect`. Use `host.listAuthenticationMethods(instanceId)`
+and pass the selected `{ flow, methodId }` to `host.startAuthentication`. The provider checks
+the live catalog before starting. Completion requires successful OAuth and a single new
+matching account. Avoid concurrent account changes by other clients during login.
 
 ### Where the login lives
 
 A spawned OpenCode keeps its accounts in its data directory, `$XDG_DATA_HOME/opencode`, else
-`~/.local/share/opencode` (`auth.json`). Set `homePath` to give an instance its own home: it becomes `HOME`, and
+`~/.local/share/opencode` (including its native database on v2). Set `homePath` to give an instance its own home: it becomes `HOME`, and
 inherited `XDG_*` directories are dropped so OpenCode derives its own. With an attached server, the store is that
 server's.
 
 ### Sign-out
 
-`signOut` is OpenCode's own sign-out for the one integration the instance signs in to: the provider of OpenCode's
-configured model, else its default model. It removes every account OpenCode saved for that integration through
-OpenCode's own API and leaves every other account, so signing out of an OpenAI-backed instance keeps the user's
-Anthropic login. To remove another account, use `opencode auth logout`.
+`signOut` removes at most one saved credential using OpenCode's API. It targets the credential
+selected by login. Without a selection, it checks the configured or default model's integration
+and refuses to guess between multiple accounts. Use `opencode auth logout` to choose manually.
+
+Repeated requests on the same instance share the pending sign-out. A different instance can join if
+it already participated in that removal or its login identifies the same integration, credential ID
+and method. A new sign-out fails if the method is missing or conflicts with the login.
+
+If a removal returns `accepted`, retry on the original instance or an unbound instance on the same
+store. Once another instance confirms removal, your next sign-out returns that result without
+removing another account. This also applies to cleanup during host disposal. A successful new login
+on your own instance makes that login the target of its next sign-out.
+
+If the ID is still present with a changed or missing method, the retry returns `accepted` and keeps
+the store reserved without sending another removal. Inspect the account in OpenCode. If you choose
+to remove it with `opencode auth logout`, call `signOut` again to confirm it is gone. The SDK cannot
+distinguish a replacement that reuses the same integration, ID and method.
 
 ### When the login changes during a session
 
-Logins and sign-outs are serialized per OpenCode auth store across every instance in the process. Once a login
-completes or a sign-out settles, the instance reads OpenCode's credentials again. The host lets sessions that are
-already running continue.
+Logins and sign-outs are serialized per OpenCode auth store across every instance in the process. When a native
+login attempt ends, even if OpenCode saved credentials the SDK cannot identify, every instance on that store
+refreshes its account and model information on the next read. Only a confirmed login sets a new sign-out
+target. After sign-out, earlier lookups cannot restore a stale sign-in.
+The host lets sessions that are already running continue.
 
 ## Configuration
 
@@ -192,7 +212,7 @@ macOS and Linux with Node.js 22 or newer, and an OpenCode that serves the 2.x HT
 ## Limitations
 
 - At most 100 options per configuration field.
-- Logins that need typing into OpenCode are not offered, and sign-out covers the instance's one integration.
+- Logins that need typing into OpenCode are not offered, and sign-out targets one credential.
 - A spawned `opencode serve` runs in its own process group and survives an application killed without disposing the
   provider: dispose the host on `SIGINT` and `SIGTERM`, and prefer attach mode for long-lived servers.
 - OpenCode's terminals, its TUI, session deletion, user shell commands and managing remembered approvals are outside
@@ -205,7 +225,9 @@ macOS and Linux with Node.js 22 or newer, and an OpenCode that serves the 2.x HT
 | Code | Cause | Fix |
 | --- | --- | --- |
 | `opencode_version_unreported` | `opencode --version` failed, timed out or printed no version. | Readiness stays `ready`; check the installation if sessions fail. |
-| `opencode_login_in_progress` | Another login or sign-out owns the same auth store. | Wait for it, or cancel it. |
+| `opencode_login_in_progress` | Another login owns the same auth store. | Wait for it, or cancel it. |
+| `opencode_sign_out_in_progress` | A sign-out owns this store and the request cannot join it. | Finish the original sign-out and try again. |
+| `opencode_sign_out_account_ambiguous` | Several credentials could be removed. | Choose explicitly in `opencode auth logout`. |
 | `opencode_sign_out_integration_undetermined` | OpenCode's configuration names no model whose integration the provider can tell. | Run `opencode auth logout`. |
 | `opencode_sign_out_connection_unrecognized` | OpenCode still lists a connection of a kind the provider does not know. | Run `opencode auth logout`. |
 | `opencode_image_input_unadvertised` | The session's model lists no image input. | Choose a model that accepts images. |

@@ -7,9 +7,30 @@ and a local Docker backend, for ten coordinated packages. Release `0.4.14` adds 
 packages, for fourteen. Release `0.5.0` replaces the controlled providers with `@agen-ai/provider-kit`,
 `@agen-ai/agent-host` and five native harness providers, for seventeen coordinated packages.
 
-## 0.5.2 - Pending
+## 0.5.3 - Pending
 
-This candidate keeps all seventeen packages on Agent Protocol V14. See
+Upgrade the seventeen packages together. Agent Protocol V14 and sandbox recovery v3 remain
+unchanged. See [Upgrading to 0.5.3](UPGRADING-TO-0.5.3.md).
+
+- Local agent hosts can discover login methods and start a selected method. Existing flow-only
+  calls still work for an unambiguous choice or a native default.
+- Added opt-in Docker account storage and a [Codex device qualification](examples/sandbox/native-auth/README.md)
+  on Linux x64. Other guest login paths remain unqualified.
+- The five sandbox task examples now require explicit keys. Copied examples that import sessions
+  need [migration](examples/sandbox/authentication.md#migrate-copied-recipes). The live Grok account
+  catalog reports unavailable until it can verify an account inside the guest. Local native sign-in
+  and the generic Node file helpers remain available.
+- Claude Code omits log paths from the untraced configuration warning. The warning can
+  appear before credentials embedded in those paths are known to the provider.
+- OpenCode refreshes account and model state after authentication changes. Delayed reads
+  and sign-out retries respect newer account choices. Canceled and expired login attempts
+  retain their original outcomes during method discovery.
+- Docker account recovery preserves cleanup evidence after interrupted journal writes and
+  distinguishes an unsent create from one whose outcome is uncertain.
+
+## 0.5.2 - 2026-12-18
+
+This release keeps all seventeen packages on Agent Protocol V14. See
 [Upgrading to 0.5.2](UPGRADING-TO-0.5.2.md) for event handling and the scope of testing.
 
 - Claude Code now reports a five-hour stop as a failed `turn.completed` with

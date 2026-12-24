@@ -23,6 +23,8 @@ import { guardOpenCodeAccountQuota } from './accountQuotaGuard.js';
 import { createOpenCodeProviderAdapter } from './adapter.js';
 import { OPENCODE_APPLICATION_CALLBACK_FAILED } from './applicationCallbacks.js';
 import { openCodeCallerWait, OpenCodeWriteCallers } from './joinedCalls.js';
+import { openCodeAuthStore } from './authentication/authStore.js';
+import type { OpenCodeAccountIdentity } from './authentication/connections.js';
 import { createOpenCodeLoginFlow } from './authentication/loginFlow.js';
 import { createOpenCodeSignOut } from './authentication/signOut.js';
 import { createOpenCodeAuthenticationStatePort } from './authentication/state.js';
@@ -142,7 +144,21 @@ export function createOpenCodeDriver(options: OpenCodeProviderOptions = {}, ingr
       });
       const directory = catalogDirectory(configuration);
       const quota = createOpenCodeAccountQuota({ configuration, options, connection, directory, credentials, failures });
-      let authentication: Readonly<{ view: OpenCodeAuthenticationView; checkedAt: number }> | undefined;
+      let selectedAccount: OpenCodeAccountIdentity | undefined;
+      const selected = () => selectedAccount;
+      const store = openCodeAuthStore(connection.authStore);
+      let authentication: Readonly<{ view: OpenCodeAuthenticationView; checkedAt: number; revision: number }> | undefined;
+      const currentAuthentication = () => authentication?.revision === store.revision() ? authentication : undefined;
+      const observeAuthentication = (view: OpenCodeAuthenticationView | undefined, revision: number) => {
+        if (revision === store.revision()) authentication = view ? { view, checkedAt: now().getTime(), revision } : undefined;
+      };
+      const accountsChanged = (view?: OpenCodeAuthenticationView) => {
+        store.accountsChanged();
+        const revision = store.revision();
+        observeAuthentication(view, revision);
+        quota.signInChanged();
+        return revision;
+      };
       let probes = 0;
       /** Disposal ends every probe and waits for its server to stop: nothing more of it reaches OpenCode. */
       const lifetime = new AbortController();
@@ -150,7 +166,8 @@ export function createOpenCodeDriver(options: OpenCodeProviderOptions = {}, ingr
       const catalogLate = () => failures.report({ reasonCode: 'opencode_catalog_read_late',
         diagnostics: async () => reasonDiagnostic('opencode_catalog_read_late') });
       const settings = createOpenCodeEffectiveSettingsSource({
-        probe(signal) {
+        revision: store.revision,
+        probe(signal, revision) {
           probes += 1;
           const scoped = AbortSignal.any([signal, lifetime.signal]);
           const run = (async () => {
@@ -159,12 +176,12 @@ export function createOpenCodeDriver(options: OpenCodeProviderOptions = {}, ingr
               // Like opening a session: its reads share one budget, and it returns once its own configuration is learned.
               const reads = openCodeBudgetedClient(server.client, server.budget);
               const [view, read] = await untilOpenCodeStartAborted(Promise.all([
-                readOpenCodeAuthenticationView(reads, display, scoped).catch(() => undefined),
+                readOpenCodeAuthenticationView(reads, display, scoped, selectedAccount).catch(() => undefined),
                 readOpenCodeEffectiveSettings({ client: reads, display, budget: server.budget, signal: scoped,
                   ...(server.version ? { version: server.version } : {}), ...(server.stateDirectory ? { stateDirectory: server.stateDirectory } : {}) }),
                 server.learned,
               ]), [scoped]);
-              if (view) authentication = { view, checkedAt: now().getTime() };
+              observeAuthentication(view, revision);
               if (!view || read.unread) catalogLate();
               return read;
             } finally {
@@ -177,51 +194,50 @@ export function createOpenCodeDriver(options: OpenCodeProviderOptions = {}, ingr
           return run;
         },
       });
-      const observeSettings = (read: Parameters<typeof settings.observe>[0]) => {
-        if (read.unread) catalogLate();
-        settings.observe(read);
-      };
-      const readiness = createOpenCodeReadinessCheck({ configuration, failures, credentials, authentication: () => authentication?.view, now, ...transport });
+      const readiness = createOpenCodeReadinessCheck({ configuration, failures, credentials, authentication: () => currentAuthentication()?.view, now, ...transport });
       const login = createOpenCodeLoginFlow({
         connection, directory, display, now, failures,
         loginTimeoutMs: limits.loginTimeoutMs, pollIntervalMs: limits.loginPollIntervalMs,
-        async listMethods(signal) {
+        async listMethods(signal, refresh) {
           signal?.throwIfAborted();
-          if (!authentication) await settings.refresh(signal ?? AbortSignal.timeout(60_000));
-          return authentication?.view.methods ?? [];
+          const prior = currentAuthentication();
+          if (refresh || !prior) await settings.refresh(signal ?? AbortSignal.timeout(60_000));
+          const current = currentAuthentication();
+          if (!current || (refresh && current === prior) || current.view.methodsTruncated) throw new Error('opencode_login_methods_unavailable');
+          return current.view.methods;
         },
-        async onSaved(server) {
-          // The new account's key material joins the credential set; its read never fails the login.
-          const [view] = await Promise.all([readOpenCodeAuthenticationView(server.client, display),
+        settleAccounts(account) {
+          if (account) selectedAccount = account;
+          return accountsChanged();
+        },
+        async refreshAfterLogin(server, { account, revision }) {
+          // Even a superseded login must learn the credentials needed to mask its receipt.
+          const [view] = await Promise.all([
+            revision === store.revision() ? readOpenCodeAuthenticationView(server.client, display, undefined, account).catch(() => undefined) : undefined,
             readOpenCodeSavedAccounts(openCodeBudgetedClient(server.client, createOpenCodeReadBudget(server.requestTimeoutMs)), credentials, server.closed)]);
-          authentication = { view, checkedAt: now().getTime() };
-          settings.invalidate();
-          quota.signInChanged();
+          if (view) observeAuthentication(view, revision);
         },
       });
-      const signingOut = createOpenCodeSignOut({ connection, directory, display, credentials,
-        onListed(view) {
-          authentication = { view, checkedAt: now().getTime() };
-          settings.invalidate();
-          quota.signInChanged();
-        } });
+      const signingOut = createOpenCodeSignOut({ connection, directory, display, credentials, selected, onListed: accountsChanged });
       // Each sign-out is in disposal's ledger as a probe is (Cursor's review 42 C): it may start a server until it settles.
       const signOuts = new Set<Promise<unknown>>();
       const signOutDisposal = new OpenCodeWriteCallers();
       const signOut = async (request: AgentProviderAuthenticationSignOutInput = {}) => {
         // Disposal waits for the shared sign-out itself, never a caller's wait for it.
         request.signal?.throwIfAborted();
-        const { work: run, receipt } = signingOut(request.signal, signOutDisposal);
+        const { work: run, receipt, onAbort, received } = signingOut(request.signal, signOutDisposal);
         signOuts.add(run);
         servers.acquiring(run);
         void run.catch(() => undefined).finally(() => signOuts.delete(run));
-        return openCodeCallerWait<AgentProviderOperationResult>(receipt, request.signal, () => ({ status: 'accepted' }));
+        const result = await openCodeCallerWait(receipt, request.signal, onAbort);
+        received(result);
+        return result;
       };
       // Close may need two server starts to reach its session (`closeReach.ts`).
       const closeMs = limits.closeTimeoutMs ?? (limits.serverStartTimeoutMs ? 2 * limits.serverStartTimeoutMs : undefined);
       const live = createOpenCodeProviderAdapter({
         identity: { providerKey: capabilities.providerKey, instanceId }, connection, display,
-        readinessCheck: readiness, effectiveSettings: settings.current, onSettings: observeSettings,
+        readinessCheck: readiness, effectiveSettings: settings.current, beginSettingsRead: settings.beginObservation,
         warn: (reasonCode) => failures.report({ reasonCode, diagnostics: async () => reasonDiagnostic(reasonCode) }),
         ...(ingressLimits ? { ingressLimits } : {}),
         ...(closeMs ? { closeDeadlineMs: closeMs } : {}),
@@ -302,8 +318,8 @@ export function createOpenCodeDriver(options: OpenCodeProviderOptions = {}, ingr
             opencodeInstanceInputCapability(input.declared, (await current(input.signal))?.defaultModel?.imageInput)),
         }),
         authenticationState: createOpenCodeAuthenticationStatePort({
-          credentials: configuration.credentials, guard: credentials, now,
-          cache: { current: () => authentication, refresh: async (signal) => { await settings.refresh(signal ?? AbortSignal.timeout(60_000)); } },
+          credentials: configuration.credentials, guard: credentials, now, selected,
+          cache: { current: currentAuthentication, refresh: async (signal) => { await settings.refresh(signal ?? AbortSignal.timeout(60_000)); } },
         }),
         /**
          * Returns by disposal's deadline whatever a read or callback waits on; past it the cleanup goes on, observed, a server

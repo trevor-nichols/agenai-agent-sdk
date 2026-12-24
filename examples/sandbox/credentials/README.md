@@ -2,7 +2,7 @@
 
 These example-only modules compose the public sandbox API. They do not install a provider, discover a login, inherit the controller environment or attest a workload image. Each provider directory owns its closed credential mapping, exact native version, configuration and candidate network destinations. The caller must independently verify its prepared image, Linux platform, executable and complete launcher/configuration closure before constructing that provider recipe.
 
-`captureSandboxApiKey` accepts exactly `{ kind: 'api_key', value }`. Values must be nonempty well-formed Unicode, contain no NUL/CR/LF and occupy at most 8,192 UTF-8 bytes. Capture preserves spaces and bytes without normalization. It does not prove the key is valid. Guest executable paths must be canonical absolute paths. Tasks are bounded to 64 KiB of well-formed NUL-free UTF-8. Provider recipes accept their own closed input; an arbitrary environment, flag list or credential fallback is unavailable.
+`captureSandboxApiKey` accepts exactly `{ kind: 'api_key', value }`. Values must be nonblank well-formed Unicode, contain no NUL/CR/LF and occupy at most 8,192 UTF-8 bytes. Capture preserves spaces and bytes without normalization. It does not prove the key is valid. Guest executable paths must be canonical absolute paths. Tasks are bounded to 64 KiB of well-formed NUL-free UTF-8. Provider recipes accept their own closed input; an arbitrary environment, flag list or credential fallback is unavailable.
 
 Each recipe derives its native egress from the borrowed sandbox's effective network policy. Under `restricted_https` the workload has no direct route, so `sandboxNativeEgress` first requires every destination the recipe declares to be admitted, failing before reservation otherwise. It then points the native client at the Docker relay `http://127.0.0.1:3128` with upper- and lower-case proxy variables and keeps loopback direct through `NO_PROXY`. Native clients use their own proxy support; Node's built-in environment proxy is not enabled, because Cursor's instrumentation adds tracing headers to its CONNECT requests that the relay rejects. Isolated and outbound sandboxes receive no proxy variables. Whether a given native client honors these variables is native-campaign evidence, not a promise of this helper.
 
@@ -14,14 +14,10 @@ Cancellation and stream/limit failures also dispatch whole-sandbox stop. `Sandbo
 
 Provider preflight is a separate plain object and can be serialized independently from launch inputs and cleanup owners. It describes a selected recipe and unresolved native evidence. Never serialize credential inputs, source bytes, environment values, raw streams or cleanup error causes. The trusted controller, native workload and Engine can see a selected key; JavaScript strings and native environment copies have no zeroization guarantee.
 
-The memory tests use the real public backend/process boundary. Codex's separate source tests read only freshly written private synthetic files. These tests prove mapping, stream ownership and cleanup behavior; native account validity, billing and platform admission belong to the explicit qualification campaign.
+The memory tests exercise the public backend and process boundary. Private synthetic files exercise
+rejection of obsolete inputs without opening the selected path. These tests cover mapping, stream
+ownership and cleanup. They cannot establish native account validity, billing or platform support.
 
-
-For an existing account that remains active on the host, prefer a native explicit access-token input
-(Claude/Cursor), or the supported `lineage: 'access_token_only'` projection (Grok/Codex and OpenCode's
-native OpenAI browser/headless methods). These modes never receive a rotating refresh token. They
-never outlive the selected access token and never fall back to API billing. OpenCode's native OpenAI resolver requires more than five minutes remaining; access-only input already inside that window rejects, and later native resolution can fail early without a refresh credential. Refreshable file copies use
-`caller_quiescent`; the caller must stop other refreshers of that lineage and owns reacquisition after
-rotation. See each provider recipe for its precise native contract and qualification scope.
-
-All five harnesses now have live API-key and existing-login proof on Linux x64 and native-arm64 Docker Desktop. See the [authentication parity record](../HANDOFF.md#authentication-parity-native-campaigns-2026-10-28) for the exact native inputs, installed candidate identities and limits. Saved refreshable alternatives are distinct from the proven access-token-only routes.
+Use the [authentication guide](../authentication.md) for local sign-in, a fresh Codex device login
+in Linux guests and migration from older token and file examples. The configured OpenCode key
+route still prepares a temporary native input from the caller's key. It never reads a host login.

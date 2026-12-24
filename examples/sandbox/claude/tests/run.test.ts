@@ -31,7 +31,7 @@ test('closed configuration rejects host callbacks, ambient options and malformed
       { kind: 'api_key', value: secret, [Symbol('hidden')]: secret },
       Object.defineProperty({ kind: 'api_key', value: secret }, 'token', { value: secret, enumerable: false }),
       Object.defineProperty({ kind: 'api_key' }, 'value', { enumerable: true, get() { getterCalls++; return secret; } }),
-      ...['', `${secret}\u0000`, `${secret}\r`, `${secret}\n`, '\ud800', 'é'.repeat(4096) + 'a', 1]
+      ...['', '   ', `${secret}\u0000`, `${secret}\r`, `${secret}\n`, '\ud800', 'é'.repeat(4096) + 'a', 1]
         .map((value) => ({ kind: 'api_key', value })),
     ].map((credential) => ({ ...request, credential })),
   ];
@@ -44,27 +44,25 @@ test('closed configuration rejects host callbacks, ambient options and malformed
   } finally { await physical.owner.destroy(); }
 });
 
-test('explicit key and account token selection are captured before SDK entry without competing credentials', { timeout: 2000 }, async () => {
-  for (const kind of ['api_key', 'oauth_token'] as const) for (const value of [' synthetic-claude-secret-preserves-spaces ', 'é'.repeat(4096)]) {
-    const selected = kind === 'api_key' ? 'ANTHROPIC_API_KEY' : 'CLAUDE_CODE_OAUTH_TOKEN';
-    const competing = kind === 'api_key' ? 'CLAUDE_CODE_OAUTH_TOKEN' : 'ANTHROPIC_API_KEY';
+test('explicit key is captured before SDK entry without competing credentials', { timeout: 2000 }, async () => {
+  for (const value of [' synthetic-claude-secret-preserves-spaces ', 'é'.repeat(4096)]) {
     const physical = fixture(); const sandbox = await physical.owner.start();
-    const credential = { kind, value };
+    const credential = { kind: 'api_key' as const, value };
     const supplied = { ...request, credential };
     const fixtureSdk = sdkFixture((child, options) => {
-      assert.equal(options.env?.[selected], value); child.stdin.end();
+      assert.equal(options.env?.ANTHROPIC_API_KEY, value); child.stdin.end();
     });
     const sdk: ClaudeSdk = { query(input) {
       credential.value = 'caller-mutation-after-boundary';
-      supplied.credential = { kind, value: 'caller-replacement-after-boundary' };
+      supplied.credential = { kind: 'api_key', value: 'caller-replacement-after-boundary' };
       return fixtureSdk.sdk.query(input);
     } };
     const run = createSandboxClaudeRun(sdk, sandbox, supplied);
     try {
       for await (const _message of run.messages) { /* keep the sole reader active through settlement */ }
-      assert.equal(physical.specification?.env[selected], value);
+      assert.equal(physical.specification?.env.ANTHROPIC_API_KEY, value);
       assert.equal(physical.specification?.env.HOME, '/home/sandbox');
-      assert.equal(physical.specification?.env[competing], undefined);
+      assert.equal(physical.specification?.env.CLAUDE_CODE_OAUTH_TOKEN, undefined);
       assert.equal(physical.specification?.env.OPENAI_API_KEY, undefined);
       assert.equal(physical.processCalls, 1);
       assert.deepEqual(await run.settled, { kind: 'receipt', receipt: { kind: 'exited', code: 7 } });
@@ -111,7 +109,8 @@ test('spawn admission refuses a changed command, workspace, supplied variable or
     (input: SpawnOptions) => ({ ...input, cwd: '/host/workspace' }),
     (input: SpawnOptions) => ({ ...input, env: { ...input.env, HOME: '/host/home' } }),
     (input: SpawnOptions) => ({ ...input, env: { ...input.env, ANTHROPIC_API_KEY: 'must-never-be-printed' } }),
-    (input: SpawnOptions) => ({ ...input, env: { ...input.env, CLAUDE_CODE_OAUTH_TOKEN: 'must-never-be-printed' } }),
+    ...['CLAUDE_CODE_OAUTH_TOKEN', 'ANTHROPIC_AUTH_TOKEN', 'CLAUDE_CODE_OAUTH_TOKEN_FILE_DESCRIPTOR'].map((key) =>
+      (input: SpawnOptions) => ({ ...input, env: { ...input.env, [key]: 'must-never-be-printed' } })),
   ]) {
     const physical = fixture(); const sandbox = await physical.owner.start(); const sdk = sdkFixture(undefined, change);
     try {

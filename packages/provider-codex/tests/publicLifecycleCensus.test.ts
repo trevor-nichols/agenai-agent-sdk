@@ -20,8 +20,19 @@ test('the compiler derives the Codex lifecycle surface, waits and callbacks from
     'every published method resolves to an implementation');
   assert.deepEqual([...walk.invalidCallerWaits].map(lifecycleLocation), [],
     'every caller-wait primitive receives an AbortSignal that can release its wait');
-  assert.deepEqual([...walk.exposedWaits].map(lifecycleLocation), [],
-    'every explicit await in a public implementation must use the caller-wait primitive');
+  // A guest owns its reservation through cancellation. Racing any of these joins against
+  // the caller signal could release the account while the supervisor or a callback is live.
+  const joins = [...walk.exposedWaits].map((site) => ({
+    routes: [...walk.waits.get(site)!.routes],
+    wait: site.getText(),
+  }));
+  assert.deepEqual(joins, [
+    'await Promise.all([output, diagnostics])',
+    'await Promise.race([leader, cleanupFailed.promise])',
+    'await Promise.all([showing, admission])',
+    'await stopping',
+  ].map((wait) => ({ routes: ['./node:runCodexGuest'], wait })),
+  'only the guest reservation joins may wait outside the caller-wait primitive');
   assert.deepEqual([...callbacks].flatMap(([site, { callback, guarded }]) => guarded ? [] : [`${callback} at ${lifecycleLocation(site)}`]), [],
     'every discovered application callback must use the callback invoker');
   if (process.env.AGENAI_LIFECYCLE_CENSUS_DETAIL === '1') {

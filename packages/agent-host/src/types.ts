@@ -21,6 +21,7 @@ import type {
   AgentAuthenticationInput,
   AgentAuthenticationInteraction,
   AgentAuthenticationState,
+  AgentProviderAuthenticationMethod,
   AgentProviderDriver,
   AgentProviderInstanceDefinition,
   AgentProviderOutput,
@@ -62,12 +63,18 @@ export interface AgentHostOpenSessionInput {
   readonly configuration?: Readonly<Record<string, string | AgentConfigurationValue>>;
 }
 
+/** Hosts created by this package expose native login discovery. Existing structural hosts remain valid. */
+export interface AgentHostWithAuthenticationMethods extends AgentHost {
+  /** No discovery port returns undefined. A supported but empty catalog returns an empty array. */
+  listAuthenticationMethods(instanceId: string, signal?: AbortSignal): Promise<readonly AgentProviderAuthenticationMethod[] | undefined>;
+}
+
 export interface AgentHost {
   openSession(input: AgentHostOpenSessionInput): Promise<AgentHostSession>;
   resumeSession(sessionId: string): Promise<AgentHostSession>;
   listConfiguration(instanceId: string, signal?: AbortSignal): Promise<AgentConfigurationCatalog>;
   getAuthentication(instanceId: string, signal?: AbortSignal): Promise<AgentHostAuthenticationState>;
-  startAuthentication(instanceId: string, input: Readonly<{ flow: AgentAuthenticationFlow }>): Promise<AgentHostAuthenticationState>;
+  startAuthentication(instanceId: string, input: Readonly<{ flow: AgentAuthenticationFlow; methodId?: string }>): Promise<AgentHostAuthenticationState>;
   respondToAuthentication(
     instanceId: string,
     input: Readonly<{ flowId: string; input: AgentAuthenticationInput }>,

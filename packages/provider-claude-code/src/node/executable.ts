@@ -69,10 +69,10 @@ export function parseClaudeCodePermissionModes(help: string): readonly string[] 
 }
 
 export function parseClaudeCodeLoginMethods(help: string): readonly string[] {
-  return [...help.matchAll(/^\s+(--(?:claudeai|console|sso))\b/gmu)].map((match) => match[1]!);
+  return [...help.matchAll(/^[ \t]+(--(?:claudeai|console|sso))(?=\s|$)/gmu)].map((match) => match[1]!);
 }
 
-export async function probeClaudeCode(input: {
+interface ClaudeCodeProbeInput {
   readonly commandPath: string | undefined;
   readonly env: Readonly<Record<string, string>>;
   readonly cwd: string;
@@ -80,31 +80,40 @@ export async function probeClaudeCode(input: {
   readonly timeoutMs?: number;
   readonly registry?: ClaudeCodeProcessRegistry;
   readonly onFailure: (reasonCode: string) => void;
-}): Promise<ClaudeCodeProbeResult> {
+}
+
+async function runProbeCommand(input: ClaudeCodeProbeInput, args: readonly string[], reasonCode: string): Promise<string | undefined> {
   const command = input.commandPath;
-  if (!command) {
+  if (!command) return undefined;
+  const result = await runClaudeCodeAuthCommand({
+    command, args, cwd: input.cwd, env: input.env,
+    maxBytes: PROBE_MAX_BYTES, timeoutMs: input.timeoutMs ?? PROBE_TIMEOUT_MS,
+    ...(input.signal ? { signal: input.signal } : {}), ...(input.registry ? { registry: input.registry } : {}),
+  });
+  if (result.kind === 'exited' && result.exitCode === 0 && !result.groupUnconfirmed) return Buffer.from(result.stdout).toString('utf8');
+  if (!input.signal?.aborted) input.onFailure(reasonCode);
+  return undefined;
+}
+
+export async function probeClaudeCodeLoginMethods(input: ClaudeCodeProbeInput): Promise<readonly string[] | undefined> {
+  const help = await runProbeCommand(input, ['auth', 'help', 'login'], 'claude_code_login_help_probe_failed');
+  return help === undefined ? undefined : Object.freeze(parseClaudeCodeLoginMethods(help));
+}
+
+export async function probeClaudeCode(input: ClaudeCodeProbeInput): Promise<ClaudeCodeProbeResult> {
+  if (!input.commandPath) {
     input.onFailure('claude_code_executable_not_found');
     return { permissionModes: [], loginMethods: [] };
   }
-  const run = async (args: readonly string[], reasonCode: string) => {
-    const result = await runClaudeCodeAuthCommand({
-      command, args, cwd: input.cwd, env: input.env,
-      maxBytes: PROBE_MAX_BYTES, timeoutMs: input.timeoutMs ?? PROBE_TIMEOUT_MS,
-      ...(input.signal ? { signal: input.signal } : {}), ...(input.registry ? { registry: input.registry } : {}),
-    });
-    if (result.kind === 'exited' && result.exitCode === 0 && !result.groupUnconfirmed) return Buffer.from(result.stdout).toString('utf8').trim();
-    if (!input.signal?.aborted) input.onFailure(reasonCode);
-    return '';
-  };
-  const [version, help, login] = await Promise.all([
-    run(['--version'], 'claude_code_version_probe_failed'),
-    run(['--help'], 'claude_code_help_probe_failed'),
-    run(['auth', 'help', 'login'], 'claude_code_login_help_probe_failed'),
+  const [version, help, loginMethods] = await Promise.all([
+    runProbeCommand(input, ['--version'], 'claude_code_version_probe_failed'),
+    runProbeCommand(input, ['--help'], 'claude_code_help_probe_failed'),
+    probeClaudeCodeLoginMethods(input),
   ]);
-  const parsed = parseHarnessVersion(version);
+  const parsed = parseHarnessVersion(version?.trim() ?? '');
   return Object.freeze({
     ...(parsed ? { version: parsed } : {}),
-    permissionModes: Object.freeze(parseClaudeCodePermissionModes(help)),
-    loginMethods: Object.freeze(parseClaudeCodeLoginMethods(login)),
+    permissionModes: Object.freeze(parseClaudeCodePermissionModes(help ?? '')),
+    loginMethods: loginMethods ?? [],
   });
 }

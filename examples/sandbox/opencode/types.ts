@@ -1,3 +1,7 @@
+// ------------------------------------------------------------------------------------------------
+//                types.ts - OpenCode key selection and preparation contracts
+// ------------------------------------------------------------------------------------------------
+
 import type { SandboxApiKeyCredential } from '../credentials/index.js';
 
 /** Existing callers retain the synchronous Anthropic API-key recipe. */
@@ -11,25 +15,17 @@ export interface SandboxOpenCodeInput {
 }
 
 export interface SandboxOpenCodeSelection {
-  /** Native provider/integration identity, for example `openai` or `github-copilot`. */
+  /** Native provider/integration identity, including installed plugins. */
   readonly provider: string;
   /** Full native provider/model identity. */
   readonly model: string;
-  /** Explicit HTTPS origins used by this native integration, including refresh. */
+  /** Explicit HTTPS origins used by this native integration. */
   readonly httpsDestinations: readonly string[];
 }
 
-export type SandboxOpenCodeAccount = Readonly<{
-  kind: 'auth_export';
-  path: string;
-  credentialId: string;
-  /** Access-token-only reuse is supported for the native OpenAI browser/headless OAuth methods. */
-  lineage: 'caller_quiescent' | 'access_token_only';
-}>;
-
-/** Native credential import into a fresh database, for an explicitly selected provider/model. */
+/** Import a provider key into a fresh database for an explicitly selected provider/model. */
 export interface SandboxOpenCodeConfiguredInput {
-  readonly credential: SandboxApiKeyCredential | SandboxOpenCodeAccount;
+  readonly credential: SandboxApiKeyCredential;
   readonly selection: SandboxOpenCodeSelection;
   readonly preparation: Readonly<{ bootstrapExecutable: string; preparationTimeoutMs: number }>;
   readonly guestExecutable: '/opt/agenai/native/opencode';

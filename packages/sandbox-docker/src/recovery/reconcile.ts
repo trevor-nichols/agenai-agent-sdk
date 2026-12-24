@@ -18,6 +18,13 @@ export async function reconcileDocker(api: DockerApi, config: DockerSandboxConfi
   if (original.authority.kind === 'verified' && original.authority.backendIdentity !== backendIdentity) {
     return Object.freeze({ kind: 'conflict', reason: 'Recovery record belongs to another Docker daemon identity.' });
   }
+  if (config.account) {
+    try { await config.account.verify(); }
+    catch (error) {
+      if (!(error instanceof SandboxStateError)) throw error;
+      return Object.freeze({ kind: 'conflict', reason: 'Recovery requires the original managed account lease and volume identity.' });
+    }
+  }
   let current = original;
   let present = false;
   let uncertain = false;

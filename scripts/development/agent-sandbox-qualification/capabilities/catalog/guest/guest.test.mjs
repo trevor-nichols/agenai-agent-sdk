@@ -1,6 +1,5 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
-import { createHash } from 'node:crypto';
 import { mkdtemp, mkdir, readFile, realpath, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -8,8 +7,6 @@ import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 import { parseGuestResult } from '../protocol.mjs';
 
-const scope = 'https://auth.x.ai::b1a00492-073a-47ea-816f-4c329264a828';
-const peer = new URL('./fixtures/peer.mjs', import.meta.url).href;
 const runner = fileURLToPath(new URL('./run.mjs', import.meta.url));
 
 async function fixture(t, scenario) {
@@ -19,16 +16,9 @@ async function fixture(t, scenario) {
     catch (error) { if (!['ENOENT', 'ESRCH'].includes(error.code)) throw error; }
     await rm(root, { recursive: true, force: true });
   });
-  const executable = join(root, 'scripted-peer');
-  const source = `#!${process.execPath}\nimport {scriptedPeer} from ${JSON.stringify(peer)}; await scriptedPeer(${JSON.stringify(scenario)});\n`;
-  await writeFile(executable, source, { mode: 0o700 }); await mkdir(join(root, 'project'));
-  const authFile = join(root, 'synthetic-auth.json');
-  await writeFile(authFile, JSON.stringify({ [scope]: { auth_mode: 'oidc', oidc_issuer: 'https://auth.x.ai', key: 'SYNTHETIC-INVALID-PRIVATE-KEY',
-    user_id: 'PRIVATE-UNRETAINED-USER', email: 'private@example.invalid', create_time: new Date().toISOString(),
-    expires_at: new Date(Date.now() + 3600_000).toISOString() } }), { mode: 0o600 });
+  await mkdir(join(root, 'project'));
   const config = { format: 'agenai.native-catalog-guest-config.v1', observation: 'scripted',
-    native: { executable, bytes: Buffer.byteLength(source), sha256: createHash('sha256').update(source).digest('hex') },
-    profile: join(root, 'native'), project: join(root, 'project'), authFile };
+    scenario, profile: join(root, 'native'), project: join(root, 'project') };
   const configPath = join(root, 'config.json'); await writeFile(configPath, JSON.stringify(config), { mode: 0o644 });
   const child = spawn(process.execPath, [runner, configPath], { stdio: ['ignore', 'pipe', 'pipe'] });
   const exit = new Promise((resolve, reject) => { child.once('error', reject); child.once('close', (code, signal) => resolve({ code, signal })); });
@@ -58,6 +48,7 @@ for (const scenario of ['success', 'no-cache', 'graceful-delay']) test(`actual s
   assert.equal(result.authentication.acknowledged, true); assert.equal(result.authentication.cachedTokenRequested, scenario !== 'no-cache');
   assert.deepEqual(result.termination, { code: 0, signal: null, forced: false });
   assert.deepEqual(result.cleanup, { nativeJoined: true, stdoutJoined: true, stderrJoined: true });
+  assert.throws(() => parseGuestResult({ ...result, observation: 'native' }), { code: 'protocol' });
   const impossible = structuredClone(result);
   impossible.refresh.events.push({ sequence: impossible.refresh.events.length + 1, kind: 'remote_fetch_failed', count: null });
   assert.throws(() => parseGuestResult(impossible), { code: 'protocol' });

@@ -9,6 +9,7 @@ import { DOCKER_API } from '../policy/config.js';
 import type { DockerSandboxConfig } from '../policy/config.js';
 import { assertLabels, desktopBridgeName, digest } from '../recovery/identity.js';
 import { desktopObserverIdentity, verifyDesktopObserverContainer } from '../policy/desktopObserver.js';
+import { verifyManagedMounts } from '../datasets/mounts.js';
 import type { DockerApi } from './api.js';
 import { containerFingerprint } from './fingerprint.js';
 
@@ -89,6 +90,14 @@ export async function inspectResource(api: DockerApi, config: DockerSandboxConfi
     const image = resourceImage(config, record, resource.role);
     if (container.Name !== `/${resource.name}` || container.Image !== image || container.Config.Image !== image) {
       throw new SandboxStateError('Docker container name or image differs from reserved ownership.');
+    }
+    if (config.account) {
+      const source = await config.account.verify();
+      try { verifyManagedMounts(container, config, record, resource.role, source); }
+      catch (error) {
+        if (!(error instanceof SandboxUnsupportedError)) throw error;
+        throw new SandboxStateError('Docker account container differs from its reserved mount policy.');
+      }
     }
     if (resource.role === 'route_observer' && resource.identity.kind === 'creating') {
       try { verifyDesktopObserverContainer(container, config, false); }

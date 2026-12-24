@@ -11,6 +11,7 @@ import type { AgentAuthenticationProgress, AgentProviderAuthenticationStartInput
 import { openCodeRecordingPath, type OpenCodeScriptedScenario } from '../src/testing/index.js';
 import { createOpenCodeAttachHarness } from './support/attachHarness.js';
 import { createOpenCodeHarness, until, type OpenCodeHarness } from './support/harness.js';
+import { createTransport, type TransportEdit } from './support/transport.js';
 import { alive } from './support/processes.js';
 
 /** OpenCode's recorded integrations plus GitHub Copilot, whose login asks for a deployment type in OpenCode. */
@@ -23,9 +24,9 @@ function integrations() {
 }
 
 /** `late` collects the operations of writes OpenCode answered after every caller left, which the provider reports. */
-async function opened(scenario: Partial<OpenCodeScriptedScenario> = {}, late: unknown[] = []) {
+async function opened(scenario: Partial<OpenCodeScriptedScenario> = {}, late: unknown[] = [], edits?: TransportEdit) {
   return createOpenCodeHarness({ events: ['native-turn'], integrations: integrations(), ...scenario }, {
-    options: { limits: { loginPollIntervalMs: 20 }, onDiagnostic(entry) { if (entry.reasonCode === 'opencode_write_settled_unawaited') late.push(entry.operation); } },
+    options: { ...(edits ? { fetch: createTransport(edits).fetch } : {}), limits: { loginPollIntervalMs: 20 }, onDiagnostic(entry) { if (entry.reasonCode === 'opencode_write_settled_unawaited') late.push(entry.operation); } },
     driverConfiguration: { credentials: 'harness-login' },
   });
 }
@@ -218,6 +219,130 @@ test('on an attached server the login runs there, nothing is spawned, and the se
     assert.deepEqual(harness.requests().filter((entry) => entry.kind === 'launch').map((entry) => entry.pid), [harness.server().pid],
       'the only OpenCode is the one the application started');
     assert.equal((await fetch(`${harness.server().url}/api/info`)).status, 200);
+  } finally {
+    await harness.dispose();
+  }
+});
+
+const plugin = { id: 'corp', name: 'Company', methods: [{ type: 'oauth', id: 'work', label: 'Work' }], connections: [] };
+const other = { type: 'oauth', id: 'personal', label: 'Personal' };
+const corpLogin = { integrations: { data: [plugin] }, oauth: { 'corp:work': { polls: 0, outcome: 'complete' as const } } };
+
+test('a single flow-only plugin login targets its own integration, even with a different default model', async () => {
+  const harness = await opened(corpLogin);
+  try {
+    const progress = await progressOf(harness, { attemptId: 'login:plugin', flow: 'browser' });
+    assert.deepEqual(progress.map((entry) => entry.status), ['awaiting_user', 'completed']);
+    assert.deepEqual(harness.requests().filter((entry) => entry.method === 'POST').map(({ path, body }) => [path, body]),
+      [['/api/integration/corp/connect/oauth', { methodID: 'work' }]]);
+    assert.equal((await harness.instance.authenticationState!.read()).accountLabel, 'Company');
+  } finally {
+    await harness.dispose();
+  }
+});
+
+for (const [reason, methods, explicit] of [
+  ['another method replaces the only method', [other], false],
+  ['another method appears for the same flow', [...plugin.methods, other], false],
+  ['the chosen ID is duplicated', [...plugin.methods, ...plugin.methods], true],
+  ['the chosen method disappears', [], true],
+] as const) {
+  test(`a live plugin change prevents dispatch when ${reason}`, async () => {
+    let changed = false;
+    const harness = await opened(corpLogin, [], { answer({ path, body }) {
+      if (changed && path === '/api/integration') Object.assign(body as object, { data: [{ ...plugin, methods }] });
+      return [];
+    } });
+    try {
+      assert.deepEqual((await port(harness).listMethods!()).map((entry) => entry.methodId), ['corp:work']);
+      changed = true;
+      const progress = await progressOf(harness, { attemptId: 'login:stale', flow: 'browser', ...(explicit ? { methodId: 'corp:work' } : {}) });
+      assert.deepEqual(progress.map((entry) => entry.error?.code), ['opencode_login_method_unavailable']);
+      assert.deepEqual(oauthRequests(harness), []);
+      if (!methods.length) assert.deepEqual(await port(harness).listMethods!(), [], 'explicit discovery refreshes a stale catalog');
+    } finally {
+      await harness.dispose();
+    }
+  });
+}
+
+for (const [reason, extra, explicit, allowed] of [
+  ['a second browser method', other, false, false],
+  ['an explicit choice among browser methods', other, true, true],
+  ['a device method', { ...other, id: 'device' }, false, true],
+  ['a method requiring input', { ...other, form: [{ required: true }] }, false, true],
+  ['a duplicate explicit ID', plugin.methods[0], true, false],
+] as const) {
+  test(`the final integration check handles ${reason}`, async () => {
+    const harness = await opened(corpLogin, [], { answer({ path, body }) {
+      if (path === '/api/integration/corp') (body as { data: { methods: unknown[] } }).data.methods.push(extra);
+      return [];
+    } });
+    try {
+      const progress = await progressOf(harness, { attemptId: 'login:detail', flow: 'browser', ...(explicit ? { methodId: 'corp:work' } : {}) });
+      if (!allowed) {
+        assert.deepEqual(progress.map((entry) => entry.error?.code), ['opencode_login_method_unavailable']);
+        assert.deepEqual(oauthRequests(harness), []);
+      } else {
+        assert.deepEqual(progress.map((entry) => entry.status), ['awaiting_user', 'completed']);
+        assert.deepEqual(harness.requests().filter((entry) => entry.method === 'POST').map(({ body }) => body), [{ methodID: 'work' }]);
+      }
+    } finally {
+      await harness.dispose();
+    }
+  });
+}
+
+for (const change of ['different integration', 'different method', 'key saved', 'two new accounts'] as const) {
+  test(`the integration read cannot confirm a login with ${change}`, async () => {
+    const harness = await opened(corpLogin, [], { answer({ path, body }) {
+      if (path !== '/api/integration/corp') return [];
+      const { data } = body as { data: { id: string; methods: unknown[]; connections: { id: string; method: string }[] } };
+      if (change === 'different integration') data.id = 'other';
+      if (change === 'different method') data.methods = [other];
+      const [saved] = data.connections;
+      if (saved && change === 'key saved') saved.method = 'key';
+      if (saved && change === 'two new accounts') data.connections.push({ ...saved, id: 'cred_unrelated' });
+      return [];
+    } });
+    try {
+      const progress = await progressOf(harness, { attemptId: 'login:mismatch', flow: 'browser', methodId: 'corp:work' });
+      const preflight = change === 'different integration' || change === 'different method';
+      assert.equal(progress.at(-1)?.error?.code, preflight ? 'opencode_login_method_unavailable' : 'opencode_login_unconfirmed');
+      if (preflight) assert.deepEqual(oauthRequests(harness), []);
+    } finally {
+      await harness.dispose();
+    }
+  });
+}
+
+test('failed integration discovery never returns cached methods or a successful empty list', async () => {
+  let broken = false;
+  const harness = await opened(corpLogin, [], { answer({ path, body }) {
+    if (broken && path === '/api/integration') Object.assign(body as object, { data: null });
+    return [];
+  } });
+  try {
+    assert.equal((await port(harness).listMethods!()).length, 1);
+    broken = true;
+    await assert.rejects(async () => port(harness).listMethods!());
+    const progress = await progressOf(harness, { attemptId: 'login:broken', flow: 'browser', methodId: 'corp:work' });
+    assert.deepEqual(progress.map((entry) => entry.error?.code), ['opencode_login_method_unavailable']);
+    assert.deepEqual(oauthRequests(harness), []);
+  } finally {
+    await harness.dispose();
+  }
+});
+
+test('flow-only login cannot rely on an apparently unique option in a truncated method catalog', async () => {
+  const devices = Array.from({ length: 255 }, (_, index) => ({ type: 'oauth', id: `device-${index}`, label: 'Device' }));
+  const methods = [...plugin.methods, ...devices, other];
+  const harness = await opened({ ...corpLogin, integrations: { data: [{ ...plugin, methods }] } });
+  try {
+    await assert.rejects(async () => port(harness).listMethods!());
+    const progress = await progressOf(harness, { attemptId: 'login:over-limit', flow: 'browser' });
+    assert.deepEqual(progress.map((entry) => entry.error?.code), ['opencode_login_method_unavailable']);
+    assert.deepEqual(oauthRequests(harness), []);
   } finally {
     await harness.dispose();
   }

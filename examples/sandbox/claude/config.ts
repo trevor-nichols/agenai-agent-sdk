@@ -4,7 +4,7 @@
 
 import type { Options, SpawnOptions } from '@anthropic-ai/claude-agent-sdk';
 import { parseSandboxGuestPath } from '@agen-ai/sandbox';
-import type { ClaudeSandboxCredential, ClaudeSandboxRequest, ClaudeSandboxTool } from './types.js';
+import type { ClaudeSandboxRequest, ClaudeSandboxTool } from './types.js';
 import { claudeFields as plain, invalidClaudeInput as invalid } from './fields.js';
 import { claudeCredentialEnvironment, parseClaudeCredential } from './credentials.js';
 
@@ -15,7 +15,7 @@ export const guestEnvironment = Object.freeze({
   PATH: '/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin', HOME: '/home/sandbox', TMPDIR: '/tmp',
   LANG: 'C.UTF-8', LC_ALL: 'C.UTF-8', CLAUDE_CONFIG_DIR: '/home/sandbox/.claude',
 });
-const credentialVariables = Object.freeze(['ANTHROPIC_API_KEY', 'CLAUDE_CODE_OAUTH_TOKEN']);
+const competingCredentials = new Set(['ANTHROPIC_AUTH_TOKEN', 'CLAUDE_CODE_OAUTH_TOKEN', 'CLAUDE_CODE_OAUTH_TOKEN_FILE_DESCRIPTOR']);
 
 function toolList(input: unknown): readonly ClaudeSandboxTool[] {
   if (!Array.isArray(input) || Object.getPrototypeOf(input) !== Array.prototype || input.length > 4) invalid();
@@ -32,7 +32,7 @@ function toolList(input: unknown): readonly ClaudeSandboxTool[] {
   return Object.freeze(result);
 }
 
-export function parseClaudeSandboxRequest(input: unknown): ClaudeSandboxRequest<ClaudeSandboxCredential> {
+export function parseClaudeSandboxRequest(input: unknown): ClaudeSandboxRequest {
   const data = plain(input, keys);
   const credential = parseClaudeCredential(data.credential);
   if (typeof data.guestExecutable !== 'string' || data.guestExecutable === '/' || /\.(?:[cm]?js|[jt]sx?)$/iu.test(data.guestExecutable)) invalid();
@@ -46,7 +46,7 @@ export function parseClaudeSandboxRequest(input: unknown): ClaudeSandboxRequest<
     tools: toolList(data.tools), ...(data.signal === undefined ? {} : { signal: data.signal }) });
 }
 
-export function claudeOptions(request: ClaudeSandboxRequest<ClaudeSandboxCredential>, cwd: string, abortController: AbortController,
+export function claudeOptions(request: ClaudeSandboxRequest, cwd: string, abortController: AbortController,
   egress: Readonly<Record<string, string>>): Options {
   return { abortController, pathToClaudeCodeExecutable: request.guestExecutable, cwd,
     env: { ...guestEnvironment, ...egress, ...claudeCredentialEnvironment(request.credential) },
@@ -58,7 +58,7 @@ export function claudeOptions(request: ClaudeSandboxRequest<ClaudeSandboxCredent
  * Admission checks only what this example owns: the guest command, the workspace, the variables it
  * supplied and that no competing credential variable appears.
  */
-export function admitSpawn(options: SpawnOptions, request: ClaudeSandboxRequest<ClaudeSandboxCredential>, cwd: string,
+export function admitSpawn(options: SpawnOptions, request: ClaudeSandboxRequest, cwd: string,
   egress: Readonly<Record<string, string>>): SpawnOptions {
   if (options.command !== request.guestExecutable || options.cwd !== cwd || !options.args.every((value) => typeof value === 'string')) {
     throw new TypeError('Claude SDK spawn command or working directory changed.');
@@ -72,7 +72,7 @@ export function admitSpawn(options: SpawnOptions, request: ClaudeSandboxRequest<
       throw new TypeError('Claude SDK spawn environment changed; values are not logged.');
     }
     if (descriptor.value === undefined) continue;
-    if (credentialVariables.includes(key) && !Object.hasOwn(supplied, key)) {
+    if (competingCredentials.has(key)) {
       throw new TypeError('Claude SDK spawn environment changed; values are not logged.');
     }
     environment[key] = descriptor.value;

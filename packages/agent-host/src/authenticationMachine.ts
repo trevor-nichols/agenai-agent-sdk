@@ -11,7 +11,7 @@ import {
 } from "@agen-ai/agent-runtime";
 
 import { CLEANUP_FAILED, LOGIN_INCOMPLETE, failedPatch, type Failure } from "./authenticationFailures.js";
-import { watchAgentHostAuthentication, type AgentHostAuthenticationWatcher } from "./authenticationWatch.js";
+import { hideExpiredInteraction, watchAgentHostAuthentication, type AgentHostAuthenticationWatcher } from "./authenticationWatch.js";
 import { publicFailure } from "./failures.js";
 import type { Fence } from "./ledger.js";
 import type { AgentHostAuthenticationState } from "./types.js";
@@ -21,7 +21,7 @@ import type { AgentHostAuthenticationState } from "./types.js";
  * verification and a confirmed sign-out carry the generation they were taken in, and an account lands only while it is current.
  */
 export type AuthenticationEvent =
-  | Readonly<{ kind: "login_started"; attemptId: string; flow: AgentAuthenticationFlow; expiresAt: string; stopDeadline: () => void }>
+  | Readonly<{ kind: "login_started"; attemptId: string; flow: AgentAuthenticationFlow; methodId?: string; implicit: boolean; expiresAt: string; stopDeadline: () => void }>
   | Readonly<{ kind: "login_progress"; attemptId: string; progress: AgentAuthenticationProgress }>
   | Readonly<{ kind: "login_verified"; attemptId: string; generation: number; account: AgentAuthenticationState | undefined }>
   | Readonly<{ kind: "login_ended"; attemptId: string }>
@@ -49,6 +49,9 @@ export type Verdict = Readonly<{ phase: "canceled" | "expired" }> | Readonly<{ p
 interface Attempt {
   readonly id: string;
   readonly flow: AgentAuthenticationFlow;
+  readonly methodId: string | undefined;
+  readonly implicit: boolean;
+  readonly deadlineAt: string;
   relaying: boolean;
   reader: "live" | "ended";
   /** The host started the attempt's ending: only its definitive receipt, or the harness's own outcome, decides it. */
@@ -70,7 +73,7 @@ interface Attempt {
   readonly stopDeadline: () => void;
 }
 
-export type AttemptView = Readonly<Pick<Attempt, "id" | "flow" | "relaying" | "reader" | "terminal" | "inputs" | "uncertainInput" | "published">>;
+export type AttemptView = Readonly<Pick<Attempt, "id" | "flow" | "methodId" | "implicit" | "relaying" | "reader" | "terminal" | "inputs" | "uncertainInput" | "published">>;
 
 const ENDED = { canceled: "Sign-in canceled.", expired: "Sign-in expired." } as const;
 
@@ -132,7 +135,9 @@ export function createAuthenticationMachine(input: Readonly<{ instanceId: string
         if (owner.offset !== undefined && interaction.outputOffset < owner.offset) return state;
         owner.offset = interaction.outputOffset;
       }
-      return !owner.relaying ? state : publish({ phase: "waiting", interaction, message: "Complete sign-in to continue." });
+      const expiresAt = event.expiresAt && Date.parse(event.expiresAt) < Date.parse(owner.deadlineAt)
+        ? event.expiresAt : owner.deadlineAt;
+      return !owner.relaying ? state : publish({ phase: "waiting", interaction, expiresAt, message: "Complete sign-in to continue." });
     }
     owner.terminal = event.status;
     owner.terminalError = event.error;
@@ -192,7 +197,8 @@ export function createAuthenticationMachine(input: Readonly<{ instanceId: string
     }
     if (event.kind === "sign_out_failed") return publish({ ...failedPatch("The harness could not sign out.", { error: event.error }), flowId: null });
     if (event.kind === "login_started") {
-      replace({ id: event.attemptId, flow: event.flow, relaying: true, reader: "live", ending: false, decided: false, inputs: 0, uncertainInput: false,
+      replace({ id: event.attemptId, flow: event.flow, methodId: event.methodId, implicit: event.implicit,
+        deadlineAt: event.expiresAt, relaying: true, reader: "live", ending: false, decided: false, inputs: 0, uncertainInput: false,
         published: state, stopDeadline: event.stopDeadline });
       return publish({ phase: "starting", flowId: event.attemptId, interaction: null, expiresAt: event.expiresAt, message: "Starting sign-in." });
     }
@@ -206,7 +212,7 @@ export function createAuthenticationMachine(input: Readonly<{ instanceId: string
       case "login_ended":
         owner.ending = true;
         stopRelaying(owner);
-        return state;
+        return state.interaction === null ? state : publish({ interaction: null, expiresAt: null, message: "Ending sign-in." });
       case "login_decided": {
         owner.uncertainInput = false;
         const decided = decide(owner, event.verdict);
@@ -231,9 +237,9 @@ export function createAuthenticationMachine(input: Readonly<{ instanceId: string
   };
 
   return Object.freeze({
-    apply,
+    apply: (event: AuthenticationEvent) => hideExpiredInteraction(apply(event)),
     /** The current state; its account is `unknown` until a read begun in the current generation lands. */
-    state: current,
+    state: () => hideExpiredInteraction(current()),
     /** The generation an account read is taken in; a confirmed transition moves it on. */
     generation: () => generation,
     /** Moves the generation on as the harness confirms a sign-out, before its account is read, so no older read lands. */
@@ -242,8 +248,8 @@ export function createAuthenticationMachine(input: Readonly<{ instanceId: string
     /** The attempt's reader threw and nothing has decided it yet. */
     unresolved: (attemptId: string) => { const owner = known(attemptId); return owner !== null && unresolved(owner); },
     /** The state a command that targeted `view`'s attempt returns: its latest publication, with the current account. */
-    result: (view: AttemptView): AgentHostAuthenticationState => view.published.account === accountNow() ? view.published
-      : Object.freeze({ ...view.published, account: accountNow() }),
+    result: (view: AttemptView): AgentHostAuthenticationState => hideExpiredInteraction(
+      view.published.account === accountNow() ? view.published : Object.freeze({ ...view.published, account: accountNow() })),
     /** The attempt the host still relays, if any. */
     relaying: (): AttemptView | null => attempt?.relaying === true ? attempt : null,
     inputsInFlight: (): readonly string[] => attempt !== null && attempt.inputs > 0 ? [attempt.id] : [],

@@ -47,7 +47,7 @@ test('Codex rejects unsupported or competing credential routes before reserving 
     { guestExecutable, credential: key, signal: { aborted: false } },
     { guestExecutable, credential: { ...key, path: '/private/host/auth.json' } },
     { guestExecutable, credential: { kind: 'oauth_token', value: secret } },
-    ...['', `${secret}\n`, '\ud800', 'é'.repeat(4096) + 'a'].map((value) => ({ guestExecutable, credential: { kind: 'api_key', value } })),
+    ...['', '   ', `${secret}\n`, '\ud800', 'é'.repeat(4096) + 'a'].map((value) => ({ guestExecutable, credential: { kind: 'api_key', value } })),
     { guestExecutable, credential: key, env: { OPENAI_API_KEY: secret } },
     { guestExecutable, credential: key, args: ['--profile', 'host'] },
     { guestExecutable, credential: { kind: 'auth_json', path: '/private/host/auth.json', lineage: 'concurrent',

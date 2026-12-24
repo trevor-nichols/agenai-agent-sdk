@@ -20,11 +20,10 @@ const LATE = 'opencode_write_settled_unawaited';
 const METHOD_ID = 'openai:chatgpt-browser';
 const ATTEMPT = 'login:test-value-0000';
 const catalogs = JSON.parse(readFileSync(openCodeRecordingPath('catalogs'), 'utf8'));
-/** Two saved OpenAI accounts for the sign-out to remove; OpenCode's default model is OpenAI's. */
+/** One saved OpenAI account for the sign-out to remove; OpenCode's default model is OpenAI's. */
 const SIGNED_IN = {
   integrations: { ...catalogs.integrations, data: catalogs.integrations.data.map((entry: { id: string }) => ({ ...entry,
-    connections: entry.id !== 'openai' ? [] : [{ type: 'credential', id: 'cred_openai_key', label: 'OpenAI', method: 'key' },
-      { type: 'credential', id: 'cred_openai_oauth', label: 'OpenAI 2', method: 'oauth' }] })) },
+    connections: entry.id !== 'openai' ? [] : [{ type: 'credential', id: 'cred_openai_key', label: 'OpenAI', method: 'key' }] })) },
   providers: { data: [...catalogs.providers.data, { id: 'anthropic', integrationID: 'anthropic', name: 'Anthropic' }] },
 };
 
@@ -92,7 +91,7 @@ const SHAPES: readonly Readonly<{
     return [left ?? await result];
   },
   results: (leaves) => [leaves ? 'accepted' : 'completed'],
-  late: ['credential.remove', 'credential.remove'],
+  late: ['credential.remove'],
 }, {
   label: 'a login cancel caller with its reader, during the status read after OpenCode\'s answer',
   scenario: { events: ['native-turn'], oauth: { [METHOD_ID]: { polls: 100, outcome: 'complete' } } },

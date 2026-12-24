@@ -25,6 +25,7 @@ import { openCodeCallerWait, OpenCodeWriteCallers, type OpenCodeWriteOwner } fro
 import { createOpenCodeMaterializationRuntime, type OpenCodeSessionMarker } from './materializationRuntime.js';
 import { createOpenCodeProviderSession } from './providerSession.js';
 import { OPENCODE_CLOSE_DEADLINE_MS } from './sessionOwner.js';
+import type { OpenCodeEffectiveSettingsSource } from './settingsSource.js';
 import { OpenCodeTeardownError } from './teardown.js';
 
 /** A close failure that leaves work owed past its deadline, for a retry or a disposal to wait on. */
@@ -44,7 +45,7 @@ export interface CreateOpenCodeProviderAdapterInput {
   readonly authentication: AgentProviderAuthentication;
   readonly sessionMarker?: OpenCodeSessionMarker;
   readonly managedContent?: AgentManagedContentCatalog;
-  readonly onSettings?: (settings: OpenCodeEffectiveSettings) => void;
+  readonly beginSettingsRead?: OpenCodeEffectiveSettingsSource['beginObservation'];
   /** A content-free warning an opening raises. */
   readonly warn?: (reasonCode: string) => void;
   readonly now?: () => Date;
@@ -156,7 +157,7 @@ export function createOpenCodeProviderAdapter(input: CreateOpenCodeProviderAdapt
       ...(input.ingressLimits ? { ingressLimits: input.ingressLimits } : {}),
       server: input.connection.mode === 'spawn' ? 'spawned' : 'attached',
       ...(input.sessionMarker ? { sessionMarker: input.sessionMarker } : {}),
-      ...(input.onSettings ? { onSettings: input.onSettings } : {}),
+      ...(input.beginSettingsRead ? { beginSettingsRead: input.beginSettingsRead } : {}),
       ...(input.warn ? { warn: input.warn } : {}),
     });
     stage.runtime = runtime;

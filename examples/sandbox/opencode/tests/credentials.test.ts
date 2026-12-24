@@ -1,72 +1,73 @@
+// ------------------------------------------------------------------------------------------------
+//                credentials.test.ts - OpenCode key isolation and retired OAuth export inputs
+// ------------------------------------------------------------------------------------------------
+
 import assert from 'node:assert/strict';
-import { mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
 import test from 'node:test';
-import { createCredentialFixture } from '../../credentials/tests/fixture.js';
+import { assertNoCredentialReads, createCredentialFixture } from '../../credentials/tests/fixture.js';
 import { reserveSandboxOpenCode } from '../index.js';
 
-const configuration = { guestExecutable: '/opt/agenai/native/opencode' as const, task: 'Perform the selected task.',
-  selection: { provider: 'openai', model: 'openai/gpt-5.4', httpsDestinations: ['https://chatgpt.com', 'https://auth.openai.com'] },
-  preparation: { bootstrapExecutable: '/opt/agenai/bin/agenai-credential-bootstrap', preparationTimeoutMs: 2000 } };
-const selected = { id: 'cred_selected-account', integrationID: 'openai', label: 'Private user label', active: false,
-  value: { type: 'oauth', methodID: 'chatgpt-headless', access: 'synthetic-access', refresh: 'synthetic-refresh', expires: 0,
-    metadata: { clientID: 'native-client', scopes: ['native-scope'], models: ['gpt-5.4'] } } };
+const request = { guestExecutable: '/opt/agenai/native/opencode' as const, task: 'Perform the selected task.' };
+const configuration = {
+  ...request,
+  selection: { provider: 'custom-plugin', model: 'custom-plugin/chosen', httpsDestinations: ['https://plugin.example.com'] },
+  preparation: { bootstrapExecutable: '/opt/agenai/bin/agenai-credential-bootstrap', preparationTimeoutMs: 2000 },
+};
+const key = { kind: 'api_key', value: 'synthetic-plugin-key' } as const;
 
-test('OpenCode imports only the explicitly selected account and preserves native refresh metadata', async (t) => {
-  const directory = await realpath(await mkdtemp(join(tmpdir(), 'opencode-auth-'))); t.after(() => rm(directory, { recursive: true, force: true }));
-  const path = join(directory, 'export.json');
-  const source = JSON.stringify([selected, { ...selected, id: 'cred_unselected-key', value: { type: 'key', key: 'unselected-api-key' } }]);
-  await writeFile(path, source, { mode: 0o600 });
-  const fixture = createCredentialFixture({ bootstrap: true }); t.after(() => fixture.owner.destroy());
-  const launch = await reserveSandboxOpenCode(await fixture.owner.start(), { ...configuration,
-    credential: { kind: 'auth_export', path, credentialId: selected.id, lineage: 'caller_quiescent' } });
-  await launch.reservation.start(); assert(fixture.credentialFile);
-  assert.deepEqual(JSON.parse(fixture.credentialFile.bytes.toString()), [{ ...selected, label: 'Explicit sandbox account', active: true }]);
-  assert.equal(await readFile(path, 'utf8'), source);
-  assert.equal(fixture.specification?.env.OPENAI_API_KEY, undefined); assert.equal(fixture.specification?.env.ANTHROPIC_API_KEY, undefined);
-  assert.equal(launch.preflight.credentialRoute, 'auth_export');
-  for (const excluded of [path, selected.label, selected.value.access, selected.value.refresh, 'unselected-api-key']) assert(!JSON.stringify(launch.preflight).includes(excluded));
-  await launch.reservation.stop(); assert.deepEqual([...fixture.resources], ['storage']);
-});
-
-test('OpenCode missing, ambiguous, external and key-only account selections fail without fallback', async (t) => {
-  const directory = await realpath(await mkdtemp(join(tmpdir(), 'opencode-invalid-'))); t.after(() => rm(directory, { recursive: true, force: true }));
-  const path = join(directory, 'export.json'); const fixture = createCredentialFixture(); t.after(() => fixture.owner.destroy());
+test('OpenCode rejects saved exports and malformed credentials on both routes before reading a path or reserving', async (t) => {
+  const fixture = createCredentialFixture();
+  t.after(() => fixture.owner.destroy());
   const sandbox = await fixture.owner.start();
-  for (const source of [[], [selected, selected], [{ ...selected, integrationID: 'anthropic' }],
-    [{ ...selected, value: { type: 'key', key: 'secret-api-key' } }],
-    [{ ...selected, value: { type: 'external', methodID: 'external-store' } }]]) {
-    const bytes = JSON.stringify(source); await writeFile(path, bytes, { mode: 0o600 });
-    await assert.rejects(reserveSandboxOpenCode(sandbox, { ...configuration,
-      credential: { kind: 'auth_export', path, credentialId: selected.id, lineage: 'caller_quiescent' } }), (error: unknown) => {
-      assert(error instanceof TypeError); assert.equal(error.message, 'Unsupported or malformed selected native credential file.'); return true;
-    });
-    assert.equal(await readFile(path, 'utf8'), bytes);
+  assertNoCredentialReads(t);
+  let inspected = false;
+  const legacy = {
+    kind: 'auth_export', credentialId: 'cred_private', path: '/unopened/synthetic-private-export', lineage: 'caller_quiescent',
+  };
+  for (const credential of [
+    undefined, null, { kind: 'api_key', value: ' ' }, legacy, { ...legacy, lineage: 'access_token_only' },
+    { ...legacy, get path() { inspected = true; throw new Error(legacy.path); } },
+    { ...key, path: legacy.path }, { ...key, credentialId: legacy.credentialId }, { ...key, lineage: 'access_token_only' },
+    { type: 'oauth', methodID: 'chatgpt-headless', access: 'synthetic-access', refresh: 'synthetic-refresh', expires: 0 },
+    new Proxy({}, { ownKeys() { throw new Error(key.value); } }),
+  ]) {
+    const rejection = { name: 'TypeError', message: 'Pass an explicit api_key credential. Saved logins are unsupported here.' };
+    assert.throws(() => Reflect.apply(reserveSandboxOpenCode, undefined, [sandbox, { ...request, credential }]), rejection);
+    await assert.rejects(Reflect.apply(reserveSandboxOpenCode, undefined, [sandbox, { ...configuration, credential }]), rejection);
   }
+  assert.equal(inspected, false);
   assert.equal(fixture.processCalls, 0);
+  await sandbox.stop();
 });
 
-test('OpenCode shared OpenAI account reuse imports access authority without refresh credentials', async (t) => {
-  const directory = await realpath(await mkdtemp(join(tmpdir(), 'opencode-token-'))); t.after(() => rm(directory, { recursive: true, force: true }));
-  const path = join(directory, 'selected.json');
-  const expires = Date.now() + 10 * 60 * 1000;
-  const account = { ...selected, value: { ...selected.value, expires,
-    metadata: { accountID: 'synthetic-account', clientID: 'unselected-client', secret: 'unselected-metadata' } } };
-  const source = JSON.stringify([account]);
-  await writeFile(path, source, { mode: 0o600 });
-  const fixture = createCredentialFixture({ bootstrap: true }); t.after(() => fixture.owner.destroy());
+test('OpenCode preserves a selected plugin and supplies its key only through the private native import', async (t) => {
+  const fixture = createCredentialFixture({ bootstrap: true });
+  t.after(() => fixture.owner.destroy());
+  const { preflight, reservation } = await reserveSandboxOpenCode(await fixture.owner.start(), { ...configuration, credential: key });
+  assert.equal(preflight.nativeProvider, configuration.selection.provider);
+  assert.equal(preflight.refresh, 'not_applicable');
+  await reservation.start();
+  const spec = fixture.specification;
+  assert(spec);
+  assert.deepEqual(JSON.parse(spec.env.OPENCODE_CONFIG_CONTENT!), { model: configuration.selection.model, default_agent: 'build' });
+  assert(!JSON.stringify({ spec, preflight }).includes(key.value));
+  assert(fixture.credentialFile);
+  const entries = JSON.parse(fixture.credentialFile.bytes.toString());
+  assert.equal(entries.length, 1);
+  assert.equal(entries[0].integrationID, configuration.selection.provider);
+  assert.deepEqual(entries[0].value, { type: 'key', key: key.value });
+  await reservation.stop();
+  assert.deepEqual([...fixture.resources], ['storage']);
+});
+
+test('OpenCode cancellation before import neither reserves a process nor reports the caller reason', async (t) => {
+  const fixture = createCredentialFixture({ bootstrap: true });
+  t.after(() => fixture.owner.destroy());
   const sandbox = await fixture.owner.start();
-  await writeFile(path, JSON.stringify([{ ...account, value: { ...account.value, expires: Date.now() + 4 * 60 * 1000 } }]), { mode: 0o600 });
-  await assert.rejects(reserveSandboxOpenCode(sandbox, { ...configuration,
-    credential: { kind: 'auth_export', path, credentialId: selected.id, lineage: 'access_token_only' } }), TypeError);
+  const signal = AbortSignal.abort(new Error(key.value));
+  await assert.rejects(reserveSandboxOpenCode(sandbox, { ...configuration, credential: key, signal }),
+    { name: 'AbortError', message: 'Sandbox reservation cancelled.' });
   assert.equal(fixture.processCalls, 0);
-  await writeFile(path, source, { mode: 0o600 });
-  const launch = await reserveSandboxOpenCode(sandbox, { ...configuration,
-    credential: { kind: 'auth_export', path, credentialId: selected.id, lineage: 'access_token_only' } });
-  await launch.reservation.start(); assert(fixture.credentialFile);
-  const [guest] = JSON.parse(fixture.credentialFile.bytes.toString());
-  assert.deepEqual(guest.value, { ...selected.value, expires, refresh: '', metadata: { accountID: 'synthetic-account' } });
-  assert.equal(launch.preflight.refresh, 'not_supplied'); assert.equal(await readFile(path, 'utf8'), source);
-  await launch.reservation.stop(); assert.deepEqual([...fixture.resources], ['storage']);
+  assert.equal(fixture.credentialFile, undefined);
+  await sandbox.stop();
 });

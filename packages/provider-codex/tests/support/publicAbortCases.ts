@@ -269,6 +269,7 @@ export const publicLifecycleExceptions: Readonly<Record<string, string>> = {
   '.:createCodexCapabilities': 'Pure capability data, without a caller signal',
   './node:createCodexProviderDriver': 'Synchronous driver construction, without a caller signal',
   './node:createCodexProviderDriver().materialize': 'Synchronous Codex instance construction, without a caller signal',
+  './node:prepareCodexGuest': 'Stages the supervisor in a new build directory without a caller signal',
   dispose: 'Cleanup is owned by the disposal deadline and has no caller cancellation parameter',
   reportApplicationCallbackFailure: 'Synchronous reporting for the registry, without a caller signal',
   'adapter.authentication.listMethods': 'Codex exposes its sign-in flows without an additional method catalog',

@@ -1,7 +1,7 @@
 # @agen-ai/agent-orchestration
 
 Optional managed delegation for applications using the AgenAI coding-agent SDK, at coordinated
-candidate version `0.5.2`. This package sits above
+candidate version `0.5.3`. This package sits above
 `@agen-ai/agent-runtime`. Core runtime consumers do not depend on it. It uses Agent Protocol V14,
 which `0.4.14` introduced; releases `0.4.4` through `0.4.13` use V13, published `0.4.3` and `0.4.2`
 use V12, `0.4.1` uses V11 and the earlier `0.4.0` release uses V10. Managed store

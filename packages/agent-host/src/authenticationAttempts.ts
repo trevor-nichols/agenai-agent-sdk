@@ -144,8 +144,8 @@ export function createLoginAttempts(input: Readonly<{ native: NativeInstance; ma
     /** A new attempt's flow, before its reader starts. */
     create: (): Flow => ({ id: globalThis.crypto.randomUUID(), view: null, reader: Promise.resolve(null), verifying: Promise.resolve(),
       inputs: new Set(), receipts: new Set(), ended: false, ending: null }),
-    begin(flow: Flow, kind: AgentAuthenticationFlow, deadlineAt: string) {
-      const login = native.beginLogin({ attemptId: flow.id, flow: kind, deadlineAt }, {
+    begin(flow: Flow, kind: AgentAuthenticationFlow, deadlineAt: string, methodId?: string) {
+      const login = native.beginLogin({ attemptId: flow.id, flow: kind, deadlineAt, ...(methodId === undefined ? {} : { methodId }) }, {
         onOutput: async (output) => { if (output.kind === "authentication") progress(flow, output.progress); },
         stopped: () => machine.attempt(flow.id)?.terminal !== undefined,
         lost: (error) => recovery(flow.id)({ kind: "uncertain", error }),

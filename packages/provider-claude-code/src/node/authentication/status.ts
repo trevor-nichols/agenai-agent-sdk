@@ -97,13 +97,17 @@ export function projectClaudeCodeAuthStatus(
     ...(native.authMethod === undefined ? {} : { authMethod: redact(native.authMethod) }),
     ...(native.apiKeySource === undefined ? {} : { apiKeySource: redact(native.apiKeySource) }),
   };
-  const fingerprint = JSON.stringify([native.loggedIn, native.authMethod ?? null, native.apiKeySource ?? null, native.loginExpiresAt]);
+  const fingerprint = JSON.stringify([native.loggedIn, native.authMethod ?? null, native.apiKeySource ?? null, native.apiProvider ?? null, native.loginExpiresAt]);
   const observed = (status: ClaudeCodeAuthStatus) => Object.freeze({ status: Object.freeze(status), fingerprint });
   if (!native.loggedIn) return observed({ state: 'unauthenticated', ...raw, reasonCode: 'claude_code_login_required' });
   const method = classify(native);
   if (method === undefined) return observed({ state: 'unknown', ...raw, reasonCode: 'claude_code_auth_method_unrecognized' });
   const plan = native.authMethod === 'claude.ai' ? planLabel(native.subscriptionType) : undefined;
-  return observed({ state: 'authenticated', method, ...raw, ...(plan === undefined ? {} : { planLabel: plan }) });
+  const observation = observed({ state: 'authenticated', method, ...raw, ...(plan === undefined ? {} : { planLabel: plan }) });
+  if (method !== 'harness_login' || native.apiProvider !== 'firstParty') return observation;
+  if (native.authMethod === 'claude.ai' && native.apiKeySource === undefined) return Object.freeze({ ...observation, loginRoute: 'claudeai' });
+  if (native.authMethod === 'api_key') return Object.freeze({ ...observation, loginRoute: 'console' });
+  return observation;
 }
 
 // ------------------------------------------------------------------------------------------------

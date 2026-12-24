@@ -309,6 +309,11 @@ function enclosingFunction(node: ts.Node): string | undefined {
 test('the lifecycle entry points use the common public waiter and callback invoker', () => {
   const waits: string[] = [];
   const callbacks = new Set<string>();
+  const loginSource = program.getSourceFile(resolve(root, 'authentication/loginFlow.ts'))!;
+  const startLogin = loginSource.statements.filter(ts.isFunctionDeclaration).find((fn) => fn.name?.text === 'startClaudeCodeLogin')!;
+  const loginChanged = checker.getPropertyOfType(checker.getTypeAtLocation(startLogin.parameters[0]!), 'onChanged');
+  assert.ok(loginChanged);
+  const loginCallers: string[] = [];
   const stderrSource = program.getSourceFile(resolve(root, 'diagnostics.ts'))!;
   const reporter = stderrSource.statements.filter(ts.isFunctionDeclaration)
     .find((entry) => entry.name?.text === 'createClaudeCodeProcessReporter')!;
@@ -323,7 +328,23 @@ test('the lifecycle entry points use the common public waiter and callback invok
         const source = ts.isCallExpression(promise) ? promise.expression : promise;
         waits.push(`${path} ${enclosingFunction(node)}: ${source.getText()}`);
       }
-      if (ts.isPropertyAccessExpression(node) && ['onBindingCreated', 'onProviderExecutionStarted', 'onOutput', 'onChanged'].includes(node.name.text)) {
+      // The login flow receives a guarded notifier. Check its wiring separately from the raw callback.
+      if (ts.isCallExpression(node) && callTarget(node)?.valueDeclaration === startLogin) {
+        const options = node.arguments[0]!;
+        const field = checker.getPropertyOfType(checker.getTypeAtLocation(options), 'onChanged')?.valueDeclaration;
+        assert.ok(field && ts.isPropertyAssignment(field));
+        const wrapper = target(field.initializer)?.valueDeclaration;
+        assert.ok(wrapper && ts.isVariableDeclaration(wrapper) && wrapper.initializer && ts.isArrowFunction(wrapper.initializer));
+        const call = wrapper.initializer.body;
+        assert.ok(ts.isCallExpression(call) && callTarget(call)?.name === 'invokeClaudeCodeCallback', path);
+        const callback = call.arguments[1];
+        assert.ok(callback && ts.isPropertyAccessExpression(callback) && callback.name.text === 'onChanged', path);
+        loginCallers.push(path);
+      }
+      if (ts.isPropertyAccessExpression(node) && node.name.text === 'onChanged' && target(node) === loginChanged) {
+        assert.ok(ts.isCallExpression(node.parent) && node.parent.expression === node && enclosingFunction(node) === 'startClaudeCodeLogin', path);
+        callbacks.add(path + ' ' + node.name.text);
+      } else if (ts.isPropertyAccessExpression(node) && ['onBindingCreated', 'onProviderExecutionStarted', 'onOutput', 'onChanged'].includes(node.name.text)) {
         assert.ok(ts.isCallExpression(node.parent) && node.parent.arguments.some((argument) => argument === node), path);
         assert.ok(['invokeClaudeCodeCallback', 'observe'].includes(target(node.parent.expression)?.name ?? ''), path);
         callbacks.add(path + ' ' + node.name.text);
@@ -344,6 +365,7 @@ test('the lifecycle entry points use the common public waiter and callback invok
     visit(file);
   }
   assert.deepEqual(waits.sort(), [
+    'authentication/index.ts listMethods: pending',
     'authentication/index.ts readStatus: receipt',
     'authentication/loginDelivery.ts cancel: finished.promise',
     'authentication/loginDelivery.ts cancelEndedClaudeCodeLogin: Promise.resolve',
@@ -378,9 +400,11 @@ test('the lifecycle entry points use the common public waiter and callback invok
     'session/subagentStop.ts stopClaudeCodeSubagent: Promise.resolve',
     'session/subagentStop.ts stopClaudeCodeSubagent: wait',
   ].sort());
+  assert.deepEqual(loginCallers, ['authentication/index.ts']);
   assert.deepEqual(stderrCallbacks.sort(), ['createClaudeCodeProcessReporter', 'onStderr']);
   assert.deepEqual([...callbacks].sort(), [
     'authentication/index.ts onChanged',
+    'authentication/loginFlow.ts onChanged',
     'ports/compaction.ts onOutput',
     'ports/compaction.ts onProviderExecutionStarted',
     'session/open.ts onBindingCreated',

@@ -43,7 +43,23 @@ const instances = [
   { ...fake.definition, instanceId: parseAgentInstanceId(HARNESS_LOGIN) },
 ];
 const store = createInMemoryAgentSessionStore();
-const host = await createAgentHost({ drivers: [fake.driver], instances, store });
+// This fake lists two integrations for one flow. Real providers own discovery and validation.
+const driver = {
+  ...fake.driver,
+  async materialize(definition: typeof fake.definition) {
+    const instance = await fake.driver.materialize(definition);
+    const auth = instance.adapter.authentication;
+    if (auth.kind !== 'supported') return instance;
+    return { ...instance, adapter: { ...instance.adapter, authentication: {
+      ...auth,
+      listMethods: () => [
+        { methodId: 'personal', label: 'Personal', flow: 'device_code' as const },
+        { methodId: 'work', label: 'Work', flow: 'device_code' as const },
+      ],
+    } } };
+  },
+};
+const host = await createAgentHost({ drivers: [driver], instances, store });
 
 const keyed = await host.getAuthentication(API_KEY);
 const keyedSession = await host.openSession({ instanceId: API_KEY, cwd });
@@ -53,7 +69,11 @@ await keyedSession.close();
 const signedOut = await host.getAuthentication(HARNESS_LOGIN);
 const refused = await host.openSession({ instanceId: HARNESS_LOGIN, cwd }).then(() => 'opened', () => 'refused');
 const login = await watch(host, HARNESS_LOGIN);
-await host.startAuthentication(HARNESS_LOGIN, { flow: 'device_code' });
+// In an app the user picks a label. Pass its exact flow and identifier back to this instance.
+const methods = await host.listAuthenticationMethods(HARNESS_LOGIN);
+const work = methods?.find((method) => method.methodId === 'work');
+if (!work) throw new Error('The selected method is unavailable.');
+await host.startAuthentication(HARNESS_LOGIN, { flow: work.flow, methodId: work.methodId });
 const waiting = await login.until('waiting');
 if (waiting.interaction?.kind !== 'device_code') throw new Error('Expected a device-code interaction.');
 // The fake provider stands in for the user approving the code in their own browser.
@@ -65,7 +85,7 @@ const loginTurn = await loginSession.run('Run with the harness login.');
 await loginSession.close();
 
 const second = await watch(host, HARNESS_LOGIN);
-const secondFlow = await host.startAuthentication(HARNESS_LOGIN, { flow: 'device_code' });
+const secondFlow = await host.startAuthentication(HARNESS_LOGIN, { flow: work.flow, methodId: work.methodId });
 await second.until('waiting');
 const canceled = await host.cancelAuthentication(HARNESS_LOGIN, secondFlow.flowId!);
 await second.stop();

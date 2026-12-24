@@ -1,8 +1,9 @@
 import { spawn } from 'node:child_process';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { setTimeout as delay } from 'node:timers/promises';
-import { CatalogGuestError, endpoint, failureCodes, limits, nativeLaunch, parseCatalog, parseGuestConfig, parseGuestResult, reject } from '../protocol.mjs';
-import { acknowledgeAccount, prepareIdentity, privateJson } from './identity.mjs';
+import { CatalogGuestError, endpoint, failureCodes, limits, parseCatalog, parseGuestConfig, parseGuestResult, reject } from '../protocol.mjs';
+import { acknowledgeAccount, prepareFixture, readGuestConfig } from './identity.mjs';
 import { logProjection } from './log.mjs';
 import { metadataWire } from './wire.mjs';
 
@@ -33,12 +34,14 @@ async function waitClosed(milliseconds) {
 
 try {
   if (process.argv.length !== 3) reject('configuration');
-  const config = parseGuestConfig(await privateJson(process.argv[2], limits.configBytes, false));
-  result.observation = config.observation;
-  const expectedAccount = await prepareIdentity(config, cancellation.signal); check();
-  const launch = nativeLaunch(config);
-  projection = logProjection(join(config.profile, 'catalog-diagnostic.log')); result.refresh.events = projection.events;
-  child = spawn(launch.executable, launch.args, { cwd: launch.cwd, env: launch.env, stdio: ['pipe', 'pipe', 'pipe'] });
+  const config = parseGuestConfig(await readGuestConfig(process.argv[2]));
+  await prepareFixture(config); check();
+  const peer = fileURLToPath(new URL('./fixtures/peer.mjs', import.meta.url));
+  const log = join(config.profile, 'catalog-diagnostic.log');
+  projection = logProjection(log); result.refresh.events = projection.events;
+  child = spawn(process.execPath, [peer, config.scenario, log], {
+    cwd: config.project, env: { GROK_HOME: config.profile }, stdio: ['pipe', 'pipe', 'pipe'],
+  });
   result.cleanup = { nativeJoined: false, stdoutJoined: false, stderrJoined: false };
   child.once('exit', (code, signal) => { nativeExit = { code, signal }; });
   child.once('close', (code, signal) => { nativeExit ??= { code, signal }; childClosed = true; closed.resolve(); });
@@ -64,9 +67,8 @@ try {
     await wire.request('authenticate', { methodId: 'cached_token', _meta: { headless: true } });
   }
   const account = await wire.request('_x.ai/auth/info', {});
-  result.authentication.method = acknowledgeAccount(account, expectedAccount);
+  result.authentication.method = acknowledgeAccount(account);
   result.authentication.status = 'acknowledged'; result.authentication.acknowledged = true;
-  for (const key of Object.keys(expectedAccount)) expectedAccount[key] = null;
   phase = 'refresh';
   for (;;) {
     check(); await projection.poll(); if (projection.confirmed()) break;

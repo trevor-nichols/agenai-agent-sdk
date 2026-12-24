@@ -36,6 +36,7 @@ export const PUBLIC_EVENTS: Readonly<Record<string, Events>> = {
   "host.openSession": ["shared:open"],
   "host.resumeSession": ["shared:resume"],
   "host.listConfiguration": ["login:catalog", "login:catalog-abort"],
+  "host.listAuthenticationMethods": ["login:methods"],
   "host.getAuthentication": ["login:read", "login:read-abort", "login:prefix=readiness"],
   "host.startAuthentication": ["login:start", "shared:login", "shared:prefix=login-turn"],
   "host.respondToAuthentication": ["login:respond", "login:respond#2", "login:reader=completed+respond", "shared:respond"],
@@ -65,6 +66,7 @@ export const NATIVE_EVENTS: Readonly<Record<string, Events>> = {
   respondLogin: statuses("login", "input"),
   signOut: statuses("login", "sign_out"),
   readCatalog: statuses("login", "catalog"),
+  listLoginMethods: ["login:methods", "login:method-deadline"],
   readSignIn: [...statuses("login", "read"), "login:prefix=readiness"],
   openSession: statuses("shared", "open"),
   beginTurn: statuses("turn", "pull"),
@@ -81,6 +83,7 @@ export const PROVIDER_EVENTS: Readonly<Record<string, Events>> = {
   "AgentInstanceAuthenticationStatePort.read": statuses("login", "read"),
   "AgentInstanceConfigurationPort.listConfiguration": statuses("login", "catalog"),
   "AgentProviderAuthentication.cancel": statuses("login", "cancel"),
+  "AgentProviderAuthentication.listMethods": ["login:methods", "login:method-deadline"],
   "AgentProviderAuthentication.respond": statuses("login", "input"),
   "AgentProviderAuthentication.signOut": statuses("login", "sign_out"),
   "AgentProviderAuthentication.start": statuses("login", "reader"),
@@ -132,12 +135,12 @@ export const SHAPES: Readonly<Record<string, Events>> = {
   "acknowledgement lost": ["shared:save=lost", "shared:delete=lost"],
 };
 
-/** Every host timer, as `file argument` of its `startHostTimer` call, and the time event that passes it. */
-export const TIMER_EVENTS: Readonly<Record<string, string>> = {
-  "authentication.ts input.timeoutMs": "login:expire",
-  "requests.ts input.requestTimeoutMs": "turn:request-deadline",
-  "session.ts context.idleTtlMs": "turn:idle",
-  "native/endings.ts boundMs": "turn:interrupt-deadline",
+/** One time event per timer. Discovery and the subsequent challenge use separate clocks with the same limit. */
+export const TIMER_EVENTS: Readonly<Record<string, Events>> = {
+  "authentication.ts input.timeoutMs": ["login:method-deadline", "login:expire"],
+  "requests.ts input.requestTimeoutMs": ["turn:request-deadline"],
+  "session.ts context.idleTtlMs": ["turn:idle"],
+  "native/endings.ts boundMs": ["turn:interrupt-deadline"],
 };
 
 /** Whether `token` names an event, prefix or watcher of its world. */

@@ -298,6 +298,8 @@
         "tests/failureLifecycle.test.ts",
         "tests/finalContent.test.ts",
         "tests/generatedImages.test.ts",
+        "tests/guestHost.test.ts",
+        "tests/guestSupervisor.test.ts",
         "tests/homeGuard.test.ts",
         "tests/homeGuardRequired.test.ts",
         "tests/hostInputs.test.ts",

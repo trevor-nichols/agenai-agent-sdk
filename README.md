@@ -29,6 +29,8 @@ including starting the harness's own login flow.
   sign-in routes.
 - [Provider capabilities](docs/provider-capabilities.md): a table generated from each provider package.
 - [Troubleshooting](docs/troubleshooting.md) covers reason codes, harness stderr and display policies.
+- [Upgrading to 0.5.3](UPGRADING-TO-0.5.3.md) covers login selection, account recovery and
+  migration from copied sandbox credentials.
 - [Upgrading to 0.5.2](UPGRADING-TO-0.5.2.md) covers Claude Code limits, rotating request headers
   and the independent SDK and CLI version advisories.
 - [Upgrading to 0.5.0](UPGRADING-TO-0.5.0.md): moving to the native providers from the controlled
@@ -47,10 +49,14 @@ the earlier `protocolDialect` option were removed from generic ACP. Grok Build r
 
 ## Releases
 
-**0.5.2 is a pending candidate.** The [Claude Code provider](docs/harnesses/claude-code.md)
+**0.5.3 is a pending candidate.** Hosts can offer native sign-in methods. The sandbox examples
+use explicit keys for tasks and a separate Codex device login for trusted Linux x64 guests.
+Read the [migration guide](UPGRADING-TO-0.5.3.md) and [changelog](CHANGELOG.md#053---pending).
+
+The **0.5.2** release of the [Claude Code provider](docs/harnesses/claude-code.md)
 distinguishes a five-hour stop from a retry Claude still owns and warns when rotating headers
 can leave output protection incomplete. The patch keeps Agent Protocol V14 and the existing
-Claude Agent SDK peer range. See the [changelog](CHANGELOG.md#052---pending).
+Claude Agent SDK peer range. See the [changelog](CHANGELOG.md#052---2026-12-18).
 
 The **0.5.1** patch keeps the seventeen packages on Agent Protocol V14. See the
 [changelog](CHANGELOG.md#051---2026-12-14) for the Cursor changes.
@@ -153,7 +159,7 @@ Write the host once. Adapt each agent once.
 
 All seventeen source packages are ESM, require Node.js 22 or newer, use explicit public entrypoints, and are
 MIT licensed. Imports have no side effects. The transport also distributes upstream Apache-2.0
-schema assets. Every candidate package manifest declares `0.5.2`. The published `0.4.14` set includes
+schema assets. Every candidate package manifest declares `0.5.3`. The published `0.4.14` set includes
 eleven of these package names, including `@agen-ai/provider-opencode` with its earlier controlled
 implementation. `0.5.0` is the first release of the other six names:
 `@agen-ai/provider-kit`, `@agen-ai/agent-host`, `@agen-ai/provider-codex`,
@@ -239,22 +245,23 @@ filesystem or child-process operations or grant provider execution authority.
 
 ## Install
 
-While `0.5.2` is pending, [build the checkout](#work-from-source) or use matching local
+While `0.5.3` is pending, [build the checkout](#work-from-source) or use matching local
 archives for every SDK dependency. The npm commands below apply after publication.
 
 ```sh
-pnpm add @agen-ai/agent-runtime@0.5.2
+pnpm add @agen-ai/agent-runtime@0.5.3
 ```
 
 The protocol and validation packages are installed automatically. Install them directly when you
 need their public APIs without the runtime:
 
 ```sh
-pnpm add @agen-ai/validation@0.5.2 @agen-ai/agent-protocol@0.5.2
+pnpm add @agen-ai/validation@0.5.3 @agen-ai/agent-protocol@0.5.3
 ```
 
 Keep every SDK package at the same coordinated version, including optional packages. Run examples
 from the same built checkout as the packages. Read
+[UPGRADING-TO-0.5.3.md](UPGRADING-TO-0.5.3.md) for authentication and sandbox recipes,
 [UPGRADING-TO-0.5.2.md](UPGRADING-TO-0.5.2.md) for Claude Code,
 [UPGRADING-TO-0.5.1.md](UPGRADING-TO-0.5.1.md) for Cursor,
 [UPGRADING-TO-0.5.0.md](UPGRADING-TO-0.5.0.md) for the native providers,
@@ -265,8 +272,9 @@ from the same built checkout as the packages. Read
 [UPGRADING-TO-0.4.10.md](UPGRADING-TO-0.4.10.md) for administrative recovery,
 [UPGRADING-TO-0.4.9.md](UPGRADING-TO-0.4.9.md) for the cleanup patch,
 [UPGRADING-TO-0.4.8.md](UPGRADING-TO-0.4.8.md) for Desktop coordination and typed stream closure,
-and [UPGRADING-TO-0.4.7.md](UPGRADING-TO-0.4.7.md) for explicit authentication recipes.
-The 0.5.2 candidate keeps V14, which 0.4.14 introduced, and sandbox recovery v3. Repository
+and [UPGRADING-TO-0.4.7.md](UPGRADING-TO-0.4.7.md) for historical authentication recipes.
+Use the [current authentication guide](examples/sandbox/authentication.md) when porting old examples.
+The 0.5.3 candidate keeps V14, which 0.4.14 introduced, and sandbox recovery v3. Repository
 `pnpm examples:*` commands require the matching built checkout; example source files are not additional
 npm entrypoints.
 
@@ -870,6 +878,11 @@ These examples demonstrate API behavior; they do not qualify a native
 agent, an authenticated account, inference, or production containment.
 
 ## Run an agent in a sandbox
+
+[Choose a sign-in route](examples/sandbox/authentication.md) before preparing a workload.
+All five task examples take explicit keys. The separate [Codex device test](examples/sandbox/native-auth/README.md)
+checks one fresh ChatGPT login across disposable Linux x64 Docker guests. The host's own login
+stays with the local harness. Older recipes that imported sessions have been retired.
 
 The optional packages introduced in published `0.4.4` add an explicitly selected execution boundary around one
 native process. `@agen-ai/sandbox` owns policy, streams, file transfer and cleanup; its root has no

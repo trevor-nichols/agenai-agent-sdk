@@ -1,12 +1,23 @@
 # Claude Agent SDK sandbox consumer example
 
-This private example workspace composes an explicitly supplied Claude Agent SDK (`>=0.3.273`) with a borrowed public `@agen-ai/sandbox` owner. Its recorded campaigns cover Agent SDK **0.3.273** with Claude Code **2.1.273** on Linux x64; newer releases run unchanged. It adds no public SDK export or vendor peer to the sandbox packages. The supplied SDK module remains trusted controller code; the facade relocates the selected native process and its descendants into the guest.
+| Goal | Choose | Billing and state |
+| --- | --- | --- |
+| Run Claude Code in a guest | Supply an explicit Anthropic API key to `createSandboxClaudeRun` | Uses the selected API key and a fresh guest home. Supply the key for each workload. |
+| Use a subscription, Console login or SSO | Use [local Claude Code sign-in](../../../docs/harnesses/claude-code.md) | The local harness owns the account. [Persistent guest login remains unverified](../native-auth/README.md#other-providers). |
+
+## Upgrade a copied recipe
+
+Remove `oauth_token`, `auth_json`, the host path, `caller_quiescent` lineage, `bootstrapExecutable` and `preparationTimeoutMs`. These inputs fail synchronously before any source read, SDK query or process reservation. Never pass a session token as an API key. Leave your original login untouched and remove only disposable copies you own. Use Anthropic's account controls to revoke remote access.
+
+## Run a task with an API key
+
+This example connects a caller-supplied Claude Agent SDK (`>=0.3.273`) to a borrowed `@agen-ai/sandbox` instance. The SDK runs as trusted controller code. Its native Claude Code process and descendants run in the guest. The API-key call still returns a run synchronously.
 
 ```ts
 import * as claude from '@anthropic-ai/claude-agent-sdk';
 import { createSandboxClaudeRun } from './index.js';
 
-const run = await createSandboxClaudeRun(claude, sandbox, {
+const run = createSandboxClaudeRun(claude, sandbox, {
   credential: { kind: 'api_key', value: apiKey },
   guestExecutable: '/opt/agenai/native-harness/claude-tools',
   model: 'claude-sonnet-4-6',
@@ -28,38 +39,30 @@ try {
 }
 ```
 
-The executable must already exist at the selected canonical absolute guest path in the caller's verified image. Paths ending in JavaScript/TypeScript extensions reject because the SDK interprets them as controller runtime launch configuration. There is no controller PATH/executable lookup or launch transformation callback. The scripted native fixture supplies immutable executable shims that start a guest-local scripted endpoint and the exact native binary within the single primary workload. The tools and cancellation shims are `/opt/agenai/native-harness/claude-tools` and `/opt/agenai/native-harness/claude-cancel`; their preparation and identity belong to the qualification campaign.
+The executable must already exist at a canonical absolute path in the verified guest image. JavaScript and TypeScript extensions are rejected because the SDK treats them as controller launch configuration. The example never searches the controller PATH. The path above belongs to the scripted test image. Supply your own verified guest path when running the installed binary. Restricted HTTPS requires `api.anthropic.com:443`.
 
-| Facility | Selected example behavior |
+## What reaches the guest
+
+| Facility | Behavior |
 | --- | --- |
-| Native built-ins | Claude Code's full native tool set; the caller's duplicate-free subset of `Read`, `Write`, `Edit`, `Bash` is pre-approved through `allowedTools` |
-| Native permission prompts | The SDK's default permission mode; tools outside the pre-approved set follow Claude Code's own permission flow, with no bypass-permissions mode or controller permission handler |
-| File and shell effects | Guest paths and guest children, with whole-workload stop ownership; no independent terminal process facility |
-| Environment and working directory | Fresh fixed guest environment, guest-private home/config/tmp, and exactly `sandbox.workspace`; no caller environment map or ambient merge |
-| Hooks, custom tools, in-process MCP | Not accepted as request fields; their JavaScript handlers would execute on the controller |
-| Guest MCP, plugins, skills, instructions and settings | Claude Code's native defaults; whatever the caller's guest image and workspace provide is discovered as Claude Code ships it. The scripted fixture imports only its inventoried files |
-| Persistence and updates | Native session persistence, auto-memory, background tasks, telemetry and the updater keep Claude Code's defaults; no settings path/object, resume, session store or controller transcript mirror |
-| Authentication | Explicit API key, existing OAuth token, or caller-selected native `.credentials.json`; the selected mode excludes competing key/token inputs. The caller owns source and refresh-lineage lifetime |
-| Diagnostics | Bounded raw stderr snapshot, copied on access; no diagnostic controller callback |
+| Native built-ins and permissions | Claude Code keeps its default permission mode and native tools. `allowedTools` pre-approves the caller's duplicate-free subset of `Read`, `Write`, `Edit` and `Bash`. Other tools follow native permission handling. |
+| Files and shell commands | Native children run in the guest. Stopping the workload covers its descendants. |
+| Environment and working directory | The guest gets a private home, config and temporary directory. The working directory is `sandbox.workspace`. The only selected credential is `ANTHROPIC_API_KEY`. |
+| Controller effects | Request fields for hooks, callbacks, custom tools and in-process MCP are rejected. |
+| Guest integrations and persistence | Claude Code keeps its native defaults for settings, MCP, plugins, skills, instructions, session persistence, auto-memory, background tasks, telemetry and updates. Verify the image and workspace before use. |
 
-Configuration is copied synchronously from plain enumerable data properties. Unknown fields, accessors, symbols and hidden fields reject before the supplied SDK or a process reservation is entered. The prompt's JSON string is limited to 32 KiB, the model to 128 ASCII identity characters, tools to the four declared names and turns to 1–32. The spawn callback checks the guest command, the working directory, every variable this example supplied and that no competing credential variable appears. The installed SDK's own arguments and added variables (for example `CLAUDE_AGENT_SDK_VERSION`, which reports its release) pass to the guest unchanged; a failed check discloses no values.
+The credential must be a plain object with exactly `kind: 'api_key'` and `value`. The key is preserved exactly. Supply a nonblank, well-formed Unicode string of at most 8,192 UTF-8 bytes without NUL, CR or LF. The trusted SDK, native process and Engine receive the secret. Code running as the guest user may also read it. JavaScript strings and environment copies have no zeroization guarantee. Keep messages and raw diagnostics private.
 
-Inline API-key and OAuth-token credentials are closed plain objects with exactly the selected kind and value. Their value must be nonempty well-formed Unicode, contain no NUL, CR or LF, and occupy at most 8,192 UTF-8 bytes. It is preserved without trimming or normalization; invalid input and mismatched final spawn values produce content-free errors. Neither host environment inheritance nor a caller environment map supplies authentication. The trusted SDK, native process and Engine receive the selected inline secret; JavaScript strings and native environment copies have no zeroization guarantee. Native output and the bounded raw diagnostics remain caller-owned sensitive data.
+The example copies plain enumerable data properties synchronously. Unknown fields, accessors, symbols and hidden fields fail before SDK entry. The prompt's JSON string is limited to 32 KiB, the model to 128 ASCII identity characters and turns to 1–32. The spawn callback checks the guest command, working directory and supplied variables, and rejects competing bearer credentials. The installed SDK supplies its own arguments and additional variables such as `CLAUDE_AGENT_SDK_VERSION`.
 
-Select `credential: { kind: 'oauth_token', value: existingAccessToken }` to reuse an existing Claude account token through `CLAUDE_CODE_OAUTH_TOKEN`. It is an account access token, not an Anthropic API key. This direct mode does not carry a refresh token; an expired token requires a replacement and a fresh run. API-key and token calls retain their synchronous return for existing callers; consistently using `await` also works.
+## Streams, cancellation and cleanup
 
-A native saved login uses `credential: { kind: 'auth_json', path: selectedPrivateFile, lineage: 'caller_quiescent', bootstrapExecutable: '/opt/agenai/bin/agenai-credential-bootstrap', preparationTimeoutMs: 30000 }`. This variant returns a promise after the bounded source read. Supply a native JSON object containing its `claudeAiOauth` account (including access/refresh tokens and native expiry). The source must satisfy the public private-file reader's ownership and no-follow contract. Default macOS logins may use Keychain rather than this Linux file layout; the caller must supply the selected existing account material explicitly.
+The facade returns synchronous Node streams while sandbox startup proceeds asynchronously. Both `write` and `end(payload)` enforce a shared 64 KiB buffered-input limit. The input high water mark is 8 KiB. The stdout high water mark is 16 KiB with at most one 64 KiB source chunk in progress. The bridge caps stdout at 8 MiB or 4,096 newline frames and stderr at 1 MiB. The sandbox also enforces its own limits. The stderr getter returns a copy. Keep the sole message reader active during cancellation. A second reader or concurrent pull rejects.
 
-Build the matching bootstrap from this candidate's shipped sources: it admits the `.credentials.json` filename. The guest uses `$HOME/.agenai-credentials` as `CLAUDE_CONFIG_DIR`, and the same original process reservation prepares the file before native SDK input. Only the selected `claudeAiOauth` object is delivered; unrelated native key/MCP entries are omitted. The source is never overwritten and guest credentials are outside workspace export. Other consumers of this refresh lineage must remain stopped. If native refresh rotates it, the original snapshot can become stale; this recipe does not synchronize the host store. Do not resume another refresher against an obsolete snapshot.
+The bridge preserves numeric exits and supported signal receipts. A successful `kill('SIGTERM'|'SIGKILL')` acknowledges dispatch of whole-sandbox teardown. Physical cleanup can still be pending. An unavailable native exit produces an error with the unavailable receipt in `settled`. An already aborted signal produces an `AbortError` without exposing the caller's reason or entering the SDK. Later cancellation initiates whole-run cleanup immediately. The SDK's forwarded spawn signal retains its separate graceful-EOF meaning.
 
-Restricted HTTPS requires `api.anthropic.com:443`; saved-login mode additionally requires `platform.claude.com:443` for native refresh. The API-key and existing OAuth-token routes passed normal tasks and entered cancellation on Linux x64 and native-arm64 Docker Desktop in the [authentication parity record](../HANDOFF.md#authentication-parity-native-campaigns-2026-10-28). The native saved-file variant has deterministic and synthetic selection proof; refreshable file copies and token renewal are not covered by those live rows.
+Query completion leaves the owner available for admitted artifact inspection. Early reader retirement or failure starts cleanup. Calling `cleanup()` closes the SDK query, stops the workload and joins the process pumps and reader. Retain the run for explicit retry on cleanup failure. The original owner still controls final export and storage destruction.
 
-The earlier scripted-fixture and private final-boundary key-injection evidence applies only to the recorded source. The credential-reuse campaign records the native authentication evidence for this explicit credential-input revision.
+## Evidence
 
-The facade returns synchronous Node streams while sandbox startup is asynchronous. Both `write` and `end(payload)` enforce a shared 64-KiB buffered-input limit, including callers that ignore backpressure; input high water mark is 8 KiB. Stdout high water mark is 16 KiB, with at most one 64-KiB working source chunk. The bridge also caps stdout at 8 MiB/4,096 newline frames and stderr at 1 MiB; the sandbox policy retains its independent stream limits. Diagnostic and message consumers must respect the declared scope and continue the sole message reader through cancellation. A second reader or concurrent pull rejects.
-
-Actual numeric exits and the selected supported signal receipts are preserved. There is no PID field, inferred signal or invented exit code. A successful `kill('SIGTERM'|'SIGKILL')` return acknowledges one entered whole-sandbox teardown dispatch. It does not promise independent signal delivery or physical death. An unavailable native exit produces an error and retains the actual unavailable receipt in `settled`. Caller cancellation initiates whole-run cleanup immediately; the SDK's forwarded spawn signal keeps its separate graceful-EOF meaning.
-
-Query iteration ending and native process observation are separate from physical cleanup. Ordinary message exhaustion leaves the owner available for admitted live artifact inspection until explicit cleanup. Premature or failed reader retirement initiates cleanup. `cleanup()` closes the SDK query, stops the borrowed workload, joins its process pumps and entered reader, and keeps the same run available for explicit retry if cleanup fails. It preserves guest storage for the original caller's final export/destruction. Retain the run and original sandbox owner until both settle.
-
-The memory-only tests use public backend ports with filesystem writes absent. Saved-login tests additionally receive one owned temporary directory containing synthetic credential files and remove it after settlement. Both lanes restrict reads to the installed consumer and prohibit process/network/worker facilities. They establish configuration, stream and lifecycle behavior. The separate installed native qualification covers scripted tools and descendant cancellation. These tests make no real authentication or billing claim.
+The isolated consumer tests use a memory backend. Rejection tests use an owned temporary directory with synthetic credentials and check that retired inputs cause no source reads. These tests have no real authentication or billing effects. [Recorded campaigns](../HANDOFF.md) cover Agent SDK 0.3.273 with Claude Code 2.1.273 on Linux x64, including scripted tools, key-based tasks and cancellation. The versions describe the evidence only.

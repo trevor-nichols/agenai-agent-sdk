@@ -31,7 +31,7 @@ export function containerBody(config: DockerSandboxConfig, record: SandboxRecove
       ...isolatedHostPolicy(policy.resources),
       NetworkMode: role === 'compute' && policy.network.kind === 'outbound' ? networkId : 'none',
       Tmpfs: tmpfs(policy, config),
-      Mounts: containerMounts(config.datasets, role, storageId, record.resources.some((resource) => resource.role === 'filesystem')),
+      Mounts: containerMounts(config, role, storageId, record.resources.some((resource) => resource.role === 'filesystem')),
     },
   };
 }
@@ -40,7 +40,7 @@ export function verifyContainer(container: ContainerInspection, config: DockerSa
   role: 'compute' | 'export', storageId: string, networkId: string | undefined, started: boolean, privateWorkspace = false): void {
   const host = container.HostConfig;
   const expectedNetwork = role === 'compute' && policy.network.kind === 'outbound' ? networkId : 'none';
-  verifyContainerMounts(container, config.datasets, role, storageId, privateWorkspace);
+  verifyContainerMounts(container, config, role, storageId, privateWorkspace);
   const expectedTmpfs = tmpfs(policy, config);
   const actualTmpfs = host.Tmpfs;
   const configuration = container.Config;

@@ -28,7 +28,8 @@ const SWEPT: readonly Exclude<Kind, 'traced'>[] = ['variables', 'paths', 'fields
 const entries = (kind: Kind) => [CENSUS[kind], ...Object.values(CENSUS.later).map((release) => release[kind] ?? {})].flatMap((items) => Object.entries(items));
 /** What the census classifies for a binary reporting `version`: the recorded release's items, and that release's if recorded beside them. */
 const known = (kind: Kind, version: string | undefined) => ({ ...CENSUS[kind], ...(version === undefined ? {} : CENSUS.later[version]?.[kind]) });
-const of = (kind: Kind, reason: string) => entries(kind).filter(([, [, why]]) => why === reason).map(([item]) => item);
+// One value per name, even when several releases introduce the same variable relative to the recorded release.
+const of = (kind: Kind, reason: string) => [...new Set(entries(kind).filter(([, [, why]]) => why === reason).map(([item]) => item))];
 
 /** The classes each reason may carry: a credential reason names the route that learns it, or the decision it waits on. */
 const CLASS_OF: Readonly<Record<string, string>> = {
@@ -38,7 +39,7 @@ const CLASS_OF: Readonly<Record<string, string>> = {
   'npm-environment': 'credential-store', 'aws-store': 'credential-store', 'google-store': 'credential-store', 'npm-store': 'credential-store',
   'opencode-store': 'credential-store', 'claude-store': 'credential-store', 'kubernetes-store': 'credential-store', 'saved-accounts': 'credential-store',
   'aws-field': 'credential-store', 'google-field': 'credential-store', 'oauth-response': 'credential-store', 'azure-cli': 'credential-store',
-  'copilot-auto': 'credential-store', 'opencode-handoff': 'credential-variable',
+  'copilot-auto': 'credential-store', 'google-assertion': 'credential-store', 'opencode-handoff': 'credential-variable',
 };
 
 test('every swept or traced item has a class and a reason the census defines, a credential reason only its credential class, a count in '
@@ -127,6 +128,16 @@ test('a later release\'s items, recorded beside the recorded release\'s, classif
   }
   assert.deepEqual(['COPILOT_GITHUB_TOKEN', 'ARK_API_KEY', 'BYTEPLUS_API_KEY'].map((name) => CENSUS.later['2.4.2']?.variables?.[name]?.slice(0, 2)),
     [['credential-variable', 'catalog'], ['credential-variable', 'documented'], ['credential-variable', 'documented']]);
+  const variables = CENSUS.later['2.6.7']?.variables;
+  assert.ok(variables);
+  for (const name of ['GEMINI_API_KEY', 'GOOGLE_API_KEY', 'DEEPGRAM_API_KEY']) {
+    assert.deepEqual(variables[name]?.slice(0, 2), ['credential-variable', 'documented'], name);
+  }
+  assert.deepEqual(variables.OSC7577_TOKEN?.slice(0, 2), ['credential-variable', 'library']);
+  for (const name of ['BIFROST_API_KEY', 'KONG_API_KEY', 'LITELLM_API_KEY', 'LITELLM_PROXY_API_KEY', 'PORTKEY_API_KEY', 'PERPLEXITY_API_KEY']) {
+    assert.deepEqual(variables[name]?.slice(0, 2), ['credential-variable', 'catalog'], name);
+  }
+  assert.deepEqual(CENSUS.later['2.6.7']?.fields?.subject_token?.slice(0, 2), ['credential-store', 'google-assertion']);
 });
 
 const value = (name: string) => `test-value-0000-${name.toLowerCase().replace(/[^a-z0-9]/gu, '-')}`;
@@ -163,6 +174,8 @@ test('every credential variable the census finds is learned by the route its rea
     ...Object.fromEntries(handoffs.map((name) => [`proj/${name}.json`, JSON.stringify(handoff(name))])) } });
   try {
     const guard = await openCodeGuardAfter(scene, 'spawn');
+    documented.forEach((name, index) => assert.equal(hidden(guard, short(index)), true, `${name}: any length before catalog discovery`));
+    for (const name of library) assert.equal(hidden(guard, value(name)), true, name);
     const catalog = of('variables', 'catalog');
     await guard.observeIntegrations({ data: [{ id: 'sweep', name: 'Sweep', methods: [{ type: 'env', names: catalog }], connections: [] }] });
     for (const name of [...library, ...proxies, ...catalog]) assert.equal(hidden(guard, value(name)), true, name);
@@ -172,7 +185,6 @@ test('every credential variable the census finds is learned by the route its rea
       assert.equal(hidden(guard, value(name)), true, name);
     }
     assert.equal(hidden(guard, value('custom-header')), true);
-    documented.forEach((name, index) => assert.equal(hidden(guard, short(index)), true, `${name}: any length`));
     assert.equal(guard.redact('application/json, proxy.example'), 'application/json, proxy.example');
   } finally {
     scene.dispose();
@@ -185,10 +197,36 @@ test('every credential variable the census finds is learned by the route its rea
   }
 });
 
+test('Google Distributed Cloud v1 service accounts use a name instead of client_email and sign with their private key', async () => {
+  const privateKey = '-----BEGIN PRIVATE KEY-----\ntest-value-0000-gdch-key\n-----END PRIVATE KEY-----\n';
+  const account = { type: 'gdch_service_account', format_version: '1', project: 123456789, name: 'service-name',
+    private_key_id: 'public-key-id', private_key: privateKey, token_uri: 'https://token.example.test', ca_cert_path: 'public-ca.pem' };
+  const file = JSON.stringify(account);
+  const scene = openCodeConfigurationScene({
+    env: { OPENCODE_CONFIG_CONTENT: '{}', GOOGLE_APPLICATION_CREDENTIALS: 'gdch.json', CLOUDSDK_CONFIG: '~/alternate' },
+    files: {
+      'proj/gdch.json': file,
+      'proj/public-ca.pem': 'public-certificate',
+      'home/alternate/application_default_credentials.json': JSON.stringify({ ...account, format_version: '2', client_email: 'user@example.test', private_key: 'unsupported-format' }),
+      'home/.config/gcloud/application_default_credentials.json': JSON.stringify({ ...account, name: '', private_key: 'missing-identity' }),
+    },
+  });
+  try {
+    const guard = await openCodeGuardAfter(scene, 'spawn');
+    assert.equal(hidden(guard, privateKey.trim()), true);
+    assert.equal(guard.redact(file), JSON.stringify({ ...account, private_key: '[REDACTED]' }));
+    const ordinary = 'public-certificate unsupported-format missing-identity';
+    assert.equal(guard.redact(ordinary), ordinary);
+  } finally {
+    scene.dispose();
+  }
+});
+
 test('OpenCode\'s saved accounts, the last store with no file reader, and the sign-in responses it keeps there are learned from its '
   + 'own report of them (GET /api/credential, A4)', () => {
   const saved = KINDS.flatMap((kind) => [...of(kind, 'saved-accounts'), ...of(kind, 'oauth-response')].map((item) => `${kind} ${item}`));
   assert.deepEqual(saved.sort(), ['fields access_token', 'fields api_key', 'fields authorization_code', 'fields session_ingress_token',
-    'paths */opencode-next.db', 'traced */opencode/opencode.db*']);
+    'paths */opencode-next.db', 'paths message/opencode-next.db', 'traced */opencode/opencode.db*']);
+  assert.deepEqual(CENSUS.later['2.6.7']?.paths?.['message/opencode-next.db']?.[4], CENSUS.paths['*/opencode-next.db']?.[4]);
   assert.match(CENSUS.reasons['saved-accounts']!, /GET \/api\/credential.*savedAccounts\.ts/u);
 });

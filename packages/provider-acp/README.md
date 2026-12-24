@@ -2,7 +2,7 @@
 
 An optional provider for the AgenAI coding-agent runtime. It translates the stable
 Agent Client Protocol wire version 1 into the Agent Protocol V14 session API in the coordinated
-seventeen-package `0.5.2` candidate. The [0.5.0 upgrade guide](../../UPGRADING-TO-0.5.0.md) covers the removed
+seventeen-package `0.5.3` candidate. The [0.5.0 upgrade guide](../../UPGRADING-TO-0.5.0.md) covers the removed
 Grok mappings. V14 arrived in `0.4.14`, and the ten-package `0.4.13` release uses V13; see the
 [0.4.14 upgrade guide](../../UPGRADING-TO-0.4.14.md) and
 [V14 migration](../../UPGRADING-TO-AGENT14.md). For xAI’s native Grok Build integration, use `@agen-ai/provider-grok-build`.

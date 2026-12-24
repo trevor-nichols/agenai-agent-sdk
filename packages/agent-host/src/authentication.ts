@@ -3,7 +3,7 @@
 // ------------------------------------------------------------------------------------------------
 
 import type { AgentAuthenticationFlow } from "@agen-ai/agent-protocol";
-import type { AgentAuthenticationInput } from "@agen-ai/agent-runtime";
+import { parseAgentProviderTechnicalId, type AgentAuthenticationInput } from "@agen-ai/agent-runtime";
 
 import { CANCELED, createLoginAttempts, type Flow } from "./authenticationAttempts.js";
 import { createAuthenticationMachine } from "./authenticationMachine.js";
@@ -16,7 +16,7 @@ import type { AgentHostAuthenticationState } from "./types.js";
 
 export interface AgentHostAuthenticationController {
   readonly read: (caller?: AbortSignal) => Promise<AgentHostAuthenticationState>;
-  readonly start: (flow: AgentAuthenticationFlow) => Promise<AgentHostAuthenticationState>;
+  readonly start: (flow: AgentAuthenticationFlow, methodId?: string) => Promise<AgentHostAuthenticationState>;
   readonly respond: (flowId: string, input: AgentAuthenticationInput) => Promise<AgentHostAuthenticationState>;
   readonly cancel: (flowId: string) => Promise<AgentHostAuthenticationState>;
   readonly signOut: () => Promise<AgentHostAuthenticationState>;
@@ -61,6 +61,26 @@ export function createAgentHostAuthenticationController(input: Readonly<{ native
     }
   };
   const unknownFlow = () => hostError("agent_host_authentication_flow_unknown", "This login flow is no longer active.");
+  const unsupported = () => hostError("agent_host_authentication_flow_unsupported",
+    "Choose an available login method matching the requested flow.");
+  // Bound preflight separately from the user's time to complete a native challenge. The ledger
+  // continues to own a late read. Its result can no longer start an attempt after the timeout.
+  const selectMethod = async (kind: AgentAuthenticationFlow, methodId?: string) => {
+    const controller = new AbortController();
+    const stop = startHostTimer(input.timeoutMs, () => controller.abort(
+      hostError("agent_host_authentication_failed", "The harness did not return its login methods in time.")));
+    try {
+      const methods = await native.listLoginMethods(controller.signal);
+      if (methods === undefined && methodId === undefined) return { implicit: true };
+      const matches = methods?.filter((method) => method.flow === kind) ?? [];
+      const implicit = matches.length === 1 ? matches[0] : matches.find((method) => method.defaultForFlow);
+      const selected = methodId === undefined ? implicit : matches.find((method) => method.methodId === methodId);
+      if (selected === undefined) throw unsupported();
+      return { methodId: selected.methodId, implicit: selected === implicit };
+    } finally {
+      stop();
+    }
+  };
   const { signOutNatively, confirmSignOut } = createSignOut({ native, machine, queue });
   /** Sign-out commands past their native dispatch and not yet settled. */
   let signOuts = 0;
@@ -83,12 +103,15 @@ export function createAgentHostAuthenticationController(input: Readonly<{ native
       const account = await native.readSignIn(caller);
       return machine.apply({ kind: "account_read", generation, account });
     },
-    start: (kind: AgentAuthenticationFlow) => queue.run(async () => {
+    start: (kind: AgentAuthenticationFlow, methodId?: string) => queue.run(async () => {
       if (native.signIn === null) throw hostError("agent_host_authentication_unsupported", `Instance ${native.instanceId} offers no harness login.`);
       if (!flows.includes(kind)) throw hostError("agent_host_authentication_flow_unsupported", `Instance ${native.instanceId} does not offer a ${kind} login.`);
+      if (methodId !== undefined) {
+        try { parseAgentProviderTechnicalId(methodId); } catch { throw unsupported(); }
+      }
       const active = machine.relaying();
       if (active !== null) {
-        if (active.flow === kind) return machine.state();
+        if (active.flow === kind && (methodId === undefined ? active.implicit : methodId === active.methodId)) return machine.state();
         throw hostError("agent_host_authentication_in_progress", "Finish or cancel the active sign-in first.");
       }
       refuseFenced();
@@ -98,14 +121,16 @@ export function createAgentHostAuthenticationController(input: Readonly<{ native
       await ledger.commandsSettled();
       refuseFenced();
       await openingsSettled();
+      // Resolve once under command serialization. A provider can still reject a method withdrawn at dispatch.
+      const selection = await selectMethod(kind, methodId);
       const flow = login.create();
       const expiresAt = new Date(Date.now() + input.timeoutMs).toISOString();
-      login.begin(flow, kind, expiresAt);
+      login.begin(flow, kind, expiresAt, selection.methodId);
       if (current !== null && !owning(current)) attempts.delete(current.id);
       attempts.set(flow.id, flow);
       current = flow;
       const stopDeadline = startHostTimer(input.timeoutMs, () => expire(flow));
-      const started = machine.apply({ kind: "login_started", attemptId: flow.id, flow: kind, expiresAt, stopDeadline });
+      const started = machine.apply({ kind: "login_started", attemptId: flow.id, flow: kind, expiresAt, stopDeadline, ...selection });
       flow.view = machine.attempt(flow.id);
       return started;
     }),

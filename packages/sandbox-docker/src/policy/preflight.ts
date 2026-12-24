@@ -25,7 +25,7 @@ const infoSchema = z.object({
   MemoryLimit: z.boolean(), SwapLimit: z.boolean(), PidsLimit: z.boolean(), CpuCfsPeriod: z.boolean(), CpuCfsQuota: z.boolean(),
 });
 const imageSchema = z.object({ Id: z.string(), Os: z.string(), Architecture: z.string(),
-  Config: z.object({ Volumes: z.record(z.string(), z.unknown()).nullish(),
+  Config: z.object({ Volumes: z.record(z.string(), z.unknown()).nullish(), ExposedPorts: z.unknown().optional(),
     Env: z.array(z.string()).nullish(), Labels: z.record(z.string(), z.string()).nullish(),
     User: z.string().optional(), Entrypoint: z.array(z.string()).nullish(), Cmd: z.array(z.string()).nullish(), WorkingDir: z.string().optional() }) });
 const datasetImageSchema = z.object({ Id: z.string(), Os: z.string(), RootFS: z.object({ Type: z.string() }) });
@@ -105,13 +105,14 @@ export async function verifyDatasetImages(api: DockerApi, config: DockerSandboxC
   }
 }
 
-export async function verifyImage(api: DockerApi, config: DockerSandboxConfig, signal?: AbortSignal): Promise<void> {
+export async function verifyImage(api: DockerApi, config: DockerSandboxConfig, signal?: AbortSignal) {
   const profile = dockerProfile(config.profile);
   const image = await api.json('GET', `${DOCKER_API}/images/${config.imageDigest}/json`, imageSchema, { signal });
   if (image.Id !== config.imageDigest || image.Os !== 'linux' || image.Architecture !== profile.workloadImageArchitecture
     || Object.keys(image.Config.Volumes ?? {}).length !== 0) {
     throw new SandboxUnsupportedError(`Docker profile ${config.profile} requires the exact local Linux ${profile.workloadImageArchitecture} image ID without declared image volumes.`);
   }
+  return image.Config;
 }
 
 export async function verifyEgressImage(api: DockerApi, config: DockerSandboxConfig, signal?: AbortSignal): Promise<void> {

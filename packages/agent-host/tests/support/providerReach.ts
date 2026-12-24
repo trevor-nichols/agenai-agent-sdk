@@ -128,7 +128,14 @@ export function providerCalls(program: ts.Program): ReadonlySet<string> {
   const visit = (node: ts.Node): void => {
     if (ts.isCallExpression(node)) {
       const callee = ts.isNonNullExpression(node.expression) ? node.expression.expression : node.expression;
-      const symbol = ts.isPropertyAccessExpression(callee) ? checker.getSymbolAtLocation(callee.name) : undefined;
+      let symbol = ts.isPropertyAccessExpression(callee) ? checker.getSymbolAtLocation(callee.name) : undefined;
+      // Optional provider methods can be captured after narrowing and invoked with their receiver.
+      if (ts.isPropertyAccessExpression(callee) && callee.name.text === "call") {
+        const binding = checker.getSymbolAtLocation(callee.expression)?.valueDeclaration;
+        if (binding && ts.isVariableDeclaration(binding) && binding.initializer && ts.isPropertyAccessExpression(binding.initializer)) {
+          symbol = checker.getSymbolAtLocation(binding.initializer.name);
+        }
+      }
       if (symbol?.declarations?.[0]?.getSourceFile().fileName.includes("/agent-runtime/") === true) {
         calls.add(`${declaringType(symbol)}.${symbol.getName()}`);
       }

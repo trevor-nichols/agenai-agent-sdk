@@ -43,3 +43,9 @@ export type {
   DockerImageFileSelection, DockerImageFileObservation, DockerImageInspection, DockerImageInspectionOptions,
   DockerImageInspectionLimits, DockerImageInspectionCleanup, DockerImageInspectionCleanupIdentity,
 } from './imageInspection.js';
+export { createDockerAccountStore } from './accounts/store.js';
+export { DockerAccountError } from './accounts/contracts.js';
+export type {
+  DockerAccountFailure, DockerAccountLease, DockerAccountPurpose, DockerAccountScope, DockerAccountState,
+  DockerAccountStatus, DockerAccountStore, DockerAccountStoreOptions,
+} from './accounts/contracts.js';

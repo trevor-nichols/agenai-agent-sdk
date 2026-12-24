@@ -1,7 +1,7 @@
 # Explicit sandbox workflows
 
-Current example source targets coordinated candidate **0.5.2**; run it from this built checkout, or after
-publication from the matching `v0.5.2` tag. Earlier published releases retain their own tagged examples.
+Current example source targets coordinated candidate **0.5.3**; run it from this built checkout, or after
+publication from the matching `v0.5.3` tag. Earlier published releases retain their own tagged examples.
 The [administrative recovery runbook](recovery/README.md) covers the exact native-arm64
 uncertain-create recovery composition and caller-owned graceful lifecycle.
 The [concurrency workflow](concurrency/README.md) runs two coordinated Desktop members and a
@@ -27,22 +27,17 @@ the separate [0.4.6 credential record](HANDOFF.md#credential-reuse-native-campai
 
 ## Explicit supplied credentials
 
-The credential-reuse examples supply deliberately selected credentials to
-the caller's prepared native workload. The generic sandbox does not discover local
-logins, start a login flow, select a funding route or synchronize refreshed tokens.
-Each example constructs its environment from fixed recipe values and one captured
-credential; there is no ambient environment merge or automatic fallback.
+Start with [choosing a sign-in route](authentication.md). The separate [device sign-in example](native-auth/README.md)
+uses fresh Linux x64 guests and one persistent Codex account. The following task examples each take
+one deliberate API key. They never read a host login or merge the controller environment.
 
-The recipes pin no harness version and disable no native feature. Each recorded campaign
-covers the versions it names below; newer releases run unchanged.
-
-| Example | Recorded native composition (newer releases run) | Supplied route |
-| --- | --- | --- |
-| [Claude](claude/README.md) | Agent SDK 0.3.273 / Code 2.1.273 | Explicit Anthropic API key, existing OAuth token or selected native saved account |
-| [Codex](codex/README.md) | Codex 0.163.0 CLI `exec` | Explicit OpenAI API key or caller-selected ChatGPT-native `auth.json`, with access-only or quiescent refresh ownership |
-| [Grok](grok/README.md) | Grok Build 1.0.62 / stable ACP schema-v1.23.0 | Explicit xAI API key or selected native first-party saved account |
-| [OpenCode](opencode/README.md) | OpenCode V2 2.1.2 standalone JSON CLI | API key or selected native OAuth export; explicit provider/model; legacy Anthropic key call retained |
-| [Cursor](cursor/README.md) | Cursor CLI 2026.10.22-27dcf5f | API key, existing account token or selected native account file; explicit model |
+| Example | Key selected by the caller |
+| --- | --- |
+| [Claude](claude/README.md) | Anthropic API key |
+| [Codex](codex/README.md) | OpenAI API key for CLI `exec` |
+| [Grok](grok/README.md) | xAI API key for Grok Build |
+| [OpenCode](opencode/README.md) | Provider key for an explicit integration and model or the original Anthropic key route |
+| [Cursor](cursor/README.md) | Cursor user API key for the CLI with an explicit model |
 
 The [shared CLI workflow](credentials/README.md) drains one stdout reader and a
 separate bounded stderr stream, retains the actual leader receipt, stops the whole
@@ -60,11 +55,9 @@ cleanup requires explicit Engine 404 responses for the original resource identit
 apply to the recorded archives, examples, native inputs and controller tuples. Static preflight
 labels retain their historical meaning and do not attest a caller's sandbox or credentials.
 
-That historical record deferred all four Codex saved-auth rows. The [authentication parity campaign](HANDOFF.md#authentication-parity-native-campaigns-2026-10-28) now passes all forty required key/account normal and entered-cancellation cases across all five harnesses on Linux x64 and native-arm64 Desktop, using existing access tokens without sharing refresh authority. The predecessor's
-twenty-four reported passes remain historical: fixed-delay cancellation and failed `docker inspect`
-commands did not establish the follow-up's entry and absence guarantees. Codex's file route remains
-an explicit source-copy mechanism using the public Node bootstrap; its temporary copy stays outside
-workspace exports and refreshed state is never written back to the source.
+The [authentication parity campaign](HANDOFF.md#authentication-parity-native-campaigns-2026-10-28)
+records earlier versions. Imported sessions have been retired. [Migrate copied examples](authentication.md#migrate-copied-recipes)
+before using the current checkout.
 
 ## Restricted network composition
 
