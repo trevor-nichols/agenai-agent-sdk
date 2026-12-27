@@ -26,7 +26,8 @@ test('the provider connection and the isolated guest each have a single native t
     'account/rateLimits/read', 'account/read', 'app/installed', 'app/read', 'collaborationMode/list', 'config/read',
     'configRequirements/read', 'hooks/list', 'initialize', 'mcpServerStatus/list', 'model/list', 'modelProvider/list', 'permissionProfile/list',
     'plugin/install', 'plugin/installed', 'plugin/read', 'plugin/uninstall', 'skills/extraRoots/set', 'skills/list',
-    'thread/compact/start', 'thread/fork', 'thread/read', 'thread/resume', 'thread/settings/update', 'thread/start',
+    // readThread dispatches either an ordinary read or a tracked live metadata probe.
+    'thread/compact/start', 'thread/fork', 'thread/read', 'thread/read', 'thread/resume', 'thread/settings/update', 'thread/start',
     'turn/interrupt', 'turn/start', 'turn/steer',
   ]);
   for (const [operation, sites] of Object.entries(ownerSites)) {
