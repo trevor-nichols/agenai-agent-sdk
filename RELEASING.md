@@ -1,23 +1,30 @@
 # Releasing
 
-## Coordinated 0.5.3 candidate
+## Coordinated 0.5.4 candidate
 
 **Pending publication.** The private standalone root and all seventeen package manifests
-declare `0.5.3`. The package set, publication order and Agent Protocol V14 are unchanged.
-Review the [changelog](CHANGELOG.md#053---pending) and [upgrade guide](UPGRADING-TO-0.5.3.md).
+declare `0.5.4`. The package set, publication order and Agent Protocol V14 are unchanged.
+Review the [changelog](CHANGELOG.md#054---pending) and [upgrade guide](UPGRADING-TO-0.5.4.md).
 
 For [source preparation](#source-preparation), use the same reviewed lockfile in clean
 Node.js 22 and 24 checkouts. Run `pnpm install --frozen-lockfile`, `node scripts/ci/check-shards.mjs`,
 `pnpm check` and `node scripts/release/verify-release-set.mjs` in each. Expect
-`Coordinated 0.5.3 release set admitted (17 packages).` Run the [authentication checks](UPGRADING-TO-0.5.3.md#verify-the-candidate)
-separately from source checks. Keep any live evidence tied to its platform and archives.
+`Coordinated 0.5.4 release set admitted (17 packages).` Retain the archives from
+`pnpm test:external-consumer --output <fresh-directory>` and their SHA-256 digests. Run
+the [Codex checks](UPGRADING-TO-0.5.4.md#verify-the-candidate) against those same bytes.
+Record each platform and route separately. Scripted peers establish local behavior only.
 
 Stop here for candidate preparation. Only after separate authorization, follow the
 [routine release](#routine-release). Recheck ownership, empty stage queues and the existing
 GitHub publisher for all seventeen packages. Read the versions and tags for those names
-and the three removed names below. Stop on a failed or empty lookup or an existing `0.5.3`.
-Use `v0.5.3` for the approved tag and verify the full set on `beta` before any separately
+and the three removed names below. Stop on a failed or empty lookup or an existing `0.5.4`.
+Use `v0.5.4` for the approved tag and verify the full set on `beta` before any separately
 approved promotion.
+
+## Coordinated 0.5.3 baseline
+
+Keep the `v0.5.3` checkout and its lockfile as the comparison for ordinary Codex behavior.
+The [0.5.3 guide](UPGRADING-TO-0.5.3.md) covers authentication and sandbox changes.
 
 ## Coordinated 0.5.2 release
 

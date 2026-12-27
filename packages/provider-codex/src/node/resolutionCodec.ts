@@ -9,7 +9,7 @@ import type {
 } from '@agen-ai/agent-protocol';
 import type { AgentRequestResolutionResult } from '@agen-ai/agent-runtime';
 
-import { codexApprovalResponse } from './approvalOptions.js';
+import { codexApprovalResponse, CODEX_PERMISSIONS_APPROVAL_METHOD } from './approvalOptions.js';
 import { CODEX_MCP_ELICITATION_METHOD, codexMcpElicitationResponse } from './mapperElicitation.js';
 import type { CodexPendingRequest } from './mapperTypes.js';
 import { codexRecord, type CodexAppServerRequest, type CodexAppServerResponse, type CodexJsonValue } from './protocol.js';
@@ -25,7 +25,7 @@ const CODEX_USER_NOTE_PREFIX = 'user_note: ';
 const CODEX_OTHER_OPTION_LABEL = 'None of the above';
 
 /** The exact body Codex offered for the chosen option, amendment objects included; `null` is Codex's own cancel. */
-function offeredApprovalResponse(pending: CodexPendingRequest, optionId: string | null): CodexJsonValue {
+function offeredDecision(pending: CodexPendingRequest, optionId: string | null) {
   const context = pending.providerRequestContext;
   const decisions = context?.approvalDecisions;
   const decision = optionId === null
@@ -36,7 +36,31 @@ function offeredApprovalResponse(pending: CodexPendingRequest, optionId: string 
       ? 'Codex approval response context is unavailable.'
       : 'Codex approval resolution selected an unoffered option.');
   }
-  return codexApprovalResponse(pending.method, decision, context?.approvalPermissions) as CodexJsonValue;
+  return decision;
+}
+
+/** A persistence scope may itself be named "cancel". Only Codex's mapped decision describes the effect. */
+export function codexRefusesRequest(pending: CodexPendingRequest, resolution: AgentRequestResolution): boolean {
+  if (resolution.disposition === 'canceled') return true;
+  if (pending.method === CODEX_MCP_ELICITATION_METHOD) {
+    // MCP offers refusals both as approvals and as single-choice actions. A form value
+    // named "decline" is still content in an acceptance and requires current authority.
+    if (resolution.requestKind === 'elicitation') {
+      const [answer] = resolution.answers;
+      if (resolution.answers.length !== 1 || !answer
+        || pending.providerRequestContext?.mcpFields?.[answer.fieldId]?.type !== 'action') return false;
+    }
+    const { action } = codexRecord(codexResponsePayloadForResolution(pending, resolution));
+    return action === 'cancel' || action === 'decline';
+  }
+  if (pending.requestType !== 'approval' || resolution.requestKind !== 'approval') return false;
+  const decision = offeredDecision(pending, resolution.optionId);
+  if (pending.method === CODEX_PERMISSIONS_APPROVAL_METHOD) return decision === null;
+  return decision === 'cancel' || decision === 'decline' || decision === 'abort';
+}
+
+function offeredApprovalResponse(pending: CodexPendingRequest, optionId: string | null): CodexJsonValue {
+  return codexApprovalResponse(pending.method, offeredDecision(pending, optionId), pending.providerRequestContext?.approvalPermissions) as CodexJsonValue;
 }
 
 // ------------------------------------------------------------------------------------------------

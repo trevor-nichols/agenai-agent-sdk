@@ -6,7 +6,7 @@ import type { AgentProviderReadiness } from '@agen-ai/agent-runtime';
 import { inspectCodexConfigurationProtection } from './configurationCredentials.js';
 import { createProviderReadiness } from '@agen-ai/provider-kit';
 
-import { codexAccountSummary, type CodexAccountSummary } from './authentication/account.js';
+import { codexAccountSummary, codexRouteSignedIn, type CodexAccountSummary } from './authentication/account.js';
 import { discoverCodexBinary } from './binary.js';
 import { CodexAppServerClient } from './client.js';
 import type { CodexProcessFailureObserver, CodexStderrSink } from './diagnostics.js';
@@ -22,6 +22,7 @@ import {
   type CodexAppServerProcessTransportOptions,
 } from './processTransport.js';
 import { codexHandshakeEnd } from './processTransport/startDeadline.js';
+import type { CodexProcessLogin } from './processTransport/contracts.js';
 import { prepareCodexManagedProcessTransport } from './processTransport/managedProcess.js';
 
 // ------------------------------------------------------------------------------------------------
@@ -29,7 +30,7 @@ import { prepareCodexManagedProcessTransport } from './processTransport/managedP
 // ------------------------------------------------------------------------------------------------
 
 /** A probe runs Codex exactly as a session would, in the instance's catalog working directory. */
-export interface CodexAppServerProcessReadinessOptions {
+export interface CodexAppServerProcessReadinessOptions extends CodexProcessLogin {
   readonly authMode: CodexAuthMode;
   readonly binaryPath?: string;
   readonly workingDirectory: string;
@@ -62,6 +63,7 @@ export function codexReadinessDiagnostics(input: CodexAppServerProcessReadinessO
     authMode: input.authMode,
     binaryPathConfigured: Boolean(input.binaryPath),
     codexHomeConfigured: Boolean(input.env.CODEX_HOME),
+    ...(input.display?.credentials?.discovery === 'declared-only' ? { maskingMode: 'declared-only' } : {}),
   };
 }
 
@@ -124,6 +126,9 @@ export async function prepareCodexProbeProcess(options: CodexAppServerProcessRea
     workingDirectory,
     transport: {
       authMode: options.authMode,
+      apiKey: options.apiKey,
+      verifyAuthority: options.verifyAuthority,
+      verifiedHome: options.verifiedHome,
       binaryPath,
       workingDirectory,
       env: options.env,
@@ -166,11 +171,12 @@ export function codexProbeWork(options: CodexAppServerProcessReadinessOptions, c
 
 /** A close that fails leaves the probe to the instance, whose dispose closes it again. */
 export async function releaseCodexProbe(options: CodexAppServerProcessReadinessOptions, client: CodexAppServerClient): Promise<void> {
-  if (options.probes) return options.probes.release(client);
-  await client.close().catch(() => undefined);
+  const closed = options.probes ? options.probes.release(client) : client.close();
+  if (options.verifyAuthority) await closed;
+  else await closed.catch(() => undefined);
 }
 
-async function withProbeClient<T>(
+export async function withProbeClient<T>(
   options: CodexAppServerProcessReadinessOptions & Readonly<{ signal: AbortSignal }>,
   read: (client: CodexAppServerClient, work: CodexProbeWork, workingDirectory: string) => Promise<T>,
 ): Promise<T> {
@@ -223,6 +229,14 @@ export async function readCodexConfiguration(
 export async function readCodexAccount(
   options: CodexAppServerProcessReadinessOptions & Readonly<{ signal: AbortSignal }>,
 ): Promise<CodexAccountSummary> {
-  return withProbeClient(options, async (client, work) =>
-    codexAccountSummary(await work((signal) => client.readAccount({ refreshToken: false, signal }))));
+  const { client, account } = await withProbeClient(options, async (probe, work) => ({
+    client: probe,
+    account: codexAccountSummary(await work((signal) => probe.readAccount({ refreshToken: false, signal }))),
+  }));
+  // Shutdown drains native notifications. A signed-in reply can become stale during that drain.
+  if (options.verifyAuthority && codexRouteSignedIn(options.authMode, account)) {
+    options.verifyAuthority();
+    client.assertVerifiedAuthentication(options.authMode);
+  }
+  return account;
 }

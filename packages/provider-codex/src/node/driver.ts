@@ -22,6 +22,7 @@ import { createProviderEnvironmentSource, createProviderEnvironmentSources } fro
 
 import { createCodexCapabilities } from '../capabilities.js';
 import { CODEX_PROVIDER_KEY } from '../index.js';
+import type { CodexVerificationRegistration } from './verification/discovery.js';
 import type { CodexProviderOptions } from './options.js';
 import { createCodexAccountQuota } from './accountQuota/port.js';
 import { createManagedCodexAppServerProviderAdapter } from './adapter.js';
@@ -65,9 +66,10 @@ function createCodexInstance(
   configuration: ResolvedCodexInstanceConfiguration,
   driverOptions: CodexProviderOptions,
   clientInfo: Readonly<{ name: string; version: string }>,
+  verification?: CodexVerificationRegistration,
 ): MaterializedAgentProviderInstance {
-  const { env, credentials, published, options, reportApplicationCallbackFailure, now, environmentAuthority, display, stderr }
-    = createCodexInstanceOutput(configuration, driverOptions);
+  const { env, login: processLogin, credentials, published, options, reportApplicationCallbackFailure, now, environmentAuthority, display, stderr }
+    = createCodexInstanceOutput(configuration, driverOptions, clientInfo, verification?.verifyAuthority);
   const authMode = codexAuthMode(configuration.credentials);
   const catalogWorkingDirectory = configuration.catalogWorkingDirectory ?? env.HOME ?? homedir();
   let account: CodexAccountSummary | undefined;
@@ -79,21 +81,21 @@ function createCodexInstance(
     environmentSources, instanceId,
     readAuthority: () => `${accountGeneration}:${environmentAuthority()}`,
   });
-  const configurationCredentials = createCodexConfigurationCredentials((scope, signal) =>
+  const configurationCredentials = credentials.discovery === 'declared-only' ? undefined : createCodexConfigurationCredentials((scope, signal) =>
     readCodexConfiguration({ ...probeOptions(), env: scope.env, workingDirectory: scope.workingDirectory, signal }));
   const instanceScope = { env, workingDirectory: catalogWorkingDirectory };
   const settings = createCodexEffectiveSettingsSource({
     probe: async (signal) => {
       const read = await readCodexAppServerSettings({ ...probeOptions(), signal });
-      configurationCredentials.learned(instanceScope);
+      configurationCredentials?.learned(instanceScope);
       return read;
     },
     now: () => now().getTime(),
   });
   const onFailure = createCodexFailureObserver({
     ...(options.onDiagnostic === undefined ? {} : { onDiagnostic: options.onDiagnostic }),
-    guardFieldName: display.withoutCredentials,
-    harnessLogs: () => codexHarnessLogs(env, settings.current()?.logDirectory, display.withoutCredentials),
+    guardFieldName: verification ? () => '[private]' : display.withoutCredentials,
+    harnessLogs: () => verification ? [] : codexHarnessLogs(env, settings.current()?.logDirectory, display.withoutCredentials),
   });
   const processStartTimeoutMs = options.limits?.processStartTimeoutMs ?? DEFAULT_PROCESS_START_TIMEOUT_MS;
   const requestTimeoutMs = options.limits?.requestTimeoutMs ?? processStartTimeoutMs;
@@ -113,9 +115,15 @@ function createCodexInstance(
   function probeOptions(): CodexAppServerProcessReadinessOptions {
     const generation = accountGeneration;
     return {
-      authMode, workingDirectory: catalogWorkingDirectory, env, clientInfo, display, now, processStartTimeoutMs, requestTimeoutMs, probes,
+      ...login, authMode, workingDirectory: catalogWorkingDirectory, env, clientInfo, display, now, processStartTimeoutMs, requestTimeoutMs, probes,
+      // A login or sign-out in another process can retire this probe without any
+      // notification on its own connection or change to the host's revision.
+      ...(verification && { verifyAuthority() {
+        verification.verifyAuthority();
+        if (generation !== accountGeneration) throw new Error('account_changed');
+      } }),
       onEffectiveSettings: (observed) => {
-        configurationCredentials.learned(instanceScope);
+        configurationCredentials?.learned(instanceScope);
         if (generation === accountGeneration) settings.observe(observed);
       },
       onAccount: (observed) => { if (generation === accountGeneration) account = observed; },
@@ -128,14 +136,27 @@ function createCodexInstance(
   }
   const readiness = createCodexLiveReadinessCheck({ probeOptions, now });
   const homes = createCodexAuthenticationHomes({
-    authMode, env, now,
+    authMode, env, now, requireInstanceHome: !!verification, credentialDiscovery: credentials.discovery,
     readAccount: (read) => readCodexAccount({ ...probeOptions(), ...read }).catch(codexAccountReadFailure),
     onAccount: (observed) => { account = observed; },
     onChanged: onAuthenticationChanged,
     ...(options.sessionHome === undefined ? {} : { sessionHome: options.sessionHome }),
   });
+  const login = verification ? { ...processLogin, verifiedHome: homes.instanceHome } : processLogin;
+  verification?.connect({
+    home: env.CODEX_HOME!, now,
+    protectedValues: [configuration.binaryPath, configuration.homePath, homes.instanceHome].filter((path): path is string => !!path),
+    route: authMode, display, publish: published.catalog, probe: probeOptions, timeoutMs: requestTimeoutMs,
+    generation() {
+      const environment = environmentAuthority();
+      const home = homes.verificationGeneration();
+      return home && JSON.stringify([environment, home]);
+    },
+  });
   const transportFactory = createCodexTransportFactory({
-    authMode, env, display, catalogWorkingDirectory, processStartTimeoutMs, requestTimeoutMs, beforeSpawn: configurationCredentials.before,
+    ...login, authMode, env, display, catalogWorkingDirectory, processStartTimeoutMs, requestTimeoutMs,
+    turnSelectionEvidence: driverOptions.turnSelectionEvidence ?? false,
+    ...(configurationCredentials && { beforeSpawn: configurationCredentials.before }),
     ...(configuration.binaryPath === undefined ? {} : { binaryPath: configuration.binaryPath }),
     ...(options.spawn === undefined ? {} : { spawner: options.spawn }),
     ...(stderr === undefined ? {} : { stderr }),
@@ -167,8 +188,9 @@ function createCodexInstance(
       readAuthority: () => `${home.revision()}:${environmentAuthority()}`,
     }),
     authMode, clientInfo, display, transportFactory, homes, now,
-    readinessCheck: async () => {
-      const result = await readiness.check();
+    ...(verification && { claimVerification: verification.claim }),
+    readinessCheck: async (signal) => {
+      const result = await readiness.check(signal);
       if (result.status === 'ready') source.refresh();
       return result;
     },
@@ -203,6 +225,7 @@ function createCodexInstance(
   const configurationPort: AgentInstanceConfigurationPort = {
     async listConfiguration(input = {}) {
       input.signal?.throwIfAborted();
+      if (verification) return waitForCodexCaller(verification.list(catalogWorkingDirectory, input.signal), input.signal);
       const effective = await waitForCodexCaller(settings.read(input.signal ?? new AbortController().signal), input.signal);
       return withCodexDisplay(display, () => createCodexConfigurationCatalog({ effective }));
     },
@@ -246,7 +269,9 @@ function createCodexInstance(
     // and the next disposal ends it once nothing is owed.
     if (await sealing.catch(() => false)) {
       // A login the adapter cancelled, and a close's reopen, read the account in a probe of their own: only now is none admitted.
-      results.push(...await Promise.allSettled([part('codex probes', probes.dispose())]));
+      results.push(...await Promise.allSettled([
+        part('codex probes', probes.dispose()), part('codex session home releases', homes.releaseOutstanding()),
+      ]));
       source.dispose();
       // With every process gone nothing more is published, so the passphrase attempts stop after them.
       results.push(...await Promise.allSettled([part('codex passphrase attempts', credentials.dispose())]));
@@ -264,10 +289,11 @@ function createCodexInstance(
     adapter: managed.adapter,
     environment: environment.port,
     accountQuota: quota.port,
-    checkReadiness: (input?: AgentProviderReadinessCheckInput) => homes.readiness(() => readiness.check(), input?.signal),
+    checkReadiness: (input?: AgentProviderReadinessCheckInput) => homes.readiness(() => readiness.check(input?.signal), input?.signal),
     configuration: configurationPort,
     authenticationState,
     dispose() {
+      verification?.retire();
       // The runtime's one step does every call's timing, its deadline armed before the disposal runs anything: nothing once
       // the disposal completed, or what it still owes, which goes on owned and observed (a teardown that cannot stop
       // Codex is reported). A failed disposal leaves what it could not end owned, and the next call retries it.
@@ -277,6 +303,7 @@ function createCodexInstance(
         expired: () => agentCleanupOwed(owedParts.size > 0 ? [...owedParts] : ['codex instance disposal']),
         run: disposed ? null : () => disposeOwned().then(() => {
           disposed = true;
+          verification?.release();
           return undefined;
         }),
       });
@@ -286,13 +313,49 @@ function createCodexInstance(
 }
 
 /** One driver per provider key. Instance JSON holds its settings, and driver options hold code-level hooks. */
-export function createCodexProviderDriver(options: CodexProviderOptions = {}): AgentProviderDriver {
-  const parse = createCodexInstanceConfigurationParser(options);
-  const clientInfo = options.clientInfo ?? { name: 'agen_ai_provider_codex', version: codexProviderPackageVersion() };
+export function createCodexProviderDriver(input: CodexProviderOptions = {}): AgentProviderDriver {
+  return buildCodexProviderDriver(input);
+}
+
+/** Internal construction also used by verified instances. The JSON definition cannot select a policy. */
+export function buildCodexProviderDriver(input: CodexProviderOptions, register?: (id: AgentInstanceId) => CodexVerificationRegistration): AgentProviderDriver {
+  const { turnSelectionEvidence = !!register } = input;
+  if (typeof turnSelectionEvidence !== 'boolean' || (register && !turnSelectionEvidence)) {
+    throw new TypeError('Invalid Codex turn selection evidence setting.');
+  }
+  const { credentialDiscovery = register ? 'declared-only' : 'ambient', apiKeyDelivery = register ? 'stdio-only' : 'environment-and-stdio' } = input;
+  if (credentialDiscovery !== 'ambient' && credentialDiscovery !== 'declared-only') {
+    throw new TypeError('Invalid Codex credential discovery mode.');
+  }
+  if (apiKeyDelivery !== 'environment-and-stdio' && apiKeyDelivery !== 'stdio-only') {
+    throw new TypeError('Invalid Codex API key delivery mode.');
+  }
+  if (register && (apiKeyDelivery !== 'stdio-only' || credentialDiscovery !== 'declared-only')) {
+    throw new TypeError('Verified Codex requires declared-only discovery and stdio-only key delivery.');
+  }
+  // Read each hook once, including prototype methods. Launch defaults belong only to the configuration parser.
+  const parse = createCodexInstanceConfigurationParser(input);
+  const { name, version } = input.clientInfo ?? { name: 'agen_ai_provider_codex', version: codexProviderPackageVersion() };
+  if (typeof name !== 'string' || typeof version !== 'string') throw new TypeError('Invalid Codex client identity.');
+  const clientInfo = Object.freeze({ name, version });
+  const driverOptions: CodexProviderOptions = {
+    turnSelectionEvidence, credentialDiscovery, apiKeyDelivery, displayPolicy: input.displayPolicy, extraSecretValues: input.extraSecretValues,
+    onDiagnostic: input.onDiagnostic, stderr: input.stderr, limits: input.limits, managedContent: input.managedContent,
+    additionalSkillRoots: input.additionalSkillRoots, sessionHome: input.sessionHome, environmentAuthority: input.environmentAuthority,
+    spawn: input.spawn, now: input.now,
+  };
   return defineAgentProviderDriver<ResolvedCodexInstanceConfiguration>({
     providerKey: CODEX_PROVIDER_KEY,
     supportsMultipleInstances: true,
     parseConfiguration: parse,
-    createInstance: ({ instanceId, configuration }) => createCodexInstance(instanceId, configuration, options, clientInfo),
+    createInstance: ({ instanceId, configuration }) => {
+      const verification = register?.(instanceId);
+      try {
+        return createCodexInstance(instanceId, configuration, driverOptions, clientInfo, verification);
+      } catch (error) {
+        verification?.release();
+        throw error;
+      }
+    },
   });
 }

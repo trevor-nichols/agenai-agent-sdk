@@ -14,6 +14,7 @@ import { createCodexSessionMaterialization } from '../providerSession.js';
 import type { CodexSessionMaterialization, CodexTurnDependencies } from '../turn/contracts.js';
 import type { CodexClientResources } from './clients.js';
 import { failOpening } from './openingCleanup.js';
+import { assertVerifiedCodexThread } from './verifiedThread.js';
 
 function threadIdFromResult(result: unknown): string | null {
   return codexString(codexRecord(codexRecord(result).thread).id) ?? null;
@@ -48,8 +49,9 @@ export function createCodexSessionMaterializer(options: CodexTurnDependencies & 
       );
     }
 
+    const { owner, verification } = observations;
+    verification?.assertCurrent();
     const { client, skillLoading, source } = await createSessionClient(input);
-    const owner = observations.owner;
     client.admitThrough(owner);
     // After the handshake, each step of the opening has Codex's ordinary request timeout.
     const work = <T>(step: (signal: AbortSignal) => Promise<T>) => client.withinRequestTimeout(options.requestTimeoutMs, input.signal, step);
@@ -59,6 +61,7 @@ export function createCodexSessionMaterializer(options: CodexTurnDependencies & 
     let admitted = false;
     try {
       await client.initialize(input.signal);
+      if (verification) await work((signal) => verification.verify(client, signal));
       if (!source.isCurrent()) throw new Error('codex_environment_source_changed');
       // A process the close took over only binds the thread to return its settings: what else a process sets up is skipped.
       if (skillLoading.kind !== 'empty' && owner.state() === 'open') await work((signal) => skillLoading.initialize(client, signal));
@@ -87,6 +90,10 @@ export function createCodexSessionMaterializer(options: CodexTurnDependencies & 
             sending,
             waiters,
           ), signal));
+      if (verification) {
+        assertVerifiedCodexThread(verification, threadResult, input.workingDirectory, providerConversationId === null
+          ? { method: 'thread/start' } : { method: 'thread/resume', threadId: providerConversationId });
+      }
     } catch (error) {
       observations.settings.settleOpening(error instanceof CodexAppServerRequestError ? 'refused' : admitted ? 'lost' : 'unsent');
       return failOpening(codexMethodUnoffered(error, 'thread/resume')

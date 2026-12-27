@@ -9,6 +9,7 @@ import { parseAgentManagedContentId } from '@agen-ai/agent-protocol';
 import { CodexGuestError, runCodexGuest } from '../src/node/index.js';
 import { isCodexAppServerRequest } from '../src/node/protocol.js';
 
+import { createVerifiedInstance } from './support/verifiedInstance.js';
 import { createCloseCallGraph } from './support/closeCallGraph.js';
 import { CODEX_NEWEST_RECORDED_RELEASE, CODEX_RECORDED_RELEASES } from './support/codexReleases.js';
 import { publicAbortCases, publicLifecycleExceptions, readAbortCalls } from './support/publicAbortCases.js';
@@ -17,10 +18,17 @@ import { discoverLifecycleSurface, lifecycleMethodKey } from './support/publicLi
 import { settleWithin, waitUntil } from './support/providerExecutionReader.js';
 
 const keys = new Set(discoverLifecycleSurface(createCloseCallGraph()).map(({ path }) => lifecycleMethodKey(path)));
+const discoveryMethod = './node:createVerifiedCodexProvider().discover';
 const guestMethod = './node:runCodexGuest';
 
 test('every discovered method has an abort case or a recorded reason it has no caller wait', () => {
-  assert.deepEqual([...keys].sort(), [guestMethod, ...Object.keys(publicAbortCases), ...Object.keys(publicLifecycleExceptions)].sort());
+  assert.deepEqual([...keys].sort(), [guestMethod, discoveryMethod, ...Object.keys(publicAbortCases), ...Object.keys(publicLifecycleExceptions)].sort());
+});
+
+test(`${discoveryMethod}: an already aborted caller cannot start a probe`, async (t) => {
+  const { discover, peer } = await createVerifiedInstance(t);
+  assert.deepEqual(await discover(AbortSignal.abort()), { kind: 'unavailable', reason: 'canceled' });
+  assert.equal(peer.processes.length, 0);
 });
 
 // This standalone entry owns a sandbox reservation even when its caller arrives cancelled.

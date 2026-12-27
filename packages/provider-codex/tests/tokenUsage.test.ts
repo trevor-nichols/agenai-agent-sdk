@@ -5,8 +5,10 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
+import { parseAgentOperationId, parseAgentOperationInvocationId, parseAgentTurnId } from '@agen-ai/agent-protocol';
 import type { AgentProviderOutput } from '@agen-ai/agent-runtime';
 
+import { approvedSession, submit } from './support/verifiedSession.js';
 import {
   atLeast,
   breakdown,
@@ -17,6 +19,7 @@ import {
   started,
   summarize,
   THREAD_ID,
+  threadUsage,
   unknownOrigin,
   usage,
   usageEvents,
@@ -150,4 +153,41 @@ test('decreasing and malformed totals fail the turn with the usage contract code
     } } },
     completed(turnId),
   ]), { code: 'usage_invalid' });
+});
+
+test('verified compaction consumes queued thread totals in order without replaying them on the next turn', async (t) => {
+  const totals = (input: number) => ({ input, output: 1, cached: 0, reasoning: 0 });
+  const run = await approvedSession(t, { reads: {
+    'thread/read': ({ params }) => ({ result: { thread: {
+      id: params.threadId!, cwd: run.workingDirectory, modelProvider: 'openai', model: 'gpt-5.6-luna', reasoningEffort: 'low',
+      status: { type: 'idle' },
+    } } }),
+    'thread/compact/start': () => {
+      run.process().push(threadUsage(threadId, 'turn-compact-1', totals(20)));
+      run.process().push(threadUsage('child', 'helper', totals(4)));
+      return undefined;
+    },
+  } });
+  const { operations, binding: { conversationId: threadId } } = run.session;
+  assert.equal(operations.kind, 'supported');
+  await submit(run.session);
+  run.process().push(threadUsage(threadId, 'native-1', totals(10)));
+  run.process().push({ method: 'thread/started', params: { thread: { id: 'child', parentThreadId: threadId } } });
+  run.process().push(threadUsage('child', 'helper', totals(3)));
+  const outputs: AgentProviderOutput[] = [];
+  const result = await operations.invokeOperation({
+    invocation: { invocationId: parseAgentOperationInvocationId('compact'), operationId: parseAgentOperationId('compact-context'),
+      expectedRevision: 1, values: [] },
+    observationTurnId: parseAgentTurnId('compact'),
+    onOutput: (output) => { outputs.push(output); },
+  });
+  assert.equal(result.status, 'completed');
+  const next = await submit(run.session, { turnId: parseAgentTurnId('next') });
+  const inputs = (events: AgentProviderOutput[]) => usageEvents(events).flatMap(({ payload: { measurement } }) => {
+    if (measurement.kind !== 'snapshot') return [];
+    const count = measurement.counters.inputTokens;
+    return 'value' in count ? [count.value] : [];
+  });
+  assert.deepEqual(inputs(outputs), [10, 13, 23, 24]);
+  assert.deepEqual(inputs(next), []);
 });

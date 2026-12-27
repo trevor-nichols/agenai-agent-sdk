@@ -24,7 +24,7 @@ test('the provider connection and the isolated guest each have a single native t
   assert.deepEqual(rpcMethods, [
     'account/login/cancel', 'account/login/start', 'account/login/start', 'account/login/start', 'account/logout',
     'account/rateLimits/read', 'account/read', 'app/installed', 'app/read', 'collaborationMode/list', 'config/read',
-    'configRequirements/read', 'hooks/list', 'initialize', 'mcpServerStatus/list', 'model/list', 'permissionProfile/list',
+    'configRequirements/read', 'hooks/list', 'initialize', 'mcpServerStatus/list', 'model/list', 'modelProvider/list', 'permissionProfile/list',
     'plugin/install', 'plugin/installed', 'plugin/read', 'plugin/uninstall', 'skills/extraRoots/set', 'skills/list',
     'thread/compact/start', 'thread/fork', 'thread/read', 'thread/resume', 'thread/settings/update', 'thread/start',
     'turn/interrupt', 'turn/start', 'turn/steer',

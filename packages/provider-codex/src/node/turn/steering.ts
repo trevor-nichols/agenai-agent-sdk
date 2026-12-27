@@ -22,6 +22,7 @@ const steeringError = (code: string, message: string): AgentError =>
   ({ code, message, category: 'unknown', recovery: { kind: 'unknown' } });
 const rejected = (code: string, message: string): AgentTurnSteeringResult =>
   ({ status: 'rejected', error: steeringError(code, message) });
+const NOT_SENT = rejected('codex_turn_steer_not_sent', 'The steering input was not sent to Codex.');
 const UNCERTAIN = rejected('codex_turn_steer_delivery_uncertain',
   'Codex may have received the steering input, but whether the turn recorded it was not observed.');
 
@@ -48,6 +49,7 @@ export async function steerCodexTurn(
   materialization: CodexNativeSessionResources,
   state: CodexNativeTurnState,
   input: ProviderSteerTurnContext,
+  requestTimeoutMs: number,
 ): Promise<AgentTurnSteeringResult> {
   if (materialization.threadId !== input.providerConversationId) {
     return rejected('codex_turn_steer_binding_mismatch', 'Codex steering requires the exact provider session binding.');
@@ -65,6 +67,16 @@ export async function steerCodexTurn(
     return rejected('codex_turn_steer_active_turn_unavailable', 'Codex does not have an active turn that accepts steering.');
   }
 
+  const { verification, owner } = materialization.observations;
+  if (verification) {
+    const signal = input.signal ? AbortSignal.any([owner.stopped, input.signal]) : owner.stopped;
+    try {
+      await materialization.client.withinRequestTimeout(requestTimeoutMs, signal,
+        (deadline) => verification.verify(materialization.client, deadline));
+    } catch {
+      return NOT_SENT;
+    }
+  }
   let mappedInput: Awaited<ReturnType<typeof mapCodexTurnInput>> | undefined;
   try {
     materialization.environment.assertCurrent(input.signal);
@@ -75,6 +87,13 @@ export async function steerCodexTurn(
       signal: input.signal,
     });
     await mappedInput.verified.revalidate();
+    if (verification) {
+      materialization.environment.assertCurrent(input.signal);
+      if (state.executionTurnStart !== start || state.activeTurnId !== expectedTurnId || !verification.canSend()) {
+        mappedInput.verified.dispose();
+        return NOT_SENT;
+      }
+    }
   } catch (error) {
     mappedInput?.verified.dispose();
     if (error instanceof Error && error.message.startsWith('codex_environment_selection_')) {
@@ -107,22 +126,33 @@ export async function steerCodexTurn(
   const waiters = createCodexCallWaiters('steer');
   const leave = waiters.join(input.signal);
   try {
-    const result = await codexUntilAborted(materialization.client.steerTurn({
+    const receipt = materialization.client.steerTurn({
       threadId: materialization.threadId,
       input: mappedInput.input,
       expectedTurnId,
       clientUserMessageId,
       waiters,
       ...(input.signal === undefined ? {} : { signal: input.signal }),
-      onProviderExecutionStarted: () => {
+      onAdmitted: () => {
         written = true;
       },
       onReceiptDeferred: () => { receiptDeferred = true; },
       onDeferredReceipt: (receipt) => {
-        if (!matchesTurn(receipt)) materialization.client.reportDeferredControl('codex_turn_steer_receipt_mismatch');
+        if (!matchesTurn(receipt)) {
+          verification?.invalidate();
+          materialization.client.reportDeferredControl('codex_turn_steer_receipt_mismatch');
+        }
       },
       onDeferredRefusal: watch.dispose,
-    }), input.signal);
+      onDeferredLoss: () => verification?.invalidate(),
+    });
+    // A caller's departure ends only its wait. The receipt can still invalidate this approval.
+    if (verification) void receipt.then((result) => {
+      if (!receiptDeferred && !matchesTurn(result)) verification.invalidate();
+    }, (error: unknown) => {
+      if (written && !(error instanceof CodexAppServerRequestError)) verification.invalidate();
+    });
+    const result = await codexUntilAborted(receipt, input.signal);
     if (receiptDeferred) return provisional();
     // A newer Codex may add receipt fields; only the accepted turn id names the turn that holds the input.
     if (!matchesTurn(result)) {
@@ -141,7 +171,7 @@ export async function steerCodexTurn(
     if (error instanceof CodexAppServerRequestError) {
       return rejected('codex_turn_steer_rejected', 'Codex rejected steering for the expected active turn.');
     }
-    if (!written) return rejected('codex_turn_steer_not_sent', 'The steering input was not sent to Codex.');
+    if (!written) return NOT_SENT;
     // The receipt was lost: the turn's own record still settles it, unless the connection or the caller ends first.
     return await observed();
   } finally {

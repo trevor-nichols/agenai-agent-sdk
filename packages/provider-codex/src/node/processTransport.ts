@@ -26,7 +26,10 @@ import { codexStdoutFrame, codexStdoutFrameUnknown } from './processTransport/fr
 import { codexDeclaredMessage } from './nativeFields.js';
 import { createCodexInboundReceivers } from './processTransport/receivers.js';
 import { defaultCodexProcessSpawner } from './processTransport/spawner.js';
-import { watchCodexStartDeadline } from './processTransport/startDeadline.js';
+import { codexStartTimeout, watchCodexStartDeadline } from './processTransport/startDeadline.js';
+import { createCodexSelectionWatch } from './turn/selectionWatch.js';
+import { watchCodexAccount } from './verification/continuity.js';
+import { checkCodexKeyLaunch } from './environmentVariables.js';
 import { createCodexProcessOutput } from './processTransport/startupOutput.js';
 import { watchCodexStdioDrain } from './processTransport/stdioDrain.js';
 import { createCodexProcessTermination } from './processTransport/termination.js';
@@ -60,7 +63,7 @@ function onEveryError(child: CodexAppServerProcess, listener: (error: Error) => 
 // ------------------------------------------------------------------------------------------------
 
 export function createCodexAppServerProcessTransport(
-  options: CodexAppServerProcessTransportOptions,
+  { apiKey: suppliedKey, ...options }: CodexAppServerProcessTransportOptions,
 ): CodexAppServerTransport {
   const binaryPath = validateCodexAppServerBinaryPath(options.binaryPath);
   const workingDirectory = options.workingDirectory.trim();
@@ -87,6 +90,13 @@ export function createCodexAppServerProcessTransport(
       { value: options.learningTimeoutMs },
     );
   }
+  const selection = options.turnSelectionEvidence ? createCodexSelectionWatch() : undefined;
+  const account = options.verifyAuthority && watchCodexAccount(options.authMode);
+  const verifiedApiKey = options.authMode === 'api_key' && options.verifyAuthority !== undefined;
+  options.verifyAuthority?.();
+  let apiKey = options.authMode === 'api_key' ? (suppliedKey ? suppliedKey() : options.env.OPENAI_API_KEY) : undefined;
+  if (verifiedApiKey && !suppliedKey) throw new Error('Verified Codex login requires a private API key.');
+  if (suppliedKey && apiKey) checkCodexKeyLaunch(apiKey, options.env, [binaryPath, workingDirectory], verifiedApiKey);
   const learningTimeoutMs = options.learningTimeoutMs;
   const output = createCodexProcessOutput({
     awaitConfiguration: options.awaitOwnConfiguration ?? false,
@@ -95,19 +105,14 @@ export function createCodexAppServerProcessTransport(
   });
   const failures = createCodexProcessFailureReporter(output.report);
   let stderrBytes = 0;
-  const deadline = watchCodexStartDeadline(options.startDeadline, (startTimeoutMs) => fail(new CodexAppServerProcessTransportError(
-    'codex_app_server_start_timeout',
-    'Codex app-server did not answer within its start timeout.',
-    { startTimeoutMs, stderrBytes },
-  )));
-
-  let apiKey = options.authMode === 'api_key' ? options.env.OPENAI_API_KEY : undefined;
+  const deadline = watchCodexStartDeadline(options.startDeadline, (ms) => fail(codexStartTimeout(ms, stderrBytes)), verifiedApiKey);
   let child: CodexAppServerProcess;
   try {
     child = callCodexApplication(() => (options.spawner ?? defaultCodexProcessSpawner)(
       binaryPath,
-      codexAppServerArgs({ authMode: options.authMode, env: options.env }),
-      { cwd: workingDirectory, env: options.env, stdio: 'pipe', windowsHide: true, purpose: options.purpose ?? 'session' },
+      codexAppServerArgs({ authMode: options.authMode, env: options.env, verifiedApiKey }),
+      { cwd: workingDirectory, env: options.verifyAuthority ? { ...options.env } : options.env,
+        stdio: 'pipe', windowsHide: true, purpose: options.purpose ?? 'session' },
     ));
     if (typeof child?.once !== 'function') {
       discardCodexCallbackResult(child);
@@ -262,6 +267,8 @@ export function createCodexAppServerProcessTransport(
       if (typeof message === 'string') return;
       const declared = codexDeclaredMessage(message, additiveFieldIgnored);
       deadline.received(declared);
+      account?.received(declared);
+      selection?.received(declared);
       inbound.push(declared);
       receivers.flush(inbound);
     } catch (error) {
@@ -346,6 +353,9 @@ export function createCodexAppServerProcessTransport(
     pending += decoder.end();
     stdoutEnded = true;
     readLines();
+    // Only the fully drained connection can settle observed activity. Failed openings
+    // and materialized sessions both pass here, including a refused or canceled resume.
+    selection?.retire();
   }
 
   function takeAcceptedMessage(): CodexAppServerInboundMessage | undefined {
@@ -366,6 +376,7 @@ export function createCodexAppServerProcessTransport(
   async function closeTransport(): Promise<void> {
     apiKey = undefined;
     closed = true;
+    selection?.stop();
     deadline.stop();
     // Codex's answers to what was sent keep arriving while it shuts down: every line is read until its process is gone.
     readPastBacklog();
@@ -393,6 +404,14 @@ export function createCodexAppServerProcessTransport(
   }
 
   return {
+    ...(selection && { selection }),
+    ...(options.verifyAuthority && {
+      verifyAuthority: options.verifyAuthority, assertAccountCurrent: account?.assertCurrent, guardAccountReads: account?.guardReads,
+    }),
+    ...(verifiedApiKey && { finishVerifiedLogin() {
+      if (options.startDeadline && deadline.remainingMs() === 0) throw codexStartTimeout(options.startDeadline.timeoutMs, stderrBytes);
+      deadline.stop();
+    } }),
     ...(options.authMode === 'api_key' ? { takeApiKey() {
       const value = apiKey;
       apiKey = undefined;
@@ -411,7 +430,9 @@ export function createCodexAppServerProcessTransport(
     additiveFieldIgnored,
     configuration: Object.freeze({
       cwd: workingDirectory,
-      codexHome: resolveCodexHome(options.env),
+      ...(options.verifyAuthority
+        ? { codexHome: options.env.CODEX_HOME, verifiedHome: options.verifiedHome }
+        : { codexHome: resolveCodexHome(options.env) }),
       environment: () => options.env,
       ...(options.authMode === 'api_key' ? { apiKey: true } : {}),
       ...(learningTimeoutMs === undefined ? {} : { boundMs: learningTimeoutMs }),
@@ -423,6 +444,8 @@ export function createCodexAppServerProcessTransport(
       if (failure) throw failure;
       if (closed) throw transportClosed();
       deadline.sent(message);
+      account?.sent(message);
+      selection?.sent(message);
       const line = `${JSON.stringify(message)}\n`;
       await new Promise<void>((resolve, reject) => {
         child.stdin.write(line, (error?: Error | null) => {

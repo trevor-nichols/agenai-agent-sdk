@@ -16,14 +16,16 @@ import {
   type CodexAppServerPurpose,
 } from './processTransport.js';
 import { codexHandshakeEnd } from './processTransport/startDeadline.js';
+import type { CodexProcessLogin } from './processTransport/contracts.js';
 import { prepareCodexManagedProcessTransport } from './processTransport/managedProcess.js';
 import type { CodexAppServerTransport } from './transport.js';
 
 /** How long a Codex process has to finish its handshake when the driver's `limits.processStartTimeoutMs` is unset. */
 export const DEFAULT_CODEX_PROCESS_START_TIMEOUT_MS = 10_000;
 
-export interface CreateCodexTransportFactoryInput {
+export interface CreateCodexTransportFactoryInput extends CodexProcessLogin {
   readonly authMode: CodexAuthMode;
+  readonly turnSelectionEvidence?: boolean;
   readonly binaryPath?: string;
   readonly env: NodeJS.ProcessEnv;
   /** Where processes that serve no session run: logins, quota reads. */
@@ -78,6 +80,10 @@ export function createCodexTransportFactory(
       request.signal?.throwIfAborted();
       const spawn = await prepareCodexManagedProcessTransport({
         authMode: input.authMode,
+        turnSelectionEvidence: operation === 'session' && input.turnSelectionEvidence === true,
+        apiKey: input.apiKey,
+        verifyAuthority: input.verifyAuthority,
+        verifiedHome: input.verifiedHome,
         binaryPath,
         workingDirectory,
         env,

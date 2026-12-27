@@ -2,6 +2,7 @@
 //                publication.ts - The credential boundary for the Codex instance
 // ------------------------------------------------------------------------------------------------
 
+import { parseAgentConfigurationCatalog, type AgentConfigurationCatalog } from '@agen-ai/agent-protocol';
 import type { MaterializedAgentProviderInstance } from '@agen-ai/agent-runtime';
 
 import { createCodexCredentialBoundary } from './credentialBoundary.js';
@@ -15,6 +16,7 @@ import type { CodexProviderOptions } from './options.js';
  * thrown errors, the values the instance hands the application's callbacks, and Codex's stderr.
  */
 export interface CodexInstanceBoundary {
+  readonly catalog: (value: AgentConfigurationCatalog) => AgentConfigurationCatalog;
   readonly instance: (instance: MaterializedAgentProviderInstance) => MaterializedAgentProviderInstance;
   /** Measure the outgoing JSON with the instance's actual credential replacements. */
   readonly bytes: (value: object) => number;
@@ -26,6 +28,7 @@ export interface CodexInstanceBoundary {
 export function createCodexInstanceBoundary(credentials: CodexCredentialSet, onDiagnostic?: CodexProviderOptions['onDiagnostic']): CodexInstanceBoundary {
   const boundary = createCodexCredentialBoundary(credentials, onDiagnostic);
   return Object.freeze({
+    catalog: (value: AgentConfigurationCatalog) => parseAgentConfigurationCatalog(boundary.outbound(value)),
     instance: (instance: MaterializedAgentProviderInstance) => boundary.outbound(instance),
     bytes: (value: object) => Buffer.byteLength(JSON.stringify(boundary.outbound(value))),
     options: ({ spawn, displayPolicy, ...callbacks }: CodexProviderOptions) => ({

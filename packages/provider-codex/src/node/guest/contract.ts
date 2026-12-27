@@ -38,8 +38,12 @@ export function fields(value: unknown, reason?: FailureReason): Fields {
   return value as Fields;
 }
 
+export function isCodexIdentifier(value: unknown): value is string {
+  return typeof value === 'string' && /^[!-~]{1,512}$/u.test(value);
+}
+
 export function identifier(value: unknown, reason?: FailureReason): string {
-  requireGuest(typeof value === 'string' && /^[!-~]{1,512}$/u.test(value), reason);
+  requireGuest(isCodexIdentifier(value), reason);
   return value;
 }
 

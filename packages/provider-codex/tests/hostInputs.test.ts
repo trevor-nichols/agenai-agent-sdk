@@ -4,7 +4,7 @@
 
 import assert from 'node:assert/strict';
 import { readFileSync, realpathSync } from 'node:fs';
-import { mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, open, readdir, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import test, { type TestContext } from 'node:test';
@@ -13,7 +13,7 @@ import { CODEX_GKE_CREDENTIAL_BUNDLE } from '../src/node/googleCredentials.js';
 import type { CodexProviderDiagnostic } from '../src/node/options.js';
 import { replay } from './support/credentialDifferential.js';
 import { configRead, messageTurn, streams } from './support/displayScriptedTurns.js';
-import { codexFixtureHostPath, codexHostReads } from './support/hostInputs.js';
+import { codexFixtureHostPath, codexHostReads, observeCodexReads } from './support/hostInputs.js';
 import { playTurn } from './support/plantedTurns.js';
 
 const ROLE = '/etc/codex/agents/census.toml';
@@ -38,6 +38,19 @@ async function plant(t: TestContext, host: string, content: string) {
   await writeFile(fixture, content);
   t.after(() => rm(fixture, { force: true }));
 }
+
+test('the read observer captures missing credentials and directory scans only within its operation', async (t) => {
+  const home = await mkdtemp(join(tmpdir(), 'codex-reads-'));
+  t.after(() => rm(home, { recursive: true, force: true }));
+  const missing = join(home, 'auth.json');
+  const seen: string[] = [];
+  await observeCodexReads((api, path) => seen.push(`${api} ${path}`), async () => {
+    await assert.rejects(open(missing), { code: 'ENOENT' });
+    await readdir(home);
+  });
+  await readdir(home);
+  assert.deepEqual(seen, [`fs.promises.open ${missing}`, `fs.promises.readdir ${home}`]);
+});
 
 test('a replay reads Codex\'s system folder and the GKE bundle as the fixture\'s own, ends its project search in the fixture, and reads no host path', async () => {
   const before = codexHostReads();

@@ -9,10 +9,13 @@ import {
   codexAuthenticationDiagnostics,
   codexLoginRequired,
   codexRouteRefused,
+  codexRouteSignedIn,
   CODEX_LOGIN_FLOWS,
+  type CodexAccountSummary,
   readCodexAccountSummary,
 } from './authentication/account.js';
 import { codexApiKeyLoginUnoffered, codexApiKeyRefused } from './authentication/apiKey.js';
+import { isCodexAuthProbeError } from './client/unoffered.js';
 import { CodexAppServerClient, CodexAppServerRequestError } from './client.js';
 import { CODEX_CONFIGURATION_UNREAD } from './client/ownConfiguration.js';
 import { CODEX_RAW_DISPLAY, withCodexDisplay, type CodexDisplay } from './displayText.js';
@@ -38,10 +41,23 @@ export type { CodexAppServerProcessReadinessOptions } from './processProbe.js';
 //                Helpers
 // ------------------------------------------------------------------------------------------------
 
-const REDACTED = '[redacted]';
-const AUTH_ERROR_PATTERN =
-  /(?:auth|login|credential|token|unauthori[sz]ed|forbidden|api[_-]?key|not authenticated|401|403)/i;
+/** A cached result has no live client, but still depends on the same host revision. */
+export function codexReadinessAuthorityFailure(
+  options: CodexAppServerProcessReadinessOptions, client?: CodexAppServerClient,
+): AgentProviderReadiness | undefined {
+  try {
+    options.verifyAuthority?.();
+    client?.assertVerifiedAuthentication(options.authMode);
+    return undefined;
+  } catch {
+    return processReadinessFailure({
+      options, reasonCode: 'codex_auth_probe_unavailable',
+      message: 'Codex could not confirm a stable account during readiness.',
+    });
+  }
+}
 
+const REDACTED = '[redacted]';
 /** The probe transport's start deadline bounds the handshake and reports its own expiry. */
 function isStartTimeout(error: unknown): boolean {
   return error instanceof CodexAppServerProcessTransportError && error.reasonCode === 'codex_app_server_start_timeout';
@@ -90,17 +106,6 @@ function readinessErrorDetails(error: unknown, display: CodexDisplay): Record<st
   };
 }
 
-function isCodexAuthProbeError(error: unknown): boolean {
-  if (error instanceof CodexAppServerRequestError) {
-    return error.code === 401
-      || error.code === 403
-      || AUTH_ERROR_PATTERN.test(error.message)
-      || AUTH_ERROR_PATTERN.test(JSON.stringify(error.data ?? null));
-  }
-
-  return error instanceof Error && AUTH_ERROR_PATTERN.test(error.message);
-}
-
 function loginRequiredReadiness(
   options: CodexAppServerProcessReadinessOptions,
   diagnostics: Record<string, unknown>,
@@ -121,6 +126,7 @@ function loginRequiredReadiness(
 /** Any reported Codex version runs; readiness reports the version, the sign-in route and Codex's account kind. */
 export async function checkCodexAppServerProcessReadiness(
   options: CodexAppServerProcessReadinessOptions,
+  caller?: AbortSignal,
 ): Promise<AgentProviderReadiness> {
   const now = options.now ?? (() => new Date());
   const display = options.display ?? CODEX_RAW_DISPLAY;
@@ -128,11 +134,14 @@ export async function checkCodexAppServerProcessReadiness(
   if (prepared.kind === 'unavailable') return prepared.readiness;
 
   let client: CodexAppServerClient | null = null;
+  let ready: AgentProviderReadiness;
+  let verifiedAccount: CodexAccountSummary | undefined;
+  let verifiedSettings: ReturnType<typeof codexEffectiveSettings> | undefined;
   try {
-    const probe = await createCodexProbeClient(options, prepared.transport);
+    const probe = await createCodexProbeClient(options, prepared.transport, caller);
     client = probe;
-    const initializeResult = await probe.initialize();
-    const work = codexProbeWork(options, probe);
+    const initializeResult = await probe.initialize(caller);
+    const work = codexProbeWork(options, probe, caller);
     const version = codexVersionFromInitializeResult(initializeResult);
     const versionDiagnostics = () => {
       const compatibilityAdvisory = withCodexDisplay(display, () => codexCompatibilityAdvisory(version));
@@ -143,7 +152,8 @@ export async function checkCodexAppServerProcessReadiness(
     let authentication: Record<string, unknown>;
     try {
       const account = await work((signal) => readCodexAccountSummary(probe, signal));
-      options.onAccount?.(account);
+      if (options.verifyAuthority && codexRouteSignedIn(options.authMode, account)) verifiedAccount = account;
+      else options.onAccount?.(account);
       if (options.authMode === 'chatgpt' && codexLoginRequired(account)) {
         return loginRequiredReadiness(options, versionDiagnostics());
       }
@@ -200,7 +210,8 @@ export async function checkCodexAppServerProcessReadiness(
       outputProtection = inspectCodexConfigurationProtection(probe, config, options.onFailure);
       const profiles = await work((signal) => readCodexPermissionProfiles(probe, prepared.workingDirectory, signal));
       const settings = codexEffectiveSettings(config, models, profiles, display);
-      options.onEffectiveSettings?.(settings);
+      if (options.verifyAuthority) verifiedSettings = settings;
+      else options.onEffectiveSettings?.(settings);
     } catch (error) {
       if (isStartTimeout(error)) throw error;
       settingsProbeStatus = 'unavailable';
@@ -211,7 +222,7 @@ export async function checkCodexAppServerProcessReadiness(
       }
     }
 
-    return createProviderReadiness({
+    ready = createProviderReadiness({
       status: 'ready',
       ...(version === undefined ? {} : { version }),
       checkedAt: now().toISOString(),
@@ -266,4 +277,14 @@ export async function checkCodexAppServerProcessReadiness(
   } finally {
     if (client) await releaseCodexProbe(options, client);
   }
+
+  // The account reply precedes the model and settings reads. Publish successful verified
+  // observations only after the last notifications have drained with the probe.
+  if (options.verifyAuthority) {
+    const failure = codexReadinessAuthorityFailure(options, client);
+    if (failure) return failure;
+    if (verifiedAccount) options.onAccount?.(verifiedAccount);
+    if (verifiedSettings) options.onEffectiveSettings?.(verifiedSettings);
+  }
+  return ready;
 }

@@ -23,6 +23,12 @@ export interface CodexProviderDiagnostic extends ProviderDiagnostic {
 
 /** Driver-wide defaults (instance configuration wins field by field; `env` is replaced, never merged) and hooks. */
 export interface CodexProviderOptions extends CodexInstanceConfiguration {
+  /** 'declared-only' masks supplied inputs without searching local credential stores. Codex still reads its own files. */
+  readonly credentialDiscovery?: 'ambient' | 'declared-only';
+  /** For an explicit API key, 'stdio-only' omits the key from the environment and retains native ephemeral login. */
+  readonly apiKeyDelivery?: 'environment-and-stdio' | 'stdio-only';
+  /** Replace native completion evidence with a turn selection report. Required for verified instances. */
+  readonly turnSelectionEvidence?: boolean;
   /** Decides what Codex text may be shown; default, text as Codex wrote it (bounded to protocol limits). */
   readonly displayPolicy?: ProviderDisplayPolicy;
   /** Literal secrets the application supplies to Codex outside a native credential field, such as MCP env values. */

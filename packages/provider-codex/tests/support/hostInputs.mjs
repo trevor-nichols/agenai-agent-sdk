@@ -2,6 +2,7 @@
 //                hostInputs.mjs - Fixed host paths redirected before scripted provider tests start
 // ------------------------------------------------------------------------------------------------
 
+import { AsyncLocalStorage } from 'node:async_hooks';
 import fs from 'node:fs';
 import { syncBuiltinESMExports } from 'node:module';
 import { tmpdir } from 'node:os';
@@ -62,6 +63,12 @@ const requested = new Set();
 const reached = [];
 let open = 0;
 
+// Observe attempts before redirection, including missing files and reads inside disposable homes.
+const readObserver = new AsyncLocalStorage();
+export function observeCodexReads(observer, use) {
+  return readObserver.run(observer, use);
+}
+
 /** Runs `use` as a replay: until it settles, each host input the provider reads is noted and any other host read recorded. */
 export async function withCodexHostInputs(use) {
   open += 1;
@@ -85,6 +92,7 @@ function mapped(api, value) {
   const given = path(value);
   if (given === undefined || given.length === 0) return value;
   const absolute = resolve(given);
+  readObserver.getStore()?.(api, absolute);
   const fixture = codexFixtureHostPath(absolute);
   if (fixture !== undefined) {
     if (open > 0) requested.add(absolute.replace(/^\/private(?=\/)/u, ''));

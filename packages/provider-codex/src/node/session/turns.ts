@@ -18,7 +18,7 @@ export function createCodexSessionMaterialization(
   const requests = createCodexTurnRequests(input.client, input.observations);
   const usage = createCodexTokenUsage(dependencies.structuredOutput, input.usageOrigin, input.threadId,
     input.observations.threads, input.observations.contextUsage);
-  const control = createCodexTurnControl({ materialization: input, requests, now: dependencies.now });
+  const control = createCodexTurnControl({ materialization: input, requests, now: dependencies.now, requestTimeoutMs: dependencies.requestTimeoutMs });
   const execution = createCodexTurnExecution({
     ...dependencies, materialization: input, control: control.state, abandonTurn: control.abandonTurn, requests, usage,
   });
@@ -26,6 +26,7 @@ export function createCodexSessionMaterialization(
     ...input,
     usage,
     turns: Object.freeze<CodexTurnCoordinator>({
+      previousTurnEnd: control.state.previousTurnEnd,
       runTurn: execution.runTurn,
       resolveRequest: execution.resolveRequest,
       interruptTurn: control.interruptTurn,

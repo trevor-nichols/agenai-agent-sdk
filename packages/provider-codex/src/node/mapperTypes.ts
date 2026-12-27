@@ -22,6 +22,7 @@ import type { CodexMcpFieldBounds } from './requestAnswers.js';
 import type { CodexSessionNativeSettings } from './session/nativeSettings.js';
 import type { CodexSessionOwner } from './session/sessionOwner.js';
 import type { CodexSessionThreads } from './sessionThreads.js';
+import type { CodexSessionVerification } from './verification/admission.js';
 
 // ------------------------------------------------------------------------------------------------
 //                Mapping Scope And Results
@@ -88,6 +89,7 @@ export type CodexRequestType = 'approval' | 'user_input' | 'mcp_elicitation';
 
 /** Session-scoped native state that outlives any one materialization of the Codex thread. */
 export interface CodexSessionObservations {
+  readonly verification?: CodexSessionVerification;
   readonly collaboration: CodexCollaborationGraph;
   readonly contextUsage?: CodexContextUsage;
   readonly generatedImages: CodexGeneratedImages;

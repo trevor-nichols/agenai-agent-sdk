@@ -31,18 +31,31 @@ interface CodexManagedRequirementsRead {
 
 export class CodexAppServerConfigurationClient extends CodexAppServerIngress {
   async listModels(
-    input: { readonly limit?: number; readonly includeHidden?: boolean; readonly signal?: AbortSignal } = {},
+    input: Readonly<{
+      limit?: number;
+      includeHidden?: boolean;
+      cursor?: string;
+      modelProvider?: string;
+      signal?: AbortSignal;
+    }> = {},
   ): Promise<CodexJsonValue> {
-    return this.request("model/list", { limit: input.limit ?? 100, includeHidden: input.includeHidden ?? false },
-      { signal: input.signal });
+    return this.request("model/list", {
+      limit: input.limit ?? 100, includeHidden: input.includeHidden ?? false,
+      ...(input.cursor === undefined ? {} : { cursor: input.cursor }),
+      ...(input.modelProvider === undefined ? {} : { modelProvider: input.modelProvider }),
+    }, { signal: input.signal });
   }
 
-  /** A settings read: an ordinary request with the caller's own deadline. Codex's answer also teaches the credentials it names. */
+  get discoversAmbientCredentials(): boolean {
+    return this.options.display?.credentials?.discovery !== 'declared-only';
+  }
+
+  /** A settings read uses the caller's deadline in either discovery mode. */
   async readConfig(input: CodexConfigurationReadInput = {}): Promise<CodexJsonValue> {
     const config = await this.request("config/read", {
       includeLayers: input.includeLayers ?? false, ...(input.cwd === undefined ? {} : { cwd: input.cwd }),
     }, { signal: input.signal });
-    this.options.display?.credentials?.learnConfiguration(config);
+    if (this.discoversAmbientCredentials) this.options.display?.credentials?.learnConfiguration(config);
     return config;
   }
 
@@ -84,6 +97,8 @@ export class CodexAppServerConfigurationClient extends CodexAppServerIngress {
   }
 
   private openingState?: CodexOpeningRead;
+  /** A verified login has already read this process's effective configuration after login. */
+  protected verifiedOpeningConfig?: CodexJsonValue;
   private openingUntracedSites?: readonly string[];
   private localRequirements?: CodexLocalRequirements;
   private requirementsRead?: CodexManagedRequirementsRead;
@@ -112,14 +127,15 @@ export class CodexAppServerConfigurationClient extends CodexAppServerIngress {
 
   private async readConfigurationLayers(cwd: string, signal: AbortSignal, answered: (value: CodexJsonValue) => void,
     report: (reason: string) => void): Promise<CodexJsonValue> {
-    const value = await this.readConfig({ cwd, signal }).catch(async (error: unknown) => {
-      if (!signal.aborted && !codexMethodUnoffered(error, 'config/read')) {
+    const value = this.verifiedOpeningConfig ?? await this.readConfig({ cwd, signal }).catch(async (error: unknown) => {
+      if (this.discoversAmbientCredentials && !signal.aborted && !codexMethodUnoffered(error, 'config/read')) {
         const layers = await readCodexRedactedLayers(undefined, signal, this.rebuiltLayers(), cwd);
         this.options.display?.credentials?.learnRedacted(layers.entries);
       }
       throw error;
     });
     answered(value);
+    if (!this.discoversAmbientCredentials) return value;
     const config = codexRecord(codexRecord(value).config);
     const { codexHome, environment, apiKey, cwd: processCwd } = this.options.transport.configuration ?? {};
     const credentials = this.options.display?.credentials;
@@ -265,9 +281,11 @@ export class CodexAppServerConfigurationClient extends CodexAppServerIngress {
   }
 
   private finishManagedRequirements(requirements: Readonly<Record<string, unknown>>, refusal?: CodexManagedRequirementsRead['refusal']): void {
-    const policy = this.options.transport.configuration?.managedPolicy;
-    if (policy) policy.learnBrowser(requirements);
-    else this.options.display?.credentials?.learnRedacted(codexManagedBrowserHeaders(this.localRequirements, requirements));
+    if (this.discoversAmbientCredentials) {
+      const policy = this.options.transport.configuration?.managedPolicy;
+      if (policy) policy.learnBrowser(requirements);
+      else this.options.display?.credentials?.learnRedacted(codexManagedBrowserHeaders(this.localRequirements, requirements));
+    }
     this.requirementsRead = { requirements, untraced: codexUntracedRequirements(this.localRequirements, requirements),
       ...(refusal === undefined ? {} : { refusal }) };
   }

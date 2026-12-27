@@ -7,6 +7,7 @@ import type { AgentProviderExecutionStartedObserver } from "@agen-ai/agent-runti
 import type {
   CodexAppServerInboundMessage,
   CodexJsonObject,
+  CodexJsonRpcId,
   CodexJsonValue,
 } from "../protocol.js";
 import type { CodexAppServerTransport } from "../transport.js";
@@ -55,8 +56,10 @@ export interface CodexAppServerRequestOptions {
   readonly onProviderExecutionStarted?: AgentProviderExecutionStartedObserver;
   /** The settings restore that runs before the client's seal: the only requests written while it runs. */
   readonly beforeSeal?: boolean;
-  /** The request passed every check and the session's gate: it goes to the transport now, and may reach Codex. */
-  readonly onAdmitted?: () => void;
+  /** A read-only selection probe has no late result or effect to reconcile. */
+  readonly selectionProbe?: boolean;
+  /** The request passed every check and the session's gate. It may now reach Codex. */
+  readonly onAdmitted?: (id: CodexJsonRpcId) => void;
   /**
    * Once the request leaves for Codex, the returned promise follows it past `signal`'s abort to Codex's answer or the
    * process's observed exit, for an owner that acts on a late outcome; the caller ends its own wait. Without it the
@@ -124,8 +127,9 @@ export interface CodexMcpServerStatusInput {
   readonly signal?: AbortSignal;
 }
 
-/** What a Codex error answer proves the running Codex does not offer, whatever its version: the method, or `localImage` input. */
-export type CodexUnoffered = 'method' | 'image_input';
+/** Only known capabilities can survive redaction of a native decoder refusal. */
+export type CodexLoginVariant = 'apiKey' | 'chatgpt' | 'chatgptDeviceCode';
+export type CodexUnoffered = 'method' | 'image_input' | CodexLoginVariant;
 
 export class CodexAppServerRequestError extends Error {
   constructor(
@@ -134,6 +138,7 @@ export class CodexAppServerRequestError extends Error {
     message: string,
     readonly data?: CodexJsonValue,
     readonly unoffered?: CodexUnoffered,
+    readonly authenticationFailure?: boolean,
   ) {
     super(message);
     this.name = "CodexAppServerRequestError";

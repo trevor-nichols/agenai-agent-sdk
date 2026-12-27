@@ -14,6 +14,7 @@ import { codexFailureWithoutExit } from './diagnostics.js';
 import type { CodexProviderOptions } from './options.js';
 import { codexMemberShape, codexProtocolFieldName, codexProtocolMember, type CodexPublicationShape } from './publicationFields.js';
 import { CODEX_OUTPUT_CAN_PUBLISH } from './turn/closeOutput.js';
+import { publishCodexTurnSelection } from './turn/selectionPublication.js';
 
 const VOID_OBSERVERS = new Set<PropertyKey>(['onBindingCreated', 'onProviderExecutionStarted']);
 const OPTIONAL_REFERENCE_OMITTED = 'codex_credential_optional_reference_omitted';
@@ -257,6 +258,10 @@ export function createCodexCredentialBoundary(credentials: CodexCredentialSet, o
       if (!descriptor?.enumerable) return [];
       const entry: unknown = descriptor.get ? descriptor.get.call(value) : descriptor.value;
       const preserve = typeof key === 'string' && codexProtocolMember(key, value, shape);
+      if (key === 'evidence' && entry && typeof entry === 'object') {
+        const selection = publishCodexTurnSelection(entry);
+        if (selection) return [[key, selection] as const];
+      }
       if (shape === 'protocol' && key === 'providerRefs' && entry && typeof entry === 'object') {
         const refs = guardedReferences(entry as AgentProviderRefs);
         return refs ? [[key, refs] as const] : [];

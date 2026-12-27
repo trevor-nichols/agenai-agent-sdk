@@ -27,7 +27,8 @@ export type CodexReplyDelivery = 'delivered' | 'unavailable' | 'retired' | 'fail
 interface Entry {
   retired: boolean;
   replying: boolean;
-  readonly turnId: string | null;
+  /** The request's own native turn, which may belong to a child thread. */
+  readonly origin: string | null;
   /** The native turn whose execution owns the request: running when it arrived, started after it, or reading it. */
   execution: string | null;
   /** Codex's own cancel, owed when that turn ends; the reading turn names the option Codex offered. */
@@ -39,10 +40,9 @@ interface Entry {
 /** Bounds requests Codex never resolves and turns whose end is remembered; the oldest is retired first. */
 const CODEX_NATIVE_REQUEST_LIMIT = 1_024;
 
-const remember = (set: Set<string>, key: string) => {
-  if (set.size >= CODEX_NATIVE_REQUEST_LIMIT) set.delete(set.values().next().value!);
-  set.add(key);
-};
+function reserve(entries: Set<string>, key: string) {
+  if (entries.size >= CODEX_NATIVE_REQUEST_LIMIT && !entries.has(key)) entries.delete(entries.keys().next().value!);
+}
 
 /**
  * Every server request is open from its arrival until `serverRequest/resolved` names it, its turn's
@@ -51,7 +51,13 @@ const remember = (set: Set<string>, key: string) => {
  * next one started; that turn's `turn/completed` withdraws it and owes Codex's own cancel right then,
  * whoever is reading. The connection feeds it before anything reads.
  */
-export function createCodexNativeRequestLedger() {
+export function createCodexNativeRequestLedger(verifiedThreadId: () => string | undefined) {
+  // Verified executions always belong to the bound thread. A request or completion can name a
+  // different thread with the same turn ID. Ordinary sessions retain their turn-only matching.
+  function turnKey(turnId: string, origin?: string) {
+    const thread = verifiedThreadId();
+    return JSON.stringify([thread === undefined ? null : origin ?? thread, turnId]);
+  }
   const open = new Map<string, Entry>();
   const endedTurns = new Set<string>();
   /** Requests retired before a reader could open them: Codex resolved them, or their turn or execution ended. */
@@ -68,30 +74,34 @@ export function createCodexNativeRequestLedger() {
     entry.retired = true;
     open.delete(key);
   };
+  const rememberRetired = (key: string) => {
+    reserve(retiredAtIngress, key);
+    retiredAtIngress.add(key);
+  };
   const retireAtIngress = (key: string) => {
-    remember(retiredAtIngress, key);
+    rememberRetired(key);
     retire(key);
   };
-  const settleWaiters = (turnId: string) => {
-    for (const resolve of turnEndWaiters.get(turnId) ?? []) resolve();
-    turnEndWaiters.delete(turnId);
+  const settleWaiters = (turn: string) => {
+    for (const resolve of turnEndWaiters.get(turn) ?? []) resolve();
+    turnEndWaiters.delete(turn);
   };
-  const endTurn = (turnId: string): CodexAppServerResponse[] => {
-    remember(endedTurns, turnId);
-    if (running === turnId) running = null;
-    settleWaiters(turnId);
+  const endTurn = (turn: string): CodexAppServerResponse[] => {
+    reserve(endedTurns, turn);
+    endedTurns.add(turn);
+    if (running === turn) running = null;
+    settleWaiters(turn);
     const cancels: CodexAppServerResponse[] = [];
     for (const [key, entry] of open) {
-      if (entry.turnId === turnId) retireAtIngress(key);
-      else if (entry.execution === turnId && !entry.withdrawn) {
+      if (entry.origin === turn) retireAtIngress(key);
+      else if (entry.execution === turn && !entry.withdrawn) {
         entry.withdrawn = true;
-        remember(retiredAtIngress, key);
+        rememberRetired(key);
         cancels.push(entry.cancel);
       }
     }
     return cancels;
   };
-  const turnEnded = (turnId: string | null) => turnId !== null && endedTurns.has(turnId);
   const entryOf = (id: CodexJsonRpcId) => {
     const key = codexJsonRpcIdKey(id);
     return key === undefined ? undefined : open.get(key);
@@ -104,13 +114,14 @@ export function createCodexNativeRequestLedger() {
         if (key === undefined) return [];
         retire(key);
         retiredAtIngress.delete(key);
-        const turnId = codexTurnId(message.params) ?? null;
-        if (ended || turnEnded(turnId)) {
+        const turnId = codexTurnId(message.params);
+        const origin = turnId === undefined ? null : turnKey(turnId, codexString(message.params?.threadId));
+        if (ended || (origin !== null && endedTurns.has(origin))) {
           retireAtIngress(key);
           return [];
         }
         open.set(key, {
-          retired: false, replying: false, turnId, execution: running, cancel: codexUnsurfacedRequestResponse(message), withdrawn: false,
+          retired: false, replying: false, origin, execution: running, cancel: codexUnsurfacedRequestResponse(message), withdrawn: false,
         });
         return [];
       }
@@ -121,7 +132,12 @@ export function createCodexNativeRequestLedger() {
         if (key !== undefined) retireAtIngress(key);
       } else if (message.method === 'turn/completed') {
         const turnId = codexString(codexRecord(params.turn).id);
-        if (turnId !== undefined) return endTurn(turnId);
+        if (turnId !== undefined) {
+          const consistent = params.turnId === undefined || params.turnId === turnId;
+          const threadId = codexString(params.threadId);
+          if (verifiedThreadId() !== undefined && (!consistent || threadId === undefined)) return [];
+          return endTurn(turnKey(turnId, threadId));
+        }
       } else if (message.method === 'turn/started') {
         const threadId = codexString(params.threadId);
         const turnId = codexString(codexRecord(params.turn).id);
@@ -152,33 +168,36 @@ export function createCodexNativeRequestLedger() {
     /** Codex answered the session's `turn/start`: its turn owns every request no execution owns yet. */
     started(result: CodexJsonValue): void {
       const turnId = codexString(codexRecord(codexRecord(result).turn).id) ?? null;
-      if (turnId === null || ended || turnEnded(turnId)) return;
-      running = turnId;
-      for (const entry of open.values()) entry.execution ??= turnId;
+      if (turnId === null || ended) return;
+      const turn = turnKey(turnId);
+      if (endedTurns.has(turn)) return;
+      running = turn;
+      for (const entry of open.values()) entry.execution ??= turn;
     },
     /** The execution of native turn `turnId` surfaced request `id`, whose cancel names the option Codex offered. */
     claim(id: CodexJsonRpcId, turnId: string, cancel: CodexAppServerResponse): void {
       const entry = entryOf(id);
       if (!entry) return;
-      entry.execution = turnId;
+      entry.execution = turnKey(turnId);
       entry.cancel = cancel;
-      entry.withdrawn ||= turnEnded(turnId);
+      entry.withdrawn ||= endedTurns.has(entry.execution);
     },
     /** Whether request `id` is still open: neither Codex nor a reply retired it. */
     holds: (id: CodexJsonRpcId): boolean => entryOf(id) !== undefined,
     /** Whether request `id` was retired before anything read it, so no reader opens it. */
     retiredAtIngress: (id: CodexJsonRpcId): boolean => retiredAtIngress.has(codexJsonRpcIdKey(id) ?? ''),
     /** Whether Codex's `turn/completed` for `turnId` arrived, read or not. */
-    turnEnded: (turnId: string): boolean => turnEnded(turnId),
+    turnEnded: (turnId: string): boolean => endedTurns.has(turnKey(turnId)),
     /** Resolves once Codex's `turn/completed` for `turnId` arrived or the connection ended; rejects when `signal` aborts first. */
     turnEnd(turnId: string, signal?: AbortSignal): Promise<void> {
-      if (ended || endedTurns.has(turnId)) return Promise.resolve();
+      const turn = turnKey(turnId);
+      if (ended || endedTurns.has(turn)) return Promise.resolve();
       if (signal?.aborted) return Promise.reject(signal.reason);
       const { promise, resolve, reject } = Promise.withResolvers<void>();
-      const waiters = turnEndWaiters.get(turnId) ?? new Set<() => void>();
+      const waiters = turnEndWaiters.get(turn) ?? new Set<() => void>();
       const abort = () => {
         waiters.delete(settle);
-        if (waiters.size === 0) turnEndWaiters.delete(turnId);
+        if (waiters.size === 0) turnEndWaiters.delete(turn);
         reject(signal!.reason);
       };
       const settle = () => {
@@ -186,7 +205,7 @@ export function createCodexNativeRequestLedger() {
         resolve();
       };
       waiters.add(settle);
-      turnEndWaiters.set(turnId, waiters);
+      turnEndWaiters.set(turn, waiters);
       signal?.addEventListener('abort', abort, { once: true });
       return promise;
     },
@@ -208,7 +227,7 @@ export function createCodexNativeRequestLedger() {
       ended = true;
       running = null;
       for (const key of [...open.keys()]) retire(key);
-      for (const turnId of [...turnEndWaiters.keys()]) settleWaiters(turnId);
+      for (const turn of [...turnEndWaiters.keys()]) settleWaiters(turn);
       for (const waiters of turnStartWaiters.values()) for (const settle of waiters) settle(null);
       turnStartWaiters.clear();
     },

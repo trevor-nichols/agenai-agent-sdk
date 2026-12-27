@@ -4,6 +4,8 @@
 
 import {
   codexJsonRpcIdKey,
+  isCodexAppServerNotification,
+  isCodexAppServerRequest,
   type CodexAppServerInboundMessage,
   type CodexAppServerOutboundMessage,
 } from '../protocol.js';
@@ -16,7 +18,7 @@ import { CodexAppServerProcessTransportError, type CodexAppServerStartDeadline }
 
 export interface CodexStartDeadlineWatch {
   readonly sent: (message: CodexAppServerOutboundMessage) => void;
-  /** Sees each line as Codex writes it, so the deadline ends whether or not anyone reads the answer yet. */
+  /** Observes each line before the client can buffer it. */
   readonly received: (message: CodexAppServerInboundMessage) => void;
   readonly stop: () => void;
   /** The time left before the deadline, while it runs. */
@@ -28,47 +30,77 @@ const NO_DEADLINE: CodexStartDeadlineWatch = Object.freeze({ sent() {}, received
 const HANDSHAKE = Object.freeze(['initialize']);
 const API_KEY_ACCEPTED = Object.freeze(['account/login/completed']);
 
-/**
- * The handshake, all a start deadline covers: `initialize`, or Codex's API-key login that follows it. Every
- * request after it, the opening's configuration read included, can never fail the process for its time.
- */
+/** Ordinary handshakes finish on the wire. A verified key needs the client's post-login checks as well. */
 export function codexHandshakeEnd(authMode: CodexAuthMode): readonly string[] {
   return authMode === 'api_key' ? API_KEY_ACCEPTED : HANDSHAKE;
+}
+
+export function codexStartTimeout(startTimeoutMs: number, stderrBytes?: number): CodexAppServerProcessTransportError {
+  return new CodexAppServerProcessTransportError(
+    'codex_app_server_start_timeout',
+    'Codex app-server did not answer within its start timeout.',
+    { startTimeoutMs, ...(stderrBytes === undefined ? {} : { stderrBytes }) },
+  );
 }
 
 export function watchCodexStartDeadline(
   deadline: CodexAppServerStartDeadline | undefined,
   expired: (timeoutMs: number) => void,
+  verifiedApiKey = false,
 ): CodexStartDeadlineWatch {
-  if (deadline === undefined) return NO_DEADLINE;
-  const { timeoutMs } = deadline;
-  if (!Number.isSafeInteger(timeoutMs) || timeoutMs <= 0) {
+  if (deadline === undefined && !verifiedApiKey) return NO_DEADLINE;
+  const timeoutMs = deadline?.timeoutMs;
+  if (deadline !== undefined && (!Number.isSafeInteger(timeoutMs) || deadline.timeoutMs <= 0)) {
     throw new CodexAppServerProcessTransportError(
       'codex_app_server_start_timeout_invalid',
       'startDeadline.timeoutMs must be a positive safe integer.',
       { value: timeoutMs },
     );
   }
-  const endsWith = new Set(deadline.endsWith ?? []);
+  const endsWith = new Set(deadline?.endsWith);
   const awaited = new Set<string>();
-  const endsAt = Date.now() + timeoutMs;
-  let timer: NodeJS.Timeout | undefined = setTimeout(() => {
+  const endsAt = Date.now() + (timeoutMs ?? 0);
+  let awaitingLogin = verifiedApiKey;
+  let timer = timeoutMs === undefined ? undefined : setTimeout(() => {
     timer = undefined;
     expired(timeoutMs);
   }, timeoutMs);
+  // A synchronous callback can run past the deadline before Node dispatches the timer.
+  const checkTime = () => {
+    if (timer !== undefined && timeoutMs !== undefined && Date.now() >= endsAt) throw codexStartTimeout(timeoutMs);
+  };
   const stop = () => {
     clearTimeout(timer);
     timer = undefined;
+    awaitingLogin = false;
     awaited.clear();
   };
 
   return Object.freeze({
     sent(message: CodexAppServerOutboundMessage) {
-      if (timer === undefined || !('method' in message) || !('id' in message) || !endsWith.has(message.method)) return;
+      if (!isCodexAppServerRequest(message)) return;
+      if (verifiedApiKey) {
+        checkTime();
+        if (message.method === 'account/login/start' && message.params?.type === 'apiKey') awaitingLogin = false;
+        return;
+      }
+      if (timer === undefined || !endsWith.has(message.method)) return;
       const key = codexJsonRpcIdKey(message.id);
       if (key !== undefined) awaited.add(key);
     },
     received(message: CodexAppServerInboundMessage) {
+      if (verifiedApiKey) {
+        checkTime();
+        // API-key completions have no login id. Reject stale ones before a client can buffer and reuse them.
+        if (awaitingLogin && isCodexAppServerNotification(message) && message.method === 'account/login/completed'
+          && message.params?.loginId == null) {
+          throw new CodexAppServerProcessTransportError(
+            'codex_api_key_login_completion_invalid',
+            'Codex reported a login completion before the API-key login request.',
+          );
+        }
+        return;
+      }
       if (timer === undefined) return;
       if ('method' in message) {
         if (!('id' in message) && endsWith.has(message.method)) stop();

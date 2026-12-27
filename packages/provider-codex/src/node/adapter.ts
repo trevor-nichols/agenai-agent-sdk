@@ -3,7 +3,7 @@
 // ------------------------------------------------------------------------------------------------
 
 import { callCodexApplication } from './applicationCallbacks.js';
-import type { AgentSessionBinding } from '@agen-ai/agent-protocol';
+import { parseAgentSessionOpenInput, type AgentSessionBinding, type AgentSessionBranchSource, type AgentSessionOpenInput } from '@agen-ai/agent-protocol';
 import type { AgentProviderAdapter, AgentProviderSessionContext } from '@agen-ai/agent-runtime';
 
 import { createProviderSessionBinding } from '@agen-ai/provider-kit';
@@ -16,6 +16,7 @@ import { createCodexProviderSession } from './providerSession.js';
 import { createCodexBranching } from './session/branching.js';
 import { createCodexClientResources } from './session/clients.js';
 import { createCodexSessionMaterializer } from './session/materialization.js';
+import { createCodexSessionOwner } from './session/sessionOwner.js';
 import { createCodexSessionObservations } from './session/observations.js';
 import { DEFAULT_CODEX_PROCESS_START_TIMEOUT_MS } from './transportFactory.js';
 
@@ -23,6 +24,24 @@ import { DEFAULT_CODEX_PROCESS_START_TIMEOUT_MS } from './transportFactory.js';
 async function withResolvedWorkingDirectory<Context extends AgentProviderSessionContext>(context: Context): Promise<Context> {
   const workingDirectory = await resolveCodexWorkingDirectory(context.workingDirectory);
   return workingDirectory === context.workingDirectory ? context : { ...context, workingDirectory };
+}
+
+/** Direct driver calls can bypass Agent Host's snapshot. Retain only the parsed identities and selections across awaits. */
+function snapshotOpening<Context extends AgentProviderSessionContext & {
+  readonly binding?: AgentSessionBinding;
+  readonly source?: AgentSessionBranchSource;
+}>(operation: AgentSessionOpenInput['operation'], input: Context): Context {
+  const context = { ...input };
+  const parsed = parseAgentSessionOpenInput({
+    operation, sessionId: context.sessionId, configuration: context.configuration,
+    ...(operation === 'resume' && { binding: context.binding }),
+    ...(operation === 'branch' && { source: context.source }),
+  });
+  return Object.freeze({
+    ...context, sessionId: parsed.sessionId, configuration: parsed.configuration,
+    ...(parsed.operation === 'resume' && { binding: parsed.binding }),
+    ...(parsed.operation === 'branch' && { source: parsed.source }),
+  });
 }
 
 export function createManagedCodexAppServerProviderAdapter(
@@ -65,26 +84,34 @@ export function createManagedCodexAppServerProviderAdapter(
     serviceName: options.clientInfo.name,
   });
 
-  const checkReadiness = () => options.homes.readiness(async () => options.readinessCheck());
+  const { claimVerification } = options;
+  async function prepareSession<Context extends AgentProviderSessionContext>(requested: Context) {
+    assertCodexSessionConfiguration(requested.configuration);
+    const { signal } = requested;
+    signal?.throwIfAborted();
+    const resolve = () => waitForCodexCaller(withResolvedWorkingDirectory(requested), signal);
+    // Claim before starting a readiness probe. Ordinary sessions keep their original readiness-first order.
+    const resolved = claimVerification ? await resolve() : undefined;
+    const owner = createCodexSessionOwner(claimVerification !== undefined);
+    const verification = resolved && claimVerification?.(resolved, () => owner.state() === 'closing' && owner.openingAdopted());
+    signal?.throwIfAborted();
+    const readiness = await options.homes.readiness(async () => options.readinessCheck(signal), signal);
+    if (readiness.status !== 'ready') throw new Error(readiness.reason?.code ?? `codex_readiness_${readiness.status}`);
+    const context = resolved ?? await resolve();
+    const settings = verification?.effectiveSettings ?? effectiveSettings;
+    const observations = createCodexSessionObservations(owner, settings, options.display, verification);
+    return { context, observations, effectiveSettings: settings };
+  }
 
   const openSession = async (
     requestedContext: AgentProviderSessionContext,
     requestedBinding?: AgentSessionBinding,
     onProviderThreadCreated?: (providerThreadId: string) => void,
   ) => {
-    assertCodexSessionConfiguration(requestedContext.configuration);
-    requestedContext.signal?.throwIfAborted();
-    const readiness = await waitForCodexCaller(checkReadiness(), requestedContext.signal);
-    if (readiness.status !== "ready") {
-      throw new Error(
-        readiness.reason?.code ?? `codex_readiness_${readiness.status}`,
-      );
-    }
-    const context = await waitForCodexCaller(withResolvedWorkingDirectory(requestedContext), requestedContext.signal);
-    const observations = createCodexSessionObservations(effectiveSettings, options.display);
+    const { context, observations, effectiveSettings: settings } = await prepareSession(requestedContext);
     return createCodexProviderSession({
       context,
-      effectiveSettings,
+      effectiveSettings: settings,
       observations,
       providerConversationId:
         requestedBinding?.conversationId ?? null,
@@ -115,12 +142,9 @@ export function createManagedCodexAppServerProviderAdapter(
 
   const branchSession = createCodexBranching({
     instanceId: options.identity.instanceId,
-    effectiveSettings,
     clients,
     materializeSession: materializeCodexSession,
-    checkReadiness,
-    resolveContext: withResolvedWorkingDirectory,
-    display: options.display,
+    prepareSession,
     ...(options.managedContent === undefined ? {} : { managedContent: options.managedContent }),
     ...(options.onFailure === undefined ? {} : { onFailure: options.onFailure }),
     now,
@@ -129,7 +153,8 @@ export function createManagedCodexAppServerProviderAdapter(
   });
 
   const adapter: AgentProviderAdapter = {
-    createSession: async (context) => {
+    createSession: async (input) => {
+      const context = claimVerification ? snapshotOpening('create', input) : input;
       return openSession(
         context,
         undefined,
@@ -143,11 +168,14 @@ export function createManagedCodexAppServerProviderAdapter(
     },
     resumption: {
       kind: 'supported',
-      resumeSession: (context) => openSession(context, context.binding),
+      resumeSession: async (input) => {
+        const context = claimVerification ? snapshotOpening('resume', input) : input;
+        return openSession(context, context.binding);
+      },
     },
     branching: {
       kind: "through_turn",
-      branchSession,
+      branchSession: async (input) => branchSession(claimVerification ? snapshotOpening('branch', input) : input),
     },
     authentication: login?.authentication ?? { kind: 'unsupported' },
   };

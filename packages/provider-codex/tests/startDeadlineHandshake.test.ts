@@ -1,14 +1,16 @@
 // ------------------------------------------------------------------------------------------------
-//                startDeadlineHandshake.test.ts - The start deadline covers the handshake only; the opening read waits from its send - Dependencies: seamsInstance
+//                startDeadlineHandshake.test.ts - The start deadline covers the full handshake - Dependencies: processTransport, seamsInstance
 // ------------------------------------------------------------------------------------------------
 
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import type { CodexProviderDiagnostic } from '../src/node/options.js';
+import { CodexAppServerProcessTransportError, createCodexAppServerProcessTransport } from '../src/node/processTransport.js';
+import { codexHandshakeEnd } from '../src/node/processTransport/startDeadline.js';
 import type { CodexAppServerInboundMessage } from '../src/node/protocol.js';
 import { createCodexScriptResponder, createScriptedCodexProcess, type ScriptedCodexProcess } from '../src/testing/index.js';
-import { codexSessionInput } from './support/codexHarness.js';
+import { CODEX_TEST_BINARY, codexSessionInput } from './support/codexHarness.js';
 import { createSeamsInstance } from './support/seamsInstance.js';
 
 /** Codex answers `initialize` this long after spawn, and a late read this long after its send, within one start time. */
@@ -22,6 +24,73 @@ const START_TIMEOUT = 'codex_app_server_start_timeout';
 type OpeningRead = 'unanswered' | 'late';
 
 const methods = (codex: ScriptedCodexProcess) => codex.sentMessages.flatMap((message) => 'method' in message && 'id' in message ? [message.method] : []);
+
+// ------------------------------------------------------------------------------------------------
+//                Verified API-key login
+// ------------------------------------------------------------------------------------------------
+
+const LOGIN = { id: 2, method: 'account/login/start', params: { type: 'apiKey', apiKey: 'test-only-canary' } };
+const COMPLETION = { method: 'account/login/completed', params: { loginId: null, success: true, error: null } };
+
+function keyHandshake(t: test.TestContext, verified = true) {
+  t.mock.timers.enable({ apis: ['Date', 'setTimeout'], now: 0 });
+  const codex = createScriptedCodexProcess();
+  const transport = createCodexAppServerProcessTransport({
+    binaryPath: CODEX_TEST_BINARY, workingDirectory: '/workspace', spawner: () => codex.process,
+    authMode: 'api_key', env: {}, apiKey: () => LOGIN.params.apiKey,
+    ...(verified ? { verifyAuthority: () => {} } : {}),
+    startDeadline: { timeoutMs: TIMING.startMs, endsWith: codexHandshakeEnd('api_key') },
+  });
+  t.after(() => transport.close());
+  return { codex, transport };
+}
+
+for (const method of ['initialize', 'config/read', 'modelProvider/list']) {
+  test(`a login completion during verified ${method} fails before any key write`, async (t) => {
+    const { codex, transport } = keyHandshake(t);
+    await transport.send({ id: 1, method });
+    codex.push(COMPLETION);
+    await assert.rejects(transport.send(LOGIN), { reasonCode: 'codex_api_key_login_completion_invalid' });
+    assert.deepEqual(methods(codex), [method]);
+  });
+}
+
+test('a verified login cannot write after the deadline while its timer callback is still queued', async (t) => {
+  const { codex, transport } = keyHandshake(t);
+  t.mock.timers.setTime(TIMING.startMs);
+  await assert.rejects(transport.send(LOGIN), { reasonCode: START_TIMEOUT });
+  assert.deepEqual(methods(codex), []);
+});
+
+test('neither a different login nor the key completion ends the deadline for post-login checks', async (t) => {
+  const { codex, transport } = keyHandshake(t);
+  t.mock.timers.tick(TIMING.startMs - 1);
+  await transport.send(LOGIN);
+  codex.push({ method: COMPLETION.method, params: { ...COMPLETION.params, loginId: 'other' } });
+  codex.push(COMPLETION);
+  await transport.send({ id: 3, method: 'account/read' });
+  t.mock.timers.tick(1);
+  const failure = transport.failure?.();
+  assert.ok(failure instanceof CodexAppServerProcessTransportError);
+  assert.equal(failure.reasonCode, START_TIMEOUT);
+  assert.deepEqual(methods(codex), ['account/login/start', 'account/read']);
+});
+
+for (const verified of [false, true]) {
+  test(`an API-key process stays alive after ${verified ? 'the client confirms verification' : 'ordinary login completes'}`, async (t) => {
+    const { codex, transport } = keyHandshake(t, verified);
+    await transport.send(LOGIN);
+    codex.push(COMPLETION);
+    if (verified) transport.finishVerifiedLogin?.();
+    t.mock.timers.tick(TIMING.startMs);
+    await transport.send({ id: 3, method: 'model/list' });
+    assert.deepEqual(methods(codex), ['account/login/start', 'model/list']);
+  });
+}
+
+// ------------------------------------------------------------------------------------------------
+//                Ordinary startup
+// ------------------------------------------------------------------------------------------------
 
 /** Codex answers `initialize` late and `config/read` never, or late after its send; everything else 30 ms on. */
 function slowOpening(read: OpeningRead, timing: Timing): ScriptedCodexProcess {

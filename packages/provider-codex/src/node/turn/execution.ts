@@ -15,7 +15,7 @@ import { codexRecord, codexTurnId, isCodexAppServerNotification, isCodexAppServe
 import { CODEX_TOKEN_USAGE_METHOD, type CodexTokenUsage } from '../usage.js';
 import { mapCodexTurnInput } from '../turnInput.js';
 import { codexRunInputCapability } from '../inputCapability.js';
-import { codexConfigurationUnreadWarning, codexCredentialStoresWarning, codexUnrestoredSettingWarning } from '../session/nativeSettings.js';
+import { codexConfigurationUnreadWarning, codexCredentialStoresWarning, codexUnrestoredSettingWarning, type CodexTurnSettingsProposal, type CodexUnrestoredSetting } from '../session/nativeSettings.js';
 import { codexPlanReturnWarnings, returnCodexThreadFromPlan } from '../session/settingsRestore.js';
 import { createCodexDecryptionNotice } from '../session/unrestoredSettings.js';
 import type { CodexNativeSessionResources, CodexNativeTurnState, CodexTurnDependencies, CodexTurnCoordinator, CodexTurnRequests } from './contracts.js';
@@ -27,6 +27,9 @@ import { CodexTurnMappingError } from './mappingError.js';
 import { createCodexRequestResolution } from './resolution.js';
 import { createCodexTurnStartOrdering } from './startDiagnostics.js';
 import { createCodexStartAbort } from './teardown.js';
+import { createCodexTurnSelection } from './selection.js';
+import { guardCodexDiagnostic } from '../mapperDiagnostics.js';
+import { attachCodexTurnSelection } from './selectionPublication.js';
 import { createCodexTurnUsageDelivery } from './usageDelivery.js';
 
 function turnParams(
@@ -66,7 +69,7 @@ export function createCodexTurnExecution(options: CodexTurnDependencies & {
   const materialization = options.materialization;
   const control = options.control;
   const requests = options.requests;
-  const settings = materialization.observations.settings;
+  const { settings, verification } = materialization.observations;
   const now = options.now;
   const unattributedThreads = new Set<string>();
   const operations: Pick<CodexTurnCoordinator, 'runTurn' | 'resolveRequest'> = {
@@ -79,6 +82,7 @@ export function createCodexTurnExecution(options: CodexTurnDependencies & {
       const usage = createCodexTurnUsageDelivery(options.usage, () => ({
         sessionId: input.sessionId, turnId: input.turnId, occurredAt: now().toISOString(),
       }));
+      let selection: ReturnType<typeof createCodexTurnSelection> | undefined;
       let providerTurnId: string | null = null;
       let nativeTurn: Promise<string | null> | null = null;
       let mapContext: (() => CodexRuntimeMappingContext) | null = null;
@@ -105,6 +109,7 @@ export function createCodexTurnExecution(options: CodexTurnDependencies & {
         options.abandonTurn(nativeTurn);
       };
       const onAbort = () => {
+        selection?.cancelRead();
         abortSnapshot ??= materialization.client.drainAcceptedMessages();
         void abortSnapshot.then(abandon, abandon);
       };
@@ -136,7 +141,11 @@ export function createCodexTurnExecution(options: CodexTurnDependencies & {
         for (const output of mapped.events) {
           if (output.event.type === 'turn.started') turnStarted = true;
           else if (turnStarted) yield* decryptionNotice();
-          yield output;
+          if (selection && output.event.type === 'turn.completed' && providerTurnId) {
+            const admission = verification?.admissionAtCompletion() ?? 'unchecked';
+            yield attachCodexTurnSelection(output, selection.report(providerTurnId, admission),
+              materialization.observations.display, verification);
+          } else yield output;
         }
         if (mapped.following) yield* publish(mapped.following);
       };
@@ -177,7 +186,7 @@ export function createCodexTurnExecution(options: CodexTurnDependencies & {
             return usage.deliver({ events: [] });
           }
           return usage.deliver(orderTurnStart(requests.mapMessageForTurn(
-            message, providerTurnId, context, selectStructuredOutput(message, providerTurnId))));
+            guardCodexDiagnostic(message, verification?.protects), providerTurnId, context, selectStructuredOutput(message, providerTurnId))));
         };
         const mapNext = async (message: CodexAppServerInboundMessage, providerTurnId: string, reply: boolean): Promise<CodexMappedMessage> => {
           const image = codexCompletedImageItem(
@@ -197,12 +206,17 @@ export function createCodexTurnExecution(options: CodexTurnDependencies & {
         };
         await control.previousTurnEnd(preparationSignal).catch(canceled);
         // Codex writes refreshed tokens into its stores; a store read that fails or runs out keeps what was known and says so.
-        const storesReread = await withCodexDeadline(options.requestTimeoutMs, (deadline) => materialization.client.refreshCredentialStores(AbortSignal.any([preparationSignal, deadline])))
-          .then(() => true, (error: unknown) => {
+        let storeRefreshFailed = false;
+        if (materialization.client.discoversAmbientCredentials) {
+          try {
+            await withCodexDeadline(options.requestTimeoutMs, (deadline) =>
+              materialization.client.refreshCredentialStores(AbortSignal.any([preparationSignal, deadline])));
+          } catch (error) {
             if (preparationSignal.aborted) canceled(error);
             materialization.client.reportCredentialStoresNotReread();
-            return false;
-          });
+            storeRefreshFailed = true;
+          }
+        }
         const interactionMode = await settings.collaboration.prepare(input.interactionMode,
           (signal) => materialization.client.listCollaborationModes(signal), preparationSignal).catch(canceled);
         const mappedInput = await mapCodexTurnInput({
@@ -211,73 +225,91 @@ export function createCodexTurnExecution(options: CodexTurnDependencies & {
           capability: codexRunInputCapability(),
           signal: preparationSignal,
         });
-        try {
+        let proposal: CodexTurnSettingsProposal | undefined;
+        let unrestored: readonly CodexUnrestoredSetting[] = [];
+        let openingUnread = false;
+        let admitted = false;
+        let turnStartAbort: ReturnType<typeof createCodexStartAbort> | undefined;
+        let receipt: ReturnType<typeof materialization.client.startTurn>;
+        let failedReceipt: { readonly error: unknown } | undefined;
+        const revalidateInput = async () => {
           await mappedInput.verified.revalidate();
           preparationSignal.throwIfAborted();
           materialization.environment.assertCurrent(preparationSignal);
-        } catch (error) {
-          mappedInput.verified.dispose();
-          throw error;
-        }
-        const proposal = await settings.turn(interactionMode, preparationSignal).catch(canceled);
-        const params = turnParams(input, proposal.params, materialization.threadId, mappedInput.input);
-        const unrestored = settings.takeUnrestored();
-        const openingUnread = materialization.client.takeOpeningUnread();
-        decryption = createCodexDecryptionNotice(materialization.client);
-        // The first turn says so when the process's opening went on without Codex's configuration.
-        orderTurnStart({ events: [
-          ...(openingUnread ? [codexConfigurationUnreadWarning(context())] : []),
-          ...(storesReread ? [] : [codexCredentialStoresWarning(context())]),
-          ...decryptionNotice(),
-          ...unrestored.map((setting) => codexUnrestoredSettingWarning(context(), setting)),
-        ] });
-        // A stop or close up to here, the clock's included, sends nothing: what the turn took waits for the next request.
-        if (preparationSignal.aborted) {
-          settings.returnUnrestored(unrestored);
-          if (openingUnread) materialization.client.returnOpeningUnread();
-          proposal.settle('unsent');
-          mappedInput.verified.dispose();
-          canceled(preparationSignal.reason);
-        }
-        let written = false;
-        let admitted = false;
-        const turnStartAbort = createCodexStartAbort(input.signal, () => written);
-        const startupPosition = materialization.client.pendingMessageCount();
-        const receipt = materialization.client.startTurn(params, {
-          signal: turnStartAbort.signal,
-          waiters,
-          onProviderExecutionStarted: () => {
-            written = true;
-            callCodexApplication(() => input.onProviderExecutionStarted?.());
-          },
-          // The proposal counts as sent only once the session's gate and the client's checks let the frame go.
-          onAdmitted: () => {
-            admitted = true;
-            onAdmitted();
-            proposal.sending();
-          },
-        });
-        const turnStartPromise = control.trackStart(receipt);
-        nativeTurn = turnStartPromise;
-        // Codex's answer settles the proposal; one it answered without naming the turn still took the settings.
-        void receipt.then(() => proposal.settle('accepted'),
-          (error: unknown) => proposal.settle(error instanceof CodexAppServerRequestError ? 'refused' : admitted ? 'lost' : 'unsent'));
-        if (input.signal?.aborted) onAbort();
-        else input.signal?.addEventListener('abort', onAbort, { once: true });
-        let failedReceipt: { readonly error: unknown } | undefined;
+        };
         try {
-          providerTurnId = await turnStartPromise;
-        } catch (error) {
-          settings.returnUnrestored(unrestored);
-          failedReceipt = { error };
-          const boundary = materialization.client.findPendingMessage(
-            (message) => ownTurnBoundary(message, providerThreadId) !== undefined, startupPosition);
-          providerTurnId = boundary === undefined ? null : ownTurnBoundary(boundary, providerThreadId) ?? null;
-          // A turn Codex named only in its notification is still the session's to end; a success naming none may run unseen.
-          const succeeded = await receipt.then(() => true, () => false);
-          if (providerTurnId !== null || succeeded) control.adoptStartedTurn(providerTurnId);
+          if (!verification) await revalidateInput();
+          const draft = await settings.turn(interactionMode, preparationSignal).catch(canceled);
+          proposal = draft;
+          const params = turnParams(input, draft.params, materialization.threadId, mappedInput.input);
+          if (verification) {
+            verification.assertSelection(settings.configuration());
+            await materialization.client.withinRequestTimeout(options.requestTimeoutMs, preparationSignal,
+              (signal) => verification.verify(materialization.client, signal, params));
+            // Keep the ordinary driver's preparation order. Verified reads can outlive a file or reference.
+            await revalidateInput();
+          }
+          unrestored = settings.takeUnrestored();
+          openingUnread = materialization.client.takeOpeningUnread();
+          decryption = createCodexDecryptionNotice(materialization.client);
+          orderTurnStart({ events: [
+            ...(openingUnread ? [codexConfigurationUnreadWarning(context())] : []),
+            ...(storeRefreshFailed ? [codexCredentialStoresWarning(context())] : []),
+            ...decryptionNotice(),
+            ...unrestored.map((setting) => codexUnrestoredSettingWarning(context(), setting)),
+          ] });
+          if (preparationSignal.aborted) canceled(preparationSignal.reason);
+          turnStartAbort = createCodexStartAbort(preparationSignal, () => admitted);
+          const startupPosition = materialization.client.pendingMessageCount();
+          if (materialization.client.selectionWatch) {
+            const client = materialization.client;
+            selection = createCodexTurnSelection(
+              providerThreadId,
+              (signal) => client.withinRequestTimeout(options.requestTimeoutMs, signal, (deadline) =>
+                client.readThread({ threadId: providerThreadId, includeTurns: false, signal: deadline })),
+            );
+          }
+          receipt = materialization.client.startTurn(params, {
+            signal: turnStartAbort.signal,
+            waiters,
+            onProviderExecutionStarted: () => callCodexApplication(() => input.onProviderExecutionStarted?.()),
+            onAdmitted: (id) => {
+              admitted = true;
+              onAdmitted();
+              draft.sending();
+              if (selection) materialization.client.selectionWatch?.start(selection, id, params);
+            },
+          });
+          const turnStartPromise = control.trackStart(receipt);
+          nativeTurn = turnStartPromise;
+          // A success without a turn id still took the settings. Only an admitted frame can lose a receipt.
+          void receipt.then(() => draft.settle('accepted'), (error: unknown) => {
+            if (admitted) draft.settle(error instanceof CodexAppServerRequestError ? 'refused' : 'lost');
+          });
+          if (input.signal?.aborted) onAbort();
+          else input.signal?.addEventListener('abort', onAbort, { once: true });
+          try {
+            providerTurnId = await turnStartPromise;
+          } catch (error) {
+            selection?.stop();
+            if (!admitted) throw error;
+            settings.returnUnrestored(unrestored);
+            failedReceipt = { error };
+            const boundary = materialization.client.findPendingMessage(
+              (message) => ownTurnBoundary(message, providerThreadId) !== undefined, startupPosition);
+            providerTurnId = boundary === undefined ? null : ownTurnBoundary(boundary, providerThreadId) ?? null;
+            // A turn Codex named only in its notification is still the session's to end; a success naming none may run unseen.
+            if (providerTurnId !== null || !(error instanceof CodexAppServerRequestError)) verification?.invalidate();
+            const succeeded = await receipt.then(() => true, () => false);
+            if (providerTurnId !== null || succeeded) control.adoptStartedTurn(providerTurnId);
+          }
         } finally {
-          turnStartAbort.cleanup();
+          if (!admitted) {
+            proposal?.settle('unsent');
+            settings.returnUnrestored(unrestored);
+            if (openingUnread) materialization.client.returnOpeningUnread();
+          }
+          turnStartAbort?.cleanup();
           mappedInput.verified.dispose();
         }
         if (!providerTurnId) {
@@ -354,6 +386,7 @@ export function createCodexTurnExecution(options: CodexTurnDependencies & {
         yield* flush(codexErrorEnd(error, input.signal?.aborted ? 'canceled' : 'failed'));
         throw error;
       } finally {
+        if (selection) materialization.client.selectionWatch?.end(selection);
         // A turn the caller canceled, or whose reader left, ends here too; nothing reads what it publishes.
         if (!terminal && !flushed) {
           if (drainAccepted) for await (const _output of drainAccepted()) { /* The reader returned. */ }

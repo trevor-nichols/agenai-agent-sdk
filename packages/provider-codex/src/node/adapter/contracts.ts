@@ -21,6 +21,7 @@ import type { CodexEffectiveSettings } from '../effectiveSettings.js';
 import type { CodexEnvironmentRuntime } from '../environment/runtime.js';
 import type { CodexAppServerTransport } from '../transport.js';
 import type { CodexAuthMode } from '../homeLayout.js';
+import type { CodexVerificationRegistration } from '../verification/discovery.js';
 
 export interface CodexProviderAdapterOptions {
   readonly identity: ProviderIdentity;
@@ -32,7 +33,9 @@ export interface CodexProviderAdapterOptions {
   readonly transportFactory: (
     input: CodexTransportFactoryInput,
   ) => Promise<CodexAppServerTransport>;
-  readonly readinessCheck: () => MaybePromise<AgentProviderReadiness>;
+  readonly readinessCheck: (signal?: AbortSignal) => MaybePromise<AgentProviderReadiness>;
+  /** Consume one host approval for a new logical session. Replacements use its retained verification. */
+  readonly claimVerification?: CodexVerificationRegistration['claim'];
   /** The instance's Codex homes: opening, login and sign-out each act on the home they use. */
   readonly homes: CodexAuthenticationHomes;
   /** The logged-in route's login flow; absent for API-key instances, whose authentication is unsupported. */

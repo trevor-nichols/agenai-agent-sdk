@@ -5,7 +5,7 @@
 import assert from 'node:assert/strict';
 import test, { type TestContext } from 'node:test';
 
-import { parseAgentTurnId } from '@agen-ai/agent-protocol';
+import { parseAgentEnvironmentId, parseAgentTurnId } from '@agen-ai/agent-protocol';
 import type { AgentProviderSession } from '@agen-ai/agent-runtime';
 import { ProviderTurnNotStartedError } from '@agen-ai/provider-kit';
 
@@ -14,8 +14,11 @@ import { createScriptedCodexProcess, type ScriptedCodexProcess } from '../src/te
 import { codexSessionInput } from './support/codexHarness.js';
 import { materializeProbedCodexInstance } from './support/fixesProbedInstance.js';
 import type { ProviderDiagnostic } from './support/processInstance.js';
-import { providerOutputIterator, readEventsUntil, settleWithin, waitUntil } from './support/providerExecutionReader.js';
+import { providerOutputIterator, readEventsUntil, readProviderOutputs, settleWithin, waitUntil } from './support/providerExecutionReader.js';
+import { report } from './support/selectionTurn.js';
+import { turnCompleted } from './support/subagentTurn.js';
 import { codexTestConfiguration } from './support/testConfiguration.js';
+import { approvedSession, submit, task } from './support/verifiedSession.js';
 
 const THREAD = 'thread-abandoned';
 
@@ -188,4 +191,66 @@ test('steering a next turn while it waits is rejected with nothing written: the 
   codex.push(interrupted('turn-1'));
   await started;
   assert.equal(sent(codex, 'turn/start').length, 2);
+});
+
+// ------------------------------------------------------------------------------------------------
+//                Verified turn IDs are local to the thread
+// ------------------------------------------------------------------------------------------------
+
+async function verifiedParent(t: TestContext) {
+  const end = Promise.withResolvers<void>();
+  t.after(() => end.resolve());
+  const diagnostics: ProviderDiagnostic[] = [];
+  const run = await approvedSession(t, {
+    options: { onDiagnostic: (event) => { diagnostics.push(event); } },
+    reads: { 'turn/interrupt': () => ({ result: {} }) },
+    turn: ({ count, threadId }) => count === 1 ? {
+      terminalAfter: end.promise,
+      beforeReceipt: [{ method: 'thread/settings/updated', params: {
+        threadId, threadSettings: { model: 'gpt-5.6-luna', effort: 'low', modelProvider: 'openai' },
+      } }],
+    } : {},
+  });
+  const { session, peer } = run;
+  // The environment reader keeps the connection receiving while the turn reader is paused or gone.
+  const stop = new AbortController();
+  t.after(() => stop.abort());
+  assert.equal(session.environment.kind, 'read_and_watch');
+  const routed = session.environment.watchEnvironment({
+    signal: stop.signal, environmentId: parseAgentEnvironmentId('parent-completion'),
+  })[Symbol.asyncIterator]().next();
+  const { outputs } = session.startTurn(task);
+  await readEventsUntil(outputs, event => event.type === 'turn.started', 'the parent start');
+  const next = () => submit(session, { turnId: turnIdOf('following') });
+  async function completeChild() {
+    run.process().push(turnCompleted('child', 'native-1'));
+    run.process().push({ method: 'skills/changed', params: {} });
+    assert.ok(!(await settleWithin(routed, 'the frame following the child completion')).done);
+    assert.equal(peer.writes('turn/start').length, 1);
+  }
+  return { run, outputs, diagnostics, next, completeChild, end };
+}
+
+test('a child with the same turn ID cannot erase a queued parent completion', async (t) => {
+  const { run, outputs, next, completeChild } = await verifiedParent(t);
+  run.process().push(turnCompleted(run.session.binding.conversationId, 'native-1'));
+  await completeChild();
+  const selection = report(await Array.fromAsync(readProviderOutputs(outputs)));
+  assert.equal(selection.kind, 'reported');
+  assert.equal(selection.admission, 'checked_before_send');
+  await next();
+  assert.equal(run.peer.writes('turn/start').length, 2);
+});
+
+test('a child with the same turn ID cannot release a waiting submission', async (t) => {
+  const { run, outputs, diagnostics, next, completeChild, end } = await verifiedParent(t);
+  await providerOutputIterator(outputs).return?.();
+  await waitUntil(() => run.peer.receipts('turn/interrupt').length === 1, 'the interrupt receipt');
+  const waiting = next();
+  waiting.catch(() => undefined);
+  await waitUntil(() => diagnostics.some(event => event.reasonCode === WAITING.reasonCode), 'the next turn to wait');
+  await completeChild();
+  end.resolve();
+  await waiting;
+  assert.equal(run.peer.writes('turn/start').length, 2);
 });

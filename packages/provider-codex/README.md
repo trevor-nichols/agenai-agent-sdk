@@ -4,12 +4,14 @@ Runs OpenAI's Codex natively through the AgenAI Agents SDK. The provider starts 
 `codex app-server --listen stdio://` exactly as OpenAI ships it and normalizes what Codex does into
 Agent Protocol events: native tools, approvals, questions, subagents, usage, configuration and
 images. It preserves Codex's native features and runs the installed version. Codex owns sign-in.
-The provider reads known credential sources into memory to mask their values in published text.
+By default the provider reads known credential sources into memory to mask their values in published text.
+Applications can [limit credential discovery](#limiting-credential-discovery) at driver creation.
+To require an approved account and model before sending work, use [verified sessions](#verified-sessions).
 
 | Entry | Use |
 | --- | --- |
-| `@agen-ai/provider-codex` | `CODEX_PROVIDER_KEY`, `CODEX_PROVIDER_DESCRIPTION` (the provider's `ProviderDescription`), per-instance configuration types, `createCodexCapabilities` (no side effects) |
-| `@agen-ai/provider-codex/node` | `createCodexProviderDriver(options)` and its `CodexProviderOptions`, plus the optional `prepareCodexGuest` and `runCodexGuest` qualification helpers |
+| `@agen-ai/provider-codex` | `CODEX_PROVIDER_KEY`, `CODEX_PROVIDER_DESCRIPTION` (the provider's `ProviderDescription`), per-instance configuration types, `createCodexCapabilities`, `CODEX_TURN_SELECTION_SOURCE`, `CodexTurnSelection` and `parseCodexTurnSelection` (no side effects) |
+| `@agen-ai/provider-codex/node` | `CODEX_VERIFICATION_VERSION`, `createCodexProviderDriver(options)`, `CodexProviderOptions`, `createVerifiedCodexProvider(options)`, `VerifiedCodexProviderOptions`, plus the optional `prepareCodexGuest` and `runCodexGuest` qualification helpers |
 | `@agen-ai/provider-codex/testing` | A scripted Codex that replays recorded codex-cli traffic, in-process or as an executable |
 
 ## Isolated Linux qualification
@@ -31,10 +33,10 @@ guests. A process with the same user or Docker authority can access its credenti
 Install Codex with OpenAI's installer (`codex --version` should work in the application's
 environment), then install the coordinated SDK packages.
 
-Use matching local archives for the 0.5.3 candidate. Once published, install the packages together.
+Use matching local archives for the 0.5.4 candidate. Once published, install the packages together.
 
 ```sh
-npm install @agen-ai/agent-host@0.5.3 @agen-ai/agent-protocol@0.5.3 @agen-ai/provider-codex@0.5.3
+npm install @agen-ai/agent-host@0.5.4 @agen-ai/agent-protocol@0.5.4 @agen-ai/provider-codex@0.5.4
 ```
 
 To work from source, build the SDK in this repository's checkout (`pnpm install`, then
@@ -74,6 +76,97 @@ and an image generation Codex completes under a type the provider does not know 
 image Codex saved.
 An unknown server request, `$/` methods included, gets method-not-found. Codex's self-updater is left
 alone.
+
+## Verified sessions
+
+The pending 0.5.4 candidate adds a verified factory and three independent ordinary driver
+options. Before relying on any of them, statically import `CODEX_VERIFICATION_VERSION` from
+`@agen-ai/provider-codex/node` and require `1`. Older JavaScript drivers can ignore new options.
+The marker identifies the SDK contract. The installed Codex reports its capabilities at runtime.
+
+| Driver option | Ordinary default | Required by `createVerifiedCodexProvider` |
+| --- | --- | --- |
+| [`credentialDiscovery`](#limiting-credential-discovery) | `'ambient'` | `'declared-only'` reduces masking coverage. |
+| [`apiKeyDelivery`](#authentication) | `'environment-and-stdio'` | `'stdio-only'` for an explicit key. |
+| [`turnSelectionEvidence`](#optional-turn-selection-evidence) | `false` | `true` replaces the native completion attachment. |
+
+Keep these options out of instance JSON. Setting all three on the ordinary driver still
+leaves admission unchecked. The verified factory selects them automatically and rejects
+conflicts. See the [Agent Host example](../../UPGRADING-TO-0.5.4.md#approve-a-session).
+
+1. Supply explicit absolute `binaryPath`, `homePath`, `catalogWorkingDirectory` and a minimal
+   `env`. Use the intended session's canonical directory for the catalog. Trust the executable,
+   spawner, home, project settings and host callbacks. Keep the instance home fixed. A custom
+   spawner sees stdin and an untrusted executable could misreport the destination.
+2. Supply synchronous `readAuthority(instanceId)` and `readApproval(scope)` callbacks. The
+   former returns a non-secret revision for the trusted launch inputs, destination and key
+   version, or `null` on revocation. Never reuse a revision. Create a new instance after rotation.
+3. Materialize the returned `driver` and call `discover({ instanceId, workingDirectory })`
+   on that factory. Stop on `unavailable`. A `verified` result gives the route, fresh catalog
+   and an opaque binding. Discovery compares private account evidence around a complete,
+   bounded catalog read. Readiness and the plan label cannot authorize a session.
+4. Obtain explicit approval for a concrete model and one of its dependent efforts. Exclude
+   `codex-default`. Index the approval by instance ID, unique session ID and real working
+   directory. Return `{ binding, model, reasoningEffort, expiresAtMs }` from `readApproval` only
+   for that scope, otherwise `null`. Keep the same in-memory binding and expiry in Unix
+   milliseconds. Pass the same session ID and `{ model, reasoning_effort: reasoningEffort }`
+   to Agent Host. A claim consumes the binding even if the opening fails later.
+5. The executing connection checks the account, destination and menu again before dispatch.
+   A detected mismatch prevents the task write. Rediscover and approve anew for a new opening,
+   resume or branch. Preserve native prompts and cleanup ownership. Never retry work or
+   switch drivers automatically.
+
+On every verified connection the native `initialize` response must report an absolute
+`codexHome`. Both the launch path and that directory must resolve to the home pinned at
+materialization. Missing or contradictory evidence prevents key delivery and thread work.
+This check assumes a trusted launcher and a stable filesystem for the lifetime of the instance.
+
+Returning the output reader or receiving an interrupt acknowledgment can leave native work
+unsettled. If the connection retires without the matching turn completion, the approval
+cannot authorize its replacement. Reconcile the earlier task before starting a new session.
+Authentication recovery invalidates admission. When native warnings or failures repeat
+protected account values, the SDK uses generic messages and omits sensitive diagnostic
+fields from evidence. JSON-RPC errors retain their code and mask sensitive text and data.
+Before the account is known, verified connections withhold native refusal text.
+Unsupported native login methods remain distinguishable from rejected credentials.
+The session filters known account details from tool and subagent diagnostic text before
+the application's display callback runs.
+The binding remembers account values observed since discovery even when later reads omit
+them. If the bounded history fills, verification stops without discarding earlier protections.
+
+A conflicting native account reply revokes the binding as it arrives, even if a steering
+caller stops waiting. A later match cannot restore approval. While a check is running,
+the SDK rejects new grants without queuing them. A canceled or failed recheck retires
+the binding. Users can still refuse a pending request, including an MCP link or form.
+Only the native decline or cancellation is exempt. Approving a request, remembering a
+permission or submitting form content requires current authority. A blocked grant returns
+`rejected` with `requestState: "pending"` before any write. The runtime can still deliver
+a refusal. Agent Host uses its normal cancellation path for that pending request.
+
+Verified steering cannot set its own model or effort. It requires a current, matching
+observation for the active turn on the approved provider. A missing observation,
+reroute or disagreement blocks additional input and preserves the original outcome.
+A conflicting directory or model provider on the bound thread revokes approval even
+when the SDK cannot attribute settings to one turn. A verified start is refused while
+another native turn on that thread remains open, including work reported at resume.
+A named turn requires its matching terminal. For activity with no ID, Codex must report
+the thread idle. The caller can then submit new work. Replacing the process with
+unresolved activity retires the approval, even if another client started the work.
+A live thread snapshot can contradict turn evidence but cannot establish a selection
+by itself. The ordinary driver still permits submissions and reports ambiguous evidence
+when earlier activity on a resumed thread overlaps the submission.
+Manual compaction inherits the thread's model and effort. It requires an explicit
+`idle` snapshot with matching metadata and no conflicting update through the final
+write. An unloaded thread can report persisted settings that no longer apply.
+
+Verified `harness-login` requires ChatGPT user and workspace IDs and supported routing at
+`https://chatgpt.com`. Missing workspace evidence or a stored API key prevents admission.
+For an explicit key the provider checks native configuration layers and the built-in OpenAI
+provider at exactly `https://api.openai.com/v1` before ephemeral login and again after login.
+The first login confirmation and every later key account read must exclude ChatGPT user
+and workspace routing data.
+Avoid alternate providers, profiles, proxies and endpoint overrides. The host owns key identity.
+These checks cannot establish billing, entitlement or continuous identity between native calls.
 
 ## Configuration
 
@@ -122,10 +215,10 @@ uncorrected ordinary effort is not verified. Stable releases before 0.168.0, inc
 `codex-rs/core/src/session/model_catalog_settings.rs`, its tests in `model_catalog_settings_tests.rs`,
 `codex-rs/core/src/session/mod.rs` (`update_settings_if`), `codex-rs/models-manager/src/manager.rs` and
 `codex-rs/protocol/src/openai_models/reasoning_effort.rs`; `rust-v0.168.0` is the first stable tag with
-`model_catalog_settings.rs`, which `rust-v0.167.2` lacks.) The provider adds no filtering of its own: the
-catalog Codex applies is bound to the thread's own provider and credentials, which the app-server does
-not expose per thread, so instance discovery or a session's own `model/list` could filter out an effort
-the thread supports. For the same reason Codex does not opt into the runtime's model-transition
+`model_catalog_settings.rs`, which `rust-v0.167.2` lacks.) The ordinary driver adds no filtering of its own.
+Codex binds its catalog to the thread's provider and credentials. The app-server does not
+expose these per thread, so instance discovery or a session's own `model/list` could
+filter out an effort the thread supports. For the same reason Codex does not opt into the runtime's model-transition
 conformance scenario, which checks a provider that leaves out a value the new model lacks.
 
 Each session runs Codex in the session's working directory, resolved with `realpath`. The instance's
@@ -175,7 +268,7 @@ explicit `env`.
 Codex signs in through its own two routes; the provider only drives and reports Codex's own account
 methods and never reads, copies or forwards a token.
 
-- **API key** (`credentials: { apiKey }`): the key goes in `OPENAI_API_KEY` and Codex logs in through
+- **API key** (`credentials: { apiKey }`) by default goes in `OPENAI_API_KEY` and Codex logs in through
   `account/login/start` `{ type: 'apiKey' }`, launched with `cli_auth_credentials_store="ephemeral"`
   so the key stays in memory and never replaces a login stored in Codex's home. An `OPENAI_BASE_URL` in
   the environment becomes Codex's `openai_base_url` on this route. Readiness reports
@@ -192,9 +285,17 @@ methods and never reads, copies or forwards a token.
   `requiresOpenaiAuth`, or a missing or unknown account type) is `unavailable` (`codex_account_unknown`)
   with state `unknown`, never a sign-in.
 
-With `sessionHome`, a session opens only once Codex's `account/read` in that session's home, run in the
-session's own working directory (so its project configuration applies), shows the route's account;
-otherwise the opening fails with `codex_login_required` or `codex_account_unknown` and the home is
+Set `apiKeyDelivery: 'stdio-only'` on the driver to deliver an explicit key through the native
+login request alone. The default is `'environment-and-stdio'`. With stdio-only delivery the adapter
+removes inherited `OPENAI_API_KEY`, `CODEX_API_KEY` and `CODEX_ACCESS_TOKEN` variables from the
+child environment. It rejects those names in an explicit environment and duplicate key material in
+launch paths or environment entries. The parent environment is unchanged. This setting leaves a
+harness login alone. A custom spawner can see the process's stdin and must be trusted. An ordinary
+driver still honors the configured destination, including `OPENAI_BASE_URL`.
+
+On the ordinary driver with `sessionHome`, opening requires `account/read` to show the route's
+account in the session's own home and working directory, including the project configuration.
+Otherwise the opening fails with `codex_login_required` or `codex_account_unknown` and the home is
 released. A signed-out instance home then does not make readiness refuse
 (`authentication: { route: 'harness_login', home: 'session' }`). Login, sign-out,
 `authenticationState.read()` and account quota act on the instance home. A session in a home of its own
@@ -528,6 +629,34 @@ this way replaces the login stored in that Codex home, as `codex login` would.
   is dropped, and a lower one waits until a completed compaction is published, since the runtime accepts
   a decrease only after one.
 
+### Optional turn selection evidence
+
+The ordinary driver keeps the native `turn/completed` attachment by default. Set `turnSelectionEvidence: true`
+on the driver to replace just this attachment. Verified sessions always use the selection report. Read
+`output.evidence` on `turn.completed` with `parseCodexTurnSelection` from the portable package root. Preserve the
+original event, native references and approved pair in a private, authenticated journal. Exclude the
+binding and authority revision. The event-only callback omits evidence. Legacy evidence retains its
+original format and cannot establish a selection retroactively.
+
+`parseCodexTurnSelection(output.evidence)` validates the complete `codex.turn_selection.v1` attachment
+offline and throws `TypeError` on malformed input. Correlate the SDK session and turn separately from
+the report's native `threadId` and `turnId` in `event.providerRefs.conversationId` and
+`event.providerRefs.turnId`. A `reported` observation from `settings_update` or `active_thread_read`
+can differ from the outgoing request. When the thread becomes inactive, the SDK keeps earlier
+observations and stops attributing new thread-wide settings to the turn. A live read containing
+history can contradict a selection but cannot prove it. A missing effort remains unknown. Contradictory observations
+produce `conflict`. Missing, ambiguous, protected or oversized evidence can yield `unavailable`.
+
+Admission describes the original task at the time the SDK publishes its terminal. A pending
+steering recheck blocks new grants and steering writes. By itself it leaves the original
+`checked_before_send` admission intact. Revocation, expiry or a detected account change
+before publication yields `invalidated` even during a recheck.
+
+For strict evaluation, require a successful outcome and cleanup, `checked_before_send` admission,
+matching approved, requested and observed pairs, the expected provider and no reroutes. Treat
+`unchecked`, `invalidated` and absent evidence as insufficient. The report leaves the terminal
+outcome intact and cannot attest to backend execution.
+
 ## Display policy
 
 The credential guard applies by default. Without a `displayPolicy`, unmasked text keeps Codex's surrounding
@@ -557,6 +686,21 @@ cannot fit directly. Its description names the fields, types and constraints wit
 limit. The provider checks the JSON against the native fields before sending it. Protected names and
 choices use public aliases in the JSON field, and the reply restores their native values. Optional
 fields that cannot fit in the form can be left unanswered, including forms with no direct fields.
+
+### Limiting credential discovery
+
+Set `credentialDiscovery: 'declared-only'` on `createCodexProviderDriver` to stop the Node adapter
+from searching local credential files, plugin caches and configuration layers for masking. This
+option applies to every instance of the driver, including probes, session homes and turn refreshes.
+Readiness reports `diagnostics.data.maskingMode` as `'declared-only'`. The default is `'ambient'`.
+
+In declared-only mode the guard covers the supplied API key, known credential variables in an
+explicit `env`, and `extraSecretValues`. Supply a minimal environment and declare any other secrets
+that could appear in output. A child can still inherit the parent environment if you omit `env`.
+Codex continues to read its own settings and login. The adapter still requests native configuration
+and requirements for normal operation. Secrets from inherited variables, native replies and files
+can reach output, diagnostics or stderr unless you declare them. Decide what is safe to show or
+retain before enabling this mode. The credential discovery rules below describe the ambient default.
 
 ### What masking covers
 
@@ -1567,8 +1711,8 @@ If a separate divergent final value starts with only the remainder, it can publi
 remainder. Codex 0.167.2's final copies restate the value, and the source census found no
 remainder-only copies.
 
-Per-model efforts come from the first page of `model/list` in `catalogWorkingDirectory`, including
-when listing a session's configuration. The session's working directory can resolve different
+On the ordinary driver, per-model efforts come from the first page of `model/list` in
+`catalogWorkingDirectory`, including when listing a session's configuration. The session's working directory can resolve different
 settings, and a resumed thread can carry another model or effort. A missing, incomplete or over-limit
 menu is unknown and has no dependent entry.
 

@@ -17,10 +17,10 @@ curl -fsSL https://chatgpt.com/codex/install.sh | sh
 codex --version
 ```
 
-Use matching local archives for the 0.5.3 candidate. Once published, install the packages together.
+Use matching local archives for the 0.5.4 candidate. Once published, install the packages together.
 
 ```sh
-npm install @agen-ai/agent-host@0.5.3 @agen-ai/agent-protocol@0.5.3 @agen-ai/provider-codex@0.5.3
+npm install @agen-ai/agent-host@0.5.4 @agen-ai/agent-protocol@0.5.4 @agen-ai/provider-codex@0.5.4
 ```
 
 To work from source, use a built checkout of this repository or its matching local archives, as
@@ -60,10 +60,14 @@ by device code inside a fresh guest and verifies the same account across later g
 driverConfiguration: { credentials: { apiKey: process.env.OPENAI_API_KEY! } }
 ```
 
-The key goes to Codex in `OPENAI_API_KEY`, and the provider signs in through Codex's own API-key login with
+By default the key goes to Codex in `OPENAI_API_KEY`, and the provider signs in through Codex's own API-key login with
 Codex's in-memory credential store, so the key never replaces a login saved in Codex's home. An `OPENAI_BASE_URL`
 in the environment becomes Codex's `openai_base_url`. `getAuthentication` reports method `api_key` once Codex has
 accepted the key. Login flows and sign-out are unavailable on this route.
+
+Set `apiKeyDelivery: 'stdio-only'` on the driver to use only the ephemeral login request.
+Omit competing credential variables from an explicit `env`. Trust the process spawner,
+which can read stdin. The ordinary driver still allows custom destinations.
 
 ### The logged-in harness
 
@@ -87,7 +91,7 @@ for the host code.
 
 Codex keeps its login in its home, `CODEX_HOME` (default `~/.codex`): in `auth.json` or in the operating system's
 credential store, as Codex's own configuration decides. Set `homePath` to give an instance its own `CODEX_HOME`; the
-provider never rewrites `HOME`. With the driver option `sessionHome`, each session can run in a home of its own.
+provider never rewrites `HOME`. The ordinary driver can use `sessionHome` to give each session its own home.
 
 ### Sign-out
 
@@ -96,12 +100,41 @@ provider never rewrites `HOME`. With the driver option `sessionHome`, each sessi
 ### When the login changes during a session
 
 A completed login or sign-out makes every instance on that Codex home follow Codex's new account (readiness, the
-configuration catalog, quota and environment snapshots). Running sessions keep running. A login started from the
-SDK replaces the login stored in that home, as `codex login` would.
+configuration catalog, quota and environment snapshots). Ordinary sessions keep running.
+Verified sessions check the account again before sending work. A login started from the SDK
+replaces the login stored in that home, as `codex login` would.
+
+## Verify the account and selection
+
+The [0.5.4 walkthrough](../../UPGRADING-TO-0.5.4.md#approve-a-session) shows how to bind one
+session to a fresh account check and a specific model and reasoning effort. Before relying on
+any new option, use a static named import of `CODEX_VERIFICATION_VERSION` from
+`@agen-ai/provider-codex/node` and require `1`.
+
+The ordinary driver lets you select `credentialDiscovery: 'declared-only'`,
+`apiKeyDelivery: 'stdio-only'` and `turnSelectionEvidence: true` independently. Declared-only mode skips adapter
+credential-store searches and reduces masking. Use a minimal environment and declare additional
+secrets in `extraSecretValues`. Codex still reads its login and settings.
+
+Only `createVerifiedCodexProvider` checks admission. It enforces all three options. Trust
+the executable, spawner, home and synchronous host callbacks. Verified ChatGPT requires both
+user and workspace evidence. A matching plan alone is insufficient. Verified keys require the
+built-in provider at exactly `https://api.openai.com/v1` before key delivery. Profiles, custom
+endpoints and missing route evidence can prevent verification.
+
+After materializing the driver, call the factory’s `discover` with the instance ID and
+real project directory. Approve a concrete model and an effort from its own menu and keep the binding in memory for that
+session. Stop on an unavailable result. A detected account or menu change before dispatch
+prevents the task write. Never fall back automatically.
+
+Selection evidence replaces the ordinary `turn/completed` attachment. Retain the full
+`turn.completed` output through `onOutput` and [parse it offline](../../UPGRADING-TO-0.5.4.md#read-a-saved-terminal).
+A successful turn can still have a mismatch, reroute, conflict or missing observation.
+The report describes the primary turn's native settings. Backend routing and billing remain unknown.
 
 ## Configuration
 
-The instance catalog has `model`, `reasoning_effort`, `approval_policy`, `sandbox_mode`, `approvals_reviewer` and
+The ordinary driver offers `model`, `reasoning_effort`, `approval_policy`, `sandbox_mode`, `approvals_reviewer` and
 `permission_profile`, read from the installed Codex. Every field starts at `codex-default`, which sends nothing and
 keeps the user's own `config.toml` value or Codex's default. Read the options, then choose values when opening a
 session:
@@ -177,14 +210,14 @@ macOS and Linux, on x64 and arm64 where OpenAI ships Codex, with Node.js 22 or n
 
 ## Limitations
 
-- Model menus come from the first page of Codex's model list, read for `catalogWorkingDirectory`. A session whose
+- Ordinary model menus come from the first page of Codex's model list, read for `catalogWorkingDirectory`. A session whose
   working directory configures Codex differently, or a resumed thread, can run another model or effort than the
   catalog shows.
 - Usage is one session total, not a total per subagent.
 - Codex features the Agent Protocol cannot carry yet are not offered, among them review mode, audio input, realtime
   voice, thread goals, the user's own shell commands, MCP server OAuth logins and per-turn setting changes.
 - Workspaces-managed integrations are unsupported.
-- Credential masking covers the formats Codex and the tools it uses write and document; the README's
+- Ambient masking covers documented credential formats. The README's
   [documented limitations](../../packages/provider-codex/README.md#documented-limitations) list what is outside it.
 
 The package README lists every known limitation.

@@ -17,10 +17,10 @@ curl -fsSL https://x.ai/cli/install.sh | bash
 grok --version
 ```
 
-Use matching local archives for the 0.5.3 candidate. Once published, install the packages together.
+Use matching local archives for the 0.5.4 candidate. Once published, install the packages together.
 
 ```sh
-npm install @agen-ai/agent-host@0.5.3 @agen-ai/agent-protocol@0.5.3 @agen-ai/provider-grok-build@0.5.3
+npm install @agen-ai/agent-host@0.5.4 @agen-ai/agent-protocol@0.5.4 @agen-ai/provider-grok-build@0.5.4
 ```
 
 To work from source, use a built checkout of this repository or its matching local archives, as

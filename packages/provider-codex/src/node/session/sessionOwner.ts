@@ -16,7 +16,11 @@ export type CodexCloseReport = 'codex_settings_not_restored' | 'codex_settings_n
   | 'codex_settings_restored';
 
 /** What a close may still write to a process it took over: the handshake and the resume that binds the thread. */
-const OPENING_METHODS = new Set(['initialize', 'initialized', 'config/read', 'account/login/start', 'thread/resume']);
+const OPENING_METHODS = new Set([
+  'initialize', 'initialized', 'config/read', 'modelProvider/list', 'account/read', 'account/login/start', 'thread/resume',
+]);
+/** A verified reopen must compare the complete menu before even a routing-only resume. */
+const VERIFICATION_READS = new Set(['model/list', 'permissionProfile/list']);
 /** A resume first sent while closing carries the thread's identity and its routing, and no setting. */
 const RESUME_ROUTING = new Set(['threadId', 'cwd']);
 const CLOSED = 'Codex provider session is closed.';
@@ -58,7 +62,7 @@ export interface CodexSessionOwner {
   readonly admitsReply: () => boolean;
 }
 
-export function createCodexSessionOwner(): CodexSessionOwner {
+export function createCodexSessionOwner(verified = false): CodexSessionOwner {
   let state: CodexCloseState = 'open';
   const stop = new AbortController();
   let deadline: AbortSignal | undefined;
@@ -147,7 +151,7 @@ export function createCodexSessionOwner(): CodexSessionOwner {
         if (method === 'thread/settings/update' && deadline?.aborted) throw new Error(CLOSED);
         return;
       }
-      if (adopted && OPENING_METHODS.has(method)) {
+      if (adopted && (OPENING_METHODS.has(method) || verified && VERIFICATION_READS.has(method))) {
         const keys = params !== null && typeof params === 'object' ? Object.keys(params) : [];
         if (method !== 'thread/resume' || keys.every((key) => RESUME_ROUTING.has(key))) return;
       }

@@ -7,7 +7,7 @@ import { createAgentAuthenticationOutput, type AgentProviderOutput } from '@agen
 
 import type { CodexCallWaiters } from '../client/joinedCall.js';
 import type { CodexAppServerClient } from '../client.js';
-import { codexMethodUnoffered, CodexUnsupportedError, codexVariantUnoffered } from '../client/unoffered.js';
+import { codexMethodUnoffered, CodexUnsupportedError, codexLoginVariantUnoffered } from '../client/unoffered.js';
 import {
   codexRecord,
   codexString,
@@ -38,7 +38,7 @@ export async function startCodexLogin(
     if (codexMethodUnoffered(error, 'account/login/start')) {
       throw new CodexUnsupportedError('codex_login_unsupported', 'The running Codex does not offer account/login/start.', { cause: error });
     }
-    if (codexVariantUnoffered(error, 'account/login/start', flow === 'browser' ? 'chatgpt' : 'chatgptDeviceCode')) {
+    if (codexLoginVariantUnoffered(error, flow === 'browser' ? 'chatgpt' : 'chatgptDeviceCode')) {
       throw new CodexUnsupportedError('codex_login_flow_unsupported',
         `The running Codex does not offer the ${flow === 'browser' ? 'browser' : 'device-code'} login.`, { cause: error });
     }

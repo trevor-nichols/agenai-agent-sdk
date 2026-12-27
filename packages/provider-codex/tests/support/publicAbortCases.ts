@@ -266,9 +266,12 @@ export const publicAbortCases: Readonly<Record<string, AbortCase>> = {
 };
 
 export const publicLifecycleExceptions: Readonly<Record<string, string>> = {
+  '.:parseCodexTurnSelection': 'Pure synchronous evidence validation without a caller signal',
   '.:createCodexCapabilities': 'Pure capability data, without a caller signal',
   './node:createCodexProviderDriver': 'Synchronous driver construction, without a caller signal',
   './node:createCodexProviderDriver().materialize': 'Synchronous Codex instance construction, without a caller signal',
+  './node:createVerifiedCodexProvider': 'Synchronous construction of the verified driver and discovery function',
+  './node:createVerifiedCodexProvider().driver.materialize': 'Synchronous verified instance construction with no caller wait',
   './node:prepareCodexGuest': 'Stages the supervisor in a new build directory without a caller signal',
   dispose: 'Cleanup is owned by the disposal deadline and has no caller cancellation parameter',
   reportApplicationCallbackFailure: 'Synchronous reporting for the registry, without a caller signal',
