@@ -41,6 +41,10 @@ including a history-only installation without execution packages or vendor peers
 native history evidence uses Linux x86_64 / Node 24.18.0; the Cursor constructor additionally
 requires Node >=22.13. Ordinary portable checks do not broaden that native qualification.
 
+For Codex, keep the [ordinary and verified driver checks](UPGRADING-TO-0.5.4.md#verify-the-candidate)
+separate. Exercise public entrypoints with scripted peers, count task writes on refusal
+and parse saved evidence without starting a CLI. Keep live checks outside this suite.
+
 Sandbox package checks are hermetic and need no Docker daemon or provider credentials. Real
 backend checks are an explicit separate lane:
 
@@ -60,8 +64,8 @@ hosted CI success from its configured workflow; no hosted Docker result is recor
 original operation/cleanup failures and exact resource identities when changing lifecycle code.
 Recovery is cleanup-only, and uncertain command outcomes must never be replayed automatically.
 
-Current source has seventeen coordinated packages with Agent Protocol V14, all declaring `0.5.3`:
-the ten retained packages, `@agen-ai/provider-kit`, `@agen-ai/agent-host` and the five native providers. The
+Current source has seventeen coordinated packages with Agent Protocol V14, all declaring `0.5.4`.
+The set includes the ten retained packages, `@agen-ai/provider-kit`, `@agen-ai/agent-host` and the five native providers. The
 published `0.4.14` family had fourteen names: the ten retained packages and the four controlled providers
 `@agen-ai/provider-claude`, `@agen-ai/provider-grok`, `@agen-ai/provider-opencode` and
 `@agen-ai/provider-tools`. The native providers supersede them, and `@agen-ai/provider-opencode` keeps its name

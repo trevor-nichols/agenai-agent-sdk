@@ -3,6 +3,7 @@
 // ------------------------------------------------------------------------------------------------
 
 import type { CodexAuthMode } from './homeLayout.js';
+import { CODEX_OPENAI_API_BASE } from './verification/destination.js';
 
 // ------------------------------------------------------------------------------------------------
 //                Contracts
@@ -10,6 +11,7 @@ import type { CodexAuthMode } from './homeLayout.js';
 
 export interface CreateCodexRuntimePolicyOverridesOptions {
   readonly authMode: CodexAuthMode;
+  readonly verifiedApiKey?: boolean;
   readonly env?: NodeJS.ProcessEnv;
 }
 
@@ -30,7 +32,7 @@ export function createCodexRuntimePolicyOverrides(
   options: CreateCodexRuntimePolicyOverridesOptions,
 ): readonly string[] {
   if (options.authMode !== 'api_key') return [];
-  const openAiBaseUrl = options.env?.OPENAI_BASE_URL?.trim();
+  const openAiBaseUrl = options.verifiedApiKey ? CODEX_OPENAI_API_BASE : options.env?.OPENAI_BASE_URL?.trim();
   return [
     'cli_auth_credentials_store="ephemeral"',
     ...(openAiBaseUrl ? [`openai_base_url=${tomlString(openAiBaseUrl)}`] : []),

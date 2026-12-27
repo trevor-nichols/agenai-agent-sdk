@@ -16,9 +16,17 @@ for (const reader of ['readPackageMetadata', 'isNodeEntryPoint'] as const) {
       execFileSync('mkfifo', [fifo]);
       const probe = join(root, 'probe.mjs');
       const owner = new URL('../src/node/install/packages/metadata.ts', import.meta.url).href;
-      await writeFile(probe, `import { ${reader} } from ${JSON.stringify(owner)};\ntry { await ${reader}(process.argv[2]); process.exitCode = 2; } catch (error) { if (error.name !== 'AcpInstallationError' || error.code !== 'payload_changed') throw error; console.log(error.code); }\n`);
+      // Time the read after Node and the TypeScript loader start. The parent also bounds a stuck child.
+      await writeFile(probe, `
+        import assert from 'node:assert/strict';
+        import { ${reader} } from ${JSON.stringify(owner)};
+        const started = performance.now();
+        await assert.rejects(${reader}(process.argv[2]), { name: 'AcpInstallationError', code: 'payload_changed' });
+        assert.ok(performance.now() - started < 2_000, 'FIFO rejection exceeded the read deadline');
+        console.log('payload_changed');
+      `);
       const result = await runAcpInstallTool({ executable: process.execPath, args: ['--import', import.meta.resolve('tsx'), probe, fifo], cwd: root,
-        env: {}, timeoutMs: 2000, maxOutputBytes: 4096 });
+        env: {}, timeoutMs: 10_000, maxOutputBytes: 4096 });
       assert.equal(result.exitCode, 0, result.stderr);
       assert.equal(result.stdout.trim(), 'payload_changed');
     } finally { await rm(root, { recursive: true, force: true }); }

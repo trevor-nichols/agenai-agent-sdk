@@ -18,6 +18,7 @@ import {
   type CodexAppServerInboundMessage,
   type CodexJsonObject,
 } from './protocol.js';
+import { CODEX_TOKEN_USAGE_METHOD } from './usage.js';
 
 // ------------------------------------------------------------------------------------------------
 //                Contracts
@@ -49,7 +50,7 @@ export type CodexCompactionStep =
 
 const COLLABORATION_ITEM_TYPES = new Set(['collabAgentToolCall', 'subAgentActivity']);
 /** Another thread's state the session counts as it arrives; the rest of that thread's traffic waits for a turn. */
-const SUBAGENT_STATE_METHODS = new Set(['thread/tokenUsage/updated', 'thread/settings/updated']);
+const SUBAGENT_STATE_METHODS = new Set([CODEX_TOKEN_USAGE_METHOD, 'thread/settings/updated']);
 
 function operationError(code: string, message: string) {
   return Object.freeze({ category: 'unknown' as const, code, message, recovery: { kind: 'unknown' as const } });
@@ -81,7 +82,7 @@ function compactionTurnStep(
     case 'thread/status/changed':
       requireExactThread(params, threadId);
       return compaction(current);
-    case 'thread/tokenUsage/updated':
+    case CODEX_TOKEN_USAGE_METHOD:
       requireExactThread(params, threadId);
       if (current.turnId && codexTurnId(params) !== current.turnId) {
         throw new Error('Codex compaction token usage targeted a different turn.');
@@ -160,9 +161,12 @@ function compactionTurnStep(
 export function codexCompactionStep(
   message: CodexAppServerInboundMessage,
   threadId: string,
-  current: CodexCompactionObservation,
+  current: CodexCompactionObservation | null,
 ): CodexCompactionStep {
   if (isCodexAppServerRequest(message) || isCodexAppServerResponse(message)) return { kind: 'held' };
+  // Frames queued before dispatch cannot belong to this compaction. Observe thread
+  // membership and cumulative usage in order, but never replay totals on the next turn.
+  if (current === null) return { kind: message.method === CODEX_TOKEN_USAGE_METHOD ? 'observed' : 'held' };
   const params = codexRecord(message.params);
   const isItem = message.method === 'item/started' || message.method === 'item/completed';
   const itemType = codexString(codexRecord(params.item).type);

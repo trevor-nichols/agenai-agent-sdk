@@ -1,6 +1,7 @@
+import { CodexUnsupportedError } from './client/unoffered.js';
 import { callCodexApplication } from './applicationCallbacks.js';
 import type { AgentSessionBinding, AgentTurnId } from '@agen-ai/agent-protocol';
-import { type AgentProviderApplyConfigurationSelectionInput, type AgentProviderInvokeOperationInput,
+import { AgentProviderSessionCleanupError, type AgentProviderApplyConfigurationSelectionInput, type AgentProviderInvokeOperationInput,
   type AgentProviderOutput, type AgentProviderSession } from '@agen-ai/agent-runtime';
 
 import { createSessionMaterializationLifecycle } from '@agen-ai/provider-kit';
@@ -100,12 +101,11 @@ export async function createCodexProviderSession(
     turnInput: Parameters<AgentProviderSession['startTurn']>[0],
     preparationSignal: AbortSignal,
     waiters: CodexCallWaiters<'turn'>,
-    onAdmitted: () => void,
+    dispatch: { admitted: boolean },
   ): AsyncGenerator<AgentProviderOutput> {
-    assertOpen();
-
     let state: CodexSessionMaterialization | null = null;
     try {
+      assertOpen();
       preparationSignal.throwIfAborted();
       // A waiting selection only an opening carries (a sandbox mode) opens the thread in a new process, as does a turn
       // after a discarded one. Codex keeps every accepted setting on its thread across processes, and the session keeps
@@ -122,8 +122,10 @@ export async function createCodexProviderSession(
         configuration: settings.configuration(),
         ...turnInput,
         providerConversationId: binding.conversationId,
-      }, preparationSignal, waiters, onAdmitted);
+      }, preparationSignal, waiters, () => { dispatch.admitted = true; });
     } catch (error) {
+      const verification = input.observations.verification;
+      if (verification && dispatch.admitted && state?.client.processEnded()) verification.invalidate();
       if (owner.state() === 'open' && state && shouldDiscardSessionAfterError(error)) {
         try {
           await lifecycle.stopIfCurrent(state);
@@ -133,6 +135,16 @@ export async function createCodexProviderSession(
             'Codex native runtime failed and could not be cleaned up.',
           );
         }
+      }
+      // A replacement can fail before the turn coordinator runs. Preserve cleanup retries and
+      // distinguish all verified failures before admission from an uncertain native start.
+      if (verification && !dispatch.admitted && !(error instanceof AgentProviderSessionCleanupError)) {
+        // Agent Host follows the cause for the SDK's classification. Never forward a
+        // native rejection or application exception attached to the original error.
+        const cause = !preparationSignal.aborted && error instanceof CodexUnsupportedError
+          ? new CodexUnsupportedError(error.agentError.code, error.agentError.message)
+          : new Error('codex_turn_admission_failed');
+        throw new ProviderTurnNotStartedError(preparationSignal.aborted ? 'canceled' : 'failed', { cause });
       }
       throw error;
     } finally {
@@ -154,9 +166,9 @@ export async function createCodexProviderSession(
       const readerSignal = turnInput.signal ? AbortSignal.any([reader.signal, turnInput.signal]) : reader.signal;
       const preparationSignal = AbortSignal.any([preparation.signal, readerSignal]);
       const waiters = createCodexCallWaiters('turn');
-      let admitted = false;
-      const source = runTurn({ ...turnInput, signal: readerSignal }, preparationSignal, waiters, () => { admitted = true; });
-      activeOutput = createCodexCloseableOutput(source, waiters, readerSignal, () => reader.abort(), () => admitted, () => releaseTurn(turnInput.turnId));
+      const dispatch = { admitted: false };
+      const source = runTurn({ ...turnInput, signal: readerSignal }, preparationSignal, waiters, dispatch);
+      activeOutput = createCodexCloseableOutput(source, waiters, readerSignal, () => reader.abort(), () => dispatch.admitted, () => releaseTurn(turnInput.turnId));
       return Object.freeze({
         turnId: turnInput.turnId,
         outputs: activeOutput.outputs,
@@ -164,7 +176,7 @@ export async function createCodexProviderSession(
           assertOpen();
           const state = lifecycle.current();
           if (activeTurnId !== turnInput.turnId || !state) throw new Error('codex_request_context_missing');
-          state.environment.assertCurrent(requestInput.signal);
+          if (!input.observations.verification) state.environment.assertCurrent(requestInput.signal);
           return state.turns.resolveRequest({ ...input.context, configuration: settings.configuration(),
             ...requestInput, providerConversationId: binding.conversationId });
         },
@@ -248,12 +260,8 @@ export async function createCodexProviderSession(
             // A close that began while the process was reached abandons the operation before anything is written.
             assertOpen();
             return await invokeCodexSessionOperation({
-              client: state.client,
-              context: state.context,
-              threadId: state.threadId,
-              threads: state.observations.threads,
-              usage: state.usage,
-              display: state.observations.display,
+              state,
+              requestTimeoutMs: input.requestTimeoutMs,
               invocation: operationInput.invocation,
               observationTurnId: operationInput.observationTurnId,
               sessionStopped: owner.stopped,

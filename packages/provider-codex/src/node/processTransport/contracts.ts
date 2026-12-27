@@ -52,14 +52,22 @@ export type CodexAppServerProcessSpawner = (
 /** Codex fails with `codex_app_server_start_timeout` unless it answers one of `endsWith` in time; without them the deadline lasts until close. */
 export interface CodexAppServerStartDeadline {
   readonly timeoutMs: number;
-  /** Methods whose answer, or whose notification from Codex, ends the deadline. */
+  /** Ordinary handshake endings. Verified key login keeps the deadline through account and destination confirmation. */
   readonly endsWith?: readonly string[];
 }
 
-export interface CodexAppServerProcessTransportOptions {
+/** Private process inputs. Never spread these into the options given to a spawner. */
+export interface CodexProcessLogin {
+  readonly apiKey?: () => string;
+  readonly verifyAuthority?: () => void;
+  readonly verifiedHome?: string;
+}
+
+export interface CodexAppServerProcessTransportOptions extends CodexProcessLogin {
   readonly binaryPath: string;
   readonly workingDirectory: string;
   readonly authMode: CodexAuthMode;
+  readonly turnSelectionEvidence?: boolean;
   /** The complete child environment (`createCodexChildEnvironment`); passed to Codex unchanged. */
   readonly env: NodeJS.ProcessEnv;
   readonly purpose?: CodexAppServerPurpose;

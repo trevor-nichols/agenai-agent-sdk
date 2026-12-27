@@ -8,6 +8,7 @@ import test from 'node:test';
 import { parseAgentTurnId } from '@agen-ai/agent-protocol';
 import { ProviderTurnNotStartedError } from '@agen-ai/provider-kit';
 
+import { approvedSession, submit } from './support/verifiedSession.js';
 import { codexSessionInput } from './support/codexHarness.js';
 import { materializeProbedCodexInstance } from './support/fixesProbedInstance.js';
 import { providerOutputIterator, settleWithin, waitUntil } from './support/providerExecutionReader.js';
@@ -112,6 +113,26 @@ test('a plan turn Codex refuses fails with the refusal, its preset is what was s
 // ------------------------------------------------------------------------------------------------
 //                A Codex Without Plan Mode
 // ------------------------------------------------------------------------------------------------
+
+for (const reply of ['absent', 'unknown', 'refused']) {
+  test(`verified non-start preserves only the SDK classification for a plan preset (${reply})`, async (t) => {
+    const { session, peer } = await approvedSession(t, { reads: {
+      'collaborationMode/list': () => reply === 'absent' ? { result: { data: [] } }
+        : { error: { code: reply === 'unknown' ? -32601 : -32600, message: 'private-revision' } },
+    } });
+    await assert.rejects(submit(session, { interactionMode: 'plan' }), (error: unknown) => {
+      assert.ok(error instanceof ProviderTurnNotStartedError);
+      assert.equal(error.outcome, 'failed');
+      if (reply === 'refused') assert.equal(agentError(error.cause), undefined);
+      else assert.deepEqual(agentError(error.cause), unsupported(reply === 'absent'
+        ? 'The running Codex offers no plan collaboration mode.' : 'The running Codex does not list collaboration modes.'));
+      assert.doesNotMatch(String(error.cause), /private-revision/u);
+      assert.equal((error.cause as Error).cause, undefined);
+      return true;
+    });
+    assert.equal(peer.writes('turn/start').length, 0);
+  });
+}
 
 test('a plan turn on a Codex without a plan preset fails definitively, and nothing is started', async (t) => {
   for (const [name, list, message] of [

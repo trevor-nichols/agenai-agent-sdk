@@ -19,6 +19,7 @@ import {
   type CodexLearnedValue, type CodexSchemePair, type CodexStoredValue, type CodexValueSource,
 } from './credentialValues.js';
 import { createCodexKeyDecryption } from './keyDecryption.js';
+import type { CodexProviderOptions } from './options.js';
 import { codexDecryptedKeyForms, codexPemPrivateKeys } from './storeFields.js';
 import {
   projectCodexValue, redactCodexValue, type CodexCredentialValues, type CodexMeasuredSpan, type CodexReplacementSpan, type CodexValueProjection,
@@ -35,6 +36,7 @@ const otlpVariables = new Set<string>(CODEX_CREDENTIAL_SOURCES.otlpList.sites);
  * settings Codex documents in the configuration `config/read` returns.
  */
 export interface CodexCredentialSet {
+  readonly discovery: NonNullable<CodexProviderOptions['credentialDiscovery']>;
   readonly replace: (text: string) => string;
   /** Text the display publishes once it replaced it: a credential its placeholders formed there is never read again. */
   readonly passed: (text: string) => string;
@@ -75,6 +77,7 @@ const record = (value: unknown): Readonly<Record<string, unknown>> =>
 
 
 export function createCodexCredentialSet(input: Readonly<{
+  discovery?: CodexCredentialSet['discovery'];
   values?: readonly string[];
   extraSecretValues?: readonly string[];
   env?: Readonly<Record<string, string | undefined>>;
@@ -229,6 +232,7 @@ export function createCodexCredentialSet(input: Readonly<{
     return text;
   };
   return Object.freeze({
+    discovery: input.discovery ?? 'ambient',
     replace: (text: string) => redactCodexValue(text, values),
     passed,
     exposes: (text: string) => withoutExposed(text) !== text,

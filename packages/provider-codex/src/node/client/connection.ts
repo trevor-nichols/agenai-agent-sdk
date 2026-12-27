@@ -31,7 +31,34 @@ import { codexRequestError } from './unoffered.js';
 //                Connection
 // ------------------------------------------------------------------------------------------------
 
+const VERIFIED_SESSION_METHODS = new Set([
+  'thread/start', 'thread/resume', 'thread/fork', 'thread/read', 'turn/start', 'turn/steer', 'thread/compact/start',
+]);
+
 export class CodexAppServerConnection {
+  get selectionWatch(): CodexAppServerClientOptions['transport']['selection'] {
+    return this.options.transport.selection;
+  }
+
+  private sessionGuard?: (method: string, params?: CodexJsonObject) => void;
+
+  private protectsDiagnostic?: (value: string) => boolean;
+
+  guardVerifiedSession(
+    cwd: string, home: string, protects: (value: string) => boolean, check: (method: string, params?: CodexJsonObject) => void,
+  ): void {
+    const actual = this.options.transport.configuration;
+    if (!actual || actual.cwd !== cwd || actual.codexHome !== home) throw new Error('codex_verification_refused');
+    this.sessionGuard = check;
+    this.protectsDiagnostic = protects;
+  }
+
+  private checkVerifiedSession(method: string, params?: CodexJsonObject): void {
+    if (!this.options.transport.verifyAuthority || !VERIFIED_SESSION_METHODS.has(method)) return;
+    if (!this.sessionGuard) throw new Error('codex_verification_refused');
+    this.sessionGuard(method, params);
+  }
+
   private nextRequestId = 1;
   private receiveLoop: Promise<void> | null = null;
   private receiveAbort: AbortController | null = null;
@@ -51,7 +78,7 @@ export class CodexAppServerConnection {
   private receiveFailure: unknown;
   private readonly pendingRequests = new Map<CodexJsonRpcId, PendingCodexRequest>();
   /** Fed as messages arrive, so a reply's eligibility, a turn's end and a steer's fate never wait for a reader. */
-  protected readonly nativeRequests = createCodexNativeRequestLedger();
+  protected readonly nativeRequests = createCodexNativeRequestLedger(() => this.selectionWatch?.verifiedThreadId());
   protected readonly steering = createCodexSteeringEvidence();
   private readonly pendingMessages = createCodexMessageBacklog();
   private readonly messageReaders: QueuedMessageReader[] = [];
@@ -72,6 +99,8 @@ export class CodexAppServerConnection {
   }
 
   constructor(protected readonly options: CodexAppServerClientOptions) {
+    // Before a verified connection has observed its account, native refusals have no safe private-value filter.
+    if (options.transport.verifyAuthority) this.protectsDiagnostic = () => true;
     this.idPrefix = options.idPrefix ?? "agenai-codex";
   }
 
@@ -334,7 +363,7 @@ export class CodexAppServerConnection {
   }
 
   /**
-   * The one primitive every call to Codex goes through. A caller's abort ends its own wait at once; a call that left
+   * A caller's abort ends its own wait at once. Except for optional selection reads, a call that left
    * for Codex is never withdrawn and stays in the ledger until Codex's answer or the process's observed exit settles it
    * (a lost stream settles nothing), and if its caller stopped waiting, it reports its method and outcome once.
    */
@@ -374,7 +403,7 @@ export class CodexAppServerConnection {
       const abort = () => {
         if (settled || !rpcWaiting) return;
         options.signal?.removeEventListener("abort", abort);
-        if (!onWire) {
+        if (!onWire || (method === 'thread/read' && options.selectionProbe)) {
           this.withdraw(id, new Error(`Codex app-server request ${method} aborted.`));
           return;
         }
@@ -401,10 +430,16 @@ export class CodexAppServerConnection {
 
     let sent: Promise<void>;
     try {
+      if (options.onProviderExecutionStarted) this.checkVerifiedSession(method, params);
       callCodexApplication(() => options.onProviderExecutionStarted?.());
+      this.checkVerifiedSession(method, params);
+      if (method === 'account/login/start' && params?.type === 'apiKey') {
+        this.options.transport.verifyAuthority?.();
+        this.options.transport.assertAccountCurrent?.();
+      }
       this.assertWritable(method, options);
       this.admission?.admit(method, params, options);
-      options.onAdmitted?.();
+      options.onAdmitted?.(id);
       onWire = true;
       sent = this.options.transport.send({ id, method, ...(params === undefined ? {} : { params }) });
     } catch (error) {
@@ -438,7 +473,7 @@ export class CodexAppServerConnection {
     return Promise.race([result, deferred.promise]);
   }
 
-  /** A call never handed to the transport leaves the ledger now. */
+  /** Withdraw an unsent call or a canceled selection probe. A late reply to an issued ID is discarded. */
   private withdraw(id: CodexJsonRpcId, error: unknown): void {
     const pending = this.pendingRequests.get(id);
     if (!pending) return;
@@ -547,7 +582,9 @@ export class CodexAppServerConnection {
       this.settleCall(pending, "error" in message ? CODEX_CALL_REFUSED_AFTER_WAIT : CODEX_CALL_ANSWERED_AFTER_WAIT, () => undefined);
       if ("error" in message) {
         // Codex's text is guarded when the error is built, so it waits for the process's configuration read.
-        const reject = () => pending.reject(codexRequestError(pending.method, message.error, this.options.display ?? CODEX_RAW_DISPLAY));
+        const reject = () => pending.reject(codexRequestError(
+          pending.method, message.error, this.options.display ?? CODEX_RAW_DISPLAY, this.protectsDiagnostic,
+        ));
         const settled = this.beforeCodexError(pending.method);
         if (!settled) {
           reject();

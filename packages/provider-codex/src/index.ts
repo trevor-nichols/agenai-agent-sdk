@@ -36,6 +36,7 @@ export const CODEX_PROVIDER_DESCRIPTION: ProviderDescription & { readonly platfo
 });
 
 export { createCodexCapabilities, type CreateCodexCapabilitiesInput } from './capabilities.js';
+export { CODEX_TURN_SELECTION_SOURCE, parseCodexTurnSelection, type CodexTurnSelection } from './turnSelection.js';
 export type {
   CodexCredentials,
   CodexInstanceConfiguration,

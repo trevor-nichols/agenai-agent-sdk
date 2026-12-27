@@ -42,6 +42,7 @@ export const CODEX_CLIENT_REQUEST_DISPOSITIONS: readonly CodexNativeSurfaceEntry
   supported('account/logout', 'authHomes', 'Signs out through the authentication port with Codex\'s own logout.'),
   supported('account/rateLimits/read', 'accountQuotaPort', 'Reads ChatGPT account quota for the account quota port.'),
   supported('model/list', 'instanceConfiguration', 'Lists the installed Codex\'s models and efforts for the configuration catalog.'),
+  supported('modelProvider/list', 'verifiedDestination', 'Checks the built-in provider and its endpoint before and after verified API-key login.'),
   supported('config/read', 'instanceConfiguration', 'Reads the user\'s effective settings for the catalog, each session\'s Codex-own values and the credential set.'),
   supported('collaborationMode/list', 'turnPlanMode', 'Finds Codex\'s plan collaboration mode for the `plan` interaction mode.'),
   supported('skills/list', 'environmentObservation', 'Reads the environment\'s skills and checks a content reference before a turn uses it.'),
@@ -128,8 +129,6 @@ export const CODEX_CLIENT_REQUEST_DISPOSITIONS: readonly CodexNativeSurfaceEntry
   notApplicable('memory/status', 'A client view of Codex\'s memory store; Codex uses its memories itself.'),
   notApplicable('memory/reset', 'Erases the user\'s Codex memories, which the provider never does.'),
   notApplicable('mock/experimentalMethod', 'A test-only method Codex uses to check its experimental gating.'),
-  notApplicable('modelProvider/list', 'Lists the model providers the user\'s configuration defines and its default, for a client\'s provider '
-    + 'picker; which provider Codex uses is the user\'s configuration, and the instance lists its models with `model/list`.'),
   notApplicable('modelProvider/config/write', PROVIDER_SETUP),
   notApplicable('modelProvider/default/set', CONFIG_WRITE),
   notApplicable('account/securitySetup/read', 'An optional account security reminder (a title, a description and a link) for OpenAI\'s own clients '

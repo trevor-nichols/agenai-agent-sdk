@@ -7,7 +7,24 @@ and a local Docker backend, for ten coordinated packages. Release `0.4.14` adds 
 packages, for fourteen. Release `0.5.0` replaces the controlled providers with `@agen-ai/provider-kit`,
 `@agen-ai/agent-host` and five native harness providers, for seventeen coordinated packages.
 
-## 0.5.3 - Pending
+## 0.5.4 - Pending
+
+The seventeen packages keep Agent Protocol V14, sandbox recovery v3 and the existing
+native SDK peer ranges. See [Upgrading to 0.5.4](UPGRADING-TO-0.5.4.md).
+
+- The ordinary Codex driver keeps its defaults. Hosts can independently limit masking
+  discovery to declared inputs, deliver explicit keys only through native stdio login
+  or request a primary turn selection report.
+- `createVerifiedCodexProvider` combines those options with fresh discovery and checks
+  the approved account, route, model and effort on the executing connection. Missing
+  ChatGPT workspace evidence or an unverified key destination stops admission. A
+  verified connection must also report the approved Codex home before login. Losing
+  the connection before native turn completion retires the session approval.
+- Opting into the report replaces the native completion attachment on `turn.completed`.
+  `parseCodexTurnSelection` reads the saved evidence offline. A mismatch, reroute,
+  conflict or missing observation leaves the native outcome intact.
+
+## 0.5.3
 
 Upgrade the seventeen packages together. Agent Protocol V14 and sandbox recovery v3 remain
 unchanged. See [Upgrading to 0.5.3](UPGRADING-TO-0.5.3.md).

@@ -11,12 +11,15 @@ export function createCodexTurnControl(options: {
   readonly materialization: CodexNativeSessionResources;
   readonly requests: Pick<CodexTurnRequests, 'resetItemTracking'>;
   readonly now: () => Date;
+  readonly requestTimeoutMs: number;
 }) {
   const materialization = options.materialization;
+  const { verification } = materialization.observations;
+  const terminalReceived = (turnId: string) => materialization.client.nativeTurnEnded(turnId);
   /** The native turn this session owns, from Codex's `turn/start` receipt until Codex's `turn/completed` arrives, read or not. */
   let activeTurnId: string | null = null;
   const currentTurnId = () => {
-    if (activeTurnId !== null && materialization.client.nativeTurnEnded(activeTurnId)) activeTurnId = null;
+    if (activeTurnId !== null && terminalReceived(activeTurnId)) activeTurnId = null;
     return activeTurnId;
   };
   /** A `turn/start` awaiting its receipt, owned until the receipt arrives even if its turn's reader has left. */
@@ -59,9 +62,10 @@ export function createCodexTurnControl(options: {
     },
     adoptStartedTurn(providerTurnId) {
       if (providerTurnId === null) unnamedTurn = true;
-      else if (!materialization.client.nativeTurnEnded(providerTurnId)) activeTurnId = providerTurnId;
+      else if (!terminalReceived(providerTurnId)) activeTurnId = providerTurnId;
     },
     completeNativeTurn(providerTurnId) {
+      if (verification && !terminalReceived(providerTurnId)) verification.invalidate();
       if (activeTurnId === providerTurnId) activeTurnId = null;
     },
     async previousTurnEnd(signal) {
@@ -72,6 +76,8 @@ export function createCodexTurnControl(options: {
       const turnId = active ?? await codexUntilAborted(start!.catch(() => null), signal);
       if (turnId === null) return;
       await materialization.client.nativeTurnEnd(turnId, signal);
+      // A disconnected client also releases waiters. Only the matching terminal settles verified work.
+      if (verification && !terminalReceived(turnId)) verification.invalidate();
       if (activeTurnId === turnId) activeTurnId = null;
     },
     finishExecution() {
@@ -107,7 +113,7 @@ export function createCodexTurnControl(options: {
       });
     },
     steerTurn(input: ProviderSteerTurnContext): Promise<AgentTurnSteeringResult> {
-      return steerCodexTurn(materialization, state, input);
+      return steerCodexTurn(materialization, state, input, options.requestTimeoutMs);
     },
     /**
      * A close's running turn, inside the close's seal: Codex's interrupt, then Codex's end of it, within `signal`; whether
@@ -117,11 +123,11 @@ export function createCodexTurnControl(options: {
       const start = inFlightTurnStart ?? executionTurnStart;
       const turnId = currentTurnId() ?? (start ? await codexUntilAborted(start.catch(() => null), signal) : null) ?? currentTurnId();
       if (turnId === null) return !unnamedTurn;
-      if (materialization.client.nativeTurnEnded(turnId)) return true;
+      if (terminalReceived(turnId)) return true;
       // Codex's `turn/completed` ends the turn whether or not its answer to the interrupt ever comes.
       const ending = materialization.client.nativeTurnEnd(turnId, signal);
       ending.catch(() => undefined);
-      const ended = ending.then(() => true, () => false);
+      const ended = ending.then(() => !verification || terminalReceived(turnId), () => false);
       // A failed interrupt is retried, never taken as settlement, until Codex ends the turn or its process ends.
       // An interrupt already dispatched for the turn is joined: this close waits on its settlement with its own signal.
       for (;;) {
@@ -132,6 +138,9 @@ export function createCodexTurnControl(options: {
       }
     },
     retire() {
+      // Replacement can retire a connection after the output reader left. An interrupt receipt
+      // alone cannot authorize more work on its successor.
+      if (verification && (unnamedTurn || inFlightTurnStart !== null || currentTurnId() !== null)) verification.invalidate();
       activeInteractionMode = null;
       activeTurnId = null;
       unnamedTurn = false;

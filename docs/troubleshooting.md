@@ -116,11 +116,21 @@ not dropped (see "Newer or unfamiliar harness data" below).
 The [getting-started guide](getting-started.md#3-sign-in) shows both sign-in routes, and each harness guide
 explains where the harness keeps its login.
 
+### Codex discovery returned unavailable
+
+Check the [verified session requirements](../UPGRADING-TO-0.5.4.md#approve-a-session).
+For `identity_unavailable`, confirm that the intended home supplies ChatGPT user and
+workspace evidence or that the explicit key route reports API-key login. For `route_unverified`,
+review provider settings, configuration layers and endpoint overrides. For `catalog_incomplete`,
+look for incomplete pages or conflicting model menus. Stop on `account_changed` and obtain
+fresh approval after reviewing the change. Never retry a task automatically.
+
 ### A credential appeared in published text
 
 Codex, OpenCode, Cursor and Claude Code replace the credentials they read from the harness's stores, in the formats
-its vendor writes and documents. Cursor's `declared-only` mode skips adapter store reads
-and learned login keys. Treat arbitrary output as potentially sensitive in either mode.
+its vendor writes and documents. Cursor and Codex skip adapter store searches in
+`declared-only` mode. This reduces masking coverage and applies to all verified Codex
+sessions. Treat arbitrary output as potentially sensitive in either mode.
 If a value was published anyway:
 
 1. Check the provider README's "Documented limitations":

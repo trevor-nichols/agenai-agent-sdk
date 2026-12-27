@@ -24,6 +24,7 @@ export async function readCodexPermissionProfiles(
   client: Pick<CodexAppServerClient, 'listPermissionProfiles'>,
   cwd: string,
   signal?: AbortSignal,
+  complete = false,
 ): Promise<CodexPermissionProfileList> {
   const entries: CodexJsonValue[] = [];
   const cursors = new Set<string>();
@@ -34,13 +35,24 @@ export async function readCodexPermissionProfiles(
       answer = await client.listPermissionProfiles({ cwd, limit: PAGE_SIZE, ...(cursor === undefined ? {} : { cursor }), ...(signal ? { signal } : {}) });
     } catch (error) {
       if (!(error instanceof CodexAppServerRequestError)) throw error;
+      if (complete && page > 0) return 'refused';
       return codexMethodUnoffered(error, 'permissionProfile/list') ? 'unoffered' : 'refused';
     }
     const { data, nextCursor } = codexRecord(answer);
+    if (complete) {
+      if (!Array.isArray(data) || data.length > PAGE_SIZE || entries.length + data.length > 1_000) return 'refused';
+      entries.push(...data);
+      if (nextCursor === null) return Object.freeze(entries);
+      if (typeof nextCursor !== 'string' || !nextCursor || nextCursor.length > 4_096 || !nextCursor.isWellFormed()
+        || nextCursor.trim() !== nextCursor || /\p{Cc}/u.test(nextCursor) || cursors.has(nextCursor)) return 'refused';
+      cursors.add(nextCursor);
+      cursor = nextCursor;
+      continue;
+    }
     if (Array.isArray(data)) entries.push(...data);
     cursor = codexString(nextCursor);
     if (cursor === undefined || cursors.has(cursor) || allowedCount(entries) >= AGENT_CONFIGURATION_OPTIONS_MAX_LENGTH) break;
     cursors.add(cursor);
   }
-  return Object.freeze(entries);
+  return complete ? 'refused' : Object.freeze(entries);
 }

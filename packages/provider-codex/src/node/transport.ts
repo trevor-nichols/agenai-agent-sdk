@@ -5,6 +5,7 @@
 import type {
   CodexAppServerInboundMessage,
   CodexAppServerOutboundMessage,
+  CodexJsonValue,
 } from './protocol.js';
 import type { CodexCallOutcome } from './client/contracts.js';
 import type { CodexLocalRequirements } from './managedRequirements.js';
@@ -25,6 +26,8 @@ export interface CodexTransportConfiguration {
   readonly cwd: string;
   /** Codex's home for this process, where it keeps the plugins whose MCP servers it loads and its own stores. */
   readonly codexHome?: string;
+  /** Canonical instance home pinned before any process or launcher could change it. */
+  readonly verifiedHome?: string;
   /** The environment Codex receives, which names the stores it reads beyond its home; never part of the transport's data. */
   readonly environment?: () => Readonly<Record<string, string | undefined>>;
   /** The provider gave this process its API key, so Codex's in-memory login is one the provider knows. */
@@ -34,6 +37,13 @@ export interface CodexTransportConfiguration {
 }
 
 export interface CodexAppServerTransport {
+  /** Observe a single turn in native wire order, before either receive queue. */
+  readonly selection?: import('./turn/selectionWatch.js').CodexSelectionWatch;
+  /** Recheck host authority before a verified login and end its deadline only after confirmation. */
+  readonly assertAccountCurrent?: () => void;
+  readonly guardAccountReads?: (accept: (result: CodexJsonValue) => boolean) => void;
+  readonly verifyAuthority?: () => void;
+  readonly finishVerifiedLogin?: () => void;
   /** Process-owned API key for one ephemeral bootstrap; never present for account-backed transports. */
   readonly takeApiKey?: () => string | undefined;
   /** The failure that already ended the process, so a request is known not to start. */

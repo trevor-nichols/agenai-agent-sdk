@@ -32,9 +32,7 @@ export function createCodexProbeLedger(): CodexProbeLedger {
       // A probe that started as disposal began is stopped at once, and stays owned until it closes.
       if (disposed) void close(client).catch(() => undefined);
     },
-    async release(client) {
-      await close(client).catch(() => undefined);
-    },
+    release: close,
     async stopRunning() {
       await Promise.allSettled([...owned].map(close));
     },

@@ -1,36 +1,35 @@
 import { callCodexApplication } from '../applicationCallbacks.js';
 import type { AgentManagedContentCatalog } from '@agen-ai/agent-protocol';
-import type { AgentProviderBranchSessionInput, AgentProviderReadiness, MaybePromise } from '@agen-ai/agent-runtime';
+import type { AgentProviderBranchSessionInput } from '@agen-ai/agent-runtime';
 
 import { createProviderSessionBinding } from '@agen-ai/provider-kit';
 import { CodexAppServerRequestError } from '../client.js';
 import { codexMethodUnoffered, CodexUnsupportedError } from '../client/unoffered.js';
 import { createCodexCallWaiters, waitForCodexCaller } from '../client/joinedCall.js';
-import { assertCodexSessionConfiguration } from '../configurationCatalog.js';
 import type { CodexProcessFailureObserver } from '../diagnostics.js';
-import type { CodexDisplay } from '../displayText.js';
 import type { CodexEffectiveSettings } from '../effectiveSettings.js';
+import type { CodexSessionObservations } from '../mapperTypes.js';
 import { createCodexProviderSession, createCodexSessionMaterialization } from '../providerSession.js';
 import { parseCodexForkedThreadIdentity, parseCodexThreadHistory, verifyCodexThreadBranch } from '../threadHistory.js';
 import type { CodexTurnDependencies } from '../turn/contracts.js';
 import type { CodexClientResources } from './clients.js';
 import type { createCodexSessionMaterializer } from './materialization.js';
-import { createCodexSessionObservations } from './observations.js';
 import { failOpening } from './openingCleanup.js';
+import { assertVerifiedCodexThread } from './verifiedThread.js';
 
 export function createCodexBranching(options: CodexTurnDependencies & {
-  readonly effectiveSettings: () => CodexEffectiveSettings | undefined;
   readonly clients: Pick<CodexClientResources,
     'createSessionClient' | 'createSessionEnvironment' | 'closeClient' | 'stopProcess' | 'joinSessionStops' | 'joinClose'
   >;
   readonly materializeSession: ReturnType<typeof createCodexSessionMaterializer>;
-  readonly checkReadiness: () => MaybePromise<AgentProviderReadiness>;
-  readonly resolveContext: (context: AgentProviderBranchSessionInput) => Promise<AgentProviderBranchSessionInput>;
-  readonly display: CodexDisplay;
+  readonly prepareSession: (context: AgentProviderBranchSessionInput) => Promise<{
+    context: AgentProviderBranchSessionInput;
+    observations: CodexSessionObservations;
+    effectiveSettings: () => CodexEffectiveSettings | undefined;
+  }>;
   readonly managedContent?: AgentManagedContentCatalog;
   readonly onFailure?: CodexProcessFailureObserver;
 }) {
-  const checkReadiness = options.checkReadiness;
   const materializeCodexSession = options.materializeSession;
   const {
     createSessionClient, createSessionEnvironment, closeClient: closeTrackedClient, stopProcess, joinSessionStops, joinClose,
@@ -39,24 +38,16 @@ export function createCodexBranching(options: CodexTurnDependencies & {
   const branchSession = async (
     requestedContext: AgentProviderBranchSessionInput,
   ) => {
-    assertCodexSessionConfiguration(requestedContext.configuration);
-    requestedContext.signal?.throwIfAborted();
-    const readiness = await waitForCodexCaller(Promise.resolve(checkReadiness()), requestedContext.signal);
-    if (readiness.status !== "ready") {
-      throw new Error(
-        readiness.reason?.code ?? `codex_readiness_${readiness.status}`,
-      );
-    }
+    const { context, observations, effectiveSettings } = await options.prepareSession(requestedContext);
     if (requestedContext.sessionId === requestedContext.source.sessionId) {
       throw new Error(
         "Codex branch target must differ from its source session.",
       );
     }
-    const context = await waitForCodexCaller(options.resolveContext(requestedContext), requestedContext.signal);
-    const observations = createCodexSessionObservations(options.effectiveSettings, options.display);
+    const { verification } = observations;
     return createCodexProviderSession({
       context,
-      effectiveSettings: options.effectiveSettings,
+      effectiveSettings,
       observations,
       providerConversationId: null,
       onProviderConversationCreated: (providerConversationId) =>
@@ -79,6 +70,7 @@ export function createCodexBranching(options: CodexTurnDependencies & {
             "Codex branch target requires an identity observer.",
           );
         }
+        verification?.assertCurrent();
         const { client, skillLoading, source } = await createSessionClient(branchContext);
         client.admitThrough(observations.owner);
         // After the handshake, each step of the fork has Codex's ordinary request timeout.
@@ -88,17 +80,16 @@ export function createCodexBranching(options: CodexTurnDependencies & {
         let admitted = false;
         try {
           await client.initialize(signal);
+          if (verification) await work((stepSignal) => verification.verify(client, stepSignal));
           if (!source.isCurrent()) throw new Error('codex_environment_source_changed');
           if (skillLoading.kind !== 'empty') await work((stepSignal) => skillLoading.initialize(client, stepSignal));
-          const sourceThreadId =
-            context.source.binding.conversationId;
-          const sourceBefore = parseCodexThreadHistory(
-            await work((stepSignal) => client.readThread({
-              threadId: sourceThreadId,
-              includeTurns: true,
-              signal: stepSignal,
-            })),
-          );
+          const readHistory = async (threadId: string) => {
+            const result = await work((stepSignal) => client.readThread({ threadId, includeTurns: true, signal: stepSignal }));
+            if (verification) assertVerifiedCodexThread(verification, result, context.workingDirectory, { method: 'thread/read', threadId });
+            return parseCodexThreadHistory(result);
+          };
+          const sourceThreadId = context.source.binding.conversationId;
+          const sourceBefore = await readHistory(sourceThreadId);
           if (sourceBefore.threadId !== sourceThreadId) {
             throw new Error(
               "Codex thread/read returned a different source thread.",
@@ -115,6 +106,9 @@ export function createCodexBranching(options: CodexTurnDependencies & {
             admitted = true;
             opening.sending();
           }, waiters), stepSignal));
+          if (verification) {
+            assertVerifiedCodexThread(verification, forkResult, context.workingDirectory, { method: 'thread/fork', threadId: sourceThreadId });
+          }
           const forkIdentity = parseCodexForkedThreadIdentity(forkResult);
           const childThreadId = forkIdentity.threadId;
           observations.settings.observeOpening('forked', forkResult);
@@ -122,8 +116,7 @@ export function createCodexBranching(options: CodexTurnDependencies & {
           // The fork's answer settles its opening; a verification read that fails after it leaves the child as forked.
           observations.settings.settleOpening('accepted');
           onProviderConversationCreated(childThreadId);
-          const [sourceAfter, child] = await Promise.all([sourceThreadId, childThreadId].map((threadId) =>
-            work((stepSignal) => client.readThread({ threadId, includeTurns: true, signal: stepSignal })).then(parseCodexThreadHistory)));
+          const [sourceAfter, child] = await Promise.all([sourceThreadId, childThreadId].map(readHistory));
           verifyCodexThreadBranch({
             sourceBefore,
             sourceAfter,

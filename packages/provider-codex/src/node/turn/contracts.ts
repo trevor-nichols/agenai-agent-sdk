@@ -34,6 +34,7 @@ export interface CodexTurnDependencies {
 }
 
 export interface CodexTurnCoordinator {
+  readonly previousTurnEnd: CodexNativeTurnState['previousTurnEnd'];
   readonly runTurn: (input: ProviderRunTurnContext, preparationSignal: AbortSignal, waiters: CodexCallWaiters<'turn'>, onAdmitted: () => void) => AsyncIterable<AgentProviderOutput>;
   readonly resolveRequest: (input: ProviderResolveRequestContext) => Promise<AgentRequestResolutionResult>;
   readonly interruptTurn: (

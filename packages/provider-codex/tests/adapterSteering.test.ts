@@ -11,7 +11,10 @@ import type { AgentProviderOutput } from '@agen-ai/agent-runtime';
 
 import { createScriptedCodexProcess, type ScriptedCodexProcess } from '../src/testing/index.js';
 import { codexSessionInput, createCodexTestInstance } from './support/codexHarness.js';
-import { providerOutputIterator, readProviderOutputs } from './support/providerExecutionReader.js';
+import { providerOutputIterator, readEventsUntil, readProviderOutputs, settleWithin } from './support/providerExecutionReader.js';
+import { report } from './support/selectionTurn.js';
+import { verificationAccount } from './support/verificationPeer.js';
+import { approvedSession, assertUnsent, submit, task } from './support/verifiedSession.js';
 
 // ------------------------------------------------------------------------------------------------
 //                Fixtures
@@ -175,3 +178,42 @@ test('Codex classifies native steering rejection and lost receipt distinctly', a
     await session.close({ reason: 'other' });
   });
 });
+
+for (const revoke of [false, true]) {
+  test(`completion during a steering check reports ${revoke ? 'revoked' : 'unchanged'} approval`, async (t) => {
+    const terminal = Promise.withResolvers<void>();
+    const checking = Promise.withResolvers<void>();
+    const reply = Promise.withResolvers<void>();
+    t.after(() => { terminal.resolve(); reply.resolve(); });
+    let steering = false;
+    const run = await approvedSession(t, {
+      reads: { 'account/read': () => {
+        if (steering) checking.resolve();
+        return { result: verificationAccount('user-one', 'workspace-one'), ...(steering && { after: reply.promise }) };
+      } },
+      turn: ({ threadId }) => ({
+        terminalAfter: terminal.promise,
+        beforeReceipt: [{ method: 'thread/settings/updated', params: {
+          threadId, threadSettings: { model: 'gpt-5.6-luna', effort: 'low', modelProvider: 'openai' },
+        } }],
+      }),
+    });
+    const { session } = run;
+    const { outputs } = session.startTurn(task);
+    await readEventsUntil(outputs, event => event.type === 'turn.started', 'the original turn');
+    assert.equal(session.steering.kind, 'supported');
+    steering = true;
+    const result = session.steering.steerTurn({ turnId: task.turnId, parts: task.parts });
+    await settleWithin(checking.promise, 'the steering account check');
+    if (revoke) run.approvals.clear();
+    terminal.resolve();
+    const selection = report(await settleWithin(Array.fromAsync(readProviderOutputs(outputs)), 'completion before the steering reply'));
+    reply.resolve();
+    assert.equal((await result).status, 'rejected');
+    assert.equal(run.peer.writes('turn/steer').length, 0);
+    assert.equal(selection.kind, 'reported');
+    assert.equal(selection.admission, revoke ? 'invalidated' : 'checked_before_send');
+    if (revoke) await assertUnsent(run);
+    else await submit(session, { turnId: parseAgentTurnId('after-steering') });
+  });
+}

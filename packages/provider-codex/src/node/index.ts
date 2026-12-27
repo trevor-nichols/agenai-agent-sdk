@@ -2,6 +2,14 @@
 //                index.ts - Codex provider driver for Node.js
 // ------------------------------------------------------------------------------------------------
 
+/** Supports verified admission and v1 turn selection evidence. */
+export const CODEX_VERIFICATION_VERSION = 1 as const;
+
+export { createVerifiedCodexProvider } from './verification/discovery.js';
+export type {
+  CodexAccountBinding, CodexApproval, CodexApprovalScope, CodexDiscovery, CodexDiscoveryInput, CodexDiscoveryReason,
+  VerifiedCodexProvider, VerifiedCodexProviderOptions,
+} from './verification/types.js';
 export { createCodexProviderDriver } from './driver.js';
 export type {
   CodexAppServerProcess,

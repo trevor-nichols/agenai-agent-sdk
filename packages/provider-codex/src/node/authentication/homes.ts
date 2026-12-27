@@ -17,6 +17,9 @@ import { createProviderReadiness } from '@agen-ai/provider-kit';
 import type { CodexSessionHome, CodexSessionInput } from '../../options.js';
 import { createCodexCallWaiters, waitForCodexCaller, type CodexCallWaiters } from '../client/joinedCall.js';
 import { resolveCodexHome, type CodexAuthMode } from '../homeLayout.js';
+import type { CodexProviderOptions } from '../options.js';
+import { codexRecord } from '../protocol.js';
+import { markCodexProtocolFields } from '../publicationFields.js';
 import {
   CODEX_ACCOUNT_UNKNOWN,
   codexAuthenticationState,
@@ -51,6 +54,8 @@ export interface CodexSessionHomeBinding {
 
 export interface CreateCodexAuthenticationHomesInput {
   readonly authMode: CodexAuthMode;
+  readonly requireInstanceHome?: boolean;
+  readonly credentialDiscovery?: CodexProviderOptions['credentialDiscovery'];
   /** The instance's child environment; its `CODEX_HOME` (else `~/.codex`) is the instance home. */
   readonly env: NodeJS.ProcessEnv;
   /** Codex's `account/read` from a process of its own; that process's start deadline bounds it. */
@@ -69,6 +74,10 @@ export interface CreateCodexAuthenticationHomesInput {
  * session home when one is configured. A sign-out in progress in a home is waited out before its account is read.
  */
 export interface CodexAuthenticationHomes {
+  /** Pinned at materialization, including any suffix the harness still needs to create. */
+  readonly instanceHome: string;
+  /** A login in progress cannot authorize a new verified observation. */
+  readonly verificationGeneration: () => string | null;
   readonly readAccount: (signal: AbortSignal) => Promise<CodexAccountSummary>;
   readonly state: (signal: AbortSignal) => Promise<AgentAuthenticationState>;
   /** With a session home, the instance home's account cannot refuse readiness: each session's own home decides. */
@@ -81,6 +90,8 @@ export interface CodexAuthenticationHomes {
   /** One sign-out per home: one already running there is joined, and a login there refuses it. */
   readonly signOut: (logout: (waiters: CodexCallWaiters<'logout'>) => Promise<AgentProviderOperationResult>, signal?: AbortSignal) => Promise<AgentProviderOperationResult> | 'held';
   readonly changed: () => void;
+  /** Refused homes have no session process to own a failed release. The instance retries them. */
+  readonly releaseOutstanding: () => Promise<void>;
   readonly dispose: () => void;
 }
 
@@ -138,9 +149,9 @@ async function signedOutSettled(home: string, signal: AbortSignal | undefined): 
   }
 }
 
-async function refuseSessionHome(home: CodexSessionHome, error: Error): Promise<never> {
+async function refuseSessionHome(release: () => Promise<void>, error: Error): Promise<never> {
   try {
-    await callCodexApplication(() => home.release());
+    await callCodexApplication(() => release());
   } catch (releaseError) {
     throw new AggregateError([error, releaseError], error.message);
   }
@@ -149,6 +160,17 @@ async function refuseSessionHome(home: CodexSessionHome, error: Error): Promise<
 
 function refusedByAccount(readiness: AgentProviderReadiness): boolean {
   return readiness.status === 'missing_credentials' || readiness.reason?.code === 'codex_account_unknown';
+}
+
+/** Keep the provider's coverage notice even if bounding discarded the entire native error. */
+function declaredCoverage(readiness: AgentProviderReadiness): AgentProviderReadiness {
+  const data = codexRecord(readiness.diagnostics.data);
+  const result = data.maskingMode === 'declared-only' ? readiness : createProviderReadiness({
+    ...readiness,
+    diagnostics: { maskingMode: 'declared-only', truncated: true, ...(data.authentication && { authentication: data.authentication }) },
+  });
+  markCodexProtocolFields(codexRecord(result.diagnostics.data), ['maskingMode']);
+  return result;
 }
 
 export function createCodexAuthenticationHomes(input: CreateCodexAuthenticationHomesInput): CodexAuthenticationHomes {
@@ -179,17 +201,39 @@ export function createCodexAuthenticationHomes(input: CreateCodexAuthenticationH
         env: { ...input.env, CODEX_HOME: opened.path }, workingDirectory: session.workingDirectory, signal: session.signal,
       });
     } catch (error) {
-      if (session.signal.aborted) return refuseSessionHome(opened, error instanceof Error ? error : new Error(String(error)));
+      if (session.signal.aborted) return refuseSessionHome(opened.release, error instanceof Error ? error : new Error(String(error)));
       account = CODEX_ACCOUNT_UNKNOWN;
     }
     if (!codexRouteRefused(input.authMode, account)) return revision;
-    return refuseSessionHome(opened, new Error(account.kind === 'signed_out' ? 'codex_login_required' : 'codex_account_unknown'));
+    return refuseSessionHome(opened.release, new Error(account.kind === 'signed_out' ? 'codex_login_required' : 'codex_account_unknown'));
   };
   const bindings = new Map<string, CodexSessionHomeBinding>();
+  const outstanding = new Set<() => Promise<void>>();
   const configuredSessionHome = input.sessionHome;
   const sessionHome = configuredSessionHome === undefined ? undefined : async (session: CodexSessionInput) => {
-    const opened = await callCodexApplication(() => configuredSessionHome(session));
-    const path = canonicalHome(opened.path);
+    const provided = await callCodexApplication(() => configuredSessionHome(session));
+    let attempt: Promise<void> | undefined;
+    const release = () => {
+      if (attempt) return attempt;
+      outstanding.add(release);
+      attempt = Promise.resolve().then(() => callCodexApplication(() => provided.release())).then(
+        () => { outstanding.delete(release); },
+        (error: unknown) => { attempt = undefined; throw error; },
+      );
+      return attempt;
+    };
+    let openedPath: string;
+    let path: string;
+    try {
+      openedPath = provided.path;
+      path = canonicalHome(openedPath);
+    } catch {
+      return refuseSessionHome(release, new Error('codex_session_home_invalid'));
+    }
+    const opened = { path: openedPath, release };
+    if (input.requireInstanceHome && (path !== home || openedPath !== input.env.CODEX_HOME)) {
+      return refuseSessionHome(opened.release, new Error('codex_verification_refused'));
+    }
     const pinned = homeRecord(path);
     pinned.sessions += 1;
     const unpin = () => {
@@ -207,7 +251,7 @@ export function createCodexAuthenticationHomes(input: CreateCodexAuthenticationH
     bindings.set(session.sessionId, binding);
     let bound = true;
     return Object.freeze({
-      path: opened.path,
+      path: openedPath,
       async release() {
         if (bound) {
           bound = false;
@@ -220,6 +264,8 @@ export function createCodexAuthenticationHomes(input: CreateCodexAuthenticationH
   };
 
   return Object.freeze({
+    instanceHome: home,
+    verificationGeneration: () => record.owner ? null : JSON.stringify([record.generation, record.revision]),
     readAccount: readInstanceHome,
     async state(signal: AbortSignal) {
       try {
@@ -238,9 +284,10 @@ export function createCodexAuthenticationHomes(input: CreateCodexAuthenticationH
       signal?.throwIfAborted();
       // The probe answers every check, so an aborted caller only stops waiting for it.
       const readiness = await waitForCodexCaller(check(), signal);
-      if (sessionHome === undefined || input.authMode !== 'chatgpt' || !refusedByAccount(readiness)) return readiness;
+      const sessionAccount = !input.requireInstanceHome && sessionHome !== undefined
+        && input.authMode === 'chatgpt' && refusedByAccount(readiness);
       const { data } = readiness.diagnostics;
-      return createProviderReadiness({
+      const result = sessionAccount ? createProviderReadiness({
         status: 'ready',
         checkedAt: readiness.checkedAt,
         ...(readiness.version === undefined ? {} : { version: readiness.version }),
@@ -248,7 +295,8 @@ export function createCodexAuthenticationHomes(input: CreateCodexAuthenticationH
           ...(typeof data === 'object' && data !== null && !Array.isArray(data) ? data : {}),
           authentication: { route: 'harness_login', home: 'session' },
         },
-      });
+      }) : readiness;
+      return input.credentialDiscovery === 'declared-only' ? declaredCoverage(result) : result;
     },
     ...(sessionHome === undefined ? {} : { sessionHome }),
     sessionBinding: (sessionId: string) => bindings.get(sessionId),
@@ -293,6 +341,10 @@ export function createCodexAuthenticationHomes(input: CreateCodexAuthenticationH
       return receipt;
     },
     changed: notify,
+    async releaseOutstanding() {
+      const results = await Promise.allSettled([...outstanding].map((release) => release()));
+      if (results.some((result) => result.status === 'rejected')) throw new Error('codex_session_home_release_failed');
+    },
     dispose() {
       record.instances.delete(input.onChanged);
       prune(home, record);

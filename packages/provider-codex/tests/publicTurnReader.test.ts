@@ -3,8 +3,10 @@ import test, { type TestContext } from 'node:test';
 
 import { CODEX_FILE_CHANGE_TURN } from '../src/testing/fixtures/fileChangeTurn.js';
 import { CODEX_RECORDED_RELEASES, type CodexRecordedRelease } from './support/codexReleases.js';
-import { providerOutputIterator, readEventsUntil, settleWithin, waitUntil } from './support/providerExecutionReader.js';
+import { providerOutputIterator, readEventsUntil, readProviderOutputs, settleWithin, waitUntil } from './support/providerExecutionReader.js';
 import { acknowledgeTurn, completeTurn, ENTRY_POINTS, lifecyclePeer, methodOf, PUBLIC_WAIT_MS, startTurn } from './support/publicLifecycleHarness.js';
+import { report } from './support/selectionTurn.js';
+import { approvedSession, task } from './support/verifiedSession.js';
 
 const CLOSE = { reason: 'other' } as const;
 const DONE = { done: true, value: undefined };
@@ -105,5 +107,31 @@ for (const release of CODEX_RECORDED_RELEASES) {
     await waitUntil(() => peer.writes('turn/interrupt').length > 0, 'the interrupt on reader departure');
     await session.close(CLOSE);
     assert.equal(peer.writes('turn/interrupt').length, 1);
+  });
+}
+
+for (const change of ['unchanged', 'withdrawn', 'restored', 'withdrawn during display']) {
+  test(`a verified terminal queued by close preserves admission only with valid approval (${change})`, async (t) => {
+    let onDisplay: (() => void) | undefined;
+    const run = await approvedSession(t, {
+      options: { displayPolicy(value) {
+        if (value === 'gpt-5.6-luna') onDisplay?.();
+        return value;
+      } },
+      turn: ({ threadId }) => ({ beforeReceipt: [{ method: 'thread/settings/updated', params: {
+        threadId, threadSettings: { model: 'gpt-5.6-luna', effort: 'low', modelProvider: 'openai' },
+      } }] }),
+    });
+    const { outputs } = run.session.startTurn(task);
+    await readEventsUntil(outputs, event => event.type === 'turn.started', 'the native start');
+    if (change === 'restored') run.approvals.clear();
+    await run.session.close(CLOSE);
+    if (change === 'withdrawn') run.approvals.clear();
+    if (change === 'restored') run.approvals.set(run.input.sessionId, run.approval);
+    if (change === 'withdrawn during display') onDisplay = () => run.approvals.clear();
+    const selection = report(await Array.fromAsync(readProviderOutputs(outputs)));
+    if (change === 'withdrawn during display') assert.equal(run.approvals.size, 0);
+    assert.equal(selection.kind, 'reported');
+    assert.equal(selection.admission, change === 'unchanged' ? 'checked_before_send' : 'invalidated');
   });
 }

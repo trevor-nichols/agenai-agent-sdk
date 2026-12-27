@@ -4,8 +4,10 @@
 
 import type { AgentProviderExecutionStartedObserver } from "@agen-ai/agent-runtime";
 
-import type { CodexJsonObject, CodexJsonValue } from "./protocol.js";
+import { codexRecord, type CodexJsonObject, type CodexJsonValue } from "./protocol.js";
 import { initializeCodexApiKey } from './authentication/apiKey.js';
+import { codexAccountEvidence } from './verification/identity.js';
+import { readVerifiedCodexDestination, verifyCodexNativeHome } from './verification/destination.js';
 import { CodexAppServerConfigurationClient } from './client/configurationClient.js';
 import type {
   CodexAppServerRequestOptions,
@@ -40,6 +42,20 @@ export type { CodexConfigurationReadInput } from './client/configurationClient.j
 // ------------------------------------------------------------------------------------------------
 
 export class CodexAppServerClient extends CodexAppServerConfigurationClient {
+  guardVerifiedAccountReads(accept: (result: CodexJsonValue) => boolean): void {
+    const guard = this.options.transport.guardAccountReads;
+    if (!guard) throw new Error('route_unverified');
+    guard(accept);
+  }
+
+  assertVerifiedAuthentication(route: 'chatgpt' | 'api_key'): void {
+    const assertCurrent = this.options.transport.assertAccountCurrent;
+    if (!assertCurrent || (route === 'api_key') !== (this.verifiedOpeningConfig !== undefined)) {
+      throw new Error('route_unverified');
+    }
+    assertCurrent();
+  }
+
   async initialize(signal?: AbortSignal): Promise<CodexJsonValue> {
     // A handshake that fails sends no configuration read: the process goes on with the credentials known. Once
     // closing has begun no opening is created; the close that follows releases the process's held output.
@@ -67,26 +83,56 @@ export class CodexAppServerClient extends CodexAppServerConfigurationClient {
       throw error;
     }
 
-    const apiKey = this.options.transport.takeApiKey?.();
-    if (apiKey !== undefined) {
-      try {
-        await initializeCodexApiKey({ apiKey, signal,
-          login: (value, authSignal) => this.request('account/login/start', { type: 'apiKey', apiKey: value }, { signal: authSignal }),
-          read: (authSignal) => this.readMessage(authSignal),
-          restore: (messages) => this.restoreMessages(messages),
-        });
-      } catch (error) {
-        abandon();
-        try { await this.close(); }
-        catch (cleanupError) { throw new AggregateError([error, cleanupError], 'codex_api_key_login_cleanup_failed'); }
-        throw error;
-      }
+    try {
+      const { transport } = this.options;
+      if (transport.verifyAuthority) await verifyCodexNativeHome(transport.configuration, codexRecord(result).codexHome, signal);
+      if (transport.takeApiKey) await this.loginWithApiKey(signal);
+    } catch (error) {
+      abandon();
+      try { await this.close(); }
+      catch (cleanupError) { throw new AggregateError([error, cleanupError], 'codex_api_key_login_cleanup_failed'); }
+      throw error;
     }
 
-    // Every process reads its own configuration once, before its real work.
+    // The opening uses the verified post-login read if available and still requests native requirements.
     if (this.closingBegun()) throw new Error('Codex app-server client is closed.');
     await this.opening.open(signal);
     return result;
+  }
+
+  private async loginWithApiKey(signal?: AbortSignal): Promise<void> {
+    const transport = this.options.transport;
+    const verify = transport.verifyAuthority;
+    const cwd = transport.configuration?.cwd;
+    if (verify) {
+      if (!cwd) throw new Error('codex_api_key_destination_unverified');
+      await readVerifiedCodexDestination(this, cwd, signal);
+      verify();
+      transport.assertAccountCurrent?.();
+      signal?.throwIfAborted();
+    }
+    const apiKey = transport.takeApiKey?.();
+    if (apiKey === undefined) {
+      if (verify) throw new Error('codex_api_key_unavailable');
+      return;
+    }
+    await initializeCodexApiKey({ apiKey, signal, verified: verify !== undefined,
+      login: (value, authSignal) => this.request('account/login/start', { type: 'apiKey', apiKey: value }, { signal: authSignal }),
+      read: (authSignal) => this.readMessage(authSignal),
+      restore: (messages) => this.restoreMessages(messages),
+    });
+    if (verify && cwd) {
+      await this.readAccount({ signal });
+      const configuration = await readVerifiedCodexDestination(this, cwd, signal);
+      verify();
+      signal?.throwIfAborted();
+      transport.finishVerifiedLogin?.();
+      this.verifiedOpeningConfig = configuration;
+    }
+  }
+
+  listModelProviders(signal?: AbortSignal): Promise<CodexJsonValue> {
+    return this.request('modelProvider/list', {}, { signal });
   }
 
   // ----------------------------------------------------------------------------------------------
@@ -106,8 +152,20 @@ export class CodexAppServerClient extends CodexAppServerConfigurationClient {
     readonly includeTurns?: boolean;
     readonly signal?: AbortSignal;
   }): Promise<CodexJsonValue> {
-    return this.request("thread/read", { threadId: input.threadId, includeTurns: input.includeTurns ?? true },
-      { signal: input.signal });
+    const { threadId, includeTurns = true, signal } = input;
+    const params = { threadId, includeTurns };
+    const watch = this.selectionWatch;
+    if (includeTurns || !watch || !signal) return this.request('thread/read', params, { signal });
+    // Both optional turn evidence and compaction read live metadata. Bind the read at
+    // actual dispatch and retire that exact observation on success, failure or cancellation.
+    let release: (() => void) | undefined;
+    try {
+      return await this.request('thread/read', params, {
+        signal, selectionProbe: true, onAdmitted: (id) => { release = watch.beginRead(id, signal); },
+      });
+    } finally {
+      release?.();
+    }
   }
 
   async forkThread(
@@ -180,7 +238,16 @@ export class CodexAppServerClient extends CodexAppServerConfigurationClient {
   async readAccount(
     input: { readonly refreshToken?: boolean; readonly signal?: AbortSignal } = {},
   ): Promise<CodexJsonValue> {
-    return this.request("account/read", { refreshToken: input.refreshToken ?? false }, { signal: input.signal });
+    const account = await this.request("account/read", { refreshToken: input.refreshToken ?? false }, { signal: input.signal });
+    // This route must remain unambiguous after login, including on readiness and account probes
+    // that otherwise summarize away the native user and workspace fields.
+    const { transport } = this.options;
+    if (transport.verifyAuthority && transport.takeApiKey) {
+      try { codexAccountEvidence(account, 'api_key'); }
+      catch { throw new Error('codex_api_key_unconfirmed'); }
+      transport.assertAccountCurrent?.();
+    }
+    return account;
   }
 
   async startChatGptDeviceCodeLogin(input: Pick<CodexAppServerRequestOptions, "signal" | "waiters"> = {}): Promise<CodexJsonValue> {

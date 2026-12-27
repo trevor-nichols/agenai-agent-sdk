@@ -54,7 +54,7 @@ export interface CodexDisplay {
   readonly clearProjections: CodexTextChannels['clearProjections'];
   readonly ended: CodexTextChannels['ended'];
   /** The same display with streams of its own, for one session: Codex's thread and item ids are not unique across sessions. */
-  readonly session: () => CodexDisplay;
+  readonly session: (protects?: (value: string) => boolean) => CodexDisplay;
 }
 
 export const CODEX_RAW_DISPLAY: CodexDisplay = Object.freeze({
@@ -92,15 +92,21 @@ export function createCodexDisplay(
   credentials: CodexCredentialSet | readonly string[] = [],
   publicationBytes?: CodexDisplay['publicationBytes'],
   onCredentialOmission?: CodexDisplay['onCredentialOmission'],
+  protectsAccount?: (value: string) => boolean,
 ): CodexDisplay {
-  if (!policy && !publicationBytes && !onCredentialOmission && Array.isArray(credentials) && credentials.length === 0) return CODEX_RAW_DISPLAY;
+  if (!protectsAccount && !policy && !publicationBytes && !onCredentialOmission && Array.isArray(credentials) && credentials.length === 0) return CODEX_RAW_DISPLAY;
   const set = 'replace' in credentials ? credentials : createCodexCredentialSet({ values: credentials });
-  const withoutCredentials = (value: string) => set.passed(set.replace(value));
-  const policyText = (guarded: string, field: string) =>
-    policy === undefined ? guarded : readCodexCallback(
+  // Nested item diagnostics, retained collaboration state and evidence share this projection.
+  // Keep the private account guard local to the verified session, ahead of any application policy.
+  const protect = (value: string) => protectsAccount?.(value) ? REDACTED : value;
+  const withoutCredentials = (value: string) => set.passed(set.replace(protect(value)));
+  const policyText = (value: string, field: string) => {
+    const guarded = protect(value);
+    return policy === undefined ? guarded : readCodexCallback(
       () => policy(guarded, { field, kind: 'display', providerKey: PROVIDER_KEY }),
       (value): value is string => typeof value === 'string',
     );
+  };
   const shownValue = (value: CodexPublishedText, field: string) => {
     const text = policyText(value.text, field);
     if (text === undefined) return undefined;
@@ -129,19 +135,21 @@ export function createCodexDisplay(
    * Codex streams text in pieces (model tokens, output reads), so a credential can arrive split across them. A
    * piece continues only its own channel's held text: another channel, another item or another thread never does.
    */
-  const session = (): CodexDisplay => Object.freeze({ ...shared, ...createCodexTextChannels(set), session });
+  const session = (protects?: (value: string) => boolean): CodexDisplay => protects
+    ? createCodexDisplay(policy, set, publicationBytes, onCredentialOmission, protects)
+    : Object.freeze({ ...shared, ...createCodexTextChannels(set), session });
   return session();
 }
 
 /** Any JSON value, such as the data of Codex's JSON-RPC error, with the supplied credentials replaced in every string. */
-export function codexJsonWithoutCredentials(value: unknown, display: CodexDisplay): unknown {
+export function codexJsonWithoutCredentials(value: unknown, display: Pick<CodexDisplay, 'withoutCredentials'>): unknown {
   if (typeof value === 'string') return display.withoutCredentials(value);
   if (Array.isArray(value)) return value.map((entry) => codexJsonWithoutCredentials(entry, display));
   return value !== null && typeof value === 'object' ? codexDiagnosticsWithoutCredentials(value, display) : value;
 }
 
 /** A diagnostics bag, such as a launcher's error that may quote the environment it was given, without the supplied credentials. */
-export function codexDiagnosticsWithoutCredentials(diagnostics: object, display: CodexDisplay): Record<string, unknown> {
+export function codexDiagnosticsWithoutCredentials(diagnostics: object, display: Pick<CodexDisplay, 'withoutCredentials'>): Record<string, unknown> {
   const entries = Object.entries(diagnostics).map(([key, value]) => [display.withoutCredentials(key), value] as const);
   const reserved = new Set(entries.map(([key]) => key));
   const published = new Map<string, unknown>();

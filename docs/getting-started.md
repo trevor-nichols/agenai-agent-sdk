@@ -85,10 +85,11 @@ the provider was recorded against runs with a compatibility advisory in readines
 | Cursor | `npm install @cursor/sdk` (Cursor's agent runs inside your process) | `@agen-ai/provider-cursor` |
 | Claude Code | `npm install @anthropic-ai/claude-agent-sdk`, which brings Claude Code. An absolute `pathToClaudeCodeExecutable` wins; otherwise the provider runs the first `claude` on the `PATH`, then the SDK's bundled binary | `@agen-ai/provider-claude-code` |
 
-Once 0.5.3 is published, install the packages together with npm.
+For the pending 0.5.4 candidate, use a built checkout or matching archives. After publication,
+install the packages together with npm.
 
 ```sh
-npm install @agen-ai/agent-host@0.5.3 @agen-ai/agent-protocol@0.5.3 @agen-ai/provider-codex@0.5.3
+npm install @agen-ai/agent-host@0.5.4 @agen-ai/agent-protocol@0.5.4 @agen-ai/provider-codex@0.5.4
 ```
 
 To work from a clone of this repository instead, run `pnpm install` and `pnpm build`. Packed tarballs work only as
@@ -98,8 +99,8 @@ a complete matching set:
 - point every `@agen-ai/*` dependency, transitive ones included, at its tarball, as
   `pnpm test:external-consumer` does.
 
-The published 0.5.2 set predates the [login selection and sandbox changes](../UPGRADING-TO-0.5.3.md).
-Keep it separate from the candidate. The earlier controlled `@agen-ai/provider-opencode@0.4.14` is deprecated.
+Keep the 0.5.3 set separate from the candidate. It predates
+[Codex verification](../UPGRADING-TO-0.5.4.md). The earlier controlled `@agen-ai/provider-opencode@0.4.14` is deprecated.
 
 Check the harness works in the same environment your application runs in, for example `codex --version`.
 
@@ -117,7 +118,7 @@ Every local provider supports two routes.
   harness would on its own. If there is none, you can start the harness's own login flow from your application.
 
 The host never stores, logs or returns a credential. The providers never store, log or forward a credential the
-harness keeps. To keep those values out of published text, Codex, OpenCode, Cursor and Claude Code read the
+harness keeps. By default, Codex, OpenCode, Cursor and Claude Code read the
 harness's credential stores into memory and replace those values with `[REDACTED]`. Grok Build cannot read Grok's.
 The masking covers string credentials in the formats each harness's vendor writes and documents, including the
 spellings the harness derives from them on its own traffic, such as `Bearer` and `Basic`. Formats only a hand edit can
@@ -142,7 +143,11 @@ const host = await createAgentHost({
 });
 ```
 
-An empty `driverConfiguration` selects the logged-in harness route.
+An empty `driverConfiguration` selects the logged-in harness route. This guide uses the
+ordinary Codex driver. To bind a session to a fresh account check and an approved model
+and effort, follow the [verified workflow](../UPGRADING-TO-0.5.4.md#approve-a-session)
+before creating the host. That workflow narrows masking to declared inputs and changes
+the terminal evidence. Codex still reads its own login and settings.
 
 ### Route 1: an API key
 
@@ -163,13 +168,14 @@ const state = await host.getAuthentication(instanceId);
 console.log(state.account.status, state.account.method); // "authenticated" "api_key"
 ```
 
-Codex receives the key in `OPENAI_API_KEY` and keeps it in memory only, so it never replaces a login stored in
-Codex's home. Codex, Grok Build and OpenCode take `credentials` per instance, in `driverConfiguration`. Cursor and
+By default Codex receives the key in `OPENAI_API_KEY` and through ephemeral stdio login.
+To omit the environment copy, set [`apiKeyDelivery: 'stdio-only'`](harnesses/codex.md#api-key)
+on the driver. Codex, Grok Build and OpenCode take `credentials` per instance, in `driverConfiguration`. Cursor and
 Claude Code take no per-instance configuration, so their `credentials` is a driver option:
 
 | Provider | API-key route |
 | --- | --- |
-| Codex | `driverConfiguration: { credentials: { apiKey } }`, sent as `OPENAI_API_KEY` |
+| Codex | `driverConfiguration: { credentials: { apiKey } }`, native login plus `OPENAI_API_KEY` by default |
 | Grok Build | `driverConfiguration: { credentials: { apiKey } }`, sent as `XAI_API_KEY` |
 | OpenCode | `driverConfiguration: { credentials: { providerEnv: { ANTHROPIC_API_KEY: '...' } } }`, under the variable names OpenCode reads for each model provider |
 | Cursor | `createCursorProviderDriver({ credentials: { apiKey } })`, passed as Cursor's `apiKey` option |

@@ -5,13 +5,21 @@ import { createCodexAppServerProcessTransport } from '../processTransport.js';
 import type { CodexAppServerTransport } from '../transport.js';
 import type { CodexAppServerProcessTransportOptions } from './contracts.js';
 
-/** Read local policy before launch. An early refusal or exit then has a fallback before it can publish. */
+/** Ambient masking reads local policy before launch so even an early refusal has a fallback. */
 export async function prepareCodexManagedProcessTransport(
   options: Omit<CodexAppServerProcessTransportOptions, 'awaitOwnConfiguration'>,
   display: CodexDisplay | undefined,
   signal?: AbortSignal,
 ): Promise<() => CodexAppServerTransport> {
   signal?.throwIfAborted();
+  const credentials = display?.credentials;
+  if (credentials?.discovery === 'declared-only') {
+    // Keep the startup hold through Codex's own configuration and requirements RPCs.
+    return () => {
+      signal?.throwIfAborted();
+      return createCodexAppServerProcessTransport({ ...options, awaitOwnConfiguration: true });
+    };
+  }
   const read = new AbortController();
   const timer = setTimeout(() => read.abort(), options.learningTimeoutMs ?? 10_000);
   const local = await readCodexLocalRequirements(signal ? AbortSignal.any([signal, read.signal]) : read.signal)
@@ -23,7 +31,6 @@ export async function prepareCodexManagedProcessTransport(
     .finally(() => clearTimeout(timer));
   signal?.throwIfAborted();
 
-  const credentials = display?.credentials;
   let learnedBrowser = false;
   const learnBrowser = (requirements: Readonly<Record<string, unknown>>) => {
     if (learnedBrowser) return;

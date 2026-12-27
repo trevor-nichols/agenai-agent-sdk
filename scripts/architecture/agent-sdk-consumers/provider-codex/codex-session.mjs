@@ -24,7 +24,9 @@ const exact = (value) => ({ kind: "exact", value });
 /** Hand-written from the recordings: the codex-cli 0.167.2 subagent turn, then the file-change turn. */
 export const EXPECTED_PROVIDER_CODEX_REPORT = Object.freeze({
   example: "provider-codex",
+  verified: { admission: "checked_before_send", source: "settings_update", model: "gpt-5.6-luna", reasoningEffort: "low", modelProvider: "openai" },
   outcomes: ["completed", "completed"],
+  terminalSources: ["turn/completed", "turn/completed"],
   commandExecution: "completed",
   mcpToolCall: "completed",
   approvals: [

@@ -11,13 +11,13 @@ The [package README](../../packages/provider-claude-code/README.md) is the full 
 ## Install
 
 Install `@anthropic-ai/claude-agent-sdk >=0.3.328` beside the provider. While the
-[0.5.3 candidate](../../UPGRADING-TO-0.5.3.md) is pending, use a built checkout or
+[0.5.4 candidate](../../UPGRADING-TO-0.5.4.md) is pending, use a built checkout or
 matching local archives for all AgenAI dependencies as described in
 [getting started](../getting-started.md#2-install-a-harness-and-its-provider).
 After publication, install the packages together.
 
 ```sh
-npm install @agen-ai/agent-host@0.5.3 @agen-ai/agent-protocol@0.5.3 @agen-ai/provider-claude-code@0.5.3 @anthropic-ai/claude-agent-sdk
+npm install @agen-ai/agent-host@0.5.4 @agen-ai/agent-protocol@0.5.4 @agen-ai/provider-claude-code@0.5.4 @anthropic-ai/claude-agent-sdk
 ```
 
 An absolute `pathToClaudeCodeExecutable` selects that file. Set `'bundled'` to select the

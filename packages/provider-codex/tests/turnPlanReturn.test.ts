@@ -5,6 +5,11 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
+import { parseAgentTurnId } from '@agen-ai/agent-protocol';
+
+import { report, unavailable } from './support/selectionTurn.js';
+import { turnCompleted, turnStarted } from './support/subagentTurn.js';
+import { approvedSession, submit } from './support/verifiedSession.js';
 import { codexSessionInput } from './support/codexHarness.js';
 import { materializeProbedCodexInstance } from './support/fixesProbedInstance.js';
 import { providerOutputIterator, readEventsUntil, readProviderOutputs, settleWithin, waitUntil } from './support/providerExecutionReader.js';
@@ -134,3 +139,60 @@ test("a mode Codex never named the thread's model for cannot be sent back, so th
   assert.deepEqual(sentModes(codex), [mode('plan', 'gpt-6-astra', 'medium')]);
   assert.deepEqual(returnedModes(codex), []);
 });
+
+test('a pending plan restore can obscure selection without losing the next named turn', async (t) => {
+  const restored = { modelProvider: 'openai', model: 'gpt-5.6-luna', effort: 'low' };
+  const collaborationMode = mode('default', restored.model, restored.effort);
+  const run = await approvedSession(t, {
+    reads: {
+      'collaborationMode/list': () => ({ result: { data: [{ ...PLAN_PRESET, reasoning_effort: 'low' }, DEFAULT_PRESET] } }),
+      'turn/start': ({ count }) => count === 2 ? { result: { turn: { id: 'next', status: 'inProgress', items: [] } } } : undefined,
+    },
+    turn: ({ threadId }) => ({ beforeReceipt: [
+      { method: 'thread/settings/updated', params: { threadId, threadSettings: restored } },
+    ] }),
+  });
+  await submit(run.session, { interactionMode: 'plan' });
+  assert.deepEqual(run.peer.writes('thread/settings/update')[0]?.params?.collaborationMode, collaborationMode);
+  const next = submit(run.session, { turnId: parseAgentTurnId('after-plan') });
+  await waitUntil(() => run.peer.receipts('turn/start').length === 2, 'the named turn receipt');
+  const threadId = run.session.binding.conversationId;
+  run.process().push({ method: 'thread/settings/updated', params: { threadId, threadSettings: {
+    ...restored, collaborationMode,
+  } } });
+  run.process().push({ method: 'thread/status/changed', params: { threadId, status: { type: 'active', activeFlags: [] } } });
+  run.process().push(turnStarted(threadId, 'next'));
+  run.process().push(turnCompleted(threadId, 'next'));
+  unavailable(await next, 'ambiguous_turn');
+  const following = await submit(run.session, { turnId: parseAgentTurnId('following') });
+  assert.equal(report(following).kind, 'reported');
+  assert.equal(run.peer.writes('turn/start').length, 3);
+});
+
+for (const resolution of ['refused', 'confirmed', 'pending']) {
+  test(`overlapping plan restores release evidence when both settle (${resolution})`, async (t) => {
+    const pair = { modelProvider: 'openai', model: 'gpt-5.6-luna', effort: 'low' };
+    const run = await approvedSession(t, {
+      reads: {
+        'collaborationMode/list': () => ({ result: { data: [{ ...PLAN_PRESET, reasoning_effort: 'low' }, DEFAULT_PRESET] } }),
+        'thread/settings/update': ({ count }) => count === 2 && resolution === 'refused'
+          ? { error: { code: -32602, message: 'Refused' } } : { result: {} },
+      },
+      turn: ({ threadId }) => ({ beforeReceipt: [
+        { method: 'thread/settings/updated', params: { threadId, threadSettings: pair } },
+      ] }),
+    });
+    await submit(run.session, { interactionMode: 'plan' });
+    unavailable(await submit(run.session, { interactionMode: 'plan', turnId: parseAgentTurnId('second-plan') }), 'ambiguous_turn');
+    assert.equal(run.peer.writes('thread/settings/update').length, 2);
+    const threadId = run.session.binding.conversationId;
+    const confirm = () => run.process().push({ method: 'thread/settings/updated', params: {
+      threadId, threadSettings: { ...pair, collaborationMode: mode('default', pair.model, pair.effort) },
+    } });
+    confirm();
+    if (resolution === 'confirmed') confirm();
+    const following = await submit(run.session, { turnId: parseAgentTurnId('following') });
+    if (resolution === 'pending') unavailable(following, 'ambiguous_turn');
+    else assert.equal(report(following).kind, 'reported');
+  });
+}

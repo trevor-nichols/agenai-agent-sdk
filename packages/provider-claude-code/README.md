@@ -15,13 +15,13 @@ web tools, account state and self-updates. The provider passes no option that di
 ## Run a session
 
 The provider supports macOS and Linux with Node.js 22 or newer. Install
-`@anthropic-ai/claude-agent-sdk >=0.3.328` beside this package. While **0.5.3 is pending**,
+`@anthropic-ai/claude-agent-sdk >=0.3.328` beside this package. While **0.5.4 is pending**,
 use a built SDK checkout (`pnpm install`, then `pnpm --filter '@agen-ai/*' build`) or a
 complete set of matching local archives. After publication, install the coordinated
 AgenAI packages together.
 
 ```sh
-pnpm add @agen-ai/agent-host@0.5.3 @agen-ai/agent-protocol@0.5.3 @agen-ai/provider-claude-code@0.5.3 @anthropic-ai/claude-agent-sdk
+pnpm add @agen-ai/agent-host@0.5.4 @agen-ai/agent-protocol@0.5.4 @agen-ai/provider-claude-code@0.5.4 @anthropic-ai/claude-agent-sdk
 ```
 
 With a Claude Code sign-in or an exported `ANTHROPIC_API_KEY`, create a host and open a session.

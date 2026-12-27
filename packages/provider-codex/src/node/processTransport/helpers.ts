@@ -16,10 +16,12 @@ export const DEFAULT_TERMINATION_KILL_WAIT_MS = 2_000;
 
 export function codexAppServerArgs(input: {
   readonly authMode: CodexAuthMode;
+  readonly verifiedApiKey?: boolean;
   readonly env?: NodeJS.ProcessEnv;
 }): readonly string[] {
   const configOverrides = createCodexRuntimePolicyOverrides({
     authMode: input.authMode,
+    verifiedApiKey: input.verifiedApiKey,
     env: input.env,
   });
   return [

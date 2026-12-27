@@ -13,7 +13,6 @@ import type {
   AgentProviderEventOutput,
   AgentProviderExecutionStartedObserver,
   AgentProviderOutputObserver,
-  AgentProviderSessionContext,
 } from '@agen-ai/agent-runtime';
 
 import { CodexAppServerRequestError, type CodexAppServerClient } from './client.js';
@@ -24,7 +23,8 @@ import {
   type CodexCompactionObservation,
   type CodexCompactionStep,
 } from './compactionMessages.js';
-import { withCodexDisplay, type CodexDisplay } from './displayText.js';
+import { codexSessionSelections } from './configurationCatalog.js';
+import { withCodexDisplay } from './displayText.js';
 import { CODEX_COMPACT_CONTEXT_OPERATION_ID } from './interactionCatalog.js';
 import { codexProviderRefs, createCodexRuntimeEvent } from './mapperEvent.js';
 import { mapCodexAppServerMessage } from './mapper.js';
@@ -32,8 +32,11 @@ import type { CodexRuntimeMappingContext } from './mapperTypes.js';
 import { trackCodexOpenOperationItems } from './operationOpenItems.js';
 import type { CodexWorkReceipt } from './session/sessionClose.js';
 import type { CodexSessionThreads } from './sessionThreads.js';
+import { assertVerifiedCodexThread } from './session/verifiedThread.js';
+import type { CodexSessionMaterialization } from './turn/contracts.js';
 import { codexTurnFlush } from './turn/flush.js';
 import { createCodexItemPublication, type CodexItemPublication } from './turn/publicationQueue.js';
+import { guardCodexDiagnostic } from './mapperDiagnostics.js';
 import { createCodexCallWaiters, waitForCodexCaller, type CodexCallWaiters } from './client/joinedCall.js';
 import { createCodexStartAbort } from './turn/teardown.js';
 import type { CodexTokenUsage } from './usage.js';
@@ -155,17 +158,41 @@ function operationResult(
   };
 }
 
+/** A compaction carries no model overrides. Only the current thread can establish its pair. */
+async function verifyCompaction(state: CodexSessionMaterialization, timeoutMs: number, operation: AbortSignal): Promise<void> {
+  const { client, context, threadId, observations, turns, environment } = state;
+  const { verification, settings } = observations;
+  if (!verification) return;
+  try {
+    await client.withinRequestTimeout(timeoutMs, operation, async (signal) => {
+      await turns.previousTurnEnd(signal);
+      verification.assertSelection(settings.configuration());
+      await verification.verify(client, signal);
+      const read = await client.readThread({ threadId, includeTurns: false, signal });
+      assertVerifiedCodexThread(verification, read, context.workingDirectory, { method: 'thread/read', threadId });
+      const thread = codexRecord(codexRecord(read).thread);
+      const configuration = settings.configuration();
+      verification.assertSelection(configuration);
+      const selected = codexSessionSelections(configuration);
+      if (codexRecord(thread.status).type !== 'idle' || thread.model !== selected.get('model')
+        || thread.reasoningEffort !== selected.get('reasoning_effort')) {
+        throw new Error('codex_compaction_selection_unverified');
+      }
+    });
+    environment.assertCurrent(operation);
+  } catch {
+    operation.throwIfAborted();
+    throw new Error('codex_verification_refused');
+  }
+}
+
 /**
  * Subagent requests, their resolutions and collaboration items that arrive during compaction are put
  * back for the next turn, which surfaces or answers them exactly as if they had arrived between turns.
  */
 export async function invokeCodexSessionOperation(input: Readonly<{
-  client: CodexAppServerClient;
-  context: AgentProviderSessionContext;
-  threadId: string;
-  threads: CodexSessionThreads;
-  usage: CodexTokenUsage;
-  display: CodexDisplay;
+  state: CodexSessionMaterialization;
+  requestTimeoutMs: number;
   invocation: AgentOperationInvocation;
   observationTurnId: AgentTurnId;
   sessionStopped: AbortSignal;
@@ -180,6 +207,8 @@ export async function invokeCodexSessionOperation(input: Readonly<{
   now: () => Date;
 }>): Promise<AgentOperationResult> {
   assertCodexOperationInvocation(input.invocation);
+  const { client, context: session, threadId, usage, observations } = input.state;
+  const { display, threads, verification } = observations;
   let observation: CodexCompactionObservation = {
     turnId: null,
     itemId: null,
@@ -187,14 +216,16 @@ export async function invokeCodexSessionOperation(input: Readonly<{
     itemCompleted: false,
   };
   const mappingContext = {
-    sessionId: input.context.sessionId,
+    sessionId: session.sessionId,
     turnId: input.observationTurnId,
-    providerThreadId: input.threadId,
-    workingDirectory: input.context.workingDirectory,
-    display: input.display,
+    providerThreadId: threadId,
+    workingDirectory: session.workingDirectory,
+    display,
   } as const;
   const nextTurn = createCodexCompactionHold();
+  const compactionFrames = verification ? new WeakSet<CodexAppServerInboundMessage>() : undefined;
   const publication = createCodexItemPublication();
+  let acknowledged = false;
   let terminalObserved = false;
   let outputFailed = false;
   let readInterrupted = false;
@@ -215,45 +246,52 @@ export async function invokeCodexSessionOperation(input: Readonly<{
     }
   };
   const step = async (message: CodexAppServerInboundMessage): Promise<CodexCompactionStep> => {
-    const observed = withCodexDisplay(input.display, () => codexCompactionStep(message, input.threadId, observation));
+    const queued = compactionFrames && !compactionFrames.has(message);
+    const guarded = guardCodexDiagnostic(message, verification?.protects);
+    const observed = withCodexDisplay(display, () => codexCompactionStep(guarded, threadId, queued ? null : observation));
     if (observed.kind === 'held') nextTurn.hold(message);
     if (observed.kind === 'compaction') {
       observation = observed.observation;
       terminalObserved ||= observed.terminal !== undefined;
     }
     await publishCompactionObservations({
-      message,
+      message: guarded,
       step: observed,
       context: { ...mappingContext, occurredAt: input.now().toISOString() },
-      threads: input.threads,
-      usage: input.usage,
+      threads,
+      usage,
       publication,
-      nativeTurnId: observation.turnId,
+      nativeTurnId: queued ? null : observation.turnId,
       onOutput,
     });
     return observed;
   };
   try {
-    let written = false;
-    const startAbort = createCodexStartAbort(input.signal, () => written);
+    if (verification) await verifyCompaction(input.state, input.requestTimeoutMs, outputSignal);
+    let admitted = false;
+    const startAbort = createCodexStartAbort(input.signal, () => admitted);
     let response: CodexJsonValue;
     try {
-      response = await input.client.startThreadCompaction({
-        threadId: input.threadId,
+      response = await client.startThreadCompaction({
+        threadId,
         waiters: input.waiters,
         ...(startAbort.signal === undefined ? {} : { signal: startAbort.signal }),
-        onProviderExecutionStarted: () => {
-          callCodexApplication(() => input.onProviderExecutionStarted?.());
-          written = true;
+        onProviderExecutionStarted: () => callCodexApplication(() => input.onProviderExecutionStarted?.()),
+        onAdmitted: () => {
+          admitted = true;
+          client.selectionWatch?.trackCompaction(compactionFrames);
+          input.onAdmitted?.();
         },
-        ...(input.onAdmitted ? { onAdmitted: input.onAdmitted } : {}),
       });
+      acknowledged = true;
       input.onReceipt?.('accepted');
     } catch (error) {
-      input.onReceipt?.(error instanceof CodexAppServerRequestError ? 'refused' : written ? 'unknown' : 'unsent');
+      const outcome = !admitted ? 'unsent' : error instanceof CodexAppServerRequestError ? 'refused' : 'unknown';
+      if (outcome === 'unknown') verification?.invalidate();
+      input.onReceipt?.(outcome);
       if (!codexMethodUnoffered(error, 'thread/compact/start')) {
-        if (written) {
-          for (let pending = input.client.takePendingMessage(); pending; pending = input.client.takePendingMessage()) {
+        if (admitted) {
+          for (let pending = client.takePendingMessage(); pending; pending = client.takePendingMessage()) {
             const observed = await step(pending);
             if (observed.kind === 'compaction' && observed.terminal) {
               return operationResult(input.invocation, { terminal: observed.terminal, error: observed.error });
@@ -273,7 +311,7 @@ export async function invokeCodexSessionOperation(input: Readonly<{
 
     const read = async () => {
       try {
-        return await input.client.readMessage(input.signal);
+        return await client.readMessage(input.signal);
       } catch (error) {
         readInterrupted = input.signal?.aborted === true;
         throw error;
@@ -286,8 +324,8 @@ export async function invokeCodexSessionOperation(input: Readonly<{
     if (readInterrupted) {
       try {
         return operationResult(input.invocation, await cancelCompaction({
-          client: input.client,
-          threadId: input.threadId,
+          client,
+          threadId,
           turnId: () => observation.turnId,
           step,
         }));
@@ -295,18 +333,20 @@ export async function invokeCodexSessionOperation(input: Readonly<{
         failure = cancellationError;
       }
     }
+    if (acknowledged && !terminalObserved) verification?.invalidate();
     if (observation.turnId && !terminalObserved) {
-      input.usage.settle('canceled');
+      usage.settle('canceled');
       if (!outputFailed) {
         const context = { ...mappingContext, occurredAt: input.now().toISOString() };
         const settlement = readInterrupted ? 'canceled' : 'failed';
         for (const output of codexTurnFlush(publication, { kind: 'turn', settlement }, context)) await callCodexApplication(() => onOutput(output));
-        for (const output of input.usage.drain(context)) await callCodexApplication(() => onOutput(output));
+        for (const output of usage.drain(context)) await callCodexApplication(() => onOutput(output));
       }
     }
     throw failure;
   } finally {
+    client.selectionWatch?.trackCompaction(undefined);
     opened?.release();
-    input.client.restoreMessages(nextTurn.take());
+    client.restoreMessages(nextTurn.take());
   }
 }
