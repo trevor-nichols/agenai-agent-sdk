@@ -93,6 +93,21 @@ test('the owner trace rejects missing, null, unrelated and conditional-spread pr
 });
 
 const S = 'src/node/session.ts', D = 'src/node/driver.ts';
+
+test('each initial run release must forward the close write, even when the opening write is available', () => {
+  const close = 'const closeAgent = async (write?: CursorJoinedWrite) => {';
+  for (const [guard, suffix] of [['awaitingStartup', ''], ['pending', ' (2)']] as const) {
+    const release = `if (initialRun?.${guard}) await initialRun.release(write);`;
+    const violations = patchedOwners([
+      [D, close, `const openingWrite = write;\n            ${close}`],
+      [D, release, release.replace('release(write)', 'release(openingWrite)')],
+    ]);
+    assert.deepEqual(violations, [
+      `${opening}.closeAgent initialRun.release#0${suffix}: forwards ${opening}.write replaced forwards ${opening}.closeAgent.write`,
+    ], guard);
+  }
+});
+
 const reconfiguring = 'const work = reconfigure(next, write, signal).then(';
 const reloading = "return settleOperation(invocationId, 'reload settings', signal, () => started, async (write) => {\n";
 const managing = '            await manage(write);\n';

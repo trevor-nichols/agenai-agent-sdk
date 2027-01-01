@@ -40,8 +40,10 @@ export const pinnedOwners: Readonly<Record<string, string>> = {
   // Kept for instance disposal, which closes it without a caller.
   [`${open}.openAgent widened closeAgent`]: 'no owner',
   [`${open}.openAgent.agent native.dispatch#3`]: forwards(`${open}.openAgent.write`),
+  // Reconcile a late executor before disposal and release any pending reservation in finally.
+  [`${open}.openAgent.closeAgent initialRun.release#0`]: forwards(`${open}.openAgent.closeAgent.write`),
   [`${open}.openAgent.closeAgent disposeAgent#0`]: forwards(`${open}.openAgent.closeAgent.write`),
-  [`${open}.openAgent.closeAgent initialRun?.release#0`]: forwards(`${open}.openAgent.closeAgent.write`),
+  [`${open}.openAgent.closeAgent initialRun.release#0 (2)`]: forwards(`${open}.openAgent.closeAgent.write`),
   [`${open}.openAgent.management native.dispatch#3`]: forwards(`${open}.openAgent.management.write`),
   // A configuration candidate abandoned after its caller left, or for another conversation.
   [`${open}.openAgent.reconfigure.abandon widened close`]: 'no owner',

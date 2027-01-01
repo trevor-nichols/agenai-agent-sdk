@@ -9,6 +9,7 @@ import { parseCursorRunSelection } from '../src/index.js';
 import { createScriptedCursorSdk } from '../src/testing/index.js';
 import { collect, events, sessionInput, turn } from './support.js';
 import { withCredentialRoute } from './support/credentialRoutes.js';
+import { reference } from './support/d56Oracle.js';
 import { recordings } from './support/recordings.js';
 
 const tagFields = new Set(['category', 'code', 'effect', 'fieldKind', 'itemKind', 'kind', 'outcome', 'reason',
@@ -30,7 +31,11 @@ function structure(value: unknown): readonly string[] {
 
 function protectsSelection(index: number, secret: string) {
   const { id, requestId, model } = recordings[index]!.result;
-  return [id, requestId, model?.id].some(value => value?.includes(secret));
+  // A native field can end on a credential fragment. For example, "run-fixture"
+  // ends in the first half of "read". Use the independent D56 field oracle.
+  const parameters = model?.params?.flatMap(pair => [pair.id, pair.value]) ?? [];
+  const fields = [id, requestId, model?.id, ...parameters];
+  return fields.some(text => text !== undefined && reference([{ value: 0, text }], [secret]) !== text);
 }
 
 async function protocolReplay(ordered: boolean, secrets: readonly string[] = []) {
@@ -73,7 +78,9 @@ test('short credentials overlapping protocol tags leave the validated observatio
     return tagFields.has(entry.slice(0, at)) ? [entry.slice(at + 1)] : [];
   })]);
   tags.add('protected');
-  const probes = new Set<string>(['tool', 'call', 'shell', 'completed', 'cursor_', 'cursor', 'cursor:test', 'turn:cursor', 'session:cursor']);
+  const probes = new Set<string>([
+    'tool', 'call', 'shell', 'read', 'completed', 'cursor_', 'cursor', 'cursor:test', 'turn:cursor', 'session:cursor',
+  ]);
   for (const tag of tags) {
     if (!/^[a-z\d_.:-]+$/iu.test(tag)) continue;
     for (const part of tag.split(/[_.:-]/u)) if (part.length >= 3) probes.add(part.slice(0, 10));
