@@ -9,7 +9,7 @@ import { AGENT_CONFIGURATION_OPTIONS_MAX_LENGTH } from '@agen-ai/agent-protocol'
 import { ControlError, containsHostSensitiveMaterial } from '@agen-ai/provider-kit';
 import { serializeBoundedCanonicalJson } from '@agen-ai/provider-kit/node';
 
-import { isCodexControlIdentifier } from '../../controlReceipt.js';
+import { isCodexControlIdentifier, isCodexProfileAlias } from '../../controlReceipt.js';
 import type { CodexControlMenu } from '../../controlTypes.js';
 import type { CodexAppServerClient } from '../client.js';
 import { codexMethodUnoffered } from '../client/unoffered.js';
@@ -45,7 +45,40 @@ function trusts(config: CodexJsonObject, cwd: string): boolean {
   return codexRecord(codexRecord(config.projects)[cwd]).trust_level === 'trusted';
 }
 
-export type CodexWorkspaceSources = 'trusted' | 'no_project_layers' | 'unverified';
+type CodexWorkspaceSources = 'trusted' | 'no_project_layers' | 'unverified';
+
+// The native catalog reports names and eligibility, never permission boundaries. Inspect the
+// effective declaration and every writer separately. Codex records origins for individual leaves.
+function profileAliases(config: CodexJsonObject, layers: readonly CodexJsonValue[], origins: CodexJsonObject) {
+  const aliases: NonNullable<CodexControlMenu['permissionProfileAliases']>[number][] = [];
+  const writers = new Map<string, CodexJsonObject | null>();
+  for (const layer of layers.map(codexRecord)) {
+    for (const id of Object.keys(codexRecord(codexRecord(layer.config).permissions))) {
+      writers.set(id, writers.has(id) ? null : layer);
+    }
+  }
+  for (const [id, raw] of Object.entries(codexRecord(config.permissions))) {
+    if (!isCodexProfileAlias(id)) continue;
+    // The typed effective view serializes unset options as null. The TOML layer omits them.
+    const optional = ['description', 'workspace_roots', 'filesystem', 'network', 'credentials'];
+    const definition = Object.fromEntries(Object.entries(codexRecord(raw))
+      .filter(([key, value]) => value !== null || !optional.includes(key)));
+    const parent = definition.extends;
+    if ((parent !== ':read-only' && parent !== ':workspace')
+      || (definition.description !== undefined && typeof definition.description !== 'string')
+      || Object.keys(definition).some(key => key !== 'extends' && key !== 'description')) continue;
+    const writer = writers.get(id);
+    if (!writer) continue;
+    const { name, version, config: values, disabledReason } = writer;
+    const source = codexRecord(name);
+    if (disabledReason != null || source.profile != null || !codexOptionId(source.file)
+      || (source.type !== 'user' && source.type !== 'system')
+      || !isDeepStrictEqual(codexRecord(codexRecord(values).permissions)[id], definition)) continue;
+    if (!Object.keys(definition).every(key => isDeepStrictEqual(origins[`permissions.${id}.${key}`], { name, version }))) continue;
+    aliases.push({ id, extends: parent });
+  }
+  return aliases;
+}
 
 export function sourceFacts(value: CodexJsonValue, cwd: string) {
   const { config, layers, origins } = object(value);
@@ -82,7 +115,8 @@ export function sourceFacts(value: CodexJsonValue, cwd: string) {
   } else if (onlyBaseLayers) {
     workspace = 'no_project_layers';
   }
-  return { config: effective, digest, workspace };
+  const aliases = onlyBaseLayers ? profileAliases(effective, layers, object(origins)) : [];
+  return { config: effective, digest, workspace, aliases };
 }
 
 async function optional(method: string, read: () => Promise<CodexJsonValue>): Promise<CodexJsonObject | undefined> {

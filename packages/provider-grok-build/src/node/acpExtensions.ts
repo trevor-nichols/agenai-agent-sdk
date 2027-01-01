@@ -116,7 +116,7 @@ export function createGrokBuildAcpExtensionRegistry({ observeQueue = false, obse
       validateParams: (value) => boundedSessionId(record(value)?.sessionId),
       validateResult: genericNotification,
     },
-    ...(['skills', 'plugins', 'mcp'] as const).map((domain) => ({
+    ...(['skills', 'plugins', 'mcp', 'hooks'] as const).map((domain) => ({
       method: `_x.ai/${domain}/list`,
       direction: 'outbound_request' as const,
       validateParams: (value: unknown) => environmentParameters(value, domain === 'skills' ? 'cwd' : 'sessionId'),

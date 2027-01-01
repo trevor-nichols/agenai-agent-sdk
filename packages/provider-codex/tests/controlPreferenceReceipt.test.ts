@@ -55,10 +55,10 @@ function verifyFeatures(observer: CodexControlObserver) {
   return observer;
 }
 
-test('revision 2 distinguishes writes, effective thread flags, sticky summary settings and actual use', () => {
+test('the current inventory distinguishes writes, effective thread flags, sticky summary settings and actual use', () => {
   const observer = opening();
   const before = parseCodexControlReceipt(observer.receipt());
-  assert.equal(before.schemaRevision, 2);
+  assert.equal(before.schemaRevision, 3);
   for (const [field] of config) {
     const row = before.fields.find(entry => entry.field === field);
     assert.deepEqual([row?.selected, row?.outcome, row?.reason], [selection[field], 'unavailable', 'missing']);
@@ -84,7 +84,8 @@ test('revision 2 distinguishes writes, effective thread flags, sticky summary se
     assert.equal(row?.outcome, observed ? 'matched' : 'unavailable');
     assert.equal(row?.earliest, field === 'summary' ? 'during_run' : observed ? 'before_input' : 'unavailable');
   }
-  assert.throws(() => parseCodexControlReceipt({ ...receipt, schemaRevision: 3 }), TypeError);
+  assert.equal(parseCodexControlReceipt({ ...receipt, schemaRevision: 2 }).schemaRevision, 2);
+  assert.throws(() => parseCodexControlReceipt({ ...receipt, schemaRevision: 4 }), TypeError);
 });
 
 test('feature readback requires the verified thread, exact selected flags and a complete check before dispatch', () => {

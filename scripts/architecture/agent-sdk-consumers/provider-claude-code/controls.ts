@@ -201,7 +201,7 @@ export async function claudeFixture(root: string, applied: 'low' | 'high', optio
         const expected = discovery ? [
           ...common, '--tools=default', '--setting-sources=', '--strict-mcp-config', ...events, session, '--no-session-persistence',
         ] : registered ? [
-          ...common, ...choice, '--mcp-config', JSON.stringify({ mcpServers: registered.mcpServers }),
+          ...common, ...choice,
           '--setting-sources=user,project,local', '--strict-mcp-config', '--permission-mode=default', ...events,
           '--await-initialize', session, '--settings', JSON.stringify(registered.settings),
         ] : [
@@ -212,7 +212,8 @@ export async function claudeFixture(root: string, applied: 'low' | 'high', optio
         const request = requests[index]!;
         const plugins = registered && !discovery ? [{ type: 'local', path: registered.plugin, skipMcpDiscovery: true }] : undefined;
         assert.ok(isDeepStrictEqual(request.plugins, plugins));
-        assert.ok(request.settings === undefined && request.mcpServers === undefined && request.jsonSchema === undefined);
+        assert.ok(isDeepStrictEqual(request.mcpServers, registered && !discovery ? registered.mcpServers : undefined));
+        assert.ok(request.settings === undefined && request.jsonSchema === undefined);
       }
     },
   };

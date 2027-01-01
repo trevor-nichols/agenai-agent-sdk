@@ -9,7 +9,7 @@ import { containsHostSensitiveMaterial, ControlError } from '@agen-ai/provider-k
 import { snapshotControlData } from '@agen-ai/provider-kit/node';
 
 import {
-  claudeCodeControlFields, isClaudeCodeControlEffort, isClaudeCodeControlMode, isClaudeCodeControlModel,
+  claudeCodeControlFields, claudeCodeToolRules, isClaudeCodeControlEffort, isClaudeCodeControlMode, isClaudeCodeControlModel,
   isClaudeCodeSelector, type ClaudeCodeControlMenu, type ClaudeCodeControlModel, type ClaudeCodeControlSourcePolicy,
 } from '../../controlTypes.js';
 import { isClaudeCodeSourcePolicy } from './sourcePolicy.js';
@@ -117,7 +117,8 @@ export function readClaudeCodeControlMenu(
     if (target?.resolvedModel && target.resolvedModel !== target.value) invalid('ambiguous');
   }
   return snapshotControlData<ClaudeCodeControlMenu>({
-    version: 1, fields: claudeCodeControlFields, models: eligible, permissionModes: modes(permissionModes, exclusions),
+    version: 1, fields: claudeCodeControlFields, toolRules: claudeCodeToolRules,
+    models: eligible, permissionModes: modes(permissionModes, exclusions),
     ...(sourcePolicy && { sourcePolicy }), ...(launchOptions && { launchOptions }), exclusions,
   }, 1024 * 1024);
 }

@@ -14,7 +14,9 @@ import { GROK_BUILD_PROVIDER_KEY, parseGrokBuildControlReceipt } from '../src/in
 import { createGrokBuildControlledProvider, type GrokBuildControlledProviderOptions } from '../src/node/index.js';
 import { createScriptedGrokBuildProcess, grokBuildConfigOption, type GrokBuildJson as Json } from '../src/testing/index.js';
 import { testControlledLaunchOptions } from './support/controlledLaunchOptions.js';
+import { testControlledSandbox } from './support/controlledSandbox.js';
 import { setupTrialProfile } from './support/controlledSettings.js';
+import { testControlledSources, type SourceTest } from './support/controlledSources.js';
 import { testControlledInstructions } from './support/controlledInstructions.js';
 import { installControlledProbe, testControlledUpdatePolicy, type UpdateTrial } from './support/controlledUpdatePolicy.js';
 import { testControlledWebSettings } from './support/controlledWebSettings.js';
@@ -40,7 +42,7 @@ const catalog = {
 const empty = { result: { sessions: [] } };
 const heldPrompts = { state: 'reported', queued: [], received: [] };
 type Row = Record<string, Json>;
-type Trial = UpdateTrial & {
+type Trial = UpdateTrial & SourceTest & {
   probeBefore?: (resident: Row) => Row;
   before?: (resident: Row) => Row;
   id?: 'probe' | 'protocol' | 'invalid' | 'missing';
@@ -64,6 +66,7 @@ async function discover(t: TestContext, trial: Trial, mode: 'reserved' | 'omitte
   const cwd = join(root, 'trial');
   mkdirSync(homePath, { mode: 0o700 });
   mkdirSync(cwd, { mode: 0o700 });
+  if (trial.sources) trial = { ...trial, ...trial.sources.setup(root) };
   const { profile, checkProfile, missing } = setupTrialProfile(homePath, cwd, trial);
   const binaryPath = join(root, 'grok');
   const probes = installControlledProbe(binaryPath, trial);
@@ -101,6 +104,9 @@ async function discover(t: TestContext, trial: Trial, mode: 'reserved' | 'omitte
       const id = probe ? probeId : nativeId;
       const resident = { sessionId: id, cwd, origin: { kind: 'local' }, resident: true, activity: 'idle',
         modelId: model, reasoningEffort: wireEffort };
+      if (trial.sources && method && /^_x\.ai\/(plugins|skills|hooks|mcp)\/list$/u.test(method)) {
+        return trial.sources.list(method, probe, final);
+      }
       switch (method) {
         case '_x.ai/auth/info': return trial.apiKey ? { methodId } : { methodId, principalId: 'scripted' };
         case list:
@@ -147,10 +153,12 @@ async function discover(t: TestContext, trial: Trial, mode: 'reserved' | 'omitte
     credentials: trial.apiKey ? { apiKey: randomUUID() } : 'harness-login',
     readAuthority: () => trial.fault === 'denied' ? null : 'account-one',
     ...(trial.noAutoUpdate && { noAutoUpdate: true }),
+    ...(trial.sandbox && { sandbox: trial.sandbox }),
     ...(trial.approvedSettings && { approvedSettings: trial.approvedSettings }),
     processFactory(input) {
       reportedThreshold = checkProfile(input.env.GROK_HOME, peer.launches.length === 0);
-      return peer.processFactory(input);
+      const child = peer.processFactory(input);
+      return trial.sandbox ? { ...child, pid: 100 + peer.launches.length, stderrBytes: () => trial.warning ? 1 : 0 } : child;
     },
     ...(mode !== 'omitted' && { sessionIdentity: mode }),
     readApproval(scope) {
@@ -367,10 +375,12 @@ async function dispatch(t: TestContext, trial: Trial, allowed: boolean) {
   return { peer, frames, nativeId, probeId, result, probes };
 }
 
+testControlledSandbox(discover, prepare, dispatch, selection);
 testControlledLaunchOptions(discover, dispatch, selection);
 testControlledUpdatePolicy(discover, prepare, dispatch, selection);
 testControlledWebSettings(discover, prepare, dispatch, selection);
 testControlledInstructions(discover, prepare, dispatch, selection);
+testControlledSources(discover, prepare, dispatch);
 
 test('approval binds the returned UUID, independently verifies both processes and sends one prompt', async t => {
   const { peer, frames, nativeId, probeId, result } = await dispatch(t, {}, true);

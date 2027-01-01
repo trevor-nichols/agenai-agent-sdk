@@ -44,7 +44,7 @@ export type { GrokBuildProcessFactory } from './processContracts.js';
 export type {
   GrokBuildControlEffort, GrokBuildControlField, GrokBuildControlMenu, GrokBuildControlModel,
   GrokBuildControlPermissionMode, GrokBuildControlReceipt, GrokBuildControlSelection,
-  GrokBuildDenyRule, GrokBuildLaunchOption, GrokBuildToolId,
+  GrokBuildDenyRule, GrokBuildLaunchOption, GrokBuildSandboxProfile, GrokBuildToolId,
 } from './controlTypes.js';
 export type { GrokBuildPromptUsage } from './promptUsage.js';
 export { parseGrokBuildControlReceipt } from './controlReceipt.js';

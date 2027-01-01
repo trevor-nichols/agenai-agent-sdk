@@ -12,6 +12,7 @@ import { GROK_BUILD_PROVIDER_KEY } from '../../identity.js';
 import type { GrokBuildProviderOptions } from '../../options.js';
 import { grokBuildInstanceOptions } from '../instanceOptions.js';
 import { snapshotGrokBuildSettings, type GrokBuildApprovedSettings } from './approvedSettings.js';
+import { captureSandbox, type GrokBuildSandboxGrant } from './sandbox.js';
 import { grokDiscoveryUpdateGrant } from './updatePolicy.js';
 import { createGrokBuildControlSource } from './discovery.js';
 
@@ -28,6 +29,8 @@ export type GrokBuildControlledProviderOptions = ControlOptions<'grok_build'>
     sessionIdentity?: 'reserved' | 'provider-assigned';
     /** Approve isolated discovery before any probes. Repeat this choice in the one-use Trial selection. */
     noAutoUpdate?: true;
+    /** Apply the same native profile to both ACP processes. Never changes global settings. */
+    sandbox?: GrokBuildSandboxGrant;
     /** Exact contents in private application-owned directories. Only a selected threshold can create a missing profile. */
     approvedSettings?: GrokBuildApprovedSettings;
   }>;
@@ -37,7 +40,7 @@ const processVariables = new Set([
 ]);
 const supported: ReadonlySet<string> = new Set([
   'version', 'readApproval', 'readAuthority', 'binaryPath', 'homePath', 'clientInfo', 'env', 'credentials',
-  'processFactory', 'displayPolicy', 'onDiagnostic', 'limits', 'sessionIdentity', 'approvedSettings', 'noAutoUpdate',
+  'processFactory', 'displayPolicy', 'onDiagnostic', 'limits', 'sessionIdentity', 'approvedSettings', 'noAutoUpdate', 'sandbox',
 ] satisfies (keyof GrokBuildControlledProviderOptions)[]);
 
 function capture(input: GrokBuildControlledProviderOptions) {
@@ -69,6 +72,7 @@ export function createGrokBuildControlledProvider(input: GrokBuildControlledProv
     throw new TypeError('Unsupported Grok Build session identity.');
   }
   const noAutoUpdate = grokDiscoveryUpdateGrant(input);
+  const sandbox = captureSandbox(input);
   const options = capture(input);
   const approvedSettings = snapshotGrokBuildSettings(input);
   const reservations = new Set<string>();
@@ -76,7 +80,7 @@ export function createGrokBuildControlledProvider(input: GrokBuildControlledProv
     providerKey: GROK_BUILD_PROVIDER_KEY,
     schema: grokBuildControlSchema,
     materialize: (definition, current) => createGrokBuildControlSource(
-      options, definition, current, reservations, sessionIdentity, approvedSettings, noAutoUpdate,
+      options, definition, current, reservations, sessionIdentity, approvedSettings, noAutoUpdate, sandbox,
     ),
   });
 }

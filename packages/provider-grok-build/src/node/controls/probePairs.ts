@@ -18,6 +18,7 @@ type ProbeSample = Readonly<{ model: string; resolvedModelId?: string; autoCompa
 interface Probe {
   readonly catalog: GrokModelList;
   readonly toolIds?: GrokBuildControlMenu['toolIds'];
+  readonly includedToolIds?: GrokBuildControlMenu['includedToolIds'];
   readonly denyRules?: GrokBuildControlMenu['denyRules'];
   readonly launchOptions?: GrokBuildControlMenu['launchOptions'];
   readonly permissionModes: GrokBuildControlMenu['permissionModes'];
@@ -167,6 +168,7 @@ export async function probeGrokBuildPairs(input: Probe): Promise<GrokBuildContro
     version: 1, fields: grokBuildControlFields, permissionModes: input.permissionModes, exclusions,
     launchOptions: input.launchOptions ?? [],
     ...(input.launchOptions?.includes('disallowedTools') && { toolIds: input.toolIds }),
+    ...(input.launchOptions?.includes('tools') && { includedToolIds: input.includedToolIds }),
     ...(input.launchOptions?.includes('denyRules') && { denyRules: input.denyRules }),
     models: models.map(row => threshold === undefined || missingThreshold.has(row.id)
       ? row : { ...row, autoCompactThresholdPercent: threshold }),

@@ -4,9 +4,10 @@
 
 import './support/requireHomeGuard.js';
 import assert from 'node:assert/strict';
-import test from 'node:test';
+import test, { type TestContext } from 'node:test';
 
-import type { CodexJsonValue } from '../src/node/protocol.js';
+import { parseCodexControlReceipt } from '../src/index.js';
+import type { CodexJsonObject, CodexJsonValue } from '../src/node/protocol.js';
 import { absent, configuration, controls, model, pair, secondModel, settings } from './support/controlledPeer.js';
 import { settleWithin, waitUntil } from './support/providerExecutionReader.js';
 import { submit } from './support/verifiedSession.js';
@@ -357,4 +358,119 @@ test('an inherited writable sandbox with no established project trust cannot ope
   assert.ok(input.discovery.menu.sandboxModes.includes('workspace-write'));
   assert.equal(controller.prepare(input).kind, 'rejected');
   assert.equal(peer.writes('thread/start').length, 0);
+});
+
+// ------------------------------------------------------------------------------------------------
+//                Only native aliases with a single verified parent may cross the controlled boundary
+// ------------------------------------------------------------------------------------------------
+
+const alias = { kind: 'profile', id: 'qa-audit', extends: ':read-only' } as const;
+const aliasSelection = { ...pair, access: alias };
+
+async function namedProfile(t: TestContext, options: {
+  key?: boolean; writable?: boolean; trusted?: boolean; denied?: boolean; unlisted?: boolean; noOrigin?: boolean;
+  competing?: boolean; requirements?: CodexJsonObject; definition?: CodexJsonObject; opening?: CodexJsonObject;
+} = {}) {
+  const { key, writable, trusted, denied, unlisted, noOrigin, competing } = options;
+  const activePermissionProfile = { id: alias.id, extends: writable ? ':workspace' : ':read-only' };
+  const sandbox: CodexJsonObject = writable ? { type: 'workspaceWrite', writableRoots: [], networkAccess: false }
+    : { type: 'readOnly', networkAccess: false };
+  const state = { revision: 'a' };
+  const run = await controls(t, {
+    key,
+    reads: {
+      'config/read': ({ params }) => {
+        const profile = { extends: activePermissionProfile.extends, description: 'private-description', ...options.definition };
+        const values = {
+          ...(trusted && { projects: { [String(params.cwd)]: { trust_level: 'trusted' } } }),
+          permissions: { [alias.id]: profile },
+        };
+        const { result } = configuration({ key, revision: state.revision, values });
+        const origin = result.origins.permissions;
+        const origins = noOrigin ? {} : Object.fromEntries(Object.keys(profile).map(field =>
+          [`permissions.${alias.id}.${field}`, origin]));
+        const layers = [...result.layers, ...(competing ? [{
+          name: { type: 'system', file: '/system/config.toml' }, version: 'other', config: values,
+        }] : [])];
+        const effective = { ...result.config, permissions: { [alias.id]: {
+          filesystem: null, network: null, workspace_roots: null, credentials: null, ...profile,
+        } } };
+        return { result: { ...result, config: effective, origins, layers } };
+      },
+      'configRequirements/read': () => ({ result: { requirements: options.requirements ?? null } }),
+      'permissionProfile/list': () => ({ result: {
+        data: unlisted ? [] : [{ id: alias.id, allowed: !denied }], nextCursor: null,
+      } }),
+    },
+    opening: { activePermissionProfile, sandbox, ...options.opening },
+    turn: ({ threadId }) => ({ afterReceipt: [settings(threadId, { activePermissionProfile, sandboxPolicy: sandbox })] }),
+  });
+  return { ...run, state };
+}
+
+for (const key of [false, true]) {
+  for (const writable of [false, true]) {
+    test(`named profile retains the native ID and exact parent on ${key ? 'key' : 'ChatGPT'} for writable=${writable}`, async t => {
+      const { execute, peer, workingDirectory } = await namedProfile(t, { key, writable, trusted: writable });
+      const access = { ...alias, extends: writable ? ':workspace' : ':read-only' } as const;
+      const { receipt } = await execute({ ...pair, access }, ['access']);
+      for (const request of ['thread/start', 'turn/start']) {
+        const params = peer.writes(request)[0]!.params!;
+        assert.equal(params.permissions, access.id);
+        assert.equal(params.sandbox, undefined);
+        assert.equal(params.sandboxPolicy, undefined);
+        assert.equal(params.cwd, workingDirectory);
+        assert.equal(params.model, pair.model);
+      }
+      assert.equal(peer.writes('turn/start')[0]!.params!.effort, pair.reasoningEffort);
+      assert.equal(receipt.fields.find(field => field.field === 'access')?.outcome, 'matched');
+      assert.deepEqual(parseCodexControlReceipt(receipt), receipt);
+      assert.throws(() => parseCodexControlReceipt({ ...receipt, schemaRevision: 2 }), TypeError);
+      assert.doesNotMatch(JSON.stringify(receipt), /private-description|private-fixture/u);
+    });
+  }
+}
+
+test('unverified, redefined, disallowed or widened profiles never appear in the controlled menu', async t => {
+  const cases: Parameters<typeof namedProfile>[1][] = [
+    { writable: true }, { noOrigin: true }, { competing: true }, { unlisted: true }, { denied: true },
+    { requirements: { allowedPermissionProfiles: { [alias.id]: false } } },
+    { requirements: { allowedSandboxModes: ['workspace-write'] } },
+    { definition: { extends: ':danger-full-access' } }, { definition: { extends: 'second-alias' } },
+    { definition: { network: { enabled: true } } }, { definition: { filesystem: { ':root': 'write' } } },
+    { definition: { workspace_roots: ['/extra'] } }, { definition: { unknown: true } },
+  ];
+  for (const options of cases) {
+    const { choose, controller } = await namedProfile(t, options);
+    const input = await choose(aliasSelection);
+    assert.ok(!input.discovery.menu.permissionProfiles.includes(alias.id));
+    assert.equal(controller.prepare(input).kind, 'rejected');
+  }
+});
+
+test('a named profile requires its exact approved parent and source revision', async t => {
+  const { choose, controller } = await namedProfile(t);
+  const input = await choose({ ...pair, access: { ...alias, extends: ':workspace' } });
+  assert.deepEqual(input.discovery.menu.permissionProfileAliases, [{ id: alias.id, extends: alias.extends }]);
+  assert.equal(controller.prepare(input).kind, 'rejected');
+  const run = await namedProfile(t);
+  const approved = await run.approve(aliasSelection);
+  run.state.revision = 'b';
+  await assert.rejects(async () => run.adapter.createSession(approved.input));
+  assert.equal(run.peer.writes('thread/start').length, 0);
+});
+
+test('a substituted name, parent or sandbox blocks the task even on an allowed named profile', async t => {
+  const openings: CodexJsonObject[] = [
+    { activePermissionProfile: { id: alias.id } }, { activePermissionProfile: { id: ':read-only' } },
+    { activePermissionProfile: { id: alias.id, extends: ':workspace' } },
+    { sandbox: { type: 'readOnly', networkAccess: true } },
+    { sandbox: { type: 'workspaceWrite', networkAccess: false, writableRoots: [] } },
+  ];
+  for (const opening of openings) {
+    const run = await namedProfile(t, { opening });
+    const { input } = await run.approve(aliasSelection);
+    await assert.rejects(async () => run.adapter.createSession(input));
+    assert.equal(run.peer.writes('turn/start').length, 0);
+  }
 });

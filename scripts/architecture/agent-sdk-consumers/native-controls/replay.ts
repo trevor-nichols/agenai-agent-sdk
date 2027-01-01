@@ -118,9 +118,20 @@ for (const [field, destination] of Object.entries(registered)) {
   assert.deepEqual(signedIn.observations.filter(event => event.kind === 'sent' && event.field === field),
     [{ kind: 'sent', timing: 'before_input', field, destination, value: 'registered' }]);
 }
-// The argv markers precede the verified plugin write. The CLI acknowledges plugins separately.
+assert.equal(signedIn.schemaRevision, 4);
+assert.equal(signedIn.fields.find(row => row.field === 'mcpServersDelivery')?.selected, 'initialize');
+assert.equal(signedIn.fields.find(row => row.field === 'settingsDelivery')?.selected, 'argv');
+assert.equal(signedIn.observations.some(row => row.kind === 'reported' && row.field === 'settingsApplied'), false);
+// The argv markers precede the verified plugin and server write. Each needs its own acknowledgment.
 const pluginWrite = signedIn.observations.findIndex(event => event.kind === 'sent' && event.field === 'plugins');
-assert.equal(pluginWrite, signedIn.observations.findLastIndex(event => event.kind === 'sent'));
+const serverWrite = signedIn.observations.findIndex(event => event.kind === 'sent' && event.field === 'mcpServers');
+const settingsWrite = signedIn.observations.findIndex(event => event.kind === 'sent' && event.field === 'inlineSettings');
+assert.ok(pluginWrite > settingsWrite && serverWrite > settingsWrite);
+assert.ok(signedIn.observations.findIndex(event => event.kind === 'reported' && event.field === 'mcpServersApplied'
+  && event.source === 'initialize' && event.value === true) > serverWrite);
+const negative = signedIn.observations.map(event => event.kind === 'reported' && event.field === 'mcpServersApplied'
+  ? { ...event, value: false } : event);
+assert.throws(() => claude.parseClaudeCodeControlReceipt({ ...signedIn, observations: negative }), TypeError);
 assert.ok(signedIn.observations.findIndex(event => event.kind === 'reported' && event.field === 'pluginsApplied'
   && event.source === 'initialize' && event.value === true) > pluginWrite);
 assert.throws(() => claude.parseClaudeCodeControlReceipt({
@@ -132,7 +143,14 @@ assert.equal(fixtures.claude.completed.fields.find(row => row.field === 'mcpServ
 
 const assigned = grok.parseGrokBuildControlReceipt(fixtures.grok.assigned);
 for (const [receipt, route] of [[assigned, 'api-key'], [fixtures.grok.signedIn, 'harness-login']] as const) {
-  assert.equal(receipt.schemaRevision, 5);
+  assert.equal(receipt.schemaRevision, 6);
+  for (const [key, expected] of [['tools', ['read_file', 'grep']], ['sandboxProfile', 'workspace']] as const) {
+    const delivered = receipt.fields.find(row => row.field === key);
+    assert.deepEqual(delivered?.selected, expected);
+    assert.equal(delivered?.outcome, 'unavailable');
+    const forged = receipt.fields.map(row => row.field === key ? { ...row, outcome: 'matched', reason: 'confirmed' } : row);
+    assert.throws(() => grok.parseGrokBuildControlReceipt({ ...receipt, fields: forged }), TypeError);
+  }
   assert.equal(receipt.runtime?.route, route);
   assert.equal(receipt.fields.find(field => field.field === 'noAutoUpdate')?.selected, true);
   assert.deepEqual(receipt.observations.find(event => event.kind === 'sent'), {
@@ -163,7 +181,7 @@ for (const [receipt, route] of [[assigned, 'api-key'], [fixtures.grok.signedIn, 
   }), TypeError);
   [observations[index - 1], observations[index]] = [observations[index]!, previous];
   assert.throws(() => grok.parseGrokBuildControlReceipt({ ...receipt, observations }), TypeError);
-  for (const schemaRevision of [3, 4]) {
+  for (const schemaRevision of [3, 4, 5]) {
     assert.throws(() => grok.parseGrokBuildControlReceipt({ ...receipt, schemaRevision }), TypeError);
   }
 }
@@ -174,7 +192,8 @@ for (const receipt of [fixtures.grok.completed, fixtures.grok.refused]) {
   assert.ok(!receipt.observations.some(event => 'field' in event && event.field === 'webSettings'));
   // The previous inventory never contained either profile registration.
   const historical = { ...receipt, schemaRevision: 4,
-    fields: receipt.fields.filter(row => row.field !== 'webSettings' && row.field !== 'instructionFiles') };
+    fields: receipt.fields.filter(row => row.field !== 'webSettings' && row.field !== 'instructionFiles'
+    && row.field !== 'sandboxProfile' && row.field !== 'nativeSources' && row.field !== 'tools') };
   assert.deepEqual(grok.parseGrokBuildControlReceipt(historical), historical);
 }
 assert.notEqual(assigned.ids.sessionId, fixtures.grok.completed.ids.sessionId);
@@ -191,7 +210,13 @@ assert.deepEqual(fresh.fields.find(row => row.field === 'access')?.selected, { k
 
 verify(codex.parseCodexControlReceipt, { completed: fixtures.codex.preferences, refused: fixtures.codex.refused });
 const preferences = codex.parseCodexControlReceipt(fixtures.codex.preferences);
-assert.equal(preferences.schemaRevision, 2);
+assert.equal(preferences.schemaRevision, 3);
+assert.equal(codex.parseCodexControlReceipt({ ...preferences, schemaRevision: 2 }).schemaRevision, 2);
+verify(codex.parseCodexControlReceipt, { completed: fixtures.codex.alias, refused: fixtures.codex.refused });
+const alias = codex.parseCodexControlReceipt(fixtures.codex.alias);
+assert.deepEqual(alias.fields.find(row => row.field === 'access')?.selected,
+  { kind: 'profile', id: 'review', extends: ':read-only' });
+assert.throws(() => codex.parseCodexControlReceipt({ ...alias, schemaRevision: 2 }), TypeError);
 assert.equal(preferences.runtime?.route, 'chatgpt');
 for (const [field, destination, value, source] of [
   ['summary', 'turn/start.summary', 'concise', 'thread/settings/updated'],

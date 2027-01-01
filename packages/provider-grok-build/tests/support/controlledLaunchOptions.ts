@@ -13,7 +13,7 @@ import type { GrokBuildPeer } from '../../src/testing/index.js';
 
 export const permissionModes = ['default', 'acceptEdits', 'auto', 'dontAsk', 'bypassPermissions', 'plan'] as const;
 export const launchOptions = [
-  'disableWebSearch', 'disableMemory', 'disableSubagents', 'disablePlan', 'disallowedTools', 'denyRules',
+  'disableWebSearch', 'disableMemory', 'disableSubagents', 'disablePlan', 'disallowedTools', 'denyRules', 'tools',
 ] as const;
 export const launchHelp = `  --permission-mode <MODE>
       Permission mode [possible values: default, acceptEdits, auto, dontAsk, bypassPermissions, plan]
@@ -22,12 +22,16 @@ export const launchHelp = `  --permission-mode <MODE>
   --no-subagents
   --no-plan
   --disallowed-tools <TOOLS>
+  --sandbox <PROFILE>
+  --tools <TOOLS>
   --deny <RULE>`;
 
-type Preferences = Pick<GrokBuildControlSelection, 'permissionMode' | 'webSettings' | 'instructionFiles' | typeof launchOptions[number]>;
+type Preferences = Pick<GrokBuildControlSelection, 'permissionMode' | 'webSettings' | 'instructionFiles' | 'nativeSources' | 'sandboxProfile' | typeof launchOptions[number]>;
 export type LaunchTrial = {
   apiKey?: boolean;
   planOnly?: boolean;
+  sandbox?: GrokBuildControlledProviderOptions['sandbox'];
+  warning?: boolean;
   reserved?: boolean;
   approvedSettings?: GrokBuildControlledProviderOptions['approvedSettings'];
   prewritten?: boolean;
@@ -90,7 +94,7 @@ export function testControlledLaunchOptions(discover: Discover, dispatch: Dispat
       assert.equal(inherited.result.runtime?.route, route);
       verifyDelivery(explicit, combined, combinedArgs);
       const sent = explicit.result.observations.flatMap(fact => fact.kind === 'sent' ? [fact.field] : []);
-      const expectedOrder = ['permissionMode', ...launchOptions, 'autoCompactThresholdPercent'];
+      const expectedOrder = ['permissionMode', ...launchOptions.filter(field => field in combined), 'autoCompactThresholdPercent'];
       assert.deepEqual(sent.slice(0, expectedOrder.length), expectedOrder);
       assert.equal(explicit.result.fields.find(row => row.field === 'autoCompactThresholdPercent')?.outcome, 'matched');
       verifyDelivery(inherited, {}, []);
@@ -112,19 +116,28 @@ export function testControlledLaunchOptions(discover: Discover, dispatch: Dispat
       assert.deepEqual(discovery.menu.permissionModes, permissionModes);
       assert.deepEqual(discovery.menu.toolIds, [
         'read_file', 'grep', 'search_replace', 'run_terminal_cmd', 'task', 'web_search', 'web_fetch', 'list_dir',
+        'write', 'todo_write', 'ask_user_question', 'send_feedback', 'image_gen', 'video_gen', 'x_search',
       ]);
-      assert.deepEqual(discovery.menu.denyRules, ['Bash', 'Edit', 'Read', 'Grep', 'MCPTool', 'WebFetch', 'WebSearch', 'Task']);
+      assert.deepEqual(discovery.menu.includedToolIds, discovery.menu.toolIds);
+      assert.deepEqual(discovery.menu.denyRules, [
+        'Bash', 'Edit', 'Read', 'Grep', 'MCPTool', 'WebFetch', 'WebSearch', 'Task', 'Write', 'Glob', 'Bash(git *)',
+      ]);
       const input = { discovery, sessionId, expiresAtMs: Date.now() + 30_000 };
       for (const invalid of [
         ...launchOptions.slice(0, 4).flatMap(name => [false, 1, 'true', null].map(value => ({ [name]: value }))),
-        ...['disallowedTools', 'denyRules'].flatMap(name => [null, [], 'Read', [''], ['unknown']].map(value => ({ [name]: value }))),
+        ...['disallowedTools', 'tools', 'denyRules'].flatMap(name => [null, [], 'Read', [''], ['unknown']].map(value => ({ [name]: value }))),
         { disallowedTools: ['Read'] }, { disallowedTools: ['read_file', 'read_file'] }, { disallowedTools: ['read_file,grep'] },
         { denyRules: ['read_file'] }, { denyRules: ['Bash', 'Bash'] }, { denyRules: ['Bash(*)'] },
         { permissionMode: 'plan', disablePlan: true }, { disableSubagents: true, disallowedTools: ['task'] },
         { disableSubagents: true, denyRules: ['Task'] }, { disallowedTools: ['task'], denyRules: ['Task'] },
         { disableWebSearch: true, disallowedTools: ['web_search'] }, { disableWebSearch: true, disallowedTools: ['web_fetch'] },
         { disallowedTools: ['web_search'], denyRules: ['WebSearch'] }, { disallowedTools: ['web_fetch'], denyRules: ['WebFetch'] },
-        { disallowedTools: ['WebSearch'] }, { denyRules: ['task'] }, { tools: ['read_file'] }, { allow: ['Read'] },
+        { disallowedTools: ['WebSearch'] }, { denyRules: ['task'] }, { tools: ['Read'] }, { allow: ['Read'] },
+        { tools: ['write'], disallowedTools: ['write'] }, { tools: ['write', 'write'] }, { tools: ['read_file,grep'] },
+        { tools: ['web_fetch'], disableWebSearch: true }, { tools: ['task'], disableSubagents: true },
+        { denyRules: ['Write', 'Edit'] }, { denyRules: ['Grep', 'Glob'] }, { denyRules: ['Bash', 'Bash(git *)'] },
+        { denyRules: ['Bash(git status)'] }, { disallowedTools: ['write'], denyRules: ['Edit'] },
+        { disallowedTools: ['run_terminal_cmd'], denyRules: ['Bash(git *)'] },
         { disableWebSearch: true, denyRules: ['WebSearch'] }, { disableWebSearch: true, denyRules: ['WebFetch'] },
         { disallowedTools: ['read_file'], denyRules: ['Read'] },
         { disallowedTools: ['grep'], denyRules: ['Grep'] }, { disallowedTools: ['run_terminal_cmd'], denyRules: ['Bash'] },
@@ -135,7 +148,7 @@ export function testControlledLaunchOptions(discover: Discover, dispatch: Dispat
         assert.equal(result.receipt.send, 'refused');
       }
       for (const field of ['permissionMode', ...launchOptions] as const) {
-        const result = provider.prepare({ ...input, selection: { ...selection, ...combined }, requireBeforeInput: [field] });
+        const result = provider.prepare({ ...input, selection: { ...selection, ...combined, tools: ['list_dir'] }, requireBeforeInput: [field] });
         assert.equal(result.kind, 'rejected', field);
         assert.equal(result.receipt.send, 'refused');
       }
@@ -144,6 +157,17 @@ export function testControlledLaunchOptions(discover: Discover, dispatch: Dispat
       assert.equal(peer.received.some(frame => frame.method === 'session/prompt'), false);
     });
   }
+
+  test('both routes deliver the built-in allowlist independently of exclusions and command rules', async t => {
+    for (const apiKey of [true, false]) {
+      const preferences = {
+        tools: ['read_file', 'grep', 'list_dir'], disallowedTools: ['write', 'task'], denyRules: ['Bash(git *)', 'Glob'],
+      } as const;
+      verifyDelivery(await dispatch(t, { apiKey, preferences }, true), preferences, [
+        '--disallowed-tools', 'write,task', '--deny', 'Bash(git *)', '--deny', 'Glob', '--tools', 'read_file,grep,list_dir',
+      ]);
+    }
+  });
 
   test('web and directory removals use canonical inventory IDs independently of the Task rule', async t => {
     const preferences = { disallowedTools: ['web_search', 'web_fetch', 'list_dir'], denyRules: ['Task'] } as const;
@@ -159,6 +183,7 @@ export function testControlledLaunchOptions(discover: Discover, dispatch: Dispat
     assert.deepEqual(discovery.menu.launchOptions, ['disablePlan']);
     assert.deepEqual(discovery.menu.permissionModes, []);
     assert.equal(discovery.menu.toolIds, undefined);
+    assert.equal(discovery.menu.includedToolIds, undefined);
     assert.equal(discovery.menu.denyRules, undefined);
     const input = { discovery, sessionId, expiresAtMs: Date.now() + 30_000 };
     for (const [name, value] of Object.entries(combined)) {

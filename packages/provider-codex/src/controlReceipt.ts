@@ -2,7 +2,7 @@
 //                controlReceipt.ts - Portable evidence for the original Codex thread and first turn
 // ------------------------------------------------------------------------------------------------
 
-import { parseControlReceipt, type ControlFieldSpec, type ControlReceiptSpec } from '@agen-ai/provider-kit';
+import { containsHostSensitiveMaterial, parseControlReceipt, type ControlFieldSpec, type ControlReceiptSpec } from '@agen-ai/provider-kit';
 
 import {
   codexConfigPreferences, codexControlFields, type CodexControlAccess,
@@ -25,10 +25,20 @@ export function isCodexSummary(value: unknown): value is NonNullable<CodexContro
   return value === 'auto' || value === 'concise' || value === 'detailed' || value === 'none';
 }
 
+export function isCodexProfileAlias(value: unknown): value is string {
+  return isCodexControlIdentifier(value) && /^[a-zA-Z0-9][a-zA-Z0-9_-]*$/u.test(value)
+    && !containsHostSensitiveMaterial(value);
+}
+
 function access(value: unknown): value is CodexControlAccess {
-  if (!value || typeof value !== 'object' || !('kind' in value) || Object.keys(value).length !== 2) return false;
-  return value.kind === 'sandbox' ? 'mode' in value && (value.mode === 'read-only' || value.mode === 'workspace-write')
-    : value.kind === 'profile' && 'id' in value && (value.id === ':read-only' || value.id === ':workspace');
+  if (!value || typeof value !== 'object' || !('kind' in value)) return false;
+  const size = Object.keys(value).length;
+  if (value.kind === 'sandbox') return size === 2 && 'mode' in value
+    && (value.mode === 'read-only' || value.mode === 'workspace-write');
+  if (value.kind !== 'profile' || !('id' in value)) return false;
+  if ('extends' in value) return size === 3 && isCodexProfileAlias(value.id)
+    && (value.extends === ':read-only' || value.extends === ':workspace');
+  return size === 2 && (value.id === ':read-only' || value.id === ':workspace');
 }
 
 function tier(value: unknown): value is CodexControlTier {
@@ -89,7 +99,8 @@ function unobserved(spec: ControlFieldSpec): ControlFieldSpec {
 }
 
 const previousFields = {
-  ...fields, summary: unobserved(fields.summary), shellTool: unobserved(fields.shellTool),
+  ...fields, access: { ...fields.access, accepts: (value: unknown) => access(value) && !('extends' in value) },
+  summary: unobserved(fields.summary), shellTool: unobserved(fields.shellTool),
   viewImage: unobserved(fields.viewImage), imageGeneration: unobserved(fields.imageGeneration),
 };
 
@@ -114,7 +125,7 @@ const turnOrder = [...commonOrder, 'reasoningEffort', 'summary', 'collaboration'
 // Canonical tier aliases apply only to readback. Every native write preserves the exact selection.
 function exactWrite(selected: unknown, value: unknown): boolean {
   if (access(selected) && access(value)) {
-    return selected.kind === 'profile' ? value.kind === 'profile' && selected.id === value.id
+    return selected.kind === 'profile' ? value.kind === 'profile' && selected.id === value.id && selected.extends === value.extends
       : value.kind === 'sandbox' && selected.mode === value.mode;
   }
   if (tier(selected) && tier(value)) {
@@ -238,7 +249,11 @@ function valid(receipt: CodexControlReceipt): boolean {
 }
 
 export const codexControlSchema: ControlReceiptSpec<'codex', CodexControlField> = {
-  provider: 'codex', schemaRevision: 2, fields, validate: valid,
+  provider: 'codex', schemaRevision: 3, fields, validate: valid,
+};
+
+const revisionTwoSchema: ControlReceiptSpec<'codex', CodexControlField> = {
+  provider: 'codex', schemaRevision: 2, fields: { ...fields, access: previousFields.access }, validate: valid,
 };
 
 const previousSchema: ControlReceiptSpec<'codex', CodexControlField> = {
@@ -247,7 +262,8 @@ const previousSchema: ControlReceiptSpec<'codex', CodexControlField> = {
 
 /** Validate an immutable snapshot offline. Authenticate storage and compare the approved proposal independently. */
 export function parseCodexControlReceipt(value: unknown): CodexControlReceipt {
-  const receipt = parseControlReceipt(codexControlSchema, value, previousSchema);
+  const revision = value && typeof value === 'object' ? Object.getOwnPropertyDescriptor(value, 'schemaRevision') : undefined;
+  const receipt = parseControlReceipt(codexControlSchema, value, revision?.value === 2 ? revisionTwoSchema : previousSchema);
   // The observer stages turn writes privately and publishes them together with dispatch.
   if ((receipt.send === 'prepared' || receipt.send === 'refused')
     && receipt.observations.some(fact => fact.kind === 'sent' && fact.destination.startsWith('turn/start.'))) {

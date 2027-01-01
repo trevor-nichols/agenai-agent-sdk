@@ -149,11 +149,29 @@ revision and shows the actual choices for consent. Only the source names and reg
 markers enter the proposal and receipt. Treat argv settings and server definitions as visible
 to local process inspection. Keep credentials out of them. Managed policy may still apply.
 
+Use `settingsDelivery` or `mcpServersDelivery` in both source policy and selection to choose
+`argv` (the default) or `initialize` independently. Each requires a corresponding payload.
+Initialize delivery verifies the first request and requires `settings_applied` or
+`mcp_servers_applied` before input. An incompatible SDK or CLI ends the opening without
+retrying on argv. Keep these inputs nonsecret on either transport. The CLI can forward them
+to other processes. Command hooks in registered settings travel with those settings.
+`hooks_applied` concerns native SDK callbacks. Neither a settings acknowledgment nor a hook
+listing proves execution. Require `hooks` for exact settings and enabled listing rows on
+registered commands. The driver checks again before input. MCP connection status is a
+separate primary stream observation. For registered sets the driver matches names privately
+and marks missing or unrelated entries partial.
+
 Materialize the driver, call `discover` on the actual working directory, then `prepare` with
 a concrete selector, optional advertised effort and startup settings. Return the one-use
 approval handle only for the reviewed proposal. Use the approved session ID, configuration
 and interaction mode. Discovery owns the no-input readiness check. The controlled route
 does not enroll, resume, branch, steer or accept a second Task.
+
+Use `menu.toolRules` to choose named `allowedTools` pre-approvals and `disallowedTools`
+exclusions. Only exclusions accept `Agent(fork)` and `mcp__*`. Keep `tools` for inventory.
+Add either nonempty rule list's field name to `requireBeforeInput` to require an exact
+command-line rule match at opening and before input. The `permissionRules` report gives
+only a count. Even a matching listing cannot establish enforcement on a specific call.
 
 For a controlled JSON response, approve `output` at preparation, inspect the private
 `launch.readOutput()` and open the fresh session with that request. Leave the first turn

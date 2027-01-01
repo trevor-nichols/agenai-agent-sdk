@@ -94,6 +94,19 @@ opens a separate session and verifies idle settings and rollback. It sends no Ta
 a returned model and one of its effort IDs. Inheritance requires a verified default or
 absence of effort support. Permission selections, when offered, show launch arguments only.
 
+Use `menu.includedToolIds` for `tools` (`--tools`) and `menu.toolIds` for
+`disallowedTools` (`--disallowed-tools`). Each list requires distinct built-in IDs.
+Use `menu.denyRules` separately for `denyRules` (`--deny`). For example, `read_file`
+is an inventory ID and `Read` is a permission rule. A delivered argument cannot prove
+the final tool inventory, permission decisions or sandbox enforcement.
+
+For a native sandbox, supply `sandbox: { profile, verify }` before discovery. Match
+`menu.sandboxProfile` in the approved selection. On macOS and Linux the provider
+checks the installed flag and forwards `workspace`, `read-only`, `strict` or `minimal`
+to both ACP processes. The host must independently verify the exact process and tool
+coverage for each PID. Return `null` for missing evidence. Warnings and failed checks
+stop input. The receipt records delivery only.
+
 An isolated application may declare `approvedSettings` at construction. An exact
 `project: { disabledPlugins: [] }` permits the project's matching empty plugin list.
 To request compaction at an integer percentage from 0 through 100, approve
@@ -111,6 +124,13 @@ For instructions use `{ file, sha256 }` for a single private Markdown file in it
 own directory listed by `paths.extra_rule_dirs`. Both sessions must supply exact
 primary context evidence before any Task. Neither registration authorizes global
 settings, trust writes or update suppression.
+
+A separate `profile.nativeSources` grant with `allowDiscoveryAndTrial: true` accepts a
+private plugin containing approved skills and agent files, a PostToolUse command and
+a stdio server. Discovery may start the server. Pin the files under the disposable
+`$HOME/approved-sources` by name and SHA-256 digest. Select `nativeSources: 'registered'`
+only when offered. The SDK compares the native lists again before dispatch. The
+receipt records delivery only. No hook, agent or server invocation is inferred.
 
 ```ts
 const prepared = provider.prepare({

@@ -19,6 +19,8 @@ export interface ClaudeCodeControlSourcePolicy {
   readonly settingSources: readonly ClaudeCodeSettingSource[];
   readonly strictMcpConfig: true;
   readonly mcpServers: 'empty' | 'registered';
+  readonly settingsDelivery?: 'argv' | 'initialize';
+  readonly mcpServersDelivery?: 'argv' | 'initialize';
   readonly plugins?: 'registered';
   readonly inlineSettings?: 'registered';
   readonly autoMemoryDirectory?: 'registered';
@@ -48,8 +50,11 @@ export interface ClaudeCodeControlSelection extends ClaudeCodeControlSourcePolic
   readonly effort?: string;
   /** The applied name, including "default" when the CLI offers "manual". */
   readonly permissionMode?: string;
+  /** Built-in inventory. An empty list explicitly requests no built-ins. */
   readonly tools?: 'preset' | readonly string[];
+  /** Reviewed deny rules, including the scoped Agent(fork) and MCP patterns. */
   readonly disallowedTools?: readonly string[];
+  /** Native pre-approvals. Each named tool grants permission independently of inventory selection. */
   readonly allowedTools?: readonly string[];
   readonly persistSession?: boolean;
   readonly autoMemoryEnabled?: boolean;
@@ -73,8 +78,9 @@ const turn = Object.freeze({ scope: 'turn', earliest: 'during_run' } as const);
 
 export const claudeCodeControlFields = Object.freeze({
   model: running, effort: startup, permissionMode: startup, tools: session,
-  disallowedTools: session, allowedTools: session, settingSources: session, strictMcpConfig: session,
+  disallowedTools: startup, allowedTools: startup, settingSources: session, strictMcpConfig: session,
   mcpServers: session, plugins: session, inlineSettings: session, autoMemoryDirectory: session, plansDirectory: session,
+  settingsDelivery: session, mcpServersDelivery: session,
   persistSession: session, autoMemoryEnabled: session, compaction: session,
   executionLimits: session, thinking: session, fastMode: session,
   autoCompactWindow: startup, autoCompactPercent: session, permissionPrompts: session, restricted: session, sandbox: session,
@@ -95,6 +101,15 @@ export function claudeCodeModeConflict(choice: Partial<ClaudeCodeControlSelectio
 export function claudeCodeSelectionConflict(
   choice: Partial<ClaudeCodeControlSelection>,
 ): keyof ClaudeCodeControlSelection | undefined {
+  const { tools, allowedTools, disallowedTools } = choice;
+  const excluded = (name: string) => disallowedTools?.includes(name)
+    || (tools !== undefined && tools !== 'preset' && !tools.includes(name));
+  if (choice.permissionMode === 'plan' && ['EnterPlanMode', 'ExitPlanMode'].some(excluded)) return 'tools';
+  if (allowedTools?.some(excluded)) return 'allowedTools';
+  if (choice.mcpServersDelivery && choice.mcpServers !== 'registered') return 'mcpServersDelivery';
+  if (choice.settingsDelivery && !choice.inlineSettings && !choice.autoMemoryDirectory && !choice.plansDirectory
+    && choice.autoMemoryEnabled === undefined && !choice.compaction && choice.fastMode === undefined
+    && !choice.sandbox) return 'settingsDelivery';
   // A lower native cap is valid readback evidence even though it is not a valid requested window.
   if (choice.autoCompactWindow !== undefined && (choice.autoCompactWindow < 100_000
     || choice.compaction !== 'auto' || choice.autoCompactPercent !== undefined)) {
@@ -120,6 +135,7 @@ export function claudeCodeSelectionConflict(
 
 export const claudeCodeObservationFields = Object.freeze({
   hooks: startup, permissionRules: startup, hooksApplied: startup, pluginsApplied: startup, autoCompactEnabled: startup, autoCompactThreshold: startup,
+  settingsApplied: startup, mcpServersApplied: startup,
   sandboxEnabled: startup, sandboxReady: startup,
   activeModel: turn, currentMode: running, nextMessageEffort: running, toolInventory: running, mcpStatus: running, fastModeState: startup,
   terminalReason: turn, terminalSubtype: turn,
@@ -143,6 +159,8 @@ export interface ClaudeCodeControlModel {
 
 export interface ClaudeCodeControlMenu {
   readonly version: 1;
+  /** SDK rule vocabulary, independent of which tools the running harness makes available. */
+  readonly toolRules?: Readonly<{ allowedTools: readonly string[]; disallowedTools: readonly string[] }>;
   /** Fresh query UUID for a host to reserve in its own storage before approving.
    * The reservation alone does not establish that Claude created a session. */
   readonly reservationId?: string;
@@ -184,13 +202,18 @@ export function conflictsWithClaudeCodeFastMode(selected: unknown, state: unknow
   return selected === false && state === 'on';
 }
 
-export const isClaudeCodeControlTool = member(
+const builtins = Object.freeze([
   'Agent', 'Task', 'AskUserQuestion', 'Bash', 'CronCreate', 'CronDelete', 'CronList', 'Edit', 'EnterPlanMode',
   'EnterWorktree', 'ExitPlanMode', 'ExitWorktree', 'Glob', 'Grep', 'ListAgents', 'ListMcpResourcesTool',
   'ReadMcpResourceTool', 'ReadMcpResourceDirTool', 'LSP', 'Monitor', 'NotebookEdit', 'PowerShell', 'Read', 'SendMessage',
   'Skill', 'TaskCreate', 'TaskGet',
   'TaskList', 'TaskOutput', 'TaskStop', 'TaskUpdate', 'TodoWrite', 'ToolSearch', 'WebFetch', 'WebSearch', 'Write',
-);
+]);
+export const claudeCodeToolRules = Object.freeze({
+  allowedTools: builtins,
+  disallowedTools: Object.freeze([...builtins, 'Agent(fork)', 'mcp__*']),
+});
+export const isClaudeCodeControlTool = member(...builtins);
 export const isClaudeCodeTerminalSubtype = member(
   'success', 'error_during_execution', 'error_max_turns', 'error_max_budget_usd', 'error_max_structured_output_retries',
 );
@@ -201,3 +224,13 @@ export const isClaudeCodeTerminalReason = member(
   'malformed_tool_use_exhausted', 'structured_output_retry_exhausted', 'tool_deferred', 'tool_deferred_unavailable',
   'turn_setup_failed',
 );
+
+/** These values travel with the validated initialize frame instead of the spawn arguments. */
+export function claudeCodeInitializeField(choice: Partial<ClaudeCodeControlSelection>, field: ClaudeCodeControlField) {
+  if (field === 'plugins') return true;
+  if (field === 'mcpServers' || field === 'mcpServersDelivery') return choice.mcpServersDelivery === 'initialize';
+  return choice.settingsDelivery === 'initialize' && [
+    'settingsDelivery', 'inlineSettings', 'autoMemoryDirectory', 'plansDirectory', 'autoMemoryEnabled',
+    'compaction', 'autoCompactWindow', 'fastMode', 'sandbox',
+  ].includes(field);
+}

@@ -20,7 +20,7 @@ import { claudeCodeControlFields, type ClaudeCodeControlSelection } from '../src
 import { applyClaudeCodeControls, verifyClaudeCodeDelivery } from '../src/node/controls/options.js';
 import type { ClaudeCodeApprovedSources } from '../src/node/controls/registrationTypes.js';
 import type { ClaudeCodeControlRuntime } from '../src/node/controls/runtime.js';
-import { inspectClaudeCodeInitializeWrite } from '../src/node/controls/sourceWire.js';
+import { inspectClaudeCodeInitializeWrite, inspectClaudeCodeSources } from '../src/node/controls/sourceWire.js';
 import { createClaudeCodeQueryOptions } from '../src/node/queryOptions.js';
 import type { ClaudeAgentSdkModule, ClaudeCodeSpawnOptions } from '../src/node/sdk/contracts.js';
 import { openClaudeCodeConnection } from '../src/node/session/native.js';
@@ -55,7 +55,8 @@ function replay(control: ClaudeCodeControlRuntime) {
 }
 
 // The peer records the bytes it actually receives. It only answers control requests.
-async function fixture(t: TestContext, ack: Record<string, unknown> = { plugins_applied: true }) {
+async function fixture(t: TestContext, ack: Record<string, unknown> = { plugins_applied: true },
+  selection: ClaudeCodeControlSelection = choice) {
   const home = await temporaryDirectory(t);
   const cwd = join(home, 'project');
   const plansDirectory = join(cwd, 'private-plans', 'review here');
@@ -76,10 +77,10 @@ async function fixture(t: TestContext, ack: Record<string, unknown> = { plugins_
     mcpServers: { private_server: { type: 'stdio', command: join(cwd, 'private-server'), args: ['private arg', '--json'] } },
   };
   const observer = createControlReceipt(claudeCodeControlSchema, {
-    runtime: { version: 'test', route: 'harness-login' }, launchId: randomUUID(), proposalRevision: 'test', selection: choice,
+    runtime: { version: 'test', route: 'harness-login' }, launchId: randomUUID(), proposalRevision: 'test', selection,
   });
   const control: ClaudeCodeControlRuntime = {
-    selection: choice, sessionId: parseAgentSessionId('controlled-wire'), observer, approvedSources: sources,
+    selection, sessionId: parseAgentSessionId('controlled-wire'), observer, approvedSources: sources,
     workingDirectory: cwd, nativeSessionId: randomUUID(), executableVersion: 'test', expiresAtMs: Date.now() + 10_000,
     menu: { version: 1, fields: claudeCodeControlFields, permissionModes: [], exclusions: [], models: [] },
     check: () => undefined, guard: check => check(), checkAccount: () => undefined, reserveSend: () => assert.fail(),
@@ -259,4 +260,49 @@ test('ordinary shutdown finishes the native pipe after exactly one delivery', as
   assert.equal(wire.sent(), 1);
   assert.deepEqual(received, [first]);
   assert.deepEqual(wire.errors, []);
+});
+
+test('the installed SDK sends approved MCP over initialize and the receipt separates application from connection', async t => {
+  const { control, launches, traffic, open, sources } = await fixture(t, undefined, { ...choice, mcpServersDelivery: 'initialize' });
+  const connection = await open();
+  try {
+    const [launch] = await launches();
+    assert.equal(launch!.argv.includes('--mcp-config'), false);
+    const [request] = controlsIn(await traffic(), 'initialize');
+    assert.deepEqual(request!.mcpServers, sources.mcpServers);
+    assert.deepEqual(replay(control).slice(-2), [['pluginsApplied', 'initialize', true], ['mcpServersApplied', 'initialize', true]]);
+    assert.ok(!control.observer.receipt().observations.some(row => 'field' in row && row.field === 'mcpStatus'));
+  } finally { await connection.close(); }
+});
+
+test('initialize settings carry only approved native settings and hooks, with no argv fallback', async t => {
+  const { control, options, sources, open, traffic } = await fixture(t,
+    { plugins_applied: true, settings_applied: true }, { ...choice, settingsDelivery: 'initialize' });
+  const flags = new Set<string>();
+  const request = inspectClaudeCodeSources(options, control, flags);
+  assert.ok(flags.has('--await-initialize') && flags.has('--initialize-fields=settings'));
+  assert.ok(![...flags].some(flag => flag.startsWith('--settings ')));
+  assert.deepEqual(request?.settings, {
+    ...sources.settings, autoMemoryDirectory: sources.autoMemoryDirectory, plansDirectory: 'private-plans/review here',
+    autoMemoryEnabled: true, autoCompactEnabled: true, fastMode: false,
+  });
+  assert.throws(() => inspectClaudeCodeSources({ ...options, settings: {} }, control, new Set()), ControlError);
+  const alternate = { ...options, settingsDelivery: 'argv' as const };
+  assert.throws(() => inspectClaudeCodeSources(alternate, control, new Set()), ControlError);
+  const connection = await open();
+  try {
+    assert.deepEqual(controlsIn(await traffic(), 'initialize'), [request]);
+    assert.deepEqual(replay(control).at(-1), ['settingsApplied', 'initialize', true]);
+  } finally { await connection.close(); }
+
+  // A peer that silently switches back to argv must fail before it can spawn.
+  const changed = await fixture(t, undefined, { ...choice, settingsDelivery: 'initialize' });
+  await assert.rejects(changed.open({
+    query: sdk.query,
+    startup(input) {
+      const options = { ...input!.options!, settingsDelivery: 'argv' as const };
+      return sdk.startup({ options });
+    },
+  }), (error: unknown) => error instanceof ControlError && error.reason.code === 'mismatch');
+  assert.deepEqual(replay(changed.control), []);
 });

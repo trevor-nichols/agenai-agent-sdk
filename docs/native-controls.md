@@ -62,7 +62,7 @@ before preparing. Keep the original turn selection alongside the control receipt
 | CX03 | `approvalPolicy` at open and turn. | **Supported** · `on-request` or `never`. | **Open** checks the resolved policy. Only a native request and answer establish a decision. |
 | CX04 | `approvalsReviewer` at open and turn. | **Conditional** · `user` or `auto_review` requires explicit `on-request`. | **Open** checks the reviewer. Individual reviews require run evidence. |
 | CX05 | Open `sandbox`. Omit turn `sandboxPolicy`. | **Conditional** · `read-only` or `workspace-write`. Explicit writes can use a fresh directory with verified base layers. Inherited writes require exact trust. | **Open** checks roots and network scope. Refuse earlier if launch might change trust or load unapproved sources. |
-| CX06 | `permissions` at open and turn instead of a sandbox mode. | **Partial** · Listed built-ins `:read-only` and `:workspace` only. The latter needs exact trust. | **Open** requires matching `activePermissionProfile.id`, no extension, approved sources and matching boundaries. |
+| CX06 | `permissions` at open and turn instead of a sandbox mode. | **Partial** · Listed `:read-only`, `:workspace` and [direct extensions](harnesses/codex.md#choose-a-named-permission-profile) without overrides. Workspace profiles require exact trust. | **Open** requires matching `activePermissionProfile.id`, `extends`, approved sources and matching boundaries. No per-operation enforcement proof. |
 | CX07 | Open `serviceTier`. No turn override. | **Conditional** · Inherit by omission or select listed standard (`"default"`) or a named tier after feature checks. | **Open** requires the explicit tier. A requested `fast` may report `priority`. A dropped tier stops input. Billing remains unknown. |
 | CX08 | Turn `collaborationMode` with nested model, effort and null `developer_instructions`. | **Conditional** · Omit or send Default or Plan. Reject a preset forcing another model or effort before opening. | **Run** can report the mode and nested pair in a correlated `thread/settings/updated`. A preset alone cannot confirm the turn. |
 | CX09 | Turn `summary` of `auto`, `concise`, `detailed` or `none`. | **Conditional** · Offer `none` or additional values on an eligible private catalog match. | **Run** · A primary `thread/settings/updated` can confirm the setting. No inference from summary text. |
@@ -92,7 +92,7 @@ workspace-write (CX01–05). No file operation or live ChatGPT route was tested.
 | Cases | Route and tested result | Evidence in `packages/provider-codex/tests/` |
 | --- | --- | --- |
 | CX01–02 | Synthetic ChatGPT and key. `gpt-5.6-luna` at `low`, with opening default `medium`. The two observations remain independent. | `controlledRelease`, `controlledDiscovery`, `controlledObservation` |
-| CX03–06 | Scripted ChatGPT and key. Check policy, reviewer and resolved boundaries. Explicit sandbox writes can use a fresh directory with only base layers. Inherited writes and `:workspace` need exact trust. Changed sources or fallback stop dispatch. | `controlledAdmission`, `controlledDiscovery`, `controlledWrite`, `controlledWorkspace` |
+| CX03–06 | Scripted ChatGPT and key. Check policy, reviewer and resolved boundaries. Explicit sandbox writes can use a fresh directory with only base layers. Inherited writes and `:workspace` need exact trust. Both routes exercised direct extensions of both profiles. Changed sources, parent or sandbox stop dispatch. | `controlledAdmission`, `controlledDiscovery`, `controlledWrite`, `controlledWorkspace` |
 | CX07–08 | Scripted ChatGPT. Check `priority` with explicit Default and standard with compatible Plan. A tier dropped by the peer stops input. | `controlledAdmission`, `controlReceipt` and the host consumer |
 | CX09–16 | Scripted ChatGPT and key. Match private model metadata, inspect exact frames including false, recheck root flags and reject mode conflicts. Preserve summary contradictions. Actual tool use remains unverified. | `controlModelCatalog`, `controlledPreferences`, `controlledFeatureReadback`, `controlledSummary`, `controlPreferenceReceipt` |
 
@@ -178,28 +178,34 @@ with a provider failure.
 choose the [source policy for its funding route](harnesses/claude-code.md#register-claude-sources).
 Only signed-in sessions accept nonempty settings layers. Both routes support strict registered
 stdio MCP, inspected inline settings, text plugins and owned locations. The SDK checks the actual
-argument list and, for plugins, the initialize request. Native delivery and enforcement are separate.
+argument list and each approved initialize payload. Native delivery and enforcement are separate.
 Empty allow and deny arrays, an empty server map and enabled persistence can produce no
 flag. Their receipt records SDK option delivery only.
 
 Pre-input requirements may name `effort`, `permissionMode`, `hooksApplied`, `hooks`,
-`pluginsApplied` for a selected plugin set, `autoCompactWindow` for a selected window,
+`pluginsApplied` for a selected plugin set, `settingsApplied` and `mcpServersApplied` for
+their respective initialize deliveries, `autoCompactWindow` for a selected window,
 `sandboxReady` and `sandboxEnabled` for a selected sandbox,
+`allowedTools` or `disallowedTools` for a nonempty selection,
 `permissionRules`, `autoCompactEnabled`, `autoCompactThreshold` or `fastModeState`.
 Requiring an observation such as `autoCompactEnabled` cannot establish every part of a
 selection such as `compaction`.
 
 `controlledDiscovery` checks login and key projections. `controlledLaunch` checks actual
-arguments. `controlledStartup` checks settings and optional reads. `controlledReplay`
-checks admission and offline history. `controlledSources`, `controlledRegistrations`,
+arguments. `controlledStartup` checks settings and optional reads. `controlledToolRules`
+uses scripted listings on both routes to check rule provenance, privacy and pre-input drift.
+`controlledReplay` checks admission and offline history. `controlledSources`, `controlledRegistrations`,
 `controlledWireSources` and `controlledReceiptSources` cover both credential routes with scripted
-launches, real private files and offline replay. No registered command was run in these checks.
+launches, real private files and offline replay. The wire suite checked settings and MCP
+initialize delivery with SDK 0.3.328, 0.3.353 and 0.3.358 against a scripted CLI.
+No registered command was run in these checks.
 `controlledAdvanced`, `controlledAdvancedReplay`, `controlledSandbox` and `controlledStructured`
 cover the advanced options, refusals and both routes. Signed-out macOS probes with SDK
 0.3.328 and 0.3.358 and CLI 2.1.328 and 2.1.358 confirmed sandbox startup and window
 readback. They did not run a model or test command enforcement. The installed structured
-fixtures used SDK 0.3.328, 0.3.353 and 0.3.358 with an inert CLI. Receipt revision 3
-adds these fields. Replay also accepts revision 2 and the original untagged records.
+fixtures used SDK 0.3.328, 0.3.353 and 0.3.358 with an inert CLI. Receipt revision 4
+adds delivery choices, initialize acknowledgments and optional permission rule readback.
+Replay also accepts revisions 2 and 3 and the original untagged records.
 
 `controlledEvidence` covers primary model reports that arrive before Claude echoes the
 prompt ID. A conflicting report invalidates the selection even if a later initialization
@@ -215,17 +221,17 @@ prompt ID field can establish delivery. Do not retry automatically.
 | CC02 | Query `effort`. | **Conditional** · Only levels listed for the selected model. A low/high row excludes medium. Missing levels permit inheritance only. | **Open** may report `getSettings().applied.effort`. Any pre-input `system/init.effort`, including null, must agree with an explicit choice. After dispatch it describes the next message. |
 | CC03 | Reserve `sessionId` and bind executable, directory and storage. | **Automatic** · Reserve the fresh `menu.reservationId` in host storage before approval. A separate probe UUID never becomes the query ID. | **Run** binds the ID from a native frame. A reservation and inspected spawn alone cannot confirm ownership. |
 | CC04 | Query `tools`. | **Supported** · Omit for no tools argument or send `'preset'`, a named list or `[]`. | **Run** may report the original `system/init.tools` inventory. A partial list cannot prove absence. |
-| CC05 | Query `disallowedTools` and `allowedTools`. | **Partial** · Known whole names such as `WebSearch` and `WebFetch`. Denials also admit `Agent(fork)` and `mcp__*`. Allowing a name grants approval. | **Open** may report a rule count. **Run** may report inventory. Neither proves individual rules took effect or that networking is isolated. |
+| CC05 | Query `disallowedTools` and `allowedTools`. | **Conditional** · `menu.toolRules` offers whole names such as `WebSearch` and `WebFetch`. Denials also admit `Agent(fork)` and `mcp__*`. Allowing a name grants approval. | **Open** can match selected rules against active `cliArg` entries in `listPermissionRules` and rechecks matches before input. `permissionRules` reports only a count. **Run** may report inventory. Neither listing proves enforcement or network isolation. |
 | CC06 | Query `settingSources`. | **Conditional** · Signed-in sessions can approve user, project and local files by digest. API keys require `[]`. Omission fails. | **Open** and final input checks require each approved layer and matching settings. Policy and flag settings remain independent. |
 | CC07 | Query `strictMcpConfig`. | **Conditional** · Required `true` independently of server selection. | **None** · The inspected strict argument cannot establish the final server inventory. |
-| CC07a | Query `mcpServers`. | **Partial** · Choose `empty` or register named stdio servers on either route. No credentials, HTTP endpoints or SDK server objects. | **Run** may report statuses with partial coverage. Approval and connection do not prove tool use. |
-| CC08 | Native settings via argv or initialize. | **Partial** · One inspected argv value combines approved inline preferences, hooks, paths and eligible selectors. No general settings dictionary or alternate transport. | **Open** checks layer reports independently. Each effect needs its own evidence. |
+| CC07a | Query `mcpServers`. | **Partial** · Choose `empty` or register named stdio servers on either route. For registrations choose `mcpServersDelivery` as `argv` (default) or `initialize`. No credentials, HTTP endpoints or SDK server objects. | **Open** requires `mcp_servers_applied: true` for initialize. **Run** matches registered names privately, reports statuses and marks missing or extra entries partial. Connection and tool use require separate evidence. |
+| CC08 | Native settings via argv or initialize. | **Conditional** · Choose `settingsDelivery` as `argv` (default) or `initialize` for inspected inline preferences, hooks, paths and eligible selectors. No general settings dictionary. | **Open** verifies the exact transport and requires `settings_applied: true` for initialize. Incompatible peers fail without a fallback. Layer reports and effects are separate. |
 | CC09 | Local `plugins` via initialize. | **Conditional** · Register text-only plugins with implicit MCP discovery skipped. | **Open** requires `plugins_applied: true`. Confirm component inventory and actual use separately. |
-| CC09a | Native settings hooks. | **Partial** · Approved inline command hooks with explicit executable and argument array for supported events. | **Open** may report `hooks_applied` and a listing count independently. Neither confirms hook execution. |
+| CC09a | Native settings hooks. | **Partial** · Register inline command hooks with an absolute executable and argument array for supported events. Use the selected settings transport. | **Open** can require matching command registrations in settings and enabled hook listing rows. `hooks_applied` covers SDK callbacks. A settings acknowledgment or listing cannot prove command execution. |
 | CC10 | Startup `permissionMode`. | **Conditional** · Offered `default` (manual), `acceptEdits`, `plan` or `dontAsk`. Plan needs its entry and exit tools. | **Open** requires matching `current_permission_mode` for every explicit mode. A setter or later stream cannot supply startup proof. |
 | CC11 | Startup `auto`. | **Conditional** · Requires an offered mode, explicit model support and policy eligibility. | **Open** requires matching mode. Classifier activity and fallback need separate evidence. Preserve questions and Plan review. |
 | CC12 | Startup `bypassPermissions`. | **Conditional** · Offered mode only, excluded for root. Only this mode gets `allowDangerouslySkipPermissions`. | **Open** requires matching mode. Managed restrictions still apply. |
-| CC13 | Boolean `settings.autoMemoryEnabled`. | **Supported** · Send either Boolean via argv. | **None** · Contrary effective or flag settings block input. Missing evidence cannot confirm memory state or actual use. |
+| CC13 | Boolean `settings.autoMemoryEnabled`. | **Supported** · Send either Boolean through the selected settings transport. | **None** · Contrary effective or flag settings block input. Missing evidence cannot confirm memory state or actual use. |
 | CC13a | `settings.autoMemoryDirectory` and `plansDirectory`. | **Conditional** · Register private memory outside the checkout and a private plan directory inside it. The SDK rechecks identity and sends absolute memory and workspace-relative plan paths. | **None** · Require independent proof of context reads, writes or persistence when needed. |
 | CC14 | Automatic compaction. | **Supported** · Send `settings.autoCompactEnabled: true`. | **Open** may report `isAutoCompactEnabled` and a threshold. A contradictory Boolean stops input. A setting cannot prove a trigger fired. |
 | CC15 | Manual-only compaction. | **Supported** · Send `settings.autoCompactEnabled: false` plus `DISABLE_AUTO_COMPACT=1`. Reject conflicting environment. | **Open** may report automatic compaction off. Manual availability remains unverified. |
@@ -300,8 +306,8 @@ evidence was incomplete. Neither check establishes updater, permission or web be
 | GB06–GB07 | `controlledPrompt`, `controlledReceipt` and `controlledLifecycle` verify prompt correlation, refusal, usage and cleanup. An uncertain reservation stays owed even after process exit. |
 | Launch modes (GB08–09) | `controlledLaunch` checks help, settings conflicts and launch flags. No effective mode confirmation. |
 | Threshold (GB10) | `controlledSelection`, `controlledAssigned` and `controlledReceipt` check scripted idle reports, real private settings files and offline replay. An API-key opening on unified 2.0.31 reported 65 for one selected pair before input. This does not establish trigger behavior. |
-| GB11–GB15 | Scripted cached-login and API-key sessions compare actual child arguments, approved profile bytes and replay delivery independently of effective state. See `controlledAssigned`, `controlledLaunch` and `controlledReceiptLaunch`. |
-| GB16–GB17 | Signed-out macOS probes distinguished refused sandbox setup, warning-only fallback and inspection. `controlledAssigned` and `controlledInstructions` use scripted ACP on private files. Both funding routes test missing, extra and changed instructions. An API-key discovery with unified 2.0.31 lacked the required primary file and refused before input. No live instruction or complete registry proof. |
+| GB11–GB15 | Scripted cached-login and API-key sessions compare actual child arguments, approved profile bytes and replay delivery independently of effective state. See `controlledAssigned`, `controlledLaunch`, `controlledToolInventory` and `controlledReceiptLaunch`. |
+| GB16–GB17 | Signed-out macOS probes distinguished refused sandbox setup, warning-only fallback and inspection. `controlledSandbox` exercises all four profiles, separate PIDs and loss of evidence on both scripted routes. `controlledAssigned` and `controlledInstructions` use scripted ACP on private files. Both funding routes test missing, extra and changed instructions. An API-key discovery with unified 2.0.31 lacked the required primary file and refused before input. `controlledSources` checks both routes with scripted registries. No live instruction or complete registry proof. |
 
 | Case | Native input or operation | SDK 0.5.5 availability | Native report and limits |
 | --- | --- | --- | --- |
@@ -319,9 +325,9 @@ evidence was incomplete. Neither check establishes updater, permission or web be
 | GB12 | Root `--no-memory`. | **Conditional** · `disableMemory: true` requests process-level suppression. | **None** · Command visibility cannot establish memory state after model or policy overrides. |
 | GB13 | Root `--no-subagents`. | **Conditional** · `disableSubagents: true` requests suppression. | **None** · Check child creation, per-type policy and workflow execution separately. Depth one can allow children. |
 | GB14 | Root `--no-plan`. | **Conditional** · `disablePlan: true` requests suppression. | **None** · No authoritative Plan transitions or workflow evidence. |
-| GB15 | `--disallowed-tools` requests inventory removal. `--deny` takes [permission rules](https://docs.grok.com/build/features/permissions). | **Partial** · Select offered IDs including `web_search`, `web_fetch` and `list_dir` separately from named permission filters including `Task`. No free-form patterns. | **None** · ACP initialization accepted even an unknown inventory name. Verify inventory, alias expansion, collateral removals and decisions. |
-| GB16 | CLI accepts native [sandbox profiles](https://docs.grok.com/build/features/sandbox). | **Unsupported** · No controlled selector. | **None** · On macOS arm64 under external isolation, unified 2.0.31 refused several profiles but initialized with a warning for `devbox` despite failing to apply it. Require platform evidence for the process and tools. |
-| GB17 | Configured instructions, skills, hooks, plugins, agents and MCP. | **Partial** · Bind one approved Markdown file through `paths.extra_rule_dirs`. Other registries remain unavailable. Creation sends `mcpServers: []`. | **Open** · Require exact `prompt_context.json` content on the owned primary session and recheck before input. Inspection cannot prove other registries or instruction use. |
+| GB15 | `--tools` and `--disallowed-tools` request built-in inventory changes. `--disallowedTools` aliases `--deny` for [permission rules](https://docs.grok.com/build/features/permissions). | **Partial** · Choose [advertised IDs and rules](harnesses/grok-build.md#request-native-launch-options) independently. The SDK limits denials to fixed spellings including `Task` and `Bash(git *)`. It excludes raw patterns and permission grants. | **None** · Unified 2.0.31 accepted an unknown inventory name at ACP initialization. Verify final inventory, alias expansion, collateral removals, workflow availability and permission decisions separately. |
+| GB16 | Native [sandbox profiles](https://docs.grok.com/build/features/sandbox) on macOS and Linux. | **Conditional** · Approve [one profile and a host verifier](harnesses/grok-build.md#verify-a-native-sandbox) for discovery and Trial. Reject unsupported options, warnings and unconfirmed process or tool coverage. | **Open** · The host must independently verify both scopes on each live process. ACP reports no enforcement. Unified 2.0.31 on isolated macOS warned and continued with `devbox`, which is excluded. |
+| GB17 | Configured instructions, skills, hooks, plugins, agents and MCP. | **Partial** · Bind one approved Markdown file through `paths.extra_rule_dirs`. The [private source grant](harnesses/grok-build.md#register-private-native-sources) accepts one plugin with skills and agents, one PostToolUse hook and one stdio MCP server. Client `mcpServers` stays empty. | **Open** · Require exact `prompt_context.json` content on the owned primary session and recheck before input. Separate list checks compare requested registrations during discovery, opening and final admission. Registration cannot establish instruction use, invocation or child scope. |
 
 **GB02 ownership checks.** In both policies, `_x.ai/session/info` must match the ID and
 directory with `turnIndex === 0` and `context.toolCallCount === 0`. The separate `turns`

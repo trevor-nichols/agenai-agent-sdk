@@ -11,7 +11,7 @@ import type { CodexEffectiveSettings } from '../effectiveSettings.js';
 import type { CodexAuthMode } from '../homeLayout.js';
 import type { CodexJsonObject, CodexJsonValue } from '../protocol.js';
 import { codexModelSupport, type readCodexModelCatalog } from './modelCatalog.js';
-import { incomplete, object, type CodexControlFacts, type CodexWorkspaceSources } from './discoveryReads.js';
+import { incomplete, object, type CodexControlFacts, type sourceFacts } from './discoveryReads.js';
 
 type Exclusion = CodexControlMenu['exclusions'][number];
 type Sandbox = CodexControlMenu['sandboxModes'][number];
@@ -52,7 +52,8 @@ function nativeWorkspaceBoundary(config: CodexJsonObject): boolean {
 
 const profile: Record<Sandbox, string> = { 'read-only': ':read-only', 'workspace-write': ':workspace' };
 
-function accessMenu(config: CodexJsonObject, workspace: CodexWorkspaceSources, policy: CodexJsonObject, settings: CodexEffectiveSettings) {
+function accessMenu(sources: ReturnType<typeof sourceFacts>, policy: CodexJsonObject, settings: CodexEffectiveSettings) {
+  const { config, workspace, aliases } = sources;
   const allowed = flags(policy.allowedPermissionProfiles);
   const listed = settings.permissionProfiles;
   const modes = eligible(['read-only', 'workspace-write'] as const, policy.allowedSandboxModes);
@@ -72,7 +73,14 @@ function accessMenu(config: CodexJsonObject, workspace: CodexWorkspaceSources, p
   let inheritedAccess: CodexControlAccess | undefined;
   if (inheritedMode) inheritedAccess = { kind: 'sandbox', mode: inheritedMode };
   else if (config.sandbox_mode == null && inheritedProfile) inheritedAccess = { kind: 'profile', id: inheritedProfile };
-  return { sandboxModes, permissionProfiles, inheritedAccess };
+  // An alias is always explicit. A default by that name cannot silently authorize a new profile.
+  const permissionProfileAliases = aliases.filter(alias => {
+    const mode = alias.extends === ':read-only' ? 'read-only' : 'workspace-write';
+    return modes.includes(mode) && (mode === 'read-only' || (workspace === 'trusted' && nativeWorkspaceBoundary(config)))
+      && (!allowed || allowed[alias.id] === true) && Array.isArray(listed) && listed.some(row => row.id === alias.id);
+  });
+  permissionProfiles.push(...permissionProfileAliases.map(alias => alias.id));
+  return { sandboxModes, permissionProfiles, permissionProfileAliases, inheritedAccess };
 }
 
 /** Match Codex's effective thread/start tier, including older servers' shared Fast gate. */
@@ -146,16 +154,17 @@ function preferences(
 }
 
 export function eligibleControls(
-  route: CodexAuthMode, workspace: CodexWorkspaceSources, config: CodexJsonObject, facts: CodexControlFacts,
+  route: CodexAuthMode, sources: ReturnType<typeof sourceFacts>, facts: CodexControlFacts,
   settings: CodexEffectiveSettings, models: CodexControlMenu['models'], evidence: ModelEvidence,
 ) {
+  const { config } = sources;
   const { requirements: policy } = facts;
   assertLocal(policy, route);
   const approvalPolicies = eligible(['on-request', 'never'] as const, policy.allowedApprovalPolicies);
   const approvalsReviewers = eligible(['user', 'auto_review'] as const, policy.allowedApprovalsReviewers);
   const inheritedApprovalPolicy = approvalPolicies.find((value) => value === config.approval_policy);
   const inheritedApprovalsReviewer = approvalsReviewers.find((value) => value === config.approvals_reviewer);
-  const { sandboxModes, permissionProfiles, inheritedAccess } = accessMenu(config, workspace, policy, settings);
+  const { sandboxModes, permissionProfiles, permissionProfileAliases, inheritedAccess } = accessMenu(sources, policy, settings);
   const exclusions: Exclusion[] = [];
   const inherit: CodexControlField[] = ['serviceTier', 'collaboration', 'webSearch', 'summary', 'verbosity',
     'shellTool', 'viewImage', 'imageGeneration', 'updatePlan', 'requestUserInput'];
@@ -172,6 +181,7 @@ export function eligibleControls(
   if (!collaborationModes.length) exclusions.push({ field: 'collaboration', reason: 'unsupported' });
   const menu: CodexControlMenu = {
     version: 1, fields: codexControlFields, inherit, approvalPolicies, approvalsReviewers,
+    ...(permissionProfileAliases.length && { permissionProfileAliases }),
     sandboxModes, permissionProfiles, collaborationModes, ...preferences(facts, route, models, evidence, exclusions), exclusions,
   };
   return { menu, inheritedAccess, inheritedApprovalPolicy, inheritedApprovalsReviewer };

@@ -20,6 +20,7 @@ import { createGrokBuildSessionMaterializer, type GrokBuildMaterializedSession }
 import type { GrokBuildApprovedSettings } from './approvedSettings.js';
 import { createGrokBuildAssignment } from './assignment.js';
 import { readGrokBuildControlLaunch, type DiscoveredGrokBuildLaunch } from './launch.js';
+import type { GrokBuildSandboxGrant } from './sandbox.js';
 import { prepareGrokBuildControls } from './prepare.js';
 import { reserveGrokBuild, type GrokBuildExecution } from './runtime.js';
 
@@ -28,7 +29,7 @@ type Source = ControlSource<GrokBuildControlMenu, GrokBuildControlSelection, Gro
 export function createGrokBuildControlSource(
   options: Parameters<typeof createGrokBuildInstanceRuntime>[1], definition: AgentProviderInstanceDefinition,
   current: () => GrokBuildExecution, reservations: Set<string>, sessionIdentity: 'reserved' | 'provider-assigned',
-  approvedSettings?: GrokBuildApprovedSettings, noAutoUpdate?: true,
+  approvedSettings?: GrokBuildApprovedSettings, noAutoUpdate?: true, sandbox?: GrokBuildSandboxGrant,
 ): Source {
   if (Object.keys(parseGrokBuildInstanceConfiguration(definition.driverConfiguration)).length) {
     throw new ControlError('unsupported', 'discover');
@@ -74,7 +75,7 @@ export function createGrokBuildControlSource(
 
   async function discover({ workingDirectory: cwd, signal, check }: Parameters<Source['discover']>[0]) {
     launch = await readGrokBuildControlLaunch({
-      native, probeEnv, cwd, signal, check, ...(approvedSettings && { approvedSettings }), ...(noAutoUpdate && { noAutoUpdate }),
+      native, probeEnv, cwd, signal, check, ...(sandbox && { sandbox }), ...(approvedSettings && { approvedSettings }), ...(noAutoUpdate && { noAutoUpdate }),
     });
     if (launch.noAutoUpdate !== noAutoUpdate) throw new ControlError('mismatch', 'discover', 'noAutoUpdate');
     active = reserveGrokBuild({ route, account, workingDirectory: cwd, ...identity(cwd, 'discover'), launch, check }, credentials);
@@ -90,6 +91,8 @@ export function createGrokBuildControlSource(
     // Include contrary session headers received while closing the probe.
     menu = Object.freeze({
       ...control.pairs.menu(), sessionIdentity, ...(noAutoUpdate && { noAutoUpdate }),
+      ...(launch.nativeSources && { nativeSources: launch.nativeSources }),
+      ...(launch.sandbox && { sandboxProfile: launch.sandbox.profile }),
       ...(launch.webSettings && { webSettings: launch.webSettings }),
       ...(launch.beginInstructions && { instructionFiles: 'registered' as const }),
     });
@@ -108,6 +111,8 @@ export function createGrokBuildControlSource(
       }
       execution.check();
       if (execution.selection.noAutoUpdate !== launch.noAutoUpdate) throw new ControlError('stale', 'open', 'noAutoUpdate');
+      if (execution.selection.nativeSources !== launch.nativeSources) throw new ControlError('stale', 'open', 'nativeSources');
+      if (execution.selection.sandboxProfile !== launch.sandbox?.profile) throw new ControlError('stale', 'open', 'sandboxProfile');
       if (execution.selection.webSettings !== launch.webSettings) throw new ControlError('stale', 'open', 'webSettings');
       if (!!execution.selection.instructionFiles !== !!launch.beginInstructions) throw new ControlError('stale', 'open', 'instructionFiles');
       const binding = identity(input.workingDirectory, 'open', execution.selection.reservationId);

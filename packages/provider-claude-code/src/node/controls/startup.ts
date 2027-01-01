@@ -13,6 +13,7 @@ import { readClaudeCodeControlMenu } from './catalog.js';
 import { registeredClaudeCodeSettings } from './options.js';
 import { verifyCompactionContext, verifyContextModel, verifyRuntimeSettings, verifySandboxDialog } from './runtimeSettings.js';
 import type { ClaudeCodeControlRuntime } from './runtime.js';
+import { verifyClaudeCodeToolRules } from './toolRules.js';
 
 type Query = object;
 type Read = 'getSandboxDialog' | 'getHooksListing' | 'listPermissionRules' | 'getContextUsage' | 'supportedModels';
@@ -34,9 +35,9 @@ function list(value: unknown): value is NativeRecord[] {
   return Array.isArray(value) && value.length <= 4096 && Array.from(value).every(isNativeRecord);
 }
 
-// These are positive listing counts only. No inference about which rules apply or which hooks executed.
-function hooksCount(value: unknown): number | undefined {
-  const { events, hooks, policy, withheld, truncated, errors } = nativeRecord(value);
+// A hook listing cannot establish whether any hooks executed.
+function hooksCount(control: ClaudeCodeControlRuntime, value: unknown, settings: unknown): number | undefined {
+  const { events, hooks, policy, withheld, truncated, errors, bareMode, safeMode } = nativeRecord(value);
   if (withheld !== undefined || truncated !== undefined || errors !== undefined) return undefined;
   if (!list(events) || !list(hooks) || !isNativeRecord(policy) || policy.policyUnreadable !== undefined
     || !['disabledByPolicy', 'managedOnly', 'pluginOnly', 'allDisabled'].every(key => typeof policy[key] === 'boolean')
@@ -53,23 +54,28 @@ function hooksCount(value: unknown): number | undefined {
     if (!left) return undefined;
     remaining.set(item.event, left - 1);
   }
-  return [...remaining.values()].some(Boolean) ? undefined : hooks.length;
-}
+  if ([...remaining.values()].some(Boolean)) return;
+  const registered = control.approvedSources?.settings?.hooks;
+  if (!registered) return hooks.length;
 
-function rulesCount(value: unknown, workingDirectory: string): number | undefined {
-  const report = nativeRecord(value);
-  const state = 'state' in report ? nativeRecord(report.state) : report;
-  const { rules, withheld, errors, managedOnly, workspaceDirectories, originalCwd } = state;
-  if (typeof originalCwd !== 'string' || !originalCwd.trim()) return undefined;
-  if (originalCwd !== workingDirectory) throw new ControlError('mismatch', 'open', 'permissionRules');
-  if (state.truncated !== undefined || report.truncated !== undefined
-    || ('state' in report && (report.withheld !== undefined || report.errors !== undefined))
-    || (withheld !== undefined && withheld !== false) || (errors !== undefined && (!Array.isArray(errors) || errors.length))
-    || typeof managedOnly !== 'boolean' || !list(workspaceDirectories)
-    || !list(rules) || !rules.every(entry => typeof entry.rule === 'string' && typeof entry.source === 'string'
-      && (entry.behavior === 'ask' || entry.behavior === 'allow' || entry.behavior === 'deny')
-      && (entry.notInEffect === undefined || typeof entry.notInEffect === 'boolean'))) return undefined;
-  return rules.length;
+  // A listing alone has display strings, not the exact argv. Require the original
+  // descriptors in the settings report and a distinct enabled row for each one.
+  const { effective, sources } = nativeRecord(settings);
+  if (!list(sources) || !isDeepStrictEqual(nativeRecord(effective).hooks, registered)
+    || safeMode !== undefined || bareMode !== undefined || policy.disabledByPolicy || policy.managedOnly
+    || policy.pluginOnly || policy.allDisabled) return;
+  const flags = sources.filter(row => row.source === 'flagSettings');
+  if (flags.length !== 1 || !isDeepStrictEqual(nativeRecord(flags[0]?.settings).hooks, registered)) return;
+  const rows = hooks.filter(row => row.source === 'flagSettings');
+  for (const [event, groups] of Object.entries(registered)) {
+    for (const group of groups) for (const hook of group.hooks) {
+      const index = rows.findIndex(row => row.event === event && row.matcher === (group.matcher ?? '')
+        && row.type === 'command' && row.commandText === hook.command && row.disabled === undefined);
+      if (index < 0) return;
+      rows.splice(index, 1);
+    }
+  }
+  return rows.length ? undefined : hooks.length;
 }
 
 // Flag and merged views can be sparse. A missing view cannot establish delivery, but
@@ -120,13 +126,23 @@ export async function verifyClaudeCodeSettingsAtInput(
   if (previous?.kind === 'reported' && !Object.hasOwn(applied, 'effort')) throw new ControlError('incomplete', 'send', 'effort');
   if (Object.hasOwn(applied, 'effort') && ((expected !== undefined && expected !== applied.effort)
     || (previous?.kind === 'reported' && previous.value !== applied.effort))) throw new ControlError('stale', 'send', 'effort');
-  if (control.selection.sandbox) {
+  // A late contradiction can veto a choice even if the optional opening read was unavailable.
+  const recheckRules = control.selection.allowedTools !== undefined || control.selection.disallowedTools !== undefined;
+  const recheckHooks = control.approvedSources?.settings?.hooks && control.observer.receipt().observations.some(row =>
+    row.kind === 'reported' && row.field === 'hooks');
+  if (control.selection.sandbox || recheckRules || recheckHooks) {
     const scope = createAbortScope({ callerSignal: signal, deadline: new Date(Date.now() + 5_000) });
     try {
-      const dialog = await read(query, 'getSandboxDialog', scope.signal);
+      const [dialog, rules, hooks] = await Promise.all([
+        control.selection.sandbox ? read(query, 'getSandboxDialog', scope.signal) : undefined,
+        recheckRules ? read(query, 'listPermissionRules', scope.signal) : undefined,
+        recheckHooks ? read(query, 'getHooksListing', scope.signal) : undefined,
+      ]);
       signal.throwIfAborted();
       control.check();
-      verifySandboxDialog(control, dialog, 'send');
+      if (control.selection.sandbox) verifySandboxDialog(control, dialog, 'send');
+      if (recheckRules) verifyClaudeCodeToolRules(control, rules, 'send');
+      if (recheckHooks && hooksCount(control, hooks, settings) === undefined) throw new ControlError('stale', 'send', 'hooks');
     } finally {
       scope.dispose();
     }
@@ -149,10 +165,9 @@ async function readStartup(control: ClaudeCodeControlRuntime, query: Query, sett
       if (applied.effort === null || isClaudeCodeControlEffort(applied.effort)) observer.reported('effort', 'settings', applied.effort);
       else observer.conflict('effort', 'settings');
     }
-    const listed = hooksCount(hooks);
+    const listed = hooksCount(control, hooks, settings);
     if (listed !== undefined) observer.reported('hooks', 'getHooksListing', { count: listed });
-    const count = rulesCount(rules, control.workingDirectory);
-    if (count !== undefined) observer.reported('permissionRules', 'listPermissionRules', { count });
+    verifyClaudeCodeToolRules(control, rules, 'open');
     const { apiUsage, model } = nativeRecord(context);
     // Context occupancy includes the system prompt and tools. Only the last
     // API response's output tokens establish prior assistant output here.

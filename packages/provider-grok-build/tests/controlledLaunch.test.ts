@@ -64,6 +64,16 @@ const refused = (code: string) => (error: unknown) => error instanceof ControlEr
 
 testApprovedGrokSettings(fixture);
 
+test('sandbox eligibility rejects competing sources at discovery and respects a narrowed installed list', async t => {
+  const sandbox = { profile: 'strict', verify: () => null } as const;
+  const { input, grokHome } = fixture(t);
+  writeFileSync(join(grokHome, 'sandbox.toml'), '[profiles]');
+  await assert.rejects(readGrokBuildControlLaunch({ ...input, sandbox }), (error: unknown) =>
+    error instanceof ControlError && error.reason.phase === 'discover' && error.reason.field === 'sandboxProfile');
+  const limited = fixture(t, { help: '  --sandbox <PROFILE>\n      [possible values: workspace, read-only]' });
+  await assert.rejects(readGrokBuildControlLaunch({ ...limited.input, sandbox }), refused('unsupported'));
+});
+
 function isolated(t: TestContext, output?: { help?: string; agent?: string }) {
   const sample = fixture(t, { ...output, isolated: true });
   const { input, grokHome } = sample;

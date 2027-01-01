@@ -19,6 +19,7 @@ const flags = {
   disablePlan: '--no-plan',
   disallowedTools: '--disallowed-tools',
   denyRules: '--deny',
+  tools: '--tools',
 } as const satisfies Record<GrokBuildLaunchOption, string>;
 
 function eligible<T extends string>(options: ReturnType<typeof grokBuildOptions>, flag: string, names: readonly T[]) {
@@ -30,17 +31,22 @@ function eligible<T extends string>(options: ReturnType<typeof grokBuildOptions>
 
 export function grokBuildLaunchOptionsFromHelp(options: ReturnType<typeof grokBuildOptions>) {
   const toolIds = eligible(options, flags.disallowedTools, grokBuildToolIds);
+  const includedToolIds = eligible(options, flags.tools, grokBuildToolIds);
   const denyRules = eligible(options, flags.denyRules, grokBuildDenyRules);
   const launchOptions = grokBuildLaunchOptions.filter(field => {
     const flag = flags[field];
-    const argument = field === 'disallowedTools' ? ' <TOOLS>' : field === 'denyRules' ? ' <RULE>' : '';
+    const argument = field === 'disallowedTools' || field === 'tools' ? ' <TOOLS>' : field === 'denyRules' ? ' <RULE>' : '';
     const option = options.get(flag);
     if (!option || option.declaration !== flag + argument) return false;
     if (field === 'disallowedTools') return toolIds.length > 0;
+    if (field === 'tools') return includedToolIds.length > 0;
     if (field === 'denyRules') return denyRules.length > 0;
     return listedGrokBuildValues(option.block) === undefined;
   });
-  return { launchOptions: Object.freeze(launchOptions), toolIds: Object.freeze(toolIds), denyRules: Object.freeze(denyRules) };
+  return {
+    launchOptions: Object.freeze(launchOptions), toolIds: Object.freeze(toolIds),
+    includedToolIds: Object.freeze(includedToolIds), denyRules: Object.freeze(denyRules),
+  };
 }
 
 /** Keep the inventory filter separate from permission rules, including Grok's camel-case deny alias. */
@@ -58,9 +64,10 @@ export function grokBuildControlledArguments(
     if (!control.launchOptions.includes(field)) throw new ControlError('unsupported', 'open', field);
     const value = selection[field];
     const flag = flags[field];
-    if (field === 'disallowedTools') {
+    if (field === 'disallowedTools' || field === 'tools') {
       if (!isGrokBuildToolList(value)) throw new ControlError('invalid', 'open', field);
-      if (value.some(id => !control.toolIds.includes(id))) throw new ControlError('unsupported', 'open', field);
+      const eligibleIds = field === 'tools' ? control.includedToolIds : control.toolIds;
+      if (value.some(id => !eligibleIds?.includes(id))) throw new ControlError('unsupported', 'open', field);
       args.push(flag, value.join(','));
     } else if (field === 'denyRules') {
       if (!isGrokBuildDenyRuleList(value)) throw new ControlError('invalid', 'open', field);

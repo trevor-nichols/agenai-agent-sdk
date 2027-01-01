@@ -14,6 +14,7 @@ import { snapshotControlData } from '@agen-ai/provider-kit/node';
 import { parse } from 'smol-toml';
 
 import { isGrokBuildAutoCompactThreshold } from '../../controlTypes.js';
+import { captureSources, sourceProfile, validSources, type GrokBuildSources } from './nativeSources.js';
 import { validInstructions, type GrokBuildInstructions } from './instructions.js';
 
 /** One host-owned set of native web preferences. Domain lists stay out of receipts. */
@@ -33,6 +34,8 @@ export interface GrokBuildApprovedSettings {
     readonly webSettings?: WebSettings;
     /** Pin one private Markdown source. Discovery and the Trial must each confirm it. */
     readonly instructionFiles?: GrokBuildInstructions;
+    /** Private native sources, including explicit authorization for discovery. */
+    readonly nativeSources?: GrokBuildSources;
   };
   readonly project?: { readonly disabledPlugins: readonly [] };
 }
@@ -94,8 +97,9 @@ export function snapshotGrokBuildSettings(input: { readonly approvedSettings?: G
   const profile = data?.profile;
   const project = data?.project;
   if (!onlyKeys(data, ['profile', 'project'])
-    || (profile !== undefined && (!onlyKeys(profile, ['disabledPlugins', 'autoCompactThresholdPercent', 'webSettings', 'instructionFiles'])
+    || (profile !== undefined && (!onlyKeys(profile, ['disabledPlugins', 'autoCompactThresholdPercent', 'webSettings', 'instructionFiles', 'nativeSources'])
       || (profile.webSettings !== undefined && !validWebSettings(profile.webSettings))
+      || (profile.nativeSources !== undefined && !validSources(profile.nativeSources))
       || (profile.instructionFiles !== undefined && !validInstructions(profile.instructionFiles))
       || (profile.disabledPlugins !== undefined && !emptyList(profile.disabledPlugins))
       || (profile.autoCompactThresholdPercent !== undefined && !isGrokBuildAutoCompactThreshold(profile.autoCompactThresholdPercent))))
@@ -160,7 +164,7 @@ function digest(data: Uint8Array) {
 }
 
 /** A missing file can authorize creation of the threshold alone. Never synthesize plugin settings. */
-function readLayer(path: string, layer: GrokBuildApprovedSettings['profile'], validate: boolean) {
+function readLayer(path: string, home: string, layer: GrokBuildApprovedSettings['profile'], validate: boolean) {
   if (!layer) return emptySource(path);
   const stat = entry(path);
   const threshold = layer.autoCompactThresholdPercent;
@@ -180,11 +184,11 @@ function readLayer(path: string, layer: GrokBuildApprovedSettings['profile'], va
     const bytes = data.subarray(0, size);
     // Parse once. Every later read must match the exact approved or newly written bytes.
     if (validate) {
-      const toml = parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes), { integersAsBigInt: true, maxDepth: 4 });
+      const toml = parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes), { integersAsBigInt: true, maxDepth: layer.nativeSources ? 8 : 4 });
       requireSource(isDeepStrictEqual(toml, {
         ...(layer.webSettings && webProfile(layer.webSettings)),
         ...(layer.instructionFiles && { paths: { extra_rule_dirs: [dirname(layer.instructionFiles.file)] } }),
-        ...(layer.disabledPlugins && { plugins: { disabled: [] } }),
+        ...sourceProfile(home, layer.nativeSources, layer.disabledPlugins),
         ...(threshold !== undefined && { session: { auto_compact_threshold_percent: BigInt(threshold) } }),
       }));
     }
@@ -266,8 +270,9 @@ export function bindApprovedGrokBuildSettings(
       fallback: isolated && fallback !== profile && entry(dirname(fallback)) && ownedDirectory(dirname(fallback)),
       profileDirectory: ownedDirectory(grokHome),
       projectDirectory: grant.project && ownedDirectory(dirname(project)),
-      profile: readLayer(profile, grant.profile, validate),
-      project: readLayer(project, grant.project, validate),
+      sources: grant.profile?.nativeSources && captureSources(grant.profile.nativeSources, home, cwd, grokHome),
+      profile: readLayer(profile, home, grant.profile, validate),
+      project: readLayer(project, home, grant.project, validate),
       other: other.map(emptySource),
     };
   }

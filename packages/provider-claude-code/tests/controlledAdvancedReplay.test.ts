@@ -72,8 +72,8 @@ test('automatic compaction keeps the requested window or percentage separate fro
     observer.reported('autoCompactThreshold', 'context', value === 100_000 ? 100_000 : 75_000);
     if (field === 'autoCompactWindow') observer.reported(field, 'context', value);
     const wire = replay(observer);
-    assert.equal(wire.schemaRevision, 3);
-    assert.equal(wire.fields.length, 40);
+    assert.equal(wire.schemaRevision, 4);
+    assert.equal(wire.fields.length, 44);
     assert.throws(() => parseClaudeCodeControlReceipt({ ...wire, schemaRevision: 2 }), TypeError);
     assert.equal(wire.fields.find(row => row.field === field)?.outcome, field === 'autoCompactWindow' ? 'matched' : 'unavailable');
     const observations = wire.observations.map(event => event.kind === 'sent' && event.field === field

@@ -27,6 +27,10 @@ Protocol V14, sandbox recovery v3 and the existing provider peer ranges.
 - Keep Grok Build reservations by default or authorize a verified provider-assigned ID.
   Verify an explicit compaction threshold on the owned session. Suppress process updates
   only for explicitly authorized isolated discovery and the matching Trial.
+- Select a listed Codex profile with a verified built-in parent. Choose Claude settings
+  and MCP transports separately, then check the requested rule and hook listings.
+- Use typed Grok inventory filters, register private native sources or require a
+  host-verified sandbox profile on the discovery and Trial processes.
 - Replay provider receipts offline. Delivery, native outcome, mismatches and cleanup
   remain independent. Existing Codex and Cursor v1 selection readers keep their contracts.
 - A focused installed-consumer profile checks the four providers against the coordinated

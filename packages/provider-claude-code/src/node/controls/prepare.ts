@@ -43,7 +43,12 @@ function validate(menu: ClaudeCodeControlMenu, selection: ClaudeCodeControlSelec
   for (const flag of ['restricted', 'permissionPrompts'] as const) {
     if (selection[flag] !== undefined && !menu.launchOptions?.[flag]) throw new ControlError('unsupported', 'prepare', flag);
   }
-  const { model, effort, fastMode, permissionMode, thinking, tools, allowedTools, disallowedTools } = selection;
+  for (const key of ['allowedTools', 'disallowedTools'] as const) {
+    if (selection[key]?.some(rule => !menu.toolRules?.[key].includes(rule))) {
+      throw new ControlError('unsupported', 'prepare', key);
+    }
+  }
+  const { model, effort, fastMode, permissionMode, thinking } = selection;
   const row = menu.models.find(entry => entry.value === model);
   if (!row) throw new ControlError(menu.exclusions.find(entry => entry.field === 'model' && entry.model === model)?.reason
     ?? 'unsupported', 'prepare', 'model');
@@ -62,14 +67,6 @@ function validate(menu: ClaudeCodeControlMenu, selection: ClaudeCodeControlSelec
     || (permissionMode === 'bypassPermissions' && process.getuid?.() === 0))) {
     throw new ControlError('unsupported', 'prepare', 'permissionMode');
   }
-  if (permissionMode === 'plan' && ['EnterPlanMode', 'ExitPlanMode'].some(name =>
-    disallowedTools?.includes(name) || (tools !== undefined && tools !== 'preset' && !tools.includes(name)))) {
-    throw new ControlError('denied', 'prepare', 'tools');
-  }
-  if (allowedTools?.some(name => disallowedTools?.includes(name)
-    || (tools !== undefined && tools !== 'preset' && !tools.includes(name)))) {
-    throw new ControlError('denied', 'prepare', 'allowedTools');
-  }
   return choice;
 }
 
@@ -83,6 +80,9 @@ export const prepareClaudeCodeControls: ControlSource<
   const choice = validate(menu, selection);
   for (const field of requireBeforeInput) {
     if ((field === 'pluginsApplied' && !selection.plugins)
+      || (field === 'settingsApplied' && selection.settingsDelivery !== 'initialize')
+      || (field === 'mcpServersApplied' && selection.mcpServersDelivery !== 'initialize')
+      || ((field === 'allowedTools' || field === 'disallowedTools') && !selection[field]?.length)
       || ((field === 'sandboxEnabled' || field === 'sandboxReady') && !selection.sandbox)
       || (field === 'autoCompactWindow' && selection.autoCompactWindow === undefined) || !Object.hasOwn(claudeCodeControlSchema.fields, field)
       || claudeCodeControlSchema.fields[field].earliest !== 'before_input') {

@@ -58,12 +58,12 @@ function completed(fields: Choices) {
   return observer.receipt();
 }
 
-test('revision 5 records launch requests in order without claiming enforcement after success', () => {
+test('revision 6 records launch requests in order without claiming enforcement after success', () => {
   const wire = completed({ ...requests, [threshold]: 60 });
   const receipt = parseGrokBuildControlReceipt(JSON.parse(JSON.stringify(wire)));
   assert.deepEqual(receipt, wire);
-  assert.equal(receipt.schemaRevision, 5);
-  assert.equal(receipt.fields.length, 20);
+  assert.equal(receipt.schemaRevision, 6);
+  assert.equal(receipt.fields.length, 23);
   assert.deepEqual(receipt.observations.slice(0, order.length), order.map(field => ({
     kind: 'sent', timing: 'before_input', field, destination: `launch.${field}`, value: requests[field],
   })));
@@ -83,7 +83,7 @@ test('revision 5 records launch requests in order without claiming enforcement a
 test('a launch without options retains inheritance and each permission mode is independently requestable', () => {
   const omitted = parseGrokBuildControlReceipt(completed({}));
   assert.deepEqual(omitted.observations.flatMap(event => event.kind === 'sent' ? [event.field] : []), ['reservationId', 'model']);
-  for (const field of [...order, 'webSettings', 'instructionFiles']) {
+  for (const field of [...order, 'webSettings', 'instructionFiles', 'sandboxProfile', 'nativeSources', 'tools']) {
     assert.equal(omitted.fields.find(item => item.field === field)?.reason, 'inherited');
   }
   for (const permissionMode of ['default', 'acceptEdits', 'auto', 'dontAsk', 'bypassPermissions', 'plan']) {
@@ -114,7 +114,7 @@ test('replay rejects forged launch writes, partial batches and false enforcement
     const fields = receipt.fields.map(row => row.field === field ? { ...row, outcome: 'matched', reason: 'confirmed' } : row);
     assert.throws(() => parseGrokBuildControlReceipt({ ...receipt, fields }), TypeError);
   }
-  for (const schemaRevision of [2, 3, 4, 6]) {
+  for (const schemaRevision of [2, 3, 4, 5, 7]) {
     assert.throws(() => parseGrokBuildControlReceipt({ ...receipt, schemaRevision }), TypeError);
   }
   const refused = start(requests);
@@ -147,6 +147,7 @@ test('update suppression is an independent first launch write and never an enfor
 
 function previousLaunch(receipt: GrokBuildControlReceipt, schemaRevision: 3 | 4) {
   const fields = receipt.fields.filter(row => row.field !== 'webSettings' && row.field !== 'instructionFiles'
+    && row.field !== 'sandboxProfile' && row.field !== 'nativeSources' && row.field !== 'tools'
     && (schemaRevision === 4 || row.field !== 'noAutoUpdate'));
   return { ...receipt, fields, schemaRevision };
 }
@@ -166,7 +167,7 @@ test('revision 3 still requires its complete launch batch and cannot accept upda
   assert.throws(() => parseGrokBuildControlReceipt(previousLaunch(completed({ noAutoUpdate: true }), 3)), TypeError);
 });
 
-test('only revision 5 accepts the extended inventory IDs, Task denial and registered profile', () => {
+test('revision 5 introduced the extended inventory IDs, Task denial and registered profile', () => {
   const previous = previousLaunch(completed({ ...requests, [threshold]: 0 }), 4);
   assert.deepEqual(parseGrokBuildControlReceipt(JSON.parse(JSON.stringify(previous))), previous);
   const partial = start({ noAutoUpdate: true, denyRules: ['WebSearch'] });

@@ -23,6 +23,8 @@ export function runGrokBuildExample(input: HostExample<'grok_build', GrokBuildCo
   const profile = input.options.approvedSettings?.profile;
   const threshold = profile?.autoCompactThresholdPercent;
   const webSettings = profile?.webSettings && 'registered' as const;
+  const nativeSources = profile?.nativeSources && 'registered' as const;
+  const sandboxProfile = input.options.sandbox?.profile;
   const instructionFiles = profile?.instructionFiles && 'registered' as const;
   return runApproved(input, readApproval => createGrokBuildControlledProvider({
     ...input.options, version: 1, readApproval,
@@ -30,6 +32,9 @@ export function runGrokBuildExample(input: HostExample<'grok_build', GrokBuildCo
     if ((menu.sessionIdentity ?? 'reserved') !== identity) throw new Error('Unexpected Grok session identity policy');
     if (menu.noAutoUpdate !== noAutoUpdate) throw new Error('Unexpected Grok update policy');
     if (menu.webSettings !== webSettings || menu.instructionFiles !== instructionFiles) throw new Error('Unexpected Grok profile');
+    if (menu.nativeSources !== nativeSources || menu.sandboxProfile !== sandboxProfile) {
+      throw new Error('Unexpected Grok registrations or sandbox');
+    }
     const row = menu.models.find(item => item.id === input.model);
     const effort = row?.efforts.find(item => item.id === input.effortId);
     if (!row || !effort) throw new Error('Requested model and effort pair unavailable');
@@ -44,13 +49,15 @@ export function runGrokBuildExample(input: HostExample<'grok_build', GrokBuildCo
       if (!offered) throw new Error('Requested Grok launch option unavailable');
     }
     // Inventory filters use tool IDs. Permission rules have their own names.
-    if (launch.disallowedTools?.some(id => !menu.toolIds?.includes(id))
+    if (launch.tools?.some(id => !menu.includedToolIds?.includes(id))
+      || launch.disallowedTools?.some(id => !menu.toolIds?.includes(id))
       || launch.denyRules?.some(rule => !menu.denyRules?.includes(rule))) {
       throw new Error('Requested Grok tool filter or permission rule unavailable');
     }
     const settings = {
       ...launch, model: row.id, effort: effort.id,
       ...(noAutoUpdate && { noAutoUpdate }),
+      ...(nativeSources && { nativeSources }), ...(sandboxProfile && { sandboxProfile }),
       ...(webSettings && { webSettings }), ...(instructionFiles && { instructionFiles }),
       ...(threshold !== undefined && { autoCompactThresholdPercent: threshold }),
     };

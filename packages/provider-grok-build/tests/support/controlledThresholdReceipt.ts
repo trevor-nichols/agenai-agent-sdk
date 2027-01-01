@@ -53,7 +53,7 @@ function dispatched(percent: number | undefined, mode: Mode, schema = grokBuildC
 }
 
 export function registerGrokBuildThresholdReceipts() {
-  test('revision 5 distinguishes inherited compaction from an exact percentage on both identity paths', () => {
+  test('revision 6 distinguishes inherited compaction from an exact percentage on both identity paths', () => {
     for (const mode of ['assigned', 'reserved'] as const) {
       for (const value of [undefined, 0, 1, 65, 100]) {
         const wire = dispatched(value, mode).receipt();
@@ -61,7 +61,7 @@ export function registerGrokBuildThresholdReceipts() {
         assert.equal(replay.fields.find(row => row.field === field)?.reason, value === undefined ? 'inherited' : 'confirmed');
         assert.deepEqual(replay, wire);
         const { schemaRevision: revision, ...untagged } = wire;
-        assert.equal(revision, 5);
+        assert.equal(revision, 6);
         assert.throws(() => parseGrokBuildControlReceipt({ ...wire, schemaRevision: 4 }), TypeError);
         assert.throws(() => parseGrokBuildControlReceipt(untagged), TypeError);
         assert.throws(() => parseGrokBuildControlReceipt({ ...wire, fields: wire.fields.filter(row => row.field !== field) }), TypeError);

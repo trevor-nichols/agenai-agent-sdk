@@ -57,7 +57,7 @@ export const prepareGrokBuildControls: ControlSource<
     if (!selectable(key)) throw new ControlError('unsupported', 'prepare');
     if (!grokBuildControlSchema.fields[key].accepts(selection[key])) throw new ControlError('invalid', 'prepare', key);
   }
-  for (const field of ['noAutoUpdate', 'webSettings', 'instructionFiles'] as const) {
+  for (const field of ['noAutoUpdate', 'webSettings', 'instructionFiles', 'nativeSources', 'sandboxProfile'] as const) {
     if (Object.hasOwn(selection, field) !== Object.hasOwn(menu, field) || selection[field] !== menu[field]) {
       throw new ControlError('stale', 'prepare', field);
     }
@@ -84,6 +84,9 @@ export const prepareGrokBuildControls: ControlSource<
   }
   if (selection.disallowedTools?.some(id => !menu.toolIds?.includes(id))) {
     throw new ControlError('unsupported', 'prepare', 'disallowedTools');
+  }
+  if (selection.tools?.some(id => !menu.includedToolIds?.includes(id))) {
+    throw new ControlError('unsupported', 'prepare', 'tools');
   }
   if (selection.denyRules?.some(rule => !menu.denyRules?.includes(rule))) {
     throw new ControlError('unsupported', 'prepare', 'denyRules');

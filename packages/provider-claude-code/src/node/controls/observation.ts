@@ -40,7 +40,7 @@ function tools(input: unknown) {
   return { names: [...names], partial: names.size !== input.length };
 }
 
-function servers(input: unknown) {
+function servers(input: unknown, registered: readonly string[] | undefined) {
   const statuses: string[] = [];
   if (!Array.isArray(input)) return { statuses, partial: true };
   const names = new Set<string>();
@@ -49,12 +49,13 @@ function servers(input: unknown) {
     const entry = nativeRecord(input[index]);
     const { name, status } = entry;
     if (typeof name !== 'string' || !name.trim() || name.length > 256 || names.has(name)
+      || (registered && !registered.includes(name))
       || typeof status !== 'string' || !safe(status)
       || !claudeCodeControlSchema.fields.mcpStatus.accepts({ statuses: [status], partial: false })) continue;
     names.add(name);
     statuses.push(status);
   }
-  return { statuses, partial: statuses.length !== input.length };
+  return { statuses, partial: statuses.length !== input.length || (registered !== undefined && names.size !== registered.length) };
 }
 
 /** A batch can name this prompt without attributing the whole turn to it. */
@@ -176,6 +177,7 @@ function echoesPrompt(frame: NativeRecord): boolean {
 
 export function createClaudeCodeObservation(control: ClaudeCodeControlRuntime, core: Pick<ClaudeCodeSessionCore, 'state' | 'active'>) {
   const { observer, selection, menu, nativeSessionId } = control;
+  const registeredServers = control.approvedSources?.mcpServers && Object.keys(control.approvedSources.mcpServers);
   const expectedModel = menu.models.find(row => row.value === selection.model)?.resolvedModel ?? selection.model;
   const children = new Set<string>();
   const replies = createClaudeCodeReplyOwnership();
@@ -259,7 +261,7 @@ export function createClaudeCodeObservation(control: ClaudeCodeControlRuntime, c
         if ('model' in message) model(init, message.model);
         if ('permissionMode' in message) mode(init, message.permissionMode);
         if ('tools' in message) report('toolInventory', init, tools(message.tools));
-        if ('mcp_servers' in message) report('mcpStatus', init, servers(message.mcp_servers));
+        if ('mcp_servers' in message) report('mcpStatus', init, servers(message.mcp_servers, registeredServers));
         if ('effort' in message) report('nextMessageEffort', init, message.effort);
         if ('fast_mode_state' in message) report('fastModeState', init, message.fast_mode_state);
         break;

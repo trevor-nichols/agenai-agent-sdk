@@ -60,6 +60,7 @@ export interface InitializeGrokBuildAcpSessionInput {
   readonly client: AcpClient;
   readonly boundary: GrokBuildAcpBoundary;
   readonly control?: GrokBuildControlRuntime;
+  readonly onInitialized?: () => void;
   readonly clientInfo: Readonly<{ name: string; version: string }>;
   readonly authMode: GrokBuildAuthMode;
   readonly workspaceRoot: string;
@@ -166,7 +167,7 @@ function recordSessionResponse(boundary: GrokBuildAcpBoundary, value: AcpJsonVal
 
 /** the provider advertises no client `fs` or `terminal`, so Grok runs its own tools. */
 export async function initializeGrokBuildAcpConnection(
-  input: Pick<InitializeGrokBuildAcpSessionInput, "client" | "clientInfo" | "authMode" | "requestTimeoutMs" | "signal" | "control">
+  input: Pick<InitializeGrokBuildAcpSessionInput, "client" | "clientInfo" | "authMode" | "requestTimeoutMs" | "signal" | "control" | "onInitialized">
     & { readonly authenticate: boolean | "if_available"; readonly interactiveTrust?: boolean;
       readonly recordModels?: (models: readonly GrokBuildModel[] | undefined) => void },
 ): Promise<GrokBuildAcpAttestation> {
@@ -187,6 +188,7 @@ export async function initializeGrokBuildAcpConnection(
     } },
   );
   const attestation = readInitialize(initialize, input.authMode, control);
+  input.onInitialized?.();
   const authentication = attestation.authentication;
   if (input.authenticate) {
     if (authentication === undefined && input.authenticate === true) {

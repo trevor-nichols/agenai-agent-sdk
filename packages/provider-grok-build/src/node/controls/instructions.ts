@@ -50,17 +50,17 @@ function identity(stat: BigIntStats) {
   return { dev: stat.dev, ino: stat.ino, created: stat.birthtimeNs };
 }
 
-function directory(path: string, exclusive = false) {
+export function directory(path: string, exclusive = false) {
   const stat = lstatSync(path, { bigint: true });
   requireMatch(stat.isDirectory() && realpathSync.native(path) === path
     && (!exclusive || (stat.mode & 0o777n) === 0o700n));
   return identity(stat);
 }
 
-function readFile(path: string, limit: number, exclusive = false) {
+export function readFile(path: string, limit: number, exclusive = false, executable = false) {
   function pin(stat: BigIntStats) {
     requireMatch(stat.isFile() && stat.nlink === 1n && stat.size > 0n && stat.size <= BigInt(limit)
-      && (!exclusive || (stat.mode & 0o777n) === 0o600n));
+      && (!exclusive || (stat.mode & 0o777n) === (executable ? 0o700n : 0o600n)));
     return { ...identity(stat), changed: stat.ctimeNs, size: stat.size };
   }
   const original = pin(lstatSync(path, { bigint: true }));
@@ -76,7 +76,7 @@ function readFile(path: string, limit: number, exclusive = false) {
     const bytes = buffer.subarray(0, count);
     return {
       stamp: { ...original, sha256: createHash('sha256').update(bytes).digest('hex') },
-      text: new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes),
+      text: executable ? '' : new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes),
     };
   } finally { closeSync(fd); }
 }

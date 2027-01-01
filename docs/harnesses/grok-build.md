@@ -69,7 +69,7 @@ the attempt. The SDK never retries without it or writes an update preference.
 
 A successful launch records `launch.noAutoUpdate` as sent. It cannot confirm that the
 updater did nothing. Do not require this field as a before-input observation. Receipt
-revision 5 retains the update marker introduced in revision 4. The reader accepts earlier inventories.
+revision 6 retains the update marker introduced in revision 4. The reader accepts earlier inventories.
 
 ## Approve private settings
 
@@ -160,6 +160,90 @@ This is delivery only. Requiring a web report before input fails.
   No file body, digest or path appears in the receipt. The report establishes
   context inclusion. It cannot demonstrate compliance with an instruction.
 
+### Register private native sources
+
+Set `approvedSettings.profile.nativeSources` only for a trusted, disposable home.
+Discovery itself may start a configured server. Review the executable and its dependencies
+before granting `allowDiscoveryAndTrial: true`. The SDK does not install software or grant
+folder trust. Supply at least one optional entry in the following example. Each digest
+is the lowercase SHA-256 hex string of the exact file.
+
+```ts
+const nativeSources = {
+  allowDiscoveryAndTrial: true,
+  plugin: {
+    name: 'local-review',
+    skills: [{ name: 'review', sha256: skillDigest }],
+    agents: [{ name: 'inspector', sha256: agentDigest }],
+  },
+  postToolUse: { name: 'after-tool', sha256: hookDigest },
+  stdio: { name: 'local-server', sha256: serverDigest },
+} as const;
+```
+
+Create only the declared files under `$HOME/approved-sources`. Keep directories at 0700.
+Use distinct lowercase names starting with a letter, followed by letters, digits or
+hyphens, up to 48 characters. Use an absolute path without spaces or shell metacharacters.
+
+- Use `local-review/skills/review/SKILL.md` and `local-review/agents/inspector.md`
+  (0600, up to 64 KiB each). Both lists are required with at most eight entries each.
+  One may be empty. Use LF frontmatter with exactly `---`, `name: review` or
+  `name: inspector`, `description: Local review` and `---` on separate lines.
+  Start the body on the next line. Omit a manifest, inline commands and other files.
+- Put the two executables directly under `approved-sources` as `after-tool` and
+  `local-server` (0700, up to 1 MiB each). Provide no arguments or environment overrides.
+- Prewrite the private profile with the following entries for the example. Replace
+  `/trial/isolated-home` with the canonical private home. Omit tables for omitted sources.
+
+```toml
+[plugins]
+paths = ["/trial/isolated-home/approved-sources/local-review"]
+[[hooks.PostToolUse]]
+[[hooks.PostToolUse.hooks]]
+type = "command"
+command = "/trial/isolated-home/approved-sources/after-tool"
+[mcp_servers.local-server]
+command = "/trial/isolated-home/approved-sources/local-server"
+```
+
+Require `menu.nativeSources === 'registered'` and select `nativeSources: 'registered'`.
+Discovery, Trial opening and final admission compare the plugin, hook and MCP lists
+by session ID and the skills list by workspace. Missing or extra entries, disabled
+sources, unresolved servers and changes to the approved files prevent dispatch.
+The agent names come from the plugin inventory. Receipt evidence records delivery
+only. It cannot prove the agent loaded, a hook ran or a child inherited a tool.
+The SDK does not supply a client MCP transport. These cases use scripted ACP peers.
+
+## Verify a native sandbox
+
+To require a native profile, pass `sandbox: { profile, verify }` to the controlled
+factory before discovery. Check `menu.sandboxProfile` and approve that exact
+`sandboxProfile` in the Trial. Omission leaves ordinary native behavior unchanged.
+The provider passes `--sandbox <PROFILE>` before `agent --no-leader stdio` on
+both ACP launches. The separate version and help checks do not open sessions.
+
+Use only an isolated private home, Grok home and working directory. Additional
+`sandbox.toml` profiles and inherited Claude settings are refused. The executable must
+advertise the flag. The reviewed built-ins are `workspace`, `read-only`, `strict` and
+`minimal` on macOS and Linux. The SDK excludes `off`, `devbox`, custom names and
+Windows. In particular, `devbox` can initialize after warning that setup failed.
+
+The SDK calls `verify({ pid, platform, profile, workingDirectory, phase })`
+synchronously after ACP initialization, before authentication, and during later
+admission checks. Use current OS or supervisor evidence for that specific process
+and the commands it launches. Check the expected writable paths, including the
+profile's state and temporary directories. Return `{ process, tools }` with each
+Boolean derived independently. Return `null` if evidence is absent, stale or cannot
+be attributed to the actual process. A wrapper PID alone cannot establish coverage.
+The SDK refuses missing evidence, either false value, verifier errors and stderr output
+before dispatch. Keep the verifier fast and free of side effects.
+
+Record the evidence privately. The receipt records argument delivery only.
+`requireBeforeInput` cannot turn a host attestation into a native report. The
+[profile table](https://docs.grok.com/build/features/sandbox) distinguishes child
+network limits on Linux from proxy settings on macOS. None of these options proves
+that Grok itself has no network access.
+
 ## Request native launch options
 
 Use `menu.permissionModes` and `menu.launchOptions` for the selected executable and sources.
@@ -174,15 +258,27 @@ Requiring one in `requireBeforeInput` rejects the proposal.
 | `disableMemory` | `--no-memory` | Request no cross-session memory for this process. |
 | `disableSubagents` | `--no-subagents` | Request no subagents. Workflow execution has separate controls. |
 | `disablePlan` | `--no-plan` | Incompatible with `permissionMode: 'plan'`. |
+| `tools` | `--tools` | Request a nonempty list of distinct built-in IDs from `menu.includedToolIds`. This grants no permission. MCP meta-tools can remain available. |
 | `disallowedTools` | `--disallowed-tools` | Nonempty, distinct built-in IDs from `menu.toolIds`, joined once with commas. |
 | `denyRules` | `--deny` | One argument per distinct permission filter from `menu.denyRules`. |
 
-For example, `read_file` belongs to the inventory and `Read` belongs to the permission
-filters. Choosing both for the same target fails before launch. Avoid overlapping
-the subagent switch with removal of `task`, or the web switch with `WebSearch` or
-`WebFetch` rules. Removing both `run_terminal_cmd` and `task` can affect related wait
-and kill operations. The menu describes accepted requests. It cannot tell you which
-built-ins are present in the final session or prove that any request took effect.
+For example, `tools: ['read_file', 'grep', 'list_dir']` requests a built-in allowlist.
+The SDK checks the installed help for each flag independently. A name cannot appear in
+both inventory lists. Display names such as `Read` can be ignored with a warning.
+The native camel-case `--disallowedTools` is an alias for `--deny`.
+
+Use `denyRules: ['Read']` for a permission request. Removing `read_file` and denying
+`Read` together fails before launch. The SDK also rejects duplicate rule aliases
+such as `Write` with `Edit` or `Glob` with `Grep`. The fixed `Bash(git *)` rule
+addresses matching shell invocations only. Arbitrary patterns and `--allow` grants
+are outside this SDK selector.
+
+The receipt records the exact request. ACP initialization cannot confirm the final
+tool list or permission decisions. On the daemon route either inventory filter can
+prevent workflows from starting or resuming. Removing `search_replace` can remove
+Delete too. Some bundles broaden `write` to the edit tool and Delete. Removing both
+`run_terminal_cmd` and `task` can affect wait and kill operations. Check these effects
+separately before depending on them.
 
 ## Install
 

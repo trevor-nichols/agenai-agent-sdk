@@ -76,7 +76,9 @@ withholds workspace-write, stop. The caller owns isolation and changes to the di
 until cleanup finishes. For [Codex preferences](docs/harnesses/codex.md#choose-preferences-for-one-task),
 check the selected model and mode. Bind an approved private model catalog to the
 same authority for positive shell, verbosity and non-`none` summary choices.
-Use the revision 2 reader for both new and untagged receipts.
+For [named Codex profiles](docs/harnesses/codex.md#choose-a-named-permission-profile),
+approve the offered ID and direct parent together. The revision 3 reader accepts
+new, revision 2 and untagged Codex receipts.
 
 For [Cursor Local](docs/harnesses/cursor.md#limits-cancellation-and-structured-tasks),
 inspect `menu.runOptions` before selecting run limits, private callbacks or cancellation.
@@ -88,6 +90,9 @@ choose one compaction unit. Check sandbox readiness separately from permission m
 A structured answer needs a separately approved schema at session opening. Treat a
 filtered or unavailable result as unusable even when the native turn completed.
 Handle `conversation_ended` as a provider failure. Preserve partial output and usage.
+Choose `settingsDelivery` and `mcpServersDelivery` separately. The default is `argv`.
+For `initialize`, require the corresponding native acknowledgment. Revision 4 distinguishes
+permission rule listings from enforcement and retains the prior receipt readers.
 
 For a [Grok compaction threshold](docs/harnesses/grok-build.md#approve-private-settings),
 keep the approved private sources unchanged and require two matching idle reports.
@@ -96,6 +101,11 @@ The percentage alone cannot establish that compaction ran.
 For [isolated Grok runs](docs/harnesses/grok-build.md#control-updates-during-an-isolated-trial),
 approve `noAutoUpdate: true` at construction and in the Trial selection. This requires
 private roots and leaves ordinary launches and persistent settings unchanged.
+
+Grok receipt revision 6 adds built-in allowlists, registered sources and the
+[native sandbox](docs/harnesses/grok-build.md#verify-a-native-sandbox). Review private
+registrations and the host's process verification before discovery. Repeat both
+choices on the Trial. Older receipt inventories retain their own field and value rules.
 
 ## Replay evidence
 

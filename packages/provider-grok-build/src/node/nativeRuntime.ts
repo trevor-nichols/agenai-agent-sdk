@@ -22,6 +22,7 @@ import { createGrokBuildEnvironmentTransport } from './environment/transport.js'
 import { createGrokBuildProcessReporter } from './diagnostics.js';
 import { grokBuildLogPaths } from './environmentVariables.js';
 import { createGrokBuildAcpClient } from './unknownMessages.js';
+import { bindSandboxProcess } from './controls/sandbox.js';
 import { createGrokBuildLaunch } from './launch.js';
 import { createGrokBuildContextUsageState } from './mapperTypes.js';
 import type { GrokBuildProcess } from './nativeProcess.js';
@@ -137,10 +138,12 @@ export function createGrokBuildNativeRuntimeFactory(
         for (const field of grokBuildLaunchOptions) {
           if (Object.hasOwn(selection, field)) observer.sent(field, `launch.${field}`, selection[field]);
         }
+        if (selection.sandboxProfile) observer.sent('sandboxProfile', 'launch.sandboxProfile', selection.sandboxProfile);
         const threshold = selection.autoCompactThresholdPercent;
         if (threshold !== undefined) observer.sent('autoCompactThresholdPercent', 'session.auto_compact_threshold_percent', threshold);
         if (selection.webSettings) observer.sent('webSettings', 'profile.webSettings', selection.webSettings);
         if (selection.instructionFiles) observer.sent('instructionFiles', 'paths.extra_rule_dirs', selection.instructionFiles);
+        if (selection.nativeSources) observer.sent('nativeSources', 'profile.nativeSources', selection.nativeSources);
       }
       // The client never gets Grok's stderr, so its diagnostics hold only transport notes and no Grok stderr
       // line can pass for an ignored response.
@@ -193,7 +196,7 @@ export function createGrokBuildNativeRuntimeFactory(
       const session = await initializeGrokBuildAcpSession({
         client,
         boundary,
-        ...(control && { control }),
+        ...(control && { control, onInitialized: () => bindSandboxProcess(control, child, () => closed) }),
         clientInfo: options.clientInfo,
         authMode: options.authMode,
         workspaceRoot,

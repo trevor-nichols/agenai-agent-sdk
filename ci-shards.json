@@ -862,6 +862,7 @@
         "tests/controlledSources.test.ts",
         "tests/controlledStartup.test.ts",
         "tests/controlledStructured.test.ts",
+        "tests/controlledToolRules.test.ts",
         "tests/controlledWireSources.test.ts",
         "tests/credentialArrivalOrders.test.ts",
         "tests/credentialAzureBodies.test.ts",

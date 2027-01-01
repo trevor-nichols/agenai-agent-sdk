@@ -53,6 +53,8 @@ case "$*" in
   --no-memory
   --no-subagents
   --no-plan
+  --sandbox <PROFILE>
+  --tools <TOOLS>
   --disallowed-tools <TOOLS>
   --deny <RULE>' ;;
   'agent --help') echo '   --no-leader' ;;
@@ -198,14 +200,14 @@ type Scenario = 'matched' | 'changed' | 'assigned';
 async function verifyLaunch(cli: Awaited<ReturnType<typeof grokFixture>>, scenario: Scenario, receipt: GrokBuildControlReceipt) {
   const isolated = scenario === 'assigned';
   const prefix = isolated ? ['--no-auto-update'] : [];
-  const stdio = ['agent', '--no-leader', 'stdio'];
+  const stdio = [...(isolated ? ['--sandbox', 'workspace'] : []), 'agent', '--no-leader', 'stdio'];
   const mode = ['--permission-mode', 'default'];
-  const flags = scenario === 'assigned' ? [] : scenario === 'changed' ? mode : [
+  const flags = scenario === 'assigned' ? ['--tools', 'read_file,grep'] : scenario === 'changed' ? mode : [
     ...mode, '--disable-web-search', '--no-memory', '--disallowed-tools', 'run_terminal_cmd', '--deny', 'Edit',
   ];
   await cli.verifyProbes(prefix);
   assert.deepEqual(cli.launches.map(launch => launch.args), [[...prefix, ...stdio], [...prefix, ...flags, ...stdio]]);
-  assert.equal(receipt.schemaRevision, 5);
+  assert.equal(receipt.schemaRevision, 6);
   const policy = receipt.fields.find(row => row.field === 'noAutoUpdate');
   assert.ok(policy);
   assert.equal(policy.selected, isolated ? true : undefined);
@@ -224,8 +226,10 @@ async function verifyLaunch(cli: Awaited<ReturnType<typeof grokFixture>>, scenar
   assert.deepEqual(receipt.observations.filter(row => 'field' in row && row.field === 'webSettings'), isolated ? [profile] : []);
   if (isolated) {
     assert.deepEqual(sent[0], marker);
-    assert.equal(sent[1]?.field, 'autoCompactThresholdPercent');
-    assert.deepEqual(sent[2], profile);
+    assert.deepEqual(sent[1], { ...marker, field: 'tools', destination: 'launch.tools', value: ['read_file', 'grep'] });
+    assert.deepEqual(sent[2], { ...marker, field: 'sandboxProfile', destination: 'launch.sandboxProfile', value: 'workspace' });
+    assert.equal(sent[3]?.field, 'autoCompactThresholdPercent');
+    assert.deepEqual(sent[4], profile);
   }
   for (const [field, value] of Object.entries(launchOptions)) {
     const selected = scenario === 'matched' || (scenario === 'changed' && field === 'permissionMode');
@@ -259,14 +263,28 @@ export async function grokTrial(root: string, scenario: Scenario, route: 'api-ke
   const cli = await grokFixture(root, route === 'api-key' ? 'xai.api_key' : 'cached_token', workingDirectory, {
     dropped: !matched, assigned, ...(assigned && { autoCompactThresholdPercent: 0 }),
   });
+  // These IDs and checks belong only to the scripted peer. No OS enforcement is inferred.
+  const sandbox: NonNullable<GrokBuildControlledProviderOptions['sandbox']> = {
+    profile: 'workspace',
+    verify(scope) {
+      const expected = scope.phase === 'discovery' ? 101 : 102;
+      return { process: scope.pid === expected && scope.workingDirectory === workingDirectory,
+        tools: scope.profile === 'workspace' && scope.platform === process.platform };
+    },
+  };
   const options = {
     credentials: route === 'api-key' ? { apiKey: marker } : 'harness-login', homePath, env: { HOME: root },
-    ...(settings && { sessionIdentity: 'provider-assigned', noAutoUpdate: true, approvedSettings: settings.approvedSettings } as const),
-    binaryPath: cli.binaryPath, clientInfo: { name: 'example', version: '1.0.0' }, processFactory: cli.processFactory,
+    ...(settings && { sandbox, sessionIdentity: 'provider-assigned', noAutoUpdate: true, approvedSettings: settings.approvedSettings } as const),
+    binaryPath: cli.binaryPath, clientInfo: { name: 'example', version: '1.0.0' },
+    processFactory(input: Parameters<typeof cli.processFactory>[0]) {
+      const child = cli.processFactory(input);
+      return assigned ? { ...child, pid: 100 + cli.launches.length } : child;
+    },
     readAuthority: () => assigned ? 'approved-isolated-grok-probe' : 'approved-account-and-sources',
   } as const;
   const selection: GrokBuildControlSelection = assigned
-    ? { sessionIdentity: 'provider-assigned', model, effort, autoCompactThresholdPercent: 0, noAutoUpdate: true, webSettings: 'registered' }
+    ? { sessionIdentity: 'provider-assigned', model, effort, autoCompactThresholdPercent: 0, noAutoUpdate: true,
+      sandboxProfile: 'workspace', tools: ['read_file', 'grep'], webSettings: 'registered' }
     : { reservationId: randomUUID(), model, effort, ...(matched ? launchOptions : { permissionMode: 'default' }) };
   return {
     cli, workingDirectory, options, selection, model, effort,

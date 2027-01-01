@@ -4,19 +4,31 @@
 
 import { containsHostSensitiveMaterial, type ControlReceipt } from '@agen-ai/provider-kit';
 
+const sandboxProfiles = ['workspace', 'read-only', 'strict', 'minimal'] as const;
+export type GrokBuildSandboxProfile = typeof sandboxProfiles[number];
+
+export function isGrokBuildSandboxProfile(value: unknown): value is GrokBuildSandboxProfile {
+  return sandboxProfiles.some(profile => profile === value);
+}
+
 const modes = ['default', 'acceptEdits', 'auto', 'dontAsk', 'bypassPermissions', 'plan'] as const;
 export type GrokBuildControlPermissionMode = typeof modes[number];
 
 export const grokBuildLaunchOptions = Object.freeze([
-  'disableWebSearch', 'disableMemory', 'disableSubagents', 'disablePlan', 'disallowedTools', 'denyRules',
+  'disableWebSearch', 'disableMemory', 'disableSubagents', 'disablePlan', 'disallowedTools', 'denyRules', 'tools',
 ] as const);
 export type GrokBuildLaunchOption = typeof grokBuildLaunchOptions[number];
 
 // Inventory and permission rules use different native namespaces. No alias expansion at launch.
 const originalToolIds = ['read_file', 'grep', 'search_replace', 'run_terminal_cmd', 'task'] as const;
 const originalDenyRules = ['Bash', 'Edit', 'Read', 'Grep', 'MCPTool', 'WebFetch', 'WebSearch'] as const;
-export const grokBuildToolIds = Object.freeze([...originalToolIds, 'web_search', 'web_fetch', 'list_dir'] as const);
-export const grokBuildDenyRules = Object.freeze([...originalDenyRules, 'Task'] as const);
+const revisionFiveToolIds = [...originalToolIds, 'web_search', 'web_fetch', 'list_dir'] as const;
+const revisionFiveDenyRules = [...originalDenyRules, 'Task'] as const;
+// These are request spellings, not evidence of the resolved inventory on either native route.
+export const grokBuildToolIds = Object.freeze([
+  ...revisionFiveToolIds, 'write', 'todo_write', 'ask_user_question', 'send_feedback', 'image_gen', 'video_gen', 'x_search',
+] as const);
+export const grokBuildDenyRules = Object.freeze([...revisionFiveDenyRules, 'Write', 'Glob', 'Bash(git *)'] as const);
 export type GrokBuildToolId = typeof grokBuildToolIds[number];
 export type GrokBuildDenyRule = typeof grokBuildDenyRules[number];
 
@@ -39,6 +51,8 @@ export type GrokBuildControlSelection = (
   readonly disablePlan?: true;
   /** Remove named built-ins from the requested inventory. */
   readonly disallowedTools?: readonly GrokBuildToolId[];
+  /** Request a built-in allowlist via --tools. This grants no permission and does not restrict MCP. */
+  readonly tools?: readonly GrokBuildToolId[];
   /** Deny permission filters separately, without requesting inventory changes. */
   readonly denyRules?: readonly GrokBuildDenyRule[];
   /** The approved native percentage. Zero is a value, with no implied disable behavior. */
@@ -47,6 +61,10 @@ export type GrokBuildControlSelection = (
   readonly webSettings?: 'registered';
   /** Require the registered Markdown instructions in this session's opening context. */
   readonly instructionFiles?: 'registered';
+  /** The host authorized these exact registrations on discovery and Trial. */
+  readonly nativeSources?: 'registered';
+  /** Native launch request. Independent OS evidence stays with the host. */
+  readonly sandboxProfile?: GrokBuildSandboxProfile;
 };
 
 export function isGrokBuildAutoCompactThreshold(value: unknown): value is number {
@@ -83,9 +101,9 @@ const prompt = Object.freeze({ scope: 'turn', earliest: 'during_run' } as const)
 export const grokBuildControlFields = Object.freeze({
   reservationId: startup, sessionIdentity: startup, model: startup, effort: startup,
   noAutoUpdate: configured, permissionMode: configured,
-  autoCompactThresholdPercent: startup, webSettings: configured, instructionFiles: startup,
+  autoCompactThresholdPercent: startup, webSettings: configured, instructionFiles: startup, nativeSources: configured, sandboxProfile: configured,
   disableWebSearch: configured, disableMemory: configured, disableSubagents: configured, disablePlan: configured,
-  disallowedTools: configured, denyRules: configured,
+  disallowedTools: configured, denyRules: configured, tools: configured,
 } satisfies Record<keyof GrokBuildControlSelection, object>);
 
 export const grokBuildObservationFields = Object.freeze({
@@ -107,9 +125,15 @@ export interface GrokBuildControlMenu {
   readonly webSettings?: 'registered';
   /** The host registered instruction files. Paths and contents remain private. */
   readonly instructionFiles?: 'registered';
+  /** The host authorized these exact registrations on discovery and Trial. */
+  readonly nativeSources?: 'registered';
+  /** Native launch request. Independent OS evidence stays with the host. */
+  readonly sandboxProfile?: GrokBuildSandboxProfile;
   /** Only fields advertised by this installation under a clean or approved settings policy. */
   readonly launchOptions?: readonly GrokBuildLaunchOption[];
   readonly toolIds?: readonly GrokBuildToolId[];
+  /** IDs eligible for --tools, independently narrowed by installed help. */
+  readonly includedToolIds?: readonly GrokBuildToolId[];
   readonly denyRules?: readonly GrokBuildDenyRule[];
   readonly permissionModes: readonly GrokBuildControlPermissionMode[];
   readonly exclusions: readonly Readonly<{
@@ -152,31 +176,45 @@ export function isOriginalGrokBuildDenyRuleList(value: unknown): boolean {
   return distinctMembers(value, originalDenyRules);
 }
 
+export function isRevisionFiveGrokBuildToolList(value: unknown): boolean {
+  return distinctMembers(value, revisionFiveToolIds);
+}
+
+export function isRevisionFiveGrokBuildDenyRuleList(value: unknown): boolean {
+  return distinctMembers(value, revisionFiveDenyRules);
+}
+
 export function isGrokBuildToolList(value: unknown): value is readonly GrokBuildToolId[] {
   return distinctMembers(value, grokBuildToolIds);
 }
 
 export function isGrokBuildDenyRuleList(value: unknown): value is readonly GrokBuildDenyRule[] {
-  return distinctMembers(value, grokBuildDenyRules);
+  if (!distinctMembers(value, grokBuildDenyRules) || !Array.isArray(value)) return false;
+  // Grok treats Write as Edit and Glob as Grep. A blanket Bash rule already covers Git.
+  return !(value.includes('Edit') && value.includes('Write'))
+    && !(value.includes('Grep') && value.includes('Glob'))
+    && !(value.includes('Bash') && value.includes('Bash(git *)'));
 }
 
-const overlappingFilters: Partial<Record<GrokBuildToolId, GrokBuildDenyRule>> = {
-  read_file: 'Read', grep: 'Grep', search_replace: 'Edit', run_terminal_cmd: 'Bash',
-  task: 'Task', web_search: 'WebSearch', web_fetch: 'WebFetch',
+const overlappingFilters: Partial<Record<GrokBuildToolId, readonly GrokBuildDenyRule[]>> = {
+  read_file: ['Read'], grep: ['Grep', 'Glob'], search_replace: ['Edit', 'Write'], write: ['Edit', 'Write'],
+  run_terminal_cmd: ['Bash', 'Bash(git *)'], task: ['Task'], web_search: ['WebSearch'], web_fetch: ['WebFetch'],
 };
 
 export function grokBuildConflictingOption(choice: Partial<GrokBuildControlSelection>): GrokBuildLaunchOption | undefined {
   if (choice.disablePlan && choice.permissionMode === 'plan') return 'disablePlan';
+  if (choice.tools?.some(id => choice.disallowedTools?.includes(id))) return 'tools';
+  if (choice.disableSubagents && choice.tools?.includes('task')) return 'tools';
   if (choice.disableSubagents && choice.disallowedTools?.includes('task')) return 'disallowedTools';
   if (choice.disableSubagents && choice.denyRules?.includes('Task')) return 'denyRules';
   if (choice.webSettings && choice.disableWebSearch) return 'disableWebSearch';
   if (choice.webSettings || choice.disableWebSearch) {
+    if (choice.tools?.some(id => id === 'web_search' || id === 'web_fetch')) return 'tools';
     if (choice.disallowedTools?.some(id => id === 'web_search' || id === 'web_fetch')) return 'disallowedTools';
     if (choice.denyRules?.some(rule => rule === 'WebSearch' || rule === 'WebFetch')) return 'denyRules';
   }
   for (const id of choice.disallowedTools ?? []) {
-    const filter = overlappingFilters[id];
-    if (filter !== undefined && choice.denyRules?.includes(filter)) return 'denyRules';
+    if (overlappingFilters[id]?.some(rule => choice.denyRules?.includes(rule))) return 'denyRules';
   }
 }
 

@@ -6,7 +6,7 @@ import { isDeepStrictEqual } from 'node:util';
 import { ControlError } from '@agen-ai/provider-kit';
 
 import { claudeCodeControlSchema } from '../../controlReceipt.js';
-import { claudeCodeControlFields, type ClaudeCodeControlSelection } from '../../controlTypes.js';
+import { claudeCodeControlFields, claudeCodeInitializeField, type ClaudeCodeControlSelection } from '../../controlTypes.js';
 import type { ClaudeCodeQueryOptions, ClaudeCodeSpawnedProcess, ClaudeCodeSpawnOptions } from '../sdk/contracts.js';
 import type { ClaudeCodeControlRuntime } from './runtime.js';
 import { inspectClaudeCodeInitializeWrite, inspectClaudeCodeSources } from './sourceWire.js';
@@ -75,9 +75,9 @@ function matchesEnvironment(env: NodeJS.ProcessEnv, expected: NodeJS.ProcessEnv)
 }
 
 /** The child already has these arguments even if the subsequent initialize write fails. */
-function recordSpawn(control: ClaudeCodeControlRuntime) {
+function recordDelivery(control: ClaudeCodeControlRuntime, initialize: boolean) {
   for (const key of Object.keys(claudeCodeControlFields) as (keyof ClaudeCodeControlSelection)[]) {
-    if (key === 'plugins') continue;
+    if (claudeCodeInitializeField(control.selection, key) !== initialize) continue;
     const value = control.selection[key];
     if (value === undefined) continue;
     control.observer.sent(key, claudeCodeControlSchema.fields[key].destinations[0]!, value);
@@ -130,13 +130,13 @@ export function verifyClaudeCodeSpawn(input: {
       control?.check();
       if (failure) throw failure;
       const child = input.spawn(actual);
-      if (control) recordSpawn(control);
+      if (control) recordDelivery(control, false);
       if (initialize && control) {
         inspectClaudeCodeInitializeWrite(child, initialize, () => {
           control.check();
           if (failure) throw failure;
         }, () => {
-          if (choice?.plugins) control.observer.sent('plugins', 'queryOptions.plugins', 'registered');
+          recordDelivery(control, true);
           delivered = true;
         }, error => { failure ??= error; });
       } else delivered = true;

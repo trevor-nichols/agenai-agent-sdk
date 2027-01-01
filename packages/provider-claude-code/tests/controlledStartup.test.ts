@@ -32,18 +32,22 @@ const query = {
 };
 const settings = { sources: [{ source: 'flagSettings' }, { source: 'policySettings' }], applied: { effort: 'low' } };
 
-function fixture(required: ClaudeCodeControlField[] = ['effort', 'permissionMode'], fastMode?: boolean) {
-  const choice = { ...selection, ...(fastMode !== undefined && { fastMode }) };
+function fixture(required: ClaudeCodeControlField[] = ['effort', 'permissionMode'], fastMode?: boolean,
+  approvedSources?: ClaudeCodeControlRuntime['approvedSources']) {
+  const choice = { ...selection, ...(fastMode !== undefined && { fastMode }),
+    ...(approvedSources && { inlineSettings: 'registered' as const }) };
   const observer = createControlReceipt(claudeCodeControlSchema, {
     runtime: { version: '0.3.358', route: 'api-key' }, launchId: randomUUID(), proposalRevision: 'startup', selection: choice, requireBeforeInput: required,
   });
   const control: ClaudeCodeControlRuntime = {
-    selection: choice, observer, nativeSessionId: randomUUID(), workingDirectory: '/private', executableVersion: raw.claude_code_version,
+    selection: choice, observer, ...(approvedSources && { approvedSources }), nativeSessionId: randomUUID(), workingDirectory: '/private', executableVersion: raw.claude_code_version,
     sessionId: parseAgentSessionId('controlled-startup'), expiresAtMs: Date.now() + 10_000,
     menu: readClaudeCodeControlMenu([row], ['manual'], sources),
     check: () => undefined, checkAccount: () => undefined, guard: check => check(), reserveSend: () => assert.fail(),
   };
-  for (const field of Object.keys(choice) as (keyof typeof choice)[]) observer.sent(field, 'queryOptions.' + field, choice[field]);
+  for (const field of Object.keys(choice) as (keyof typeof choice)[]) {
+    observer.sent(field, field === 'inlineSettings' ? 'queryOptions.settings' : 'queryOptions.' + field, choice[field]);
+  }
   return {
     control,
     verify: (overrides: object = {}, methods: object = query, report: unknown = settings) => verifyClaudeCodeStartup(
@@ -63,6 +67,23 @@ test('independent startup reports preserve false, cooldown, complete counts and 
     autoCompactThreshold: 100, hooks: { count: 0 }, permissionRules: { count: 0 },
   });
   assert.ok(!JSON.stringify(receipt).includes('/private'));
+
+  const command = { type: 'command', command: '/private/review', args: ['private-arg'] } as const;
+  const approved = { hooks: { PreToolUse: [{ matcher: 'Read', hooks: [command] }] } };
+  const inline = { effective: approved, sources: [{ source: 'flagSettings', settings: approved }] };
+  const listing = { policy, events: [{ name: 'PreToolUse', hookCount: 1 }], hooks: [
+    { event: 'PreToolUse', source: 'flagSettings', type: 'command', commandText: command.command, matcher: 'Read' },
+  ] };
+  const selected = () => fixture(['hooks'], undefined, { settings: approved });
+  const ready = selected();
+  await ready.verify({}, { ...query, getHooksListing: async () => listing }, inline);
+  assert.doesNotMatch(JSON.stringify(ready.control.observer.receipt()), /private/u);
+  await assert.rejects(verifyClaudeCodeSettingsAtInput(ready.control, inline, query, new AbortController().signal), ControlError);
+  for (const change of [{ disabled: true }, { source: 'pluginHook' }, { matcher: 'Edit' }, { commandText: 'other' }]) {
+    await assert.rejects(selected().verify({}, { ...query, getHooksListing: async () => ({
+      ...listing, hooks: [{ ...listing.hooks[0], ...change }],
+    }) }, inline), ControlError);
+  }
 });
 
 test('startup context occupancy and input tokens alone do not imply prior assistant output', async () => {

@@ -58,8 +58,9 @@ const controlledModels = {
   }], nextCursor: null,
 };
 
-export function createWorkspacePeer(controls?: 'matched' | 'dropped' | 'fresh' | 'preferences') {
+export function createWorkspacePeer(controls?: 'matched' | 'dropped' | 'fresh' | 'preferences' | 'alias') {
   const preferences = controls === 'preferences';
+  const alias = controls === 'alias';
   const featureTrace: string[] = [];
   const children: ScriptedCodexProcess[] = [];
   const sessionReads: string[] = [];
@@ -75,10 +76,23 @@ export function createWorkspacePeer(controls?: 'matched' | 'dropped' | 'fresh' |
       const route = { modelProvider: 'openai', cwd };
       switch (method) {
         case 'initialize': return child.push({ id, result: {
-          userAgent: preferences ? 'codex_cli_rs/0.180.0 (fixture; x86_64) synthetic' : CODEX_RECORDED_USER_AGENT,
+          userAgent: preferences || alias ? 'codex_cli_rs/0.180.0 (fixture; x86_64) synthetic' : CODEX_RECORDED_USER_AGENT,
           codexHome: env?.CODEX_HOME ?? null,
         } });
+        case 'permissionProfile/list':
+          if (alias) return child.push({ id, result: { data: [{ id: 'review', allowed: true }], nextCursor: null } });
+          for (const reply of respond(message)) child.push(reply);
+          return;
         case 'config/read':
+          if (alias) {
+            const origin = { ...layer, name: { type: 'user', file: join(cwd, 'config.toml'), profile: null } };
+            const permissions = { review: { extends: ':read-only' } };
+            return child.push({ id, result: {
+              config: { ...controlledConfig.config, permissions },
+              layers: [{ ...origin, config: { ...user, permissions } }],
+              origins: { model_provider: origin, sandbox_mode: origin, 'permissions.review.extends': origin },
+            } });
+          }
           if (controls === 'fresh' || preferences) {
             if (!env?.CODEX_HOME) throw new Error('Missing synthetic Codex home.');
             return child.push({ id, result: freshConfiguration(env.CODEX_HOME) });
@@ -126,7 +140,8 @@ export function createWorkspacePeer(controls?: 'matched' | 'dropped' | 'fresh' |
           if (controls) return child.push({ id, result: {
             ...route, thread: { id: threadId, ...route }, model: 'gpt-5.6-luna', reasoningEffort: 'medium',
             approvalPolicy: 'on-request', approvalsReviewer: 'user', sandbox: { type: 'readOnly', networkAccess: false },
-            activePermissionProfile: { id: ':read-only' }, serviceTier: controls === 'matched' ? 'priority' : null,
+            activePermissionProfile: alias ? { id: 'review', extends: ':read-only' } : { id: ':read-only' },
+            serviceTier: controls === 'matched' || alias ? 'priority' : null,
           } });
           return child.push({ id, result: { ...route, thread: { id: threadId, ...route }, model: 'gpt-6-luna', reasoningEffort: null } });
         case 'turn/start': {

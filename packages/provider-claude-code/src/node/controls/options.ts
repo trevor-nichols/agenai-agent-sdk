@@ -64,10 +64,10 @@ export function applyClaudeCodeControls(base: ClaudeCodeQueryOptions, control: C
     ...(choice.sandbox && { sandbox: { ...choice.sandbox } }),
     ...(control.output && { outputFormat: { type: 'json_schema', schema: { ...structuredClone(control.output.schema) } } }),
     settingSources: [...choice.settingSources], strictMcpConfig: choice.strictMcpConfig, mcpServers,
-    mcpServersDelivery: 'argv', pluginDelivery: plugins ? 'initialize' : 'argv',
+    mcpServersDelivery: choice.mcpServersDelivery ?? 'argv', pluginDelivery: plugins ? 'initialize' : 'argv',
     ...(plugins && { plugins }),
     ...((choice.sandbox || Object.keys(settings).length > 0) && {
-      settings: settings as NonNullable<ClaudeCodeQueryOptions['settings']>, settingsDelivery: 'argv' as const,
+      settings: settings as NonNullable<ClaudeCodeQueryOptions['settings']>, settingsDelivery: choice.settingsDelivery ?? 'argv',
     }),
   };
   if (choice.tools === undefined) delete options.tools;
@@ -89,19 +89,22 @@ export function applyClaudeCodeControls(base: ClaudeCodeQueryOptions, control: C
   return options;
 }
 
-/** Only approved plugins travel through initialize. The CLI must explicitly confirm
- * them. A positive acknowledgment for an argv source signals a second transport. */
-export function verifyClaudeCodeDelivery(control: ClaudeCodeControlRuntime | undefined, raw: unknown): void {
+/** An acknowledgment covers only its own initialize payload, never connection or execution. */
+export function verifyClaudeCodeDelivery(
+  control: Pick<ClaudeCodeControlRuntime, 'selection' | 'observer'> | undefined, raw: unknown,
+): void {
   const phase = control ? 'open' : 'discover';
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw new ControlError('invalid', phase);
-  for (const key of ['plugins_applied', 'settings_applied', 'mcp_servers_applied']) {
-    const required = key === 'plugins_applied' && control?.selection.plugins === 'registered';
+  for (const [key, field, required] of [
+    ['plugins_applied', 'pluginsApplied', control?.selection.plugins === 'registered'],
+    ['settings_applied', 'settingsApplied', control?.selection.settingsDelivery === 'initialize'],
+    ['mcp_servers_applied', 'mcpServersApplied', control?.selection.mcpServersDelivery === 'initialize'],
+  ] as const) {
     const entry = Object.getOwnPropertyDescriptor(raw, key);
-    if (!entry && required) throw new ControlError('incomplete', phase, 'pluginsApplied');
+    if (!entry && required) throw new ControlError('incomplete', phase, field);
     if (!entry) continue;
-    const field = required ? 'pluginsApplied' : undefined;
     if (typeof entry.value !== 'boolean') throw new ControlError('invalid', phase, field);
-    if (required) control.observer.reported('pluginsApplied', 'initialize', entry.value);
+    if (required) control?.observer.reported(field, 'initialize', entry.value);
     if (entry.value !== required) throw new ControlError('mismatch', phase, field);
   }
 }

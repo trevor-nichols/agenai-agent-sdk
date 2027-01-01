@@ -9,6 +9,7 @@ import { controlReason, createControlReceipt } from '@agen-ai/provider-kit';
 
 import { claudeCodeControlSchema, parseClaudeCodeControlReceipt } from '../src/controlReceipt.js';
 import type { ClaudeCodeControlField } from '../src/controlTypes.js';
+import { verifyClaudeCodeDelivery } from '../src/node/controls/options.js';
 import { assertRevisionTwoClaudeCodeReplay } from './support/historicalControlReceipts.js';
 
 const base = { model: 'sonnet', settingSources: [], strictMcpConfig: true, mcpServers: 'empty' } as const;
@@ -66,7 +67,7 @@ for (const route of ['harness-login', 'api-key'] as const) {
     const wire = completed(route, registrations);
     const receipt = parseClaudeCodeControlReceipt(JSON.parse(JSON.stringify(wire)));
     assert.deepEqual(receipt, wire);
-    assert.equal(receipt.schemaRevision, 3);
+    assert.equal(receipt.schemaRevision, 4);
     for (const field of Object.keys(registrations)) {
       const row = receipt.fields.find(item => item.field === field)!;
       assert.equal(row.selected, 'registered');
@@ -90,7 +91,7 @@ for (const route of ['harness-login', 'api-key'] as const) {
     }
     const { schemaRevision: _revision, ...untagged } = wire;
     assert.throws(() => parseClaudeCodeControlReceipt(untagged), TypeError);
-    for (const incompatible of [2, 4]) {
+    for (const incompatible of [2, 3, 5]) {
       assert.throws(() => parseClaudeCodeControlReceipt({ ...wire, schemaRevision: incompatible }), TypeError);
     }
     const omitted = parseClaudeCodeControlReceipt(completed(route, {}));
@@ -162,4 +163,44 @@ test('only a positive initialize report for registered plugins admits input', ()
     observer.cleanup('confirmed');
     assert.equal(parseClaudeCodeControlReceipt(observer.receipt()).send, 'refused');
   }
+});
+
+test('both funding routes require separate initialize acknowledgments before dispatch', () => {
+  for (const route of ['harness-login', 'api-key'] as const) {
+    const selection = { ...base, inlineSettings: 'registered', settingsDelivery: 'initialize',
+      mcpServers: 'registered', mcpServersDelivery: 'initialize' } as const;
+    const observer = createControlReceipt(claudeCodeControlSchema, {
+      launchId: 'launch', proposalRevision: 'revision', runtime: { version: 'fixture', route }, selection,
+    });
+    assert.throws(() => observer.sent('inlineSettings', 'queryOptions.settings', 'registered'), TypeError);
+    for (const key of ['model', 'settingSources', 'strictMcpConfig', 'inlineSettings', 'settingsDelivery', 'mcpServers',
+      'mcpServersDelivery'] as const) observer.sent(key, destinations[key] ?? 'queryOptions.' + key, selection[key]);
+    assert.throws(() => observer.dispatch(), TypeError);
+    const bound = { selection, observer };
+    assert.throws(() => verifyClaudeCodeDelivery(bound, { mcp_servers_applied: true }), /incomplete/u);
+    assert.throws(() => verifyClaudeCodeDelivery(bound, { settings_applied: 'true' }), /invalid/u);
+    observer.reported('settingsApplied', 'initialize', true);
+    assert.throws(() => observer.dispatch(), TypeError);
+    observer.reported('mcpServersApplied', 'initialize', true);
+    observer.dispatch();
+    observer.bind({ requestId });
+    const wire = observer.receipt();
+    assert.deepEqual(parseClaudeCodeControlReceipt(wire), wire);
+    for (const field of ['settingsApplied', 'mcpServersApplied']) {
+      const observations = wire.observations.map(row => row.kind === 'reported' && row.field === field ? { ...row, value: false } : row);
+      assert.throws(() => parseClaudeCodeControlReceipt({ ...wire, observations }), TypeError);
+    }
+  }
+});
+
+test('revision 3 keeps its original tool timing and cannot receive new transport facts', () => {
+  const receipt = completed('harness-login', registrations);
+  const added = new Set(['settingsDelivery', 'mcpServersDelivery', 'settingsApplied', 'mcpServersApplied']);
+  const historical = {
+    ...receipt, schemaRevision: 3,
+    fields: receipt.fields.filter(row => !added.has(row.field)).map(row =>
+      row.field === 'allowedTools' || row.field === 'disallowedTools' ? { ...row, earliest: 'unavailable' } : row),
+  };
+  assert.deepEqual(parseClaudeCodeControlReceipt(historical), historical);
+  assert.throws(() => parseClaudeCodeControlReceipt({ ...historical, schemaRevision: 4 }), TypeError);
 });

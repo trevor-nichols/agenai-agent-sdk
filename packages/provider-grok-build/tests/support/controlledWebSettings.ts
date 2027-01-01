@@ -63,7 +63,7 @@ export function testControlledWebSettings(
       for (const trial of [allow, exclude, fetchOnly, searchOff, searchOn]) {
         const { result, probes, peer } = await dispatch(t, { ...trial, apiKey, reserved: apiKey }, true);
         assert.equal(result.runtime?.route, route);
-        assert.equal(result.schemaRevision, 5);
+        assert.equal(result.schemaRevision, 6);
         assert.deepEqual(probes(), [['--version'], ['--help'], ['agent', '--help']]);
         assert.deepEqual(peer.launches.map(run => run.args), [base, base]);
         for (const run of peer.launches) {

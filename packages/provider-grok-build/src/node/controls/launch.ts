@@ -20,6 +20,8 @@ import {
   bindApprovedGrokBuildSettings, grokBuildSettingsPaths, snapshotGrokBuildSettings, type GrokBuildApprovedSettings,
 } from './approvedSettings.js';
 import { grokBuildLaunchOptionsFromHelp } from './launchOptions.js';
+import { bindSourceRegistry } from './sourceRegistry.js';
+import { checkSandboxSources, type GrokBuildSandboxGrant } from './sandbox.js';
 import { bindInstructions } from './instructions.js';
 import { grokDiscoveryUpdateGrant, grokIsolatedUpdateFlag } from './updatePolicy.js';
 
@@ -32,11 +34,15 @@ export interface GrokBuildControlLaunch {
   readonly permissionModes: readonly GrokBuildControlPermissionMode[];
   readonly launchOptions: readonly GrokBuildLaunchOption[];
   readonly toolIds: readonly GrokBuildToolId[];
+  readonly includedToolIds?: readonly GrokBuildToolId[];
   readonly denyRules: readonly GrokBuildDenyRule[];
   readonly autoCompactThresholdPercent?: number;
   readonly webSettings?: 'registered';
+  readonly nativeSources?: 'registered';
+  readonly verifySources?: ReturnType<typeof bindSourceRegistry>;
   readonly beginInstructions?: ReturnType<typeof bindInstructions>['begin'];
   readonly noAutoUpdate?: true;
+  readonly sandbox?: GrokBuildSandboxGrant;
   readonly command: string;
   readonly check: (native?: GrokBuildNativeRuntimeOptions, cwd?: string) => void;
 }
@@ -128,12 +134,16 @@ export async function readGrokBuildControlLaunch(input: {
   readonly probeEnv: Readonly<Record<string, string>>;
   readonly approvedSettings?: GrokBuildApprovedSettings;
   readonly noAutoUpdate?: true;
+  readonly sandbox?: GrokBuildSandboxGrant;
   readonly signal: AbortSignal;
   readonly check: () => void;
 }): Promise<DiscoveredGrokBuildLaunch> {
   input.signal.throwIfAborted();
   input.check();
-  const { native, cwd } = input;
+  const { native, cwd, sandbox } = input;
+  if (sandbox && (process.platform !== 'darwin' && process.platform !== 'linux' || native.stderr === 'inherit')) {
+    throw new ControlError('unsupported', 'discover', 'sandboxProfile');
+  }
   const probeEnv = Object.freeze({ ...input.probeEnv });
   const expected = { ...native.env };
   delete expected.XAI_API_KEY;
@@ -146,12 +156,14 @@ export async function readGrokBuildControlLaunch(input: {
   const noAutoUpdate = grokDiscoveryUpdateGrant(input);
   const grant = noAutoUpdate ? { noAutoUpdate } : {};
   const web = approved?.profile?.webSettings;
+  const registrations = approved?.profile?.nativeSources;
   const instructionFiles = approved?.profile?.instructionFiles;
-  const bound = bindLaunch(native, cwd, approved, !!(noAutoUpdate || web || instructionFiles));
+  const bound = bindLaunch(native, cwd, approved, !!(noAutoUpdate || web || instructionFiles || registrations || sandbox));
   const { command, clean, activateThreshold } = bound;
   const rules = instructionFiles && bindInstructions(instructionFiles, cwd, native.env.HOME!, native.env.GROK_HOME!);
   const check: typeof bound.check = (...args) => {
     bound.check(...args);
+    if (sandbox) checkSandboxSources(cwd, native.env.HOME!, native.env.GROK_HOME!, args[2]);
     rules?.check();
   };
   const threshold = approved?.profile?.autoCompactThresholdPercent;
@@ -165,13 +177,24 @@ export async function readGrokBuildControlLaunch(input: {
   const flag = noAutoUpdate ? grokIsolatedUpdateFlag : undefined;
   const root = grokBuildOptions(await readGrokBuildControlProbe(probe, ['--help']), flag);
   if (flag && !root.size) throw new ControlError('unsupported', 'discover', 'noAutoUpdate');
+  if (sandbox) {
+    const entry = root.get('--sandbox');
+    const profiles = entry && listedGrokBuildValues(entry.block);
+    if (entry?.declaration !== '--sandbox <PROFILE>' || (profiles && !profiles.includes(sandbox.profile))) {
+      throw new ControlError('unsupported', 'discover', 'sandboxProfile');
+    }
+  }
   const agent = grokBuildOptions(await readGrokBuildControlProbe(probe, ['agent', '--help']), flag);
   if (flag && !agent.size) throw new ControlError('unsupported', 'discover', 'noAutoUpdate');
   if (agent.get('--no-leader')?.declaration !== '--no-leader') throw new ControlError('unsupported', 'discover');
   return Object.freeze({
-    ...version, ...grant, command, permissionModes: Object.freeze(clean ? permissionModes(root) : []), check, activateThreshold,
+    ...version, ...grant, ...(sandbox && { sandbox }), command, check, activateThreshold,
+    permissionModes: Object.freeze(clean ? permissionModes(root) : []),
     ...grokBuildLaunchOptionsFromHelp(clean ? root : new Map()),
     ...(web && { webSettings: 'registered' as const }),
+    ...(registrations && {
+      nativeSources: 'registered' as const, verifySources: bindSourceRegistry(registrations, native.env.HOME!, cwd, native.env.GROK_HOME!),
+    }),
     ...(rules && { beginInstructions: rules.begin }),
     ...(threshold !== undefined && { autoCompactThresholdPercent: threshold }),
   });

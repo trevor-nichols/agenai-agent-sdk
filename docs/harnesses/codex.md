@@ -154,6 +154,21 @@ After disposal, read `launch.receipt()` and use `parseCodexControlReceipt`
 from the package root for offline replay. Keep the host's consent record separate
 from the receipt. The existing `codex.turn_selection.v1` reader is unchanged.
 
+### Choose a named permission profile
+
+For a built-in profile, select an offered `:read-only` or `:workspace` ID with
+`access: { kind: 'profile', id }`. For a custom name, choose the exact row from
+`menu.permissionProfileAliases` and use `access: { kind: 'profile', ...row }`.
+The row includes the ID and its direct built-in parent. Only an optional description
+can accompany `extends`. One enabled user or system layer must own the declaration
+and every origin. Project layers disqualify it. Workspace profiles also require
+existing trust for the exact directory. The driver never inherits a custom name.
+
+The driver sends only the ID in `permissions` at opening and on the first turn.
+It checks the returned name, parent, roots and network scope before input.
+Codex control receipt revision 3 records the parent. Revision 2 and untagged records
+remain readable with their original restrictions.
+
 ### Choose preferences for one Task
 
 Select from the dispatch model's `preferences`, `menu.webSearchModes` and the

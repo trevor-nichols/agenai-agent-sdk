@@ -244,7 +244,10 @@ async function codexPreferences(root: string) {
 
 async function signedInClaude(root: string) {
   const fixture = await signedInClaudeFixture(root);
-  const options = { ...fixture.options, ...signedInClaudeSources(fixture.approvedSources) };
+  const registration = signedInClaudeSources(fixture.approvedSources);
+  const options = { ...fixture.options, ...registration, sourcePolicy: {
+    ...registration.sourcePolicy, mcpServersDelivery: 'initialize', settingsDelivery: 'argv',
+  } as const };
   // An otherwise valid signed-in approval must fail on the key route before discovery.
   assert.throws(() => createClaudeCodeControlledProvider({
     ...options, credentials: { apiKey: randomUUID() }, version: 1, readApproval: () => null,
@@ -290,7 +293,7 @@ async function signedInGrok(root: string) {
   const records: GrokBuildControlReceipt[] = [];
   let revision: string | undefined;
   const result = await runGrokBuildExample({
-    options: trial.options, model: trial.model, effortId: trial.effort,
+    options: trial.options, model: trial.model, effortId: trial.effort, launchOptions: { tools: ['read_file', 'grep'] },
     instanceId: parseAgentInstanceId('grok-signed-in'), sessionId, workingDirectory: trial.workingDirectory, text,
     handlers: { async onRequest() { throw new Error('Unexpected Grok request'); } },
     async review(proposal) {
@@ -321,6 +324,7 @@ async function controls(root: string, version: string) {
   const codexV1 = verified.terminal.evidence;
   assert.ok(codexV1);
   const completed = await codexControls(codex, workspace, 'matched');
+  const alias = await codexControls(codex, workspace, 'alias');
   const refused = await codexControls(codex, workspace, 'dropped');
   const fresh = await codexControls(codex, await directory(codex, 'fresh'), 'fresh');
   const preferences = await codexPreferences(await directory(codex, 'preferences'));
@@ -336,7 +340,7 @@ async function controls(root: string, version: string) {
   const assigned = await grokControls(await directory(root, 'grok-assigned'), 'assigned');
   const grokLogin = await signedInGrok(await directory(root, 'grok-signed-in'));
   return {
-    codexV1, codex: { completed, refused, fresh, preferences },
+    codexV1, codex: { completed, refused, fresh, preferences, alias },
     cursor: { ...cursor.receipts, conflict: conflict.receipts.completed, structured },
     claude: { completed: claude.receipt, refused: changedEffort.receipt, signedIn },
     grok: { completed: grok.receipt, refused: changedModel.receipt, assigned: assigned.receipt, signedIn: grokLogin },

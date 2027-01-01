@@ -112,7 +112,7 @@ export async function collectTerminal(root: string, cwd: string): Promise<Journa
 }
 
 // A new materialization owns each proposal. The caller decides whether to consent after inspecting it.
-export async function verifyControls(root: string, cwd: string, scenario: 'matched' | 'dropped' | 'fresh') {
+export async function verifyControls(root: string, cwd: string, scenario: 'matched' | 'dropped' | 'fresh' | 'alias') {
   const homePath = join(root, `controls-${scenario}`);
   await mkdir(homePath, { mode: 0o700 });
   const fresh = scenario === 'fresh';
@@ -142,11 +142,14 @@ export async function verifyControls(root: string, cwd: string, scenario: 'match
       assert.ok(discovery.menu.sandboxModes.includes('workspace-write'));
       assert.ok(!discovery.menu.inherit.includes('access'));
     } else assert.ok(row.serviceTiers.includes('priority'));
+    const alias = discovery.menu.permissionProfileAliases?.find(profile => profile.id === 'review');
+    if (scenario === 'alias') assert.deepEqual(alias, { id: 'review', extends: ':read-only' });
     const selection = fresh ? {
       model, reasoningEffort, access: { kind: 'sandbox', mode: 'workspace-write' },
       approvalPolicy: 'on-request', approvalsReviewer: 'user',
     } as const : {
-      model, reasoningEffort, access: { kind: 'sandbox', mode: 'read-only' }, serviceTier: { kind: 'listed', id: 'priority' },
+      model, reasoningEffort, access: alias ? { kind: 'profile', ...alias } as const : { kind: 'sandbox', mode: 'read-only' } as const,
+      serviceTier: { kind: 'listed', id: 'priority' },
     } as const;
     const result = controller.prepare({
       discovery, sessionId, selection, expiresAtMs: Date.now() + 60_000,
@@ -192,6 +195,12 @@ export async function verifyControls(root: string, cwd: string, scenario: 'match
         cwd, model, effort: reasoningEffort, threadId: launch.receipt().ids.sessionId,
         approvalPolicy: 'on-request', approvalsReviewer: 'user',
       });
+    } else if (scenario === 'alias') {
+      for (const frame of [...peer.openings(), ...peer.tasks()]) {
+        assert.equal(frame?.permissions, 'review');
+        assert.equal(frame?.sandbox, undefined);
+        assert.equal(frame?.sandboxPolicy, undefined);
+      }
     } else {
       assert.deepEqual(peer.openings().map(frame => [frame?.model, frame?.sandbox, frame?.serviceTier]),
         [[model, 'read-only', 'priority']]);

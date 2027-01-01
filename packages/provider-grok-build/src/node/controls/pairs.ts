@@ -432,12 +432,18 @@ export function createGrokBuildPairs(control: GrokBuildControlRuntime) {
       menu = await probeGrokBuildPairs({
         catalog: fresh, state, original: initial, permissionModes: control.launch.permissionModes,
         launchOptions: control.launch.launchOptions, toolIds: control.launch.toolIds, denyRules: control.launch.denyRules,
+        includedToolIds: control.launch.includedToolIds,
         autoCompactThresholdPercent: control.launch.autoCompactThresholdPercent,
         select: (key, value) => select(key, value, signal), idle: () => settleDiscovery(signal),
       });
       // Native model switches can rewrite the discovery context. Pin it after
       // probing finishes. A Trial never switches away from its approved pair.
       confirmInstructions();
+    }
+    if (control.launch.verifySources) {
+      await control.launch.verifySources(active, nativeSessionId(), requestOptions(signal), phase);
+      control.check();
+      check();
     }
     signal.throwIfAborted();
     opening = false;
@@ -450,6 +456,7 @@ export function createGrokBuildPairs(control: GrokBuildControlRuntime) {
     await verifyGrokBuildAuth(client, control, signal, timeoutMs);
     check();
     if (control.assignment) assertResident(await control.assignment.verifyRoster(client, requestOptions(signal)));
+    if (control.launch.verifySources) await control.launch.verifySources(client, nativeSessionId(), requestOptions(signal), 'send');
     await readIdle(signal);
     check();
     control.guard(check);

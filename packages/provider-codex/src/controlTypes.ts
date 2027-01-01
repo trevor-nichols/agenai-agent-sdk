@@ -6,7 +6,7 @@ import type { ControlReceipt, ControlReceiptObserver } from '@agen-ai/provider-k
 
 export type CodexControlAccess =
   | Readonly<{ kind: 'sandbox'; mode: 'read-only' | 'workspace-write' }>
-  | Readonly<{ kind: 'profile'; id: string }>;
+  | Readonly<{ kind: 'profile'; id: string; extends?: ':read-only' | ':workspace' }>;
 export type CodexControlTier = Readonly<{ kind: 'standard' }> | Readonly<{ kind: 'listed'; id: string }>;
 
 export interface CodexControlSelection {
@@ -85,6 +85,8 @@ export interface CodexControlMenu {
   readonly approvalsReviewers: readonly ('user' | 'auto_review')[];
   readonly sandboxModes: readonly ('read-only' | 'workspace-write')[];
   readonly permissionProfiles: readonly string[];
+  /** Explicit choices only. Include the exact parent with the selected ID for these named profiles. */
+  readonly permissionProfileAliases?: readonly Readonly<{ id: string; extends: ':read-only' | ':workspace' }>[];
   readonly collaborationModes: readonly Readonly<{
     mode: 'default' | 'plan';
     model?: string;

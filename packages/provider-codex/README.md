@@ -176,6 +176,16 @@ directory has no authority. The `:workspace` profile and inherited writes still 
 trust for the exact directory. Unknown inherited access needs an explicit safe choice.
 An explicit reviewer requires `on-request`.
 
+For a custom profile, choose a row from `menu.permissionProfileAliases` and pass
+`access: { kind: 'profile', ...row }`. The row binds the native ID and its explicit
+`extends` parent. Codex receives only the ID as `permissions` at opening and on the
+first turn. The driver requires the matching ID, parent and sandbox at opening.
+Only direct extensions of `:read-only` or `:workspace` with an optional description
+and no other overrides qualify. The definition and its origins must match one enabled
+user or system layer with no project layers. Workspace aliases require exact existing
+trust. The driver never inherits a custom profile. A matching report establishes the
+returned settings only. It provides no proof of enforcement on individual operations.
+
 Omit `serviceTier` to inherit. Choose `{ kind: 'standard' }` only if the model's
 `serviceTiers` includes `default`. Codex can drop that reset when Fast is disabled.
 Ultrafast requires Fast unless `configRequirements/read` confirms independent speed

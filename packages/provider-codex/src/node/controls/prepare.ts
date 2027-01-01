@@ -49,6 +49,10 @@ function validateChoice(menu: CodexControlMenu, selection: CodexControlSelection
   if (access && !(access.kind === 'sandbox' ? menu.sandboxModes.includes(access.mode) : menu.permissionProfiles.includes(access.id))) {
     throw new ControlError('denied', 'prepare', 'access');
   }
+  if (access?.kind === 'profile') {
+    const parent = menu.permissionProfileAliases?.find(alias => alias.id === access.id)?.extends;
+    if (access.extends !== parent) throw new ControlError('denied', 'prepare', 'access');
+  }
   if (serviceTier && !row.serviceTiers.includes(serviceTier.kind === 'standard' ? 'default' : serviceTier.id)) {
     throw new ControlError('unsupported', 'prepare', 'serviceTier');
   }

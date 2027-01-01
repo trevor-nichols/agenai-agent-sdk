@@ -47,17 +47,18 @@ export function matchesControlAccess(
 ): boolean {
   const access = controls.selection.access ?? controls.inheritedAccess;
   if (!access) return false;
-  const readOnly = access.kind === 'sandbox' ? access.mode === 'read-only' : access.id === ':read-only';
-  const expected = readOnly ? ':read-only' : ':workspace';
-  if (access.kind === 'profile' && access.id !== expected) return false;
+  const parent = access.kind === 'profile' ? access.extends : undefined;
+  const expected = access.kind === 'profile' ? access.id : access.mode === 'read-only' ? ':read-only' : ':workspace';
+  const boundary = parent ?? expected;
+  if (boundary !== ':read-only' && boundary !== ':workspace') return false;
   if (activePermissionProfile != null) {
     const profile = codexRecord(activePermissionProfile);
-    if (profile.id !== expected || profile.extends != null) return false;
+    if (profile.id !== expected || (profile.extends ?? undefined) !== parent) return false;
   } else if (access.kind === 'profile' && !(partial && activePermissionProfile === undefined)) return false;
   if (partial && sandbox === undefined) return true;
   const policy = codexRecord(sandbox);
   if (policy.networkAccess !== false) return false;
-  if (readOnly) return policy.type === 'readOnly' && policy.writableRoots === undefined;
+  if (boundary === ':read-only') return policy.type === 'readOnly' && policy.writableRoots === undefined;
   // Native workspace-write includes temporary directories by default. Extra configured roots are ineligible.
   return policy.type === 'workspaceWrite' && Array.isArray(policy.writableRoots)
     && policy.writableRoots.every(root => root === controls.workingDirectory)

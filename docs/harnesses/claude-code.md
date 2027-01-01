@@ -159,15 +159,23 @@ with `launch.interactionMode`. Keep handling native approvals and questions norm
 A failed discovery, stale selection or missing required report calls for a new decision.
 
 Use `requireBeforeInput` for `permissionMode`, `effort`, `hooksApplied`, `hooks`,
-`pluginsApplied` with registered plugins, `autoCompactWindow` with a token window,
+`pluginsApplied` with registered plugins, `settingsApplied` or `mcpServersApplied` with
+their corresponding initialize deliveries, `autoCompactWindow` with a token window,
 `sandboxReady` and `sandboxEnabled` with the command sandbox,
 `permissionRules`, `autoCompactEnabled`, `autoCompactThreshold` or `fastModeState` when a
 reported value is essential. The startup mode must match any explicit mode. A catalog row
 cannot prove the active model, tool inventory or connected servers before the Task. Review
 the [evidence table](../native-controls.md#claude-code) before requiring a control.
-An explicit empty tool inventory differs from omission and `'preset'`. `allowedTools` grants
-approvals. Excluding web tools provides no network containment. Empty settings sources still
-allow managed policy. Tool limits, native sandboxing and workspace isolation are distinct.
+
+An explicit empty tool inventory differs from omission and `'preset'`. Choose pre-approvals
+from `menu.toolRules.allowedTools` and exclusions from `menu.toolRules.disallowedTools`.
+Only exclusions accept `Agent(fork)` and `mcp__*`. To require a listed rule set, include the
+corresponding nonempty selection's field name in `requireBeforeInput`. Each rule must match
+one active `cliArg` entry with the selected behavior at opening and before input. A withheld
+or managed-only listing cannot confirm that match. `permissionRules` alone requires only a
+count. Receipt revision 4 records matching selected names and keeps unrelated rules private.
+A listing cannot establish how Claude decided a particular call. Excluding web tools provides
+no network containment. Empty settings sources still allow managed policy.
 
 Close the session and dispose the host before saving `launch.receipt()`. Use the root
 `parseClaudeCodeControlReceipt` export to check its structure. Preserve conflicting readback
@@ -233,8 +241,8 @@ authority revision and display those details to the approver. Repeat the exact p
 | Choice | Host registration in `approvedSources` | Native delivery |
 | --- | --- | --- |
 | `settingSources` | `settingFiles` maps each chosen layer to the lowercase SHA-256 of its exact file bytes. | One ordered `--setting-sources=` argument. Only signed-in sessions can select layers. |
-| `mcpServers: 'registered'` | A named map of stdio server configurations with an absolute executable and an explicit `args` array. | One strict `--mcp-config` value. Use `'empty'` and omit the map for no registered servers. |
-| `inlineSettings: 'registered'` | `settings` contains passive preferences or approved native command hooks. | One `--settings` value alongside any other approved settings. |
+| `mcpServers: 'registered'` | A named map of stdio server configurations with an absolute executable and an explicit `args` array. | One strict `--mcp-config` value or initialize payload. Use `'empty'` and omit the map for no registered servers. |
+| `inlineSettings: 'registered'` | `settings` contains passive preferences or approved native command hooks. | One `--settings` value or initialize payload with the other approved settings. |
 | `plugins: 'registered'` | `plugins` names private local directories holding approved text-only plugins. | The SDK checks the initialize payload with implicit MCP discovery skipped and requires `plugins_applied: true`. |
 | `autoMemoryDirectory: 'registered'` | Absolute `autoMemoryDirectory` outside the checkout. | The same absolute memory path in settings. |
 | `plansDirectory: 'registered'` | Absolute `plansDirectory` inside the approved workspace, outside configuration trees. | The path relative to the approved workspace in settings. |
@@ -267,18 +275,28 @@ remain unverified. A managed policy layer is independent. A key-funded session m
 
 Use the Node entrypoint's `ClaudeCodeApprovedSources` type and the
 [complete example](../../examples/native-controls/claude-code.ts). Keep arguments and inline
-settings free of secrets. They appear on the local command line. Approve command dependencies
+settings free of secrets. The CLI can expose them to child processes. Approve command dependencies
 before registration. Supply `args: []` for a hook without arguments to request direct execution.
 The application owns isolation, trust, seeds and cleanup. Use canonical private POSIX directories
 (mode 0700) for memory, plans and plugins. Keep memory and plugins outside the checkout.
 Use a separate descendant such as `private-plans` for plans, outside `.claude` and `.git`.
 Avoid backslashes. An external or malformed path can make Claude use its default directory.
-The receipt records command-line settings and MCP at launch, plugins on a successful initialize
-write, and any Boolean plugin acknowledgment separately. A negative acknowledgment blocks input.
-Changes to registered files,
-directories or executables invalidate the approval. Native writes inside memory and plan directories
+
+Set `settingsDelivery` and `mcpServersDelivery` independently in the source policy and
+selection. Each accepts `argv` (the default) or `initialize` and requires a matching
+payload. The latter verifies `--await-initialize`, plus `--initialize-fields=settings`
+for settings. The receipt records argv delivery at spawn and other sources only after a
+successful initialize write. The CLI must return `true` for each corresponding
+`settings_applied`, `mcp_servers_applied` or `plugins_applied`. A missing, invalid or
+negative acknowledgment blocks input. No automatic fallback changes the transport.
+`hooks_applied` describes SDK callbacks. Registered command hooks use the settings transport.
+To require their registration before input, request `hooks` in `requireBeforeInput`.
+The driver compares the exact flag and effective settings, checks for enabled listing rows
+with matching event, matcher and command, and rechecks before sending input. Only the count
+enters the receipt. Missing, masked or incompatible reports cannot satisfy this requirement.
+Changes to registered files, directories or executables invalidate the approval. Native writes inside memory and plan directories
 are permitted. Supplying a directory cannot establish a particular context read or write.
-The plugin transport requires one complete, canonical stream-JSON frame per SDK write.
+Initialize delivery requires one complete, canonical stream-JSON frame per SDK write.
 A malformed or repeated initialize frame closes the input pipe. A plugin acknowledgment,
 hook count or server status cannot establish execution.
 

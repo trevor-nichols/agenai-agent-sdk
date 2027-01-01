@@ -17,6 +17,8 @@ interface ApprovedInitialization {
   readonly forwardSubagentText: true;
   readonly jsonSchema?: AgentOutputSchema;
   readonly supportedDialogKinds?: readonly string[];
+  readonly settings?: Record<string, unknown>;
+  readonly mcpServers?: NonNullable<ClaudeCodeControlRuntime['approvedSources']>['mcpServers'];
   readonly plugins?: readonly { type: 'local'; path: string; skipMcpDiscovery: true }[];
 }
 
@@ -60,14 +62,21 @@ export function inspectClaudeCodeSources(
   if (choice?.autoCompactWindow !== undefined) settings.autoCompactWindow = choice.autoCompactWindow;
   if (choice?.fastMode !== undefined) settings.fastMode = choice.fastMode;
   const settingsJson = choice?.sandbox || Object.keys(settings).length ? JSON.stringify(settings) : undefined;
+  const settingsDelivery = choice?.settingsDelivery ?? 'argv';
+  const mcpDelivery = choice?.mcpServersDelivery ?? 'argv';
+  const initializeSettings = settingsDelivery === 'initialize';
+  const initializeServers = mcpDelivery === 'initialize';
+  if ((initializeSettings && !settingsJson) || (initializeServers && !Object.keys(servers).length)) {
+    throw new ControlError('mismatch', phase);
+  }
   const schema = control?.output?.schema;
   const outputFormat = schema && { type: 'json_schema', schema };
   if (!isDeepStrictEqual(options.settingSources, layers) || options.strictMcpConfig !== true
-    || JSON.stringify(options.mcpServers) !== JSON.stringify(servers) || options.mcpServersDelivery !== 'argv'
+    || JSON.stringify(options.mcpServers) !== JSON.stringify(servers) || options.mcpServersDelivery !== mcpDelivery
     || !isDeepStrictEqual(options.sandbox, choice?.sandbox)
     || !isDeepStrictEqual(options.outputFormat, outputFormat)
     || JSON.stringify(options.settings) !== settingsJson
-    || ('settingsDelivery' in options ? options.settingsDelivery !== 'argv' : settingsJson !== undefined)
+    || ('settingsDelivery' in options ? options.settingsDelivery !== settingsDelivery : settingsJson !== undefined)
     || options.hooks || plugins?.length === 0 || !isDeepStrictEqual(options.plugins, plugins)
     || options.pluginDelivery !== (plugins ? 'initialize' : 'argv')) {
     throw new ControlError('mismatch', phase);
@@ -76,16 +85,20 @@ export function inspectClaudeCodeSources(
   // Byte equality also rejects duplicate JSON keys, which parsing alone could hide.
   flags.add('--strict-mcp-config');
   flags.add('--setting-sources=' + layers.join(','));
-  if (Object.keys(servers).length) flags.add('--mcp-config ' + JSON.stringify({ mcpServers: servers }));
+  if (!initializeServers && Object.keys(servers).length) flags.add('--mcp-config ' + JSON.stringify({ mcpServers: servers }));
   // The SDK serializes the dedicated sandbox option into the same native settings argument.
-  if (settingsJson) flags.add('--settings ' + (choice?.sandbox ? JSON.stringify({ ...settings, sandbox: choice.sandbox }) : settingsJson));
+  const payload = choice?.sandbox ? { ...settings, sandbox: choice.sandbox } : settings;
+  if (initializeSettings) flags.add('--initialize-fields=settings');
+  else if (settingsJson) flags.add('--settings ' + JSON.stringify(payload));
   if (schema) flags.add('--json-schema=' + JSON.stringify(schema));
-  if (!plugins && !schema) return undefined;
-  if (plugins) flags.add('--await-initialize');
+  if (plugins || initializeSettings || initializeServers) flags.add('--await-initialize');
+  else if (!schema) return undefined;
   return {
     subtype: 'initialize', forwardSubagentText: true,
     ...(schema && { jsonSchema: schema }),
     ...(options.supportedDialogKinds && { supportedDialogKinds: [...options.supportedDialogKinds] }),
+    ...(initializeSettings && { settings: payload }),
+    ...(initializeServers && { mcpServers: servers }),
     ...(plugins && { plugins }),
   };
 }
@@ -106,7 +119,7 @@ function checkFrame(bytes: Buffer, first: boolean, expected: object) {
   })) throw new ControlError('mismatch', 'open', field);
 }
 
-/** A plugin launch waits for initialize. Check the request before it reaches the child, and
+/** A registered initialize source waits for the first request. Check the request before it reaches the child, and
  * publish delivery only after the native write succeeds. The SDK keeps the sole stdout reader. */
 export function inspectClaudeCodeInitializeWrite(
   child: Pick<ClaudeCodeSpawnedProcess, 'stdin'>, expected: object,

@@ -16,7 +16,7 @@ import { createClaudeCodeControlledProvider, type ClaudeCodeControlledProviderOp
 import { fixture, keyAccount, loginAccount, model, sessionId, sourcePolicy } from './support/controlledSources.js';
 import { temporaryDirectory } from './support/harness.js';
 import { result } from './support/planPeer.js';
-import { controlsIn, INITIALIZE, readTraffic, userFramesIn } from './support/realPeer.js';
+import { controlsIn, INITIALIZE, PEER_SESSION, peerUuid, readTraffic, userFramesIn } from './support/realPeer.js';
 import { reply } from './support/reportPeer.js';
 
 const policy = {
@@ -72,7 +72,12 @@ async function registered(t: TestContext, login = true, probeSettings?: Record<s
       initialize: [reply('initialize', { ...INITIALIZE.response.response, account: login ? loginAccount : keyAccount, models: [model], ...initialize })],
       get_settings: reports.map(row => reply('settings', { ...row, applied: { effort: 'high' } })),
     };
-    const peer = { responses, steps: [{ awaitUser: 'prompt' }, { write: result('prompt', 1) }] };
+    const peer = { responses, steps: [{ awaitUser: 'prompt' }, { write: {
+      type: 'system', subtype: 'init', session_id: PEER_SESSION, uuid: peerUuid(300), user_message_uuids: ['prompt'],
+      model: model.value, permissionMode: 'default', tools: [], mcp_servers: [
+        { name: login ? 'review' : 'unregistered-server', status: 'connected' },
+      ],
+    } }, { write: result('prompt', 1) }] };
     await writeFile(f.executable.environment.SCRIPTED_CLAUDE_BEHAVIOR!, JSON.stringify({ peer }));
   };
   const discover = async () => {
@@ -148,6 +153,8 @@ async function approvedTrial(t: TestContext, login: boolean) {
   ]);
   const final = receipt();
   assert.deepEqual([final.send, final.cleanup], ['settled', 'confirmed']);
+  assert.deepEqual(final.observations.flatMap(fact => fact.kind === 'reported' && fact.field === 'mcpStatus' ? [fact.value] : []),
+    [{ statuses: login ? ['connected'] : [], partial: !login }]);
   assert.ok(final.observations.some(fact => fact.kind === 'reported' && fact.field === 'pluginsApplied'
     && fact.timing === 'before_input' && fact.source === 'initialize' && fact.value === true));
   assert.ok(final.observations.some(fact => fact.kind === 'reported' && fact.field === 'hooksApplied'

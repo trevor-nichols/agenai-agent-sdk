@@ -117,7 +117,7 @@ export async function readControlSnapshot(
       serviceTiers, ...(defaultServiceTier && serviceTiers.includes(defaultServiceTier) && { defaultServiceTier }),
     };
   });
-  const eligibility = eligibleControls(source.route, before.workspace, before.config, facts, verified.effective, models,
+  const eligibility = eligibleControls(source.route, before, facts, verified.effective, models,
     { catalog, modalities: model => rows.get(model)?.modalities, imageAccount });
   const menu = snapshotControlData(eligibility.menu, 1024 * 1024);
   if (verified.privacy.protects({ version, menu })) incomplete();

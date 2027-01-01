@@ -63,7 +63,7 @@ export function testControlledInstructions(
       const { trial, contexts, assertPrivate } = fixture(t, undefined, false, apiKey);
       const { peer, result } = await dispatch(t, { ...trial, apiKey, reserved: apiKey }, true);
       assert.equal(result.runtime?.route, route);
-      assert.equal(result.schemaRevision, 5);
+      assert.equal(result.schemaRevision, 6);
       assert.equal(contexts.length, 2);
       assert.notEqual(contexts[0], contexts[1]);
       assert.equal(result.fields.find(row => row.field === field)?.outcome, 'matched');

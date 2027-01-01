@@ -6,15 +6,17 @@ import { parseControlReceipt, type ControlFieldSpec, type ControlReceiptSpec } f
 
 import {
   grokBuildControlFields, grokBuildLaunchOptions, grokBuildObservationFields, hasGrokBuildLaunchConflict,
-  isGrokBuildAutoCompactThreshold, isGrokBuildControlIdentifier, isGrokBuildControlModel, isGrokBuildControlPermissionMode,
+  isGrokBuildSandboxProfile, isGrokBuildAutoCompactThreshold, isGrokBuildControlIdentifier, isGrokBuildControlModel, isGrokBuildControlPermissionMode,
   isGrokBuildDenyRuleList, isGrokBuildReservationId, isGrokBuildToolList, isOriginalGrokBuildDenyRuleList, isOriginalGrokBuildToolList,
+  isRevisionFiveGrokBuildDenyRuleList, isRevisionFiveGrokBuildToolList,
   type GrokBuildControlField, type GrokBuildControlReceipt, type GrokBuildLaunchOption,
 } from './controlTypes.js';
 import { grokBuildPromptModelSource, grokBuildPromptSource, grokBuildPromptUsageSource, isGrokBuildPromptUsage } from './promptUsage.js';
 
 const info = '_x.ai/session/info';
 const threshold = 'autoCompactThresholdPercent';
-type RevisionFourField = Exclude<GrokBuildControlField, 'webSettings' | 'instructionFiles'>;
+type RevisionFiveField = Exclude<GrokBuildControlField, 'tools' | 'sandboxProfile' | 'nativeSources'>;
+type RevisionFourField = Exclude<RevisionFiveField, 'webSettings' | 'instructionFiles'>;
 type RevisionThreeField = Exclude<RevisionFourField, 'noAutoUpdate'>;
 type RevisionTwoField = Exclude<RevisionThreeField, GrokBuildLaunchOption>;
 type PreviousField = Exclude<RevisionTwoField, typeof threshold>;
@@ -60,7 +62,7 @@ const revisionTwoFields = {
 } satisfies Record<RevisionTwoField, ControlFieldSpec>;
 
 // The launch records requests only. ACP supplies no corresponding enforcement readback.
-function launchField(name: GrokBuildLaunchOption | 'noAutoUpdate', accepts: ControlFieldSpec['accepts'] = value => value === true): ControlFieldSpec {
+function launchField(name: GrokBuildLaunchOption | 'noAutoUpdate' | 'sandboxProfile', accepts: ControlFieldSpec['accepts'] = value => value === true): ControlFieldSpec {
   return { ...grokBuildControlFields[name], destinations: [`launch.${name}`], sources: [], accepts };
 }
 
@@ -80,19 +82,30 @@ const revisionFourFields = {
   noAutoUpdate: launchField('noAutoUpdate'),
 } satisfies Record<RevisionFourField, ControlFieldSpec>;
 
-const fields = {
+const revisionFiveFields = {
   ...revisionFourFields,
-  disallowedTools: launchField('disallowedTools', isGrokBuildToolList),
-  denyRules: launchField('denyRules', isGrokBuildDenyRuleList),
+  disallowedTools: launchField('disallowedTools', isRevisionFiveGrokBuildToolList),
+  denyRules: launchField('denyRules', isRevisionFiveGrokBuildDenyRuleList),
   webSettings: { ...grokBuildControlFields.webSettings, destinations: ['profile.webSettings'],
     sources: [], accepts: value => value === 'registered' },
   instructionFiles: { ...grokBuildControlFields.instructionFiles, destinations: ['paths.extra_rule_dirs'],
     sources: ['prompt_context.json'], accepts: value => value === 'registered' },
+} satisfies Record<RevisionFiveField, ControlFieldSpec>;
+
+const fields = {
+  ...revisionFiveFields,
+  sandboxProfile: launchField('sandboxProfile', isGrokBuildSandboxProfile),
+  nativeSources: { ...grokBuildControlFields.nativeSources, destinations: ['profile.nativeSources'],
+    sources: [], accepts: value => value === 'registered' },
+  tools: launchField('tools', isGrokBuildToolList),
+  disallowedTools: launchField('disallowedTools', isGrokBuildToolList),
+  denyRules: launchField('denyRules', isGrokBuildDenyRuleList),
 } satisfies Record<GrokBuildControlField, ControlFieldSpec>;
 
 type Field = GrokBuildControlField;
 type Fact = GrokBuildControlReceipt['observations'][number];
-const launchOrder = ['noAutoUpdate', 'permissionMode', ...grokBuildLaunchOptions, threshold, 'webSettings', 'instructionFiles'] as const;
+const launchOrder = ['noAutoUpdate', 'permissionMode', ...grokBuildLaunchOptions,
+  'sandboxProfile', threshold, 'webSettings', 'instructionFiles', 'nativeSources'] as const;
 const selectable = new Set<Field>(['reservationId', 'sessionIdentity', 'model', 'effort', 'effortValue', 'samplingModel', ...launchOrder]);
 
 function sameWrite(value: unknown, selected: unknown) {
@@ -320,7 +333,7 @@ function valid(receipt: GrokBuildControlReceipt): boolean {
 }
 
 export const grokBuildControlSchema: ControlReceiptSpec<'grok_build', GrokBuildControlField> = {
-  provider: 'grok_build', schemaRevision: 5, fields, validate: valid,
+  provider: 'grok_build', schemaRevision: 6, fields, validate: valid,
 };
 
 // The two untagged inventories differ by sessionIdentity. Revision 2 added compaction.
@@ -341,9 +354,14 @@ const revisionFourSchema: ControlReceiptSpec<'grok_build', RevisionFourField> = 
   provider: 'grok_build', schemaRevision: 4, fields: revisionFourFields, validate: valid,
 };
 
+const revisionFiveSchema: ControlReceiptSpec<'grok_build', RevisionFiveField> = {
+  provider: 'grok_build', schemaRevision: 5, fields: revisionFiveFields, validate: valid,
+};
+
 function previousInventory(value: unknown) {
   if (!value || typeof value !== 'object') return previousSchema;
   const revision = Object.getOwnPropertyDescriptor(value, 'schemaRevision');
+  if (revision?.value === 5) return revisionFiveSchema;
   if (revision?.value === 4) return revisionFourSchema;
   if (revision) return revision.value === 3 ? revisionThreeSchema : revisionTwoSchema;
   const inventory: unknown = Object.getOwnPropertyDescriptor(value, 'fields')?.value;
