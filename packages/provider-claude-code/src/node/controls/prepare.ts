@@ -10,10 +10,11 @@ import { buildControlConfiguration, type ControlSource } from '@agen-ai/provider
 
 import { claudeCodeControlSchema } from '../../controlReceipt.js';
 import {
-  claudeCodeControlFields, type ClaudeCodeControlField, type ClaudeCodeControlMenu, type ClaudeCodeControlSelection,
+  claudeCodeControlFields, claudeCodeSelectionConflict, type ClaudeCodeControlField, type ClaudeCodeControlMenu, type ClaudeCodeControlSelection,
 } from '../../controlTypes.js';
 import { CLAUDE_CODE_CONFIGURATION_FIELDS as keys } from '../../identity.js';
 import { claudeCodeAppliedMode } from '../permissionModes.js';
+import { emptyClaudeCodePolicy, sourcePolicyOf } from './sourcePolicy.js';
 
 function selectable(name: string): name is keyof ClaudeCodeControlSelection {
   return Object.hasOwn(claudeCodeControlFields, name);
@@ -31,9 +32,16 @@ function validate(menu: ClaudeCodeControlMenu, selection: ClaudeCodeControlSelec
   for (const name of ['model', 'settingSources', 'strictMcpConfig', 'mcpServers'] as const) {
     if (!Object.hasOwn(selection, name)) throw new ControlError('incomplete', 'prepare', name);
   }
-  const { settingSources, strictMcpConfig, mcpServers } = selection;
-  if (menu.sourcePolicy && !isDeepStrictEqual(menu.sourcePolicy, { settingSources, strictMcpConfig, mcpServers })) {
+  if (!isDeepStrictEqual(menu.sourcePolicy ?? emptyClaudeCodePolicy, sourcePolicyOf(selection))) {
     throw new ControlError('stale', 'prepare', 'settingSources');
+  }
+  const conflict = claudeCodeSelectionConflict(selection);
+  if (conflict) throw new ControlError('denied', 'prepare', conflict);
+  if (selection.sandbox && !['darwin', 'linux'].includes(process.platform)) {
+    throw new ControlError('unsupported', 'prepare', 'sandbox');
+  }
+  for (const flag of ['restricted', 'permissionPrompts'] as const) {
+    if (selection[flag] !== undefined && !menu.launchOptions?.[flag]) throw new ControlError('unsupported', 'prepare', flag);
   }
   const { model, effort, fastMode, permissionMode, thinking, tools, allowedTools, disallowedTools } = selection;
   const row = menu.models.find(entry => entry.value === model);
@@ -67,10 +75,16 @@ function validate(menu: ClaudeCodeControlMenu, selection: ClaudeCodeControlSelec
 
 export const prepareClaudeCodeControls: ControlSource<
   ClaudeCodeControlMenu, ClaudeCodeControlSelection, ClaudeCodeControlField
->['prepare'] = ({ menu, selection, requireBeforeInput }) => {
+>['prepare'] = ({ menu, sessionId, selection, requireBeforeInput, structuredOutput }) => {
+  if (menu.reservationId !== undefined && sessionId === menu.reservationId) throw new ControlError('invalid', 'prepare');
+  if (structuredOutput && (structuredOutput !== 'session' || !menu.launchOptions?.structuredOutput)) {
+    throw new ControlError('unsupported', 'prepare');
+  }
   const choice = validate(menu, selection);
   for (const field of requireBeforeInput) {
-    if (!Object.hasOwn(claudeCodeControlSchema.fields, field)
+    if ((field === 'pluginsApplied' && !selection.plugins)
+      || ((field === 'sandboxEnabled' || field === 'sandboxReady') && !selection.sandbox)
+      || (field === 'autoCompactWindow' && selection.autoCompactWindow === undefined) || !Object.hasOwn(claudeCodeControlSchema.fields, field)
       || claudeCodeControlSchema.fields[field].earliest !== 'before_input') {
       throw new ControlError('unsupported', 'prepare', field);
     }

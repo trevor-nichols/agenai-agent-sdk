@@ -11,22 +11,31 @@ import { dirname, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 import { createAgentHost } from '@agen-ai/agent-host';
-import { parseAgentInstanceId } from '@agen-ai/agent-protocol';
+import { parseAgentInstanceId, parseAgentSessionId } from '@agen-ai/agent-protocol';
 import type { AgentProviderDriver } from '@agen-ai/agent-runtime';
+import { parseClaudeCodeControlReceipt, type ClaudeCodeControlReceipt } from '@agen-ai/provider-claude-code';
 import { createClaudeCodeControlledProvider, createClaudeCodeProviderDriver } from '@agen-ai/provider-claude-code/node';
+import { parseCodexControlReceipt, type CodexControlReceipt } from '@agen-ai/provider-codex';
 import { createCodexControlledProvider, createCodexProviderDriver } from '@agen-ai/provider-codex/node';
+import type { CursorControlReceipt } from '@agen-ai/provider-cursor';
 import { createCursorControlledProvider } from '@agen-ai/provider-cursor/node';
 import { loadCursorFixture } from '@agen-ai/provider-cursor/testing';
+import { parseGrokBuildControlReceipt, type GrokBuildControlReceipt } from '@agen-ai/provider-grok-build';
 import { createGrokBuildControlledProvider, createGrokBuildProviderDriver } from '@agen-ai/provider-grok-build/node';
 import { createScriptedGrokBuildProcess } from '@agen-ai/provider-grok-build/testing';
 
-import { verifyControls as cursorControls } from './cursor/controls.js';
+import { structuredCursorFixture, verifyControls as cursorControls } from './cursor/controls.js';
 import { collectCursorSelection } from './cursor/session.js';
 import { verifyExamples } from './direct/index.js';
-import { claudeFixture, verifyControls as claudeControls } from './provider-claude-code/controls.js';
-import { createWorkspacePeer } from './provider-codex/example/peer.js';
+import { runClaudeCodeExample, signedInClaudeSources } from './examples/native-controls/claude-code.js';
+import { runCodexExample } from './examples/native-controls/codex.js';
+import { runCursorExample } from './examples/native-controls/cursor.js';
+import { runGrokBuildExample } from './examples/native-controls/grok-build.js';
+import { verifyStructuredControls } from './provider-claude-code/structured.js';
+import { claudeFixture, signedInClaudeFixture, verifyControls as claudeControls } from './provider-claude-code/controls.js';
+import { createWorkspacePeer, freshHomeConfig } from './provider-codex/example/peer.js';
 import { collectTerminal, verifyControls as codexControls } from './provider-codex/example/verification.js';
-import { grokFixture, verifyControls as grokControls } from './provider-grok-build/controls.js';
+import { grokFixture, grokTrial, verifyControls as grokControls } from './provider-grok-build/controls.js';
 
 async function directory(root: string, name: string) {
   const path = join(root, name);
@@ -127,6 +136,184 @@ async function defaults(root: string) {
   return { version, cursorV1: terminal.evidence };
 }
 
+async function structuredCursor(workingDirectory: string, version: string) {
+  const fixture = structuredCursorFixture(version);
+  const records: CursorControlReceipt[] = [];
+  let revision: string | undefined;
+  const result = await runCursorExample({
+    instanceId: parseAgentInstanceId('cursor-structured'), sessionId: parseAgentSessionId(randomUUID()), workingDirectory,
+    text: fixture.text, model: fixture.model.id, runOptions: fixture.runOptions, output: fixture.output,
+    create: readApproval => createCursorControlledProvider({ ...fixture.options, readApproval }),
+    chooseVariant: row => row.variants.find(item => item.isMaxMode && item.params.some(pair => pair.value === 'xhigh')),
+    handlers: { async onRequest() { throw new Error('Unexpected public Cursor request'); } },
+    async review(proposal, output) {
+      fixture.review(proposal, output);
+      assert.equal(revision, undefined);
+      assert.deepEqual(proposal.selection, { ...fixture.runOptions, model: fixture.model, mode: 'plan' });
+      assert.equal(proposal.structuredOutput, 'turn');
+      revision = proposal.revision;
+      return true;
+    },
+    record(receipt) { records.push(receipt); },
+  });
+  assert.equal(result.outcome, 'completed');
+  assert.equal(result.cleanupErrors.length, 0);
+  assert.equal(records.length, 1);
+  const receipt = fixture.verify(records[0]!, result.structuredOutput, workingDirectory);
+  assert.ok(revision);
+  assert.equal(receipt.proposalRevision, revision);
+  return receipt;
+}
+
+async function codexPreferences(root: string) {
+  const peer = createWorkspacePeer('preferences');
+  const homePath = await directory(root, 'state');
+  const workingDirectory = await directory(root, 'work');
+  const config = join(homePath, 'config.toml');
+  await writeFile(config, freshHomeConfig, { flag: 'wx', mode: 0o600 });
+  const instanceId = parseAgentInstanceId('codex-preferences');
+  const model = 'gpt-5.6-luna';
+  const preferences = {
+    summary: 'concise', verbosity: 'medium', webSearch: 'cached', shellTool: true, viewImage: false,
+    imageGeneration: true, updatePlan: true, requestUserInput: true,
+  } as const;
+  // Synthetic private debug models stdout. The native serializer omits the true summary bit.
+  const catalog = JSON.stringify({ models: [{
+    slug: model, visibility: 'list', supported_in_api: true, default_reasoning_level: 'medium',
+    supported_reasoning_levels: [{ effort: 'low' }, { effort: 'medium' }], input_modalities: ['text', 'image'],
+    shell_type: 'unified_exec', support_verbosity: true, base_instructions: 'private-catalog-instructions',
+  }] });
+  const records: CodexControlReceipt[] = [];
+  let reads = 0;
+  let revision: string | undefined;
+  const text = 'Complete the approved Codex task.';
+  const result = await runCodexExample({
+    instanceId, sessionId: parseAgentSessionId(randomUUID()), workingDirectory, model, reasoningEffort: 'low', preferences, text,
+    options: {
+      homePath, env: { HOME: root }, binaryPath: join(root, 'synthetic-codex'), spawn: peer.spawn,
+      readAuthority: id => id === instanceId ? 'private-catalog-revision' : null,
+      readModelCatalog(scope) {
+        assert.deepEqual(scope, { instanceId, workingDirectory, version: '0.180.0', route: 'chatgpt' });
+        reads++;
+        return catalog;
+      },
+    },
+    handlers: { async onRequest() { throw new Error('Unexpected Codex request'); } },
+    async review(proposal) {
+      assert.equal(revision, undefined);
+      assert.deepEqual(proposal.selection, {
+        ...preferences, model, reasoningEffort: 'low', access: { kind: 'sandbox', mode: 'workspace-write' },
+        approvalPolicy: 'on-request', approvalsReviewer: 'user',
+      });
+      assert.ok(reads > 0);
+      assert.deepEqual(peer.openings(), []);
+      revision = proposal.revision;
+      return true;
+    },
+    record(receipt) { records.push(receipt); },
+  });
+  assert.equal(result.outcome, 'completed');
+  assert.deepEqual(result.cleanupErrors, []);
+  assert.equal(records.length, 1);
+  const receipt = parseCodexControlReceipt(JSON.parse(JSON.stringify(records[0])));
+  assert.ok(revision && reads >= 3);
+  assert.equal(receipt.proposalRevision, revision);
+  assert.doesNotMatch(JSON.stringify(receipt), /private-catalog|Complete the approved/u);
+  assert.deepEqual(peer.featureTrace, ['thread/start', 'thread flags', 'thread flags', 'turn/start']);
+  assert.deepEqual(peer.sessionDirectories, [workingDirectory]);
+  assert.equal(peer.openings().length, 1);
+  const { serviceName, historyMode, ...opening } = peer.openings()[0]!;
+  assert.equal(typeof serviceName, 'string');
+  assert.ok(historyMode === undefined || historyMode === 'legacy');
+  assert.deepEqual(opening, {
+    model, sandbox: 'workspace-write', approvalPolicy: 'on-request', approvalsReviewer: 'user',
+    config: {
+      model_verbosity: 'medium', web_search: 'cached', 'features.shell_tool': true, 'features.view_image': false,
+      'features.image_generation': true, 'tools.update_plan.enabled': true, 'tools.experimental_request_user_input.enabled': true,
+    },
+  });
+  assert.deepEqual(peer.tasks(), [{
+    input: [{ type: 'text', text }], cwd: workingDirectory, threadId: receipt.ids.sessionId, model, effort: 'low',
+    summary: 'concise', approvalPolicy: 'on-request', approvalsReviewer: 'user',
+  }]);
+  assert.deepEqual(peer.configWrites(), []);
+  assert.equal(await readFile(config, 'utf8'), freshHomeConfig);
+  assert.ok(peer.closed());
+  return receipt;
+}
+
+async function signedInClaude(root: string) {
+  const fixture = await signedInClaudeFixture(root);
+  const options = { ...fixture.options, ...signedInClaudeSources(fixture.approvedSources) };
+  // An otherwise valid signed-in approval must fail on the key route before discovery.
+  assert.throws(() => createClaudeCodeControlledProvider({
+    ...options, credentials: { apiKey: randomUUID() }, version: 1, readApproval: () => null,
+  }), TypeError);
+  const records: ClaudeCodeControlReceipt[] = [];
+  let revision: string | undefined;
+  const result = await runClaudeCodeExample({
+    options, model: fixture.model, effort: 'low', workingDirectory: fixture.workingDirectory,
+    instanceId: parseAgentInstanceId('claude-signed-in'), sessionId: parseAgentSessionId(randomUUID()),
+    text: fixture.text,
+    handlers: { async onRequest() { throw new Error('Unexpected Claude request'); } },
+    async review(proposal) {
+      fixture.checkPrivacy(proposal.selection);
+      assert.deepEqual(proposal.selection, {
+        ...options.sourcePolicy, model: fixture.model, effort: 'low', permissionMode: 'default',
+      });
+      assert.equal(revision, undefined);
+      revision = proposal.revision;
+      assert.equal((await fixture.cli.inputs()).length, 0);
+      return true;
+    },
+    record(receipt) { records.push(receipt); },
+  });
+  assert.equal(result.outcome, 'completed');
+  assert.equal(result.cleanupErrors.length, 0);
+  assert.equal(records.length, 1);
+  fixture.checkPrivacy([result.beforeClose, ...records]);
+  const receipt = parseClaudeCodeControlReceipt(JSON.parse(JSON.stringify(records[0])));
+  assert.ok(revision);
+  assert.equal(receipt.proposalRevision, revision);
+  await fixture.checkWire();
+  const inputs = await fixture.cli.inputs();
+  assert.equal(inputs.length, 1);
+  assert.equal(receipt.ids.sessionId, inputs[0]?.session_id);
+  assert.equal(receipt.ids.requestId, inputs[0]?.uuid);
+  return receipt;
+}
+
+async function signedInGrok(root: string) {
+  const trial = await grokTrial(root, 'assigned', 'harness-login');
+  const sessionId = parseAgentSessionId(randomUUID());
+  const text = 'Complete the approved isolated Grok Trial.';
+  const records: GrokBuildControlReceipt[] = [];
+  let revision: string | undefined;
+  const result = await runGrokBuildExample({
+    options: trial.options, model: trial.model, effortId: trial.effort,
+    instanceId: parseAgentInstanceId('grok-signed-in'), sessionId, workingDirectory: trial.workingDirectory, text,
+    handlers: { async onRequest() { throw new Error('Unexpected Grok request'); } },
+    async review(proposal) {
+      assert.equal(revision, undefined);
+      assert.deepEqual(proposal.selection, trial.selection);
+      assert.equal(trial.cli.launches.length, 1);
+      assert.deepEqual(trial.cli.closed, trial.cli.opened);
+      assert.ok(!trial.cli.received.some(frame => frame.method === 'session/prompt'));
+      revision = proposal.revision;
+      return true;
+    },
+    record(receipt) { records.push(receipt); },
+  });
+  assert.equal(result.outcome, 'completed');
+  assert.equal(result.cleanupErrors.length, 0);
+  assert.equal(records.length, 1);
+  const receipt = parseGrokBuildControlReceipt(JSON.parse(JSON.stringify(records[0])));
+  assert.ok(revision);
+  assert.equal(receipt.proposalRevision, revision);
+  await trial.verify(receipt, sessionId, text);
+  return receipt;
+}
+
 async function controls(root: string, version: string) {
   const codex = await directory(root, 'codex');
   const workspace = await directory(codex, 'work');
@@ -136,17 +323,23 @@ async function controls(root: string, version: string) {
   const completed = await codexControls(codex, workspace, 'matched');
   const refused = await codexControls(codex, workspace, 'dropped');
   const fresh = await codexControls(codex, await directory(codex, 'fresh'), 'fresh');
+  const preferences = await codexPreferences(await directory(codex, 'preferences'));
   const cursor = await cursorControls(await directory(root, 'cursor'), version);
   const conflict = await cursorControls(await directory(root, 'cursor-conflict'), version, true);
+  const structured = await structuredCursor(await directory(root, 'cursor-structured'), version);
   const claude = await claudeControls(await directory(root, 'claude'), 'low');
+  await verifyStructuredControls(await directory(root, 'claude-structured'));
   const changedEffort = await claudeControls(await directory(root, 'claude-changed'), 'high');
+  const signedIn = await signedInClaude(await directory(root, 'claude-signed-in'));
   const grok = await grokControls(await directory(root, 'grok'), 'matched');
   const changedModel = await grokControls(await directory(root, 'grok-changed'), 'changed');
   const assigned = await grokControls(await directory(root, 'grok-assigned'), 'assigned');
+  const grokLogin = await signedInGrok(await directory(root, 'grok-signed-in'));
   return {
-    codexV1, codex: { completed, refused, fresh }, cursor: { ...cursor.receipts, conflict: conflict.receipts.completed },
-    claude: { completed: claude.receipt, refused: changedEffort.receipt },
-    grok: { completed: grok.receipt, refused: changedModel.receipt, assigned: assigned.receipt },
+    codexV1, codex: { completed, refused, fresh, preferences },
+    cursor: { ...cursor.receipts, conflict: conflict.receipts.completed, structured },
+    claude: { completed: claude.receipt, refused: changedEffort.receipt, signedIn },
+    grok: { completed: grok.receipt, refused: changedModel.receipt, assigned: assigned.receipt, signedIn: grokLogin },
   };
 }
 

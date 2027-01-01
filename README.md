@@ -429,15 +429,16 @@ rejects schemas whose minimum required value exceeds those limits. See the
 | --- | --- |
 | Historical `@agen-ai/provider-acp` 0.4.4 Grok Build mapping | Native per-turn schemas were qualified on Grok Build 1.0.62, stable ACP schema 1.23, Linux x86_64/Node 24.18.0, `grok-4.3`, low reasoning and xAI API-key authentication. Current generic ACP and the native Grok Build provider report structured output as unsupported. |
 | Generic ACP, including the provider's default configuration | Unsupported. ACP metadata acceptance alone does not establish native final-output semantics. |
-| Private Codex app-server 0.163.0 | Per-turn native schemas qualified through the private diagnostic adapter; no public Codex provider constructor ships. |
-| Private Claude SDK 0.3.269 / Code 2.1.269 | One immutable schema per fresh query, qualified through the private diagnostic adapter; no public Claude execution constructor ships. |
-| OpenCode V2 2.1.2 and Cursor SDK 1.0.40 execution adapters | Unsupported; structured requests fail before native execution. Their history support is independent. |
+| [Codex](docs/harnesses/codex.md) | The ordinary driver accepts a schema per turn. The controlled factory accepts text Tasks without an output schema. |
+| [Claude Code](docs/harnesses/claude-code.md#request-a-separate-structured-result) | One schema per session. For a controlled session, approve the schema during preparation and supply it at opening. |
+| [Cursor Local](docs/harnesses/cursor.md#limits-cancellation-and-structured-tasks) | Only the controlled factory accepts a schema. Choose a model from `menu.runOptions.structuredOutputModels` and approve the schema for the original turn. |
+| OpenCode | Unsupported. |
 
-The public Grok installed proof returned a title, a richer nested object, a different schema and
-ordinary text after structured turns, with independent session/reader/process closure checks.
-Private Codex and Claude evidence has its own diagnostic admission and containment limits; it
-does not qualify production Hostd or fleet execution. These exact
-version/platform/account observations do not qualify arbitrary provider versions or tool policies.
+The historical ACP 0.4.4 proof with Grok Build returned a title, a richer nested object, a different schema and
+ordinary text after structured turns, with independent session, reader and process closure checks.
+Earlier checks of Codex app-server 0.163.0 and Claude SDK 0.3.269 with Code 2.1.269 covered
+private diagnostic adapters only. These observations do not qualify production Hostd, fleet
+execution or other provider versions and tool policies.
 
 Successful generation guarantees that the returned JSON satisfies the accepted schema and local
 decoder. It does not guarantee factual correctness or that every invocation completes. A native

@@ -34,9 +34,12 @@ function collaboration({ collaboration: mode, model, reasoningEffort }: CodexCon
 
 /** Preserve the ordinary Plan proposal and restoration. Its preset must agree exactly with the approved pair. */
 export function controlTurnSettings(selection: CodexControlSelection, draft: CodexJsonObject): CodexJsonObject {
-  if (selection.collaboration !== 'default') return draft;
+  const { summary } = selection;
+  if (Object.hasOwn(draft, 'summary')) throw new ControlError('mismatch', 'send', 'summary');
+  const turn = summary === undefined ? draft : { ...draft, summary };
+  if (selection.collaboration !== 'default') return turn;
   if (draft.collaborationMode !== undefined) throw new ControlError('mismatch', 'send', 'collaboration');
-  return { ...draft, ...collaboration(selection) };
+  return { ...turn, ...collaboration(selection) };
 }
 
 /** Freeze the actual JSON values, including nested controls, after the application start callback. */
@@ -55,7 +58,7 @@ export function assertControlFrame(controls: CodexControlRuntime, method: string
   if (!opening && method !== 'turn/start') throw new ControlError('unsupported', phase);
   if (!params) throw new ControlError('mismatch', phase);
   const { selection, observer } = controls;
-  const { approvalPolicy, approvalsReviewer, access, model, reasoningEffort } = selection;
+  const { approvalPolicy, approvalsReviewer, access, model, reasoningEffort, summary } = selection;
   const common = {
     ...(approvalPolicy && { approvalPolicy }),
     ...(approvalsReviewer && { approvalsReviewer }),
@@ -73,14 +76,15 @@ export function assertControlFrame(controls: CodexControlRuntime, method: string
   const { input, ...settings } = params;
   const threadId = observer.receipt().ids.sessionId;
   if (!threadId || !Array.isArray(input) || !isDeepStrictEqual(settings, {
-    ...common, cwd: controls.workingDirectory, threadId, model, effort: reasoningEffort, ...collaboration(selection),
+    ...common, cwd: controls.workingDirectory, threadId, model, effort: reasoningEffort,
+    ...(summary !== undefined && { summary }), ...collaboration(selection),
   })) throw new ControlError('mismatch', phase);
 }
 
 /** Commit turn facts with the reservation. A last-moment refusal must leave no Task sends in the receipt. */
 export function admitControlWrite(controls: CodexControlRuntime, method: 'thread/start' | 'turn/start'): void {
   const { selection, observer } = controls;
-  const { model, approvalPolicy, approvalsReviewer, access, serviceTier, reasoningEffort, collaboration } = selection;
+  const { model, approvalPolicy, approvalsReviewer, access, serviceTier, reasoningEffort, summary, collaboration } = selection;
   const facts: { field: CodexControlField; destination: string; value: unknown }[] = [];
   const sent = (field: CodexControlField, name: string, value: unknown) => {
     facts.push({ field, destination: method + '.' + name, value });
@@ -97,6 +101,7 @@ export function admitControlWrite(controls: CodexControlRuntime, method: 'thread
     return;
   }
   sent('reasoningEffort', 'effort', reasoningEffort);
+  if (summary !== undefined) sent('summary', 'summary', summary);
   if (collaboration) sent('collaboration', 'collaborationMode', collaboration);
   controls.reserveSend(facts);
 }

@@ -11,6 +11,7 @@ import type { AgentProviderStartTurnInput } from '@agen-ai/agent-runtime';
 import { ControlError, controlReason } from '@agen-ai/provider-kit';
 import { snapshotControlData } from '@agen-ai/provider-kit/node';
 
+import { claudeCodeModeConflict } from '../../controlTypes.js';
 import { claudeCodeOptionalId } from '../credentials.js';
 import { nativeArray, nativeRecord, nativeString, type ClaudeCodeUserMessage, type NativeRecord } from '../sdk/contracts.js';
 import type { ClaudeCodeSessionCore } from '../session/core.js';
@@ -60,7 +61,8 @@ export function reserveClaudeCodePrompt(
         return;
       }
       const mode = selection.permissionMode ?? core.state.initialPermissionMode;
-      if (core.state.permissionMode !== mode || (turn.interactionMode === 'plan' && !core.modes.holds(active))) {
+      if (claudeCodeModeConflict(selection, mode) || core.state.permissionMode !== mode
+        || (turn.interactionMode === 'plan' && !core.modes.holds(active))) {
         throw new ControlError('mismatch', 'send', 'permissionMode');
       }
     };
@@ -68,7 +70,10 @@ export function reserveClaudeCodePrompt(
     control.guard(check);
     control.check();
     check();
-    control.reserveSend();
+    if (control.output) {
+      if (!active.structuredOutput || active.outputSchema !== control.output.schema) throw new ControlError('mismatch', 'send');
+      control.reserveSend(undefined, { turnId: active.turnId, output: control.output });
+    } else control.reserveSend();
     return frame;
   } catch (error) {
     const state = observer.receipt();

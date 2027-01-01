@@ -4,9 +4,11 @@
 
 import { isDeepStrictEqual } from 'node:util';
 
+import type { AgentProviderStartTurnInput } from '@agen-ai/agent-runtime';
 import type { AgentOptions } from '@cursor/sdk';
 import { ControlError, controlReason } from '@agen-ai/provider-kit';
 
+import type { CursorControlField } from '../controlTypes.js';
 import { matchesCursorModel } from '../controlReceipt.js';
 import { CURSOR_DEFAULT_SETTING_SOURCES } from '../index.js';
 import { selectionReader } from '../runSelectionFields.js';
@@ -35,11 +37,14 @@ export function admitCursorCreate(
     ...(disallowedTools !== undefined && { disallowedTools }),
   }) || !isDeepStrictEqual(localSettings, {
     settingSources: settingSources ?? CURSOR_DEFAULT_SETTING_SOURCES,
+    ...controls.localRequests,
     ...(autoReview !== undefined && { autoReview }),
     ...(sandboxEnabled !== undefined && { sandboxOptions: { enabled: sandboxEnabled } }),
     ...(enableAgentRetries !== undefined && { enableAgentRetries }),
   })) throw new ControlError('mismatch', 'open');
 
+  if (Boolean(selection.toolApproval) !== Boolean(controls.localRequests.onToolApproval)
+    || Boolean(selection.mcpElicitation) !== Boolean(controls.localRequests.onMcpElicitation)) throw new ControlError('mismatch', 'open');
   controls.check();
   signal.throwIfAborted();
   observer.sent('model', 'AgentOptions.model', args.model);
@@ -49,6 +54,8 @@ export function admitCursorCreate(
   if (sandboxEnabled !== undefined) observer.sent('sandboxEnabled', 'AgentOptions.local.sandboxOptions.enabled', local.sandboxOptions?.enabled);
   if (autoReview !== undefined) observer.sent('autoReview', 'AgentOptions.local.autoReview', local.autoReview);
   if (enableAgentRetries !== undefined) observer.sent('enableAgentRetries', 'AgentOptions.local.enableAgentRetries', local.enableAgentRetries);
+  if (selection.toolApproval) observer.sent('toolApproval', 'AgentOptions.local.onToolApproval', 'host');
+  if (selection.mcpElicitation) observer.sent('mcpElicitation', 'AgentOptions.local.onMcpElicitation', 'host');
 }
 
 export function cursorLocalAgentId(agent: CursorAgent): string {
@@ -117,8 +124,49 @@ export async function verifyCursorSend(controls: CursorControlRuntime, agent: Cu
   }
 }
 
-export function admitCursorSend(controls: CursorControlRuntime, mode: 'agent' | 'plan', signal: AbortSignal) {
+// The peer takes mutable JSON. Detach the already validated, frozen protocol schema
+// without depending on the newer peer's type exports at the supported package floor.
+type WireJson = null | boolean | number | string | WireJson[] | { [key: string]: WireJson };
+
+function wireValue(value: unknown): WireJson {
+  if (value === null || typeof value === 'boolean' || typeof value === 'number' || typeof value === 'string') return value;
+  if (Array.isArray(value)) return value.map(wireValue);
+  if (typeof value === 'object') return wireObject(value);
+  throw new ControlError('invalid', 'send', 'structuredOutput');
+}
+
+function wireObject(value: object): Record<string, WireJson> {
+  return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, wireValue(item)]));
+}
+
+export function admitCursorSend(
+  controls: CursorControlRuntime, mode: 'agent' | 'plan', signal: AbortSignal, turn: AgentProviderStartTurnInput,
+) {
   signal.throwIfAborted();
-  if (mode !== (controls.selection.mode ?? 'agent')) throw new ControlError('mismatch', 'send', 'mode');
-  controls.reserveSend([{ field: 'mode', destination: 'agent.send.mode', value: mode }]);
+  const { selection } = controls;
+  if (mode !== (selection.mode ?? 'agent')) throw new ControlError('mismatch', 'send', 'mode');
+  const sent: { field: CursorControlField; destination: string; value: unknown }[] = [
+    { field: 'mode', destination: 'agent.send.mode', value: mode },
+  ];
+  const limits: { maxSteps?: number; maxOutputTokens?: number } = {};
+  for (const field of ['maxSteps', 'maxOutputTokens'] as const) {
+    const value = selection[field];
+    if (value === undefined) continue;
+    limits[field] = value;
+    sent.push({ field, destination: `agent.send.limits.${field}`, value });
+  }
+  const { output, turnId } = turn;
+  const outputSchema = output && wireObject(output.schema);
+  if (output) {
+    if (!isDeepStrictEqual(outputSchema, output.schema)) throw new ControlError('mismatch', 'send', 'structuredOutput');
+    sent.push({ field: 'structuredOutput', destination: 'agent.send.outputSchema', value: true });
+  }
+  if (selection.abortOnCancel) sent.push({ field: 'abortOnCancel', destination: 'agent.send.signal', value: true });
+  controls.bindRequests(signal, turn.deadlineAt);
+  controls.reserveSend(sent, output ? { turnId, output } : undefined);
+  return {
+    ...(Object.keys(limits).length && { limits }),
+    ...(outputSchema && { outputSchema }),
+    ...(selection.abortOnCancel && { signal }),
+  };
 }

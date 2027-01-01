@@ -255,3 +255,23 @@ test('authority drift while preparing a prompt keeps the send phase on the throw
   refuses(() => guard.check(undefined, 'send'), 'stale', 'send');
   refuses(() => guard.reserveSend(), 'canceled', 'send');
 });
+
+test('revocation retires pending decisions exactly once after the original dispatch', () => {
+  for (const explicit of [true, false]) {
+    const { host, guard } = fixture();
+    let retired = 0;
+    guard.approvalSignal.addEventListener('abort', () => { retired++; });
+    guard.claim();
+    guard.reserveSend();
+    assert.equal(guard.approvalSignal.aborted, false);
+    if (explicit) guard.revoke();
+    else {
+      host.readApproval = () => null;
+      refuses(guard.check, 'denied', 'open');
+    }
+    guard.revoke();
+    assert.equal(guard.approvalSignal.aborted, true);
+    assert.equal(retired, 1);
+    refuses(guard.check, 'canceled', 'open');
+  }
+});

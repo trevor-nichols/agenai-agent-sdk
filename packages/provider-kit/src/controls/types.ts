@@ -3,7 +3,7 @@
 // ------------------------------------------------------------------------------------------------
 
 import type {
-  AgentConfigurationValue, AgentInstanceId, AgentSessionConfiguration, AgentSessionId, AgentTurnInteractionMode,
+  AgentConfigurationValue, AgentInstanceId, AgentSessionConfiguration, AgentSessionId, AgentStructuredOutputRequest, AgentTurnInteractionMode,
 } from '@agen-ai/agent-protocol';
 import type { AgentProviderDriver } from '@agen-ai/agent-runtime';
 import type { ControlReceipt } from './receipt.js';
@@ -66,6 +66,8 @@ export type ControlPreparation<M, S, F extends string> = Readonly<{
   discovery: ControlDiscovery<M>;
   sessionId: AgentSessionId;
   selection: S;
+  /** Explicitly request native structured output for this launch's only Task. */
+  output?: AgentStructuredOutputRequest;
   requireBeforeInput?: readonly F[];
   expiresAtMs: number;
 }>;
@@ -85,6 +87,8 @@ export type ControlProposal<P extends string, S, F extends string> = Readonly<{
   scope: ControlScope;
   runtime: ControlRuntime;
   selection: S;
+  /** The private request is available on the live launch only. */
+  structuredOutput?: 'session' | 'turn';
   requireBeforeInput: readonly F[];
   expiresAtMs: number;
 }>;
@@ -95,6 +99,8 @@ export type ControlLaunch<P extends string, S, F extends string> = Readonly<{
   configuration: Readonly<Record<string, AgentConfigurationValue>>;
   sessionConfiguration: AgentSessionConfiguration;
   interactionMode: AgentTurnInteractionMode;
+  /** Review before approving and supply at the declared scope. Never persist the schema. */
+  readOutput?: () => AgentStructuredOutputRequest;
   receipt: () => ControlReceipt<P, F>;
   revoke: () => void;
 }>;

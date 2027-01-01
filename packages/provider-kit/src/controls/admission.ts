@@ -41,6 +41,21 @@ export function checkControlSource(check: () => void, phase: ControlPhase) {
   if (result instanceof ControlError) throw result;
 }
 
+/** Read only the permitted own data fields, without invoking any getters. */
+export function readControlInput<T extends object>(input: T, keys: readonly (keyof T)[]): T {
+  const prototype = Object.getPrototypeOf(input);
+  if (prototype !== Object.prototype && prototype !== null) throw new TypeError('Expected a plain control input.');
+  const result: Record<string, unknown> = Object.create(null);
+  for (const key of Reflect.ownKeys(input)) {
+    const descriptor = Object.getOwnPropertyDescriptor(input, key);
+    if (typeof key !== 'string' || !keys.some((known) => known === key) || !descriptor?.enumerable || !('value' in descriptor)) {
+      throw new TypeError('Invalid control property.');
+    }
+    result[key] = descriptor.value;
+  }
+  return result as T;
+}
+
 function validAuthority(value: unknown): value is string {
   return typeof value === 'string' && value.length > 0 && value.length <= 1024
     && value.trim() === value && value.isWellFormed() && !/\p{Cc}/u.test(value);
@@ -78,6 +93,12 @@ export function createControlAdmission<P extends string>({
   let lastWall = startWall;
   let state: 'prepared' | 'checking' | 'claimed' | 'reserved' | 'revoked' = 'prepared';
 
+  const revoked = new AbortController();
+  function revoke() {
+    state = 'revoked';
+    revoked.abort();
+  }
+
   function assertActive(phase: ControlPhase): void {
     if (state === 'revoked') throw new ControlError('canceled', phase);
   }
@@ -95,7 +116,7 @@ export function createControlAdmission<P extends string>({
 
   function admit(action: 'claim' | 'check' | 'reserve', phase: 'open' | 'send', verify?: () => void): void {
     // A host callback may catch a nested failure. Revoke the outer attempt before returning control to it.
-    if (state === 'checking') state = 'revoked';
+    if (state === 'checking') revoke();
     assertActive(phase);
     // A native approval or question can arrive after dispatch. Revalidate consent
     // for its answer without ever reopening the reserved primary input.
@@ -115,7 +136,7 @@ export function createControlAdmission<P extends string>({
       checkTime(phase);
       state = reserved || action === 'reserve' ? 'reserved' : 'claimed';
     } catch (error) {
-      state = 'revoked';
+      revoke();
       throw error;
     }
   }
@@ -131,6 +152,6 @@ export function createControlAdmission<P extends string>({
     },
     check: (verify?: () => void, phase: 'open' | 'send' = 'open') => admit('check', phase, verify),
     reserveSend: (verify?: () => void) => admit('reserve', 'send', verify),
-    revoke() { state = 'revoked'; },
+    approvalSignal: revoked.signal, revoke,
   });
 }

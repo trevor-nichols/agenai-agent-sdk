@@ -2,11 +2,13 @@
 //                controlReceipt.ts - Portable Claude Code observations and native launch chronology
 // ------------------------------------------------------------------------------------------------
 
-import { parseControlReceipt, type ControlFieldSpec, type ControlReceiptSchema } from '@agen-ai/provider-kit';
+import { parseControlReceipt, type ControlFieldSpec, type ControlReceiptSpec } from '@agen-ai/provider-kit';
 
 import {
-  claudeCodeControlFields, claudeCodeObservationFields, conflictsWithClaudeCodeFastMode, isClaudeCodeControlEffort, isClaudeCodeControlMode,
-  isClaudeCodeControlModel, isClaudeCodeControlTool, isClaudeCodeSelector, isClaudeCodeTerminalReason,
+  claudeCodeControlFields, claudeCodeModeConflict, claudeCodeNeedsPermissionMode, claudeCodeObservationFields,
+  claudeCodeSelectionConflict, conflictsWithClaudeCodeFastMode,
+  isClaudeCodeControlEffort, isClaudeCodeControlMode,
+  isClaudeCodeControlModel, isClaudeCodeControlTool, isClaudeCodeSelector, isClaudeCodeSettingSources, isClaudeCodeTerminalReason,
   isClaudeCodeTerminalSubtype, type ClaudeCodeControlField, type ClaudeCodeControlReceipt, type ClaudeCodeControlSelection,
 } from './controlTypes.js';
 
@@ -40,13 +42,29 @@ function thinking(value: unknown): boolean {
   return value.type === 'enabled' && positive(value.budgetTokens);
 }
 
+function sandbox(value: unknown): boolean {
+  return record(value, ['enabled', 'failIfUnavailable', 'allowUnsandboxedCommands', 'autoAllowBashIfSandboxed'])
+    && Object.keys(value).length === 4 && value.enabled === true && value.failIfUnavailable === true
+    && value.allowUnsandboxedCommands === false && value.autoAllowBashIfSandboxed === false;
+}
+
 const count: Accept = value => record(value, ['count']) && Number.isSafeInteger(value.count) && Number(value.count) >= 0;
 const status = oneOf('connected', 'failed', 'needs-auth', 'pending', 'disabled');
 const toolNames: Accept = value => names(value, isClaudeCodeControlTool);
 const deny: Accept = item => isClaudeCodeControlTool(item) || item === 'Agent(fork)' || item === 'mcp__*';
 
+const settingsOptions: Partial<Record<keyof ClaudeCodeControlSelection, string>> = {
+  inlineSettings: 'settings',
+  autoMemoryDirectory: 'settings.autoMemoryDirectory',
+  plansDirectory: 'settings.plansDirectory',
+  autoCompactWindow: 'settings.autoCompactWindow',
+  autoCompactPercent: 'env.CLAUDE_AUTOCOMPACT_PCT_OVERRIDE',
+  restricted: 'extraArgs.restricted',
+};
+
 function launch(key: keyof ClaudeCodeControlSelection, accepts: Accept, ...sources: string[]): ControlFieldSpec {
-  return { ...claudeCodeControlFields[key], destinations: ['queryOptions.' + key], sources, accepts };
+  const option = settingsOptions[key] ?? key;
+  return { ...claudeCodeControlFields[key], destinations: ['queryOptions.' + option], sources, accepts };
 }
 
 function report(key: keyof typeof claudeCodeObservationFields, accepts: Accept, ...sources: string[]): ControlFieldSpec {
@@ -54,7 +72,7 @@ function report(key: keyof typeof claudeCodeObservationFields, accepts: Accept, 
 }
 
 const init = 'system/init';
-const fields = {
+const previousFields = {
   model: launch('model', isClaudeCodeControlModel, init, 'assistant', 'stream_event/message_start',
     'system/model_refusal_fallback', 'system/model_refusal_no_fallback'),
   effort: launch('effort', value => value === null || isClaudeCodeControlEffort(value), 'settings'),
@@ -86,13 +104,36 @@ const fields = {
   fastModeState: report('fastModeState', oneOf('off', 'on', 'cooldown'), 'initialize', init, 'result'),
   terminalReason: report('terminalReason', isClaudeCodeTerminalReason, 'result'),
   terminalSubtype: report('terminalSubtype', isClaudeCodeTerminalSubtype, 'result'),
+} satisfies Record<string, ControlFieldSpec>;
+
+const registered = oneOf('registered');
+const revisionTwoFields = {
+  ...previousFields,
+  settingSources: launch('settingSources', isClaudeCodeSettingSources),
+  mcpServers: launch('mcpServers', oneOf('empty', 'registered')),
+  plugins: launch('plugins', registered),
+  inlineSettings: launch('inlineSettings', registered),
+  autoMemoryDirectory: launch('autoMemoryDirectory', registered),
+  plansDirectory: launch('plansDirectory', registered),
+  pluginsApplied: report('pluginsApplied', bool, 'initialize'),
+} satisfies Record<string, ControlFieldSpec>;
+
+const fields = {
+  ...revisionTwoFields,
+  autoCompactWindow: launch('autoCompactWindow', positive, 'context'),
+  autoCompactPercent: launch('autoCompactPercent', value => positive(value) && Number(value) <= 100),
+  permissionPrompts: launch('permissionPrompts', oneOf('host', 'none')),
+  restricted: launch('restricted', value => value === true),
+  sandbox: launch('sandbox', sandbox),
+  sandboxEnabled: report('sandboxEnabled', bool, 'initialize'),
+  sandboxReady: report('sandboxReady', bool, 'getSandboxDialog'),
 } satisfies Record<ClaudeCodeControlField, ControlFieldSpec>;
 
 // ------------------------------------------------------------------------------------------------
 //                The SDK reports startup settings before the prompt and active state on the primary stream
 // ------------------------------------------------------------------------------------------------
 
-const startup = new Set(['initialize', 'settings', 'context', 'getHooksListing', 'listPermissionRules']);
+const startup = new Set(['initialize', 'settings', 'context', 'getHooksListing', 'listPermissionRules', 'getSandboxDialog']);
 const successReason = oneOf('completed', 'stop_hook_prevented', 'hook_stopped', 'background_requested');
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/u;
 
@@ -108,13 +149,29 @@ function valid(receipt: ClaudeCodeControlReceipt): boolean {
     if (!Object.hasOwn(claudeCodeControlFields, entry.field)) return false;
     if (entry.selected === null) return false;
     if (entry.field === 'model' && !isClaudeCodeSelector(entry.selected)) return false;
+    if (entry.field === 'settingSources' && receipt.runtime.route === 'api-key'
+      && (!Array.isArray(entry.selected) || entry.selected.length > 0)) return false;
     selected.set(entry.field, entry.selected);
   }
   if (!selected.has('model') || !selected.has('settingSources') || !selected.has('strictMcpConfig')
     || !selected.has('mcpServers')) return false;
+  const choice: Partial<ClaudeCodeControlSelection> = Object.fromEntries(selected);
+  // Before revision 3 only an explicit permissionMode required a startup mode report.
+  const advanced = receipt.schemaRevision === 3;
+  if (advanced && claudeCodeSelectionConflict(choice)) return false;
+  const requireMode = advanced ? claudeCodeNeedsPermissionMode(choice) : selected.has('permissionMode');
+  const window = choice.autoCompactWindow;
+  const tuned = window !== undefined || selected.has('autoCompactPercent');
+  const plugins = selected.has('plugins');
+  const sandboxed = selected.has('sandbox');
+  if (receipt.fields.some(entry => entry.required && ((!plugins && entry.field === 'pluginsApplied')
+    || (window === undefined && entry.field === 'autoCompactWindow')
+    || (!sandboxed && (entry.field === 'sandboxEnabled' || entry.field === 'sandboxReady'))))) return false;
 
   const sent = new Set<ClaudeCodeControlField>();
   const read = new Set<ClaudeCodeControlField>();
+  let sandboxReady = false;
+  let sandboxDenied = false;
   let startupConflict = false;
   let dispatched = false;
   let refused = false;
@@ -135,12 +192,16 @@ function valid(receipt: ClaudeCodeControlReceipt): boolean {
     switch (fact.kind) {
       case 'sent':
         if (dispatched || !selected.has(fact.field) || fact.value === undefined) return false;
+        // All other options travel with spawn. Plugins are written later in the initialize request.
+        if (fact.field === 'plugins' && sent.size !== selected.size - 1) return false;
         sent.add(fact.field);
         break;
       case 'dispatch':
-        if (sent.size !== selected.size || startupConflict || (selected.has('permissionMode') && !read.has('permissionMode'))) {
-          return false;
-        }
+        if (sent.size !== selected.size || startupConflict || (plugins && !read.has('pluginsApplied'))
+          || (tuned && (!read.has('autoCompactEnabled') || !read.has('autoCompactThreshold')))
+          || (window !== undefined && !read.has('autoCompactWindow'))
+          || (sandboxed && (!sandboxReady || sandboxDenied))
+          || (requireMode && !read.has('permissionMode'))) return false;
         dispatched = true;
         break;
       case 'uncertain': uncertain = true; break;
@@ -154,13 +215,29 @@ function valid(receipt: ClaudeCodeControlReceipt): boolean {
       case 'conflict':
       case 'reported':
         if (startup.has(fact.source)) {
-          if (dispatched || fact.timing !== 'before_input' || fact.kind === 'used' || read.has(fact.field)
+          if (fact.field === 'pluginsApplied' && !sent.has('plugins')) return false;
+          if (fact.field === 'autoCompactWindow' && !sent.has('autoCompactWindow')) return false;
+          // Initialize can omit sandbox_enabled. The dialog must confirm readiness, and the final
+          // pre-input check may revoke that confirmation once without losing the original evidence.
+          const revoked = fact.field === 'sandboxReady' && sandboxReady && (fact.kind === 'conflict' || fact.value === false);
+          if (dispatched || fact.timing !== 'before_input' || fact.kind === 'used' || (read.has(fact.field) && !revoked)
             || (sent.size !== selected.size && !receipt.overflow)) return false;
+          if (fact.field === 'sandboxEnabled' || fact.field === 'sandboxReady') {
+            if (!sent.has('sandbox') || sandboxDenied || (fact.field === 'sandboxEnabled' && read.has('sandboxReady'))) return false;
+            if (fact.kind !== 'reported' || fact.value !== true) sandboxDenied = true;
+            else if (fact.field === 'sandboxReady') sandboxReady = true;
+          }
           read.add(fact.field);
-          if (fact.kind === 'conflict' || (fact.field === 'autoCompactEnabled' && selected.has('compaction')
-            && fact.value !== (selected.get('compaction') === 'auto'))) startupConflict = true;
+          if (fact.kind === 'conflict' || (fact.field === 'pluginsApplied' && fact.value !== true)
+            || (tuned && fact.field === 'autoCompactThreshold'
+              && (!positive(fact.value) || (window !== undefined && Number(fact.value) > window)))
+            || (fact.field === 'autoCompactEnabled' && selected.has('compaction')
+              && fact.value !== (selected.get('compaction') === 'auto'))) startupConflict = true;
         } else if (!confirmed) return false;
-        if (fact.kind === 'reported' && fact.field === 'fastModeState' && conflictsWithClaudeCodeFastMode(selected.get('fastMode'), fact.value)) {
+        if (fact.kind === 'reported' && (
+          (fact.field === 'fastModeState' && conflictsWithClaudeCodeFastMode(choice.fastMode, fact.value))
+          || (advanced && (fact.field === 'permissionMode' || fact.field === 'currentMode') && claudeCodeModeConflict(choice, fact.value))
+        )) {
           // A refusal retains the startup state that caused it. After dispatch the
           // reader invalidates the evidence before recording a contradictory state.
           if (!dispatched) startupConflict = true;
@@ -207,13 +284,25 @@ function valid(receipt: ClaudeCodeControlReceipt): boolean {
   return last?.kind !== 'sent' || !receipt.fields.some(row => row.field === last.field && row.outcome === 'mismatch');
 }
 
-export const claudeCodeControlSchema: ControlReceiptSchema<'claude_code', ClaudeCodeControlField> = {
-  provider: 'claude_code', fields, validate: valid,
+export const claudeCodeControlSchema: ControlReceiptSpec<'claude_code', ClaudeCodeControlField> = {
+  provider: 'claude_code', schemaRevision: 3, fields, validate: valid,
 };
+
+// The untagged inventory only admitted empty filesystem layers and an empty MCP configuration.
+const previousSchema: ControlReceiptSpec<'claude_code', keyof typeof previousFields> = {
+  provider: 'claude_code', fields: previousFields, validate: valid,
+};
+const revisionTwoSchema: ControlReceiptSpec<'claude_code', keyof typeof revisionTwoFields> = {
+  provider: 'claude_code', schemaRevision: 2, fields: revisionTwoFields, validate: valid,
+};
+
+function previousInventory(value: unknown) {
+  return value && typeof value === 'object' && Object.hasOwn(value, 'schemaRevision') ? revisionTwoSchema : previousSchema;
+}
 
 /** Replay checks internal consistency. Authenticate storage and compare the approved launch independently. */
 export function parseClaudeCodeControlReceipt(value: unknown): ClaudeCodeControlReceipt {
-  const receipt = parseControlReceipt(claudeCodeControlSchema, value);
+  const receipt = parseControlReceipt(claudeCodeControlSchema, value, previousInventory(value));
   // The observer needs a dispatch draft. The queue write synchronously binds the prompt ID or records uncertainty.
   if (receipt.send === 'dispatched' && !receipt.ids.requestId) throw new TypeError('Invalid native control receipt.');
   return receipt;

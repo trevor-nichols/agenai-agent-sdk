@@ -31,7 +31,7 @@ export const modelRows = [
 ];
 const launch = {
   version: '2.0.0', build: 'abc', channel: 'stable', platform: 'test', command: 'grok',
-  permissionModes: ['default'], check() {},
+  permissionModes: ['default'], launchOptions: [], toolIds: [], denyRules: [], check() {},
 } as const;
 
 export function options(model: string, effort: string) {
@@ -65,6 +65,8 @@ export type Fault = 'shared' | 'ignore' | 'rollback' | 'superseded' | 'wrong-sam
   | 'transient-options';
 export type Claims = Record<string, unknown>;
 interface FixtureClaims {
+  approvedThreshold?: number;
+  reportedThreshold?: (model: string, effort: string, read: number) => unknown;
   opening?: Claims;
   idle?: Claims;
   envelope?: Claims;
@@ -81,7 +83,8 @@ export function fixture(t: TestContext, trial?: { menu: GrokBuildControlMenu; mo
   const run = trial && execution({ reservationId: sessionId, model: trial.model, ...(trial.effort && { effort: trial.effort }),
     ...(trial.permissionMode && { permissionMode: trial.permissionMode }) });
   const { control } = reserveGrokBuild({
-    reservationId: sessionId, workingDirectory: cwd, launch, route: 'harness-login', check() {},
+    reservationId: sessionId, workingDirectory: cwd, route: 'harness-login', check() {},
+    launch: claims?.approvedThreshold === undefined ? launch : { ...launch, autoCompactThresholdPercent: claims.approvedThreshold },
     account() { if (fault === 'account') throw new ControlError('stale', 'send'); },
     ...(run && trial && { execution: run, menu: trial.menu }),
   });
@@ -89,14 +92,15 @@ export function fixture(t: TestContext, trial?: { menu: GrokBuildControlMenu; mo
   const gate = createGrokBuildOwnershipGate(control);
   let model = trial?.model ?? primary;
   let effort = trial ? trial.effort ?? 'effort-low' : 'effort-high';
+  let reads = 0;
   const info = () => ({
-    sessionId, cwd, context: { toolCallCount: 0 }, turnIndex: 0, turns: 3, resolvedModelId: fault === 'null-display' ? null : 'display-alias',
+    sessionId, cwd, turnIndex: 0, turns: 3, resolvedModelId: fault === 'null-display' ? null : 'display-alias',
+    context: { toolCallCount: 0, ...(claims?.reportedThreshold && { autoCompactThresholdPercent: claims.reportedThreshold(model, effort, reads) }) },
     model: model === fast ? 'fast-sample' : fault === 'shared' ? 'sample-high' : 'sample-' + effort.slice(7),
   });
   const stdin = new PassThrough();
   const stdout = new PassThrough();
   const writes: { method: string; params: Record<string, string> }[] = [];
-  let reads = 0;
   const client = createAcpClient({
     stdin, stdout, schemaProfile: 'v0.11.4', schemaChannel: 'unstable', extensions: createGrokBuildAcpExtensionRegistry(),
     notificationHandlers: {

@@ -107,6 +107,13 @@ export function openBranchThrough(context: AgentHostSessionContext, record: Agen
   });
 }
 
+/** A native session-scoped schema is deliberately absent from the record. Never claim it for a plain resume. */
+export function assertHostSessionResumable(record: AgentHostSessionRecord): void {
+  if (record.resumable === false) {
+    throw hostError("agent_host_session_expired", `Session ${record.sessionId} has session-scoped output and cannot resume.`);
+  }
+}
+
 /** Reopens a stored session through the provider's own resumption. */
 export async function resumeAgentHostLiveSession(context: AgentHostSessionContext, record: AgentHostSessionRecord): Promise<LiveSession> {
   if (!context.native.resumes) {

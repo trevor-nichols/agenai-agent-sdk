@@ -8,7 +8,7 @@ import { AgentHostCleanupError, cleanupError, hostCode, hostError, isHostCleanup
 import { streamTurn } from "./eventChannel.js";
 import type { RegisteredSession } from "./ids.js";
 import { startHostTimer } from "./limits.js";
-import { closeLiveSession, openBranchThrough, resumeAgentHostLiveSession, type AgentHostSessionContext, type LiveSession } from "./opening.js";
+import { assertHostSessionResumable, closeLiveSession, openBranchThrough, resumeAgentHostLiveSession, type AgentHostSessionContext, type LiveSession } from "./opening.js";
 import { supersededError, type RecordHold } from "./records.js";
 import { createSerialQueue } from "./serial.js";
 import { agentHostTurnStart, driveAgentHostTurn, steeringResult, type AgentHostTurnControl } from "./turn.js";
@@ -121,6 +121,7 @@ export function createAgentHostSession(context: AgentHostSessionContext, hold: R
     if (state.kind === "failed") throw state.cleanup;
     if (shutdown !== null || state.kind === "closed") throw closedError();
     if (state.kind === "parked") {
+      assertHostSessionResumable(record);
       state = { kind: "resuming" };
       let live: LiveSession;
       try {
@@ -152,6 +153,10 @@ export function createAgentHostSession(context: AgentHostSessionContext, hold: R
     const release = new AbortController();
     releaseTurn = () => release.abort();
     try {
+      if (record.resumable === false && typeof input !== "string") {
+        if (Reflect.has(input, "output")) throw hostError("agent_host_configuration_invalid", "A turn cannot override session-scoped output.");
+        input = { parts: input.parts, interactionMode: input.interactionMode ?? "default" };
+      }
       const live = await enterTurn();
       const turnId = parseAgentTurnId(`turn:${globalThis.crypto.randomUUID()}`);
       turnIds.add(turnId);
@@ -277,14 +282,14 @@ export function createAgentHostSession(context: AgentHostSessionContext, hold: R
         if (ended.kind !== "settled") throw ended.error;
       });
     },
-    ...(capabilities.turns.steer.kind !== "supported" ? {} : {
+    ...(record.resumable === false || capabilities.turns.steer.kind !== "supported" ? {} : {
       async steer(input: AgentHostTurnInput): Promise<AgentHostSteeringResult> {
         const { turnId, own, live } = requireTurn();
         if (!live.session.steers) throw new TypeError(`Instance ${record.instanceId} cannot steer a turn.`);
         return steeringResult(await own(() => native.steer(live.session, turnId, agentHostTurnStart(turnId, input).parts)));
       },
     }),
-    ...(capabilities.sessions.branch.kind !== "through_turn" ? {} : {
+    ...(record.resumable === false || capabilities.sessions.branch.kind !== "through_turn" ? {} : {
       async branch(input: Readonly<{ throughTurnId: string; sessionId?: string }>) {
         if (shutdown !== null || state.kind === "closed") throw closedError();
         if (!turnIds.has(input.throughTurnId)) throw new TypeError(`Session ${record.sessionId} did not run turn ${input.throughTurnId}.`);
@@ -300,8 +305,11 @@ export function createAgentHostSession(context: AgentHostSessionContext, hold: R
     handle,
     reusable: () => shutdown === null && native.ledger.quiet(record.sessionId)
       && (state.kind === "parked" || (state.kind === "open" && native.isOpen(state.live.session))),
-    assertOpenable: context.assertOpenable,
-    shutdown: () => requestShutdown(false),
+    assertOpenable: () => {
+      context.assertOpenable();
+      assertHostSessionResumable(record);
+    },
+    shutdown: () => requestShutdown(record.resumable === false),
   });
   armIdle();
   return registered;

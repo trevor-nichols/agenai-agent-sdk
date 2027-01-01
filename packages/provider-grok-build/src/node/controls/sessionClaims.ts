@@ -2,6 +2,7 @@
 //                sessionClaims.ts - Reject contradictory native identity and activity observations
 // ------------------------------------------------------------------------------------------------
 
+import { isGrokBuildAutoCompactThreshold } from '../../controlTypes.js';
 import { GROK_BUILD_SESSION_HEADER_KEYS, recordGrokBuildValue as record } from '../nativeShape.js';
 
 export interface SessionScope {
@@ -39,6 +40,48 @@ export function everySessionHeader(
     if (Object.hasOwn(claims, field) && !everySessionHeader(claims[field], accepts, depth + 1)) return false;
   }
   return true;
+}
+
+// Sparse headers may contradict an approved setting. They never replace the
+// original idle session's context report, even when their value agrees.
+const thresholdNames = ['autoCompactThresholdPercent', 'auto_compact_threshold_percent'];
+
+export function matchesGrokBuildThreshold(value: unknown, expected: number): boolean {
+  return everyThresholdClaim(value, claim => Object.is(claim, expected));
+}
+
+/** A setter starts a new sample. Keep contradictions for the picker even after restoration. */
+export function createThresholdProbe() {
+  const conflicts = new Set<string>();
+  let observed: number | undefined;
+  return {
+    begin() { observed = undefined; },
+    observe(model: string, value: unknown) {
+      if (!everyThresholdClaim(value, claim => {
+        if (!isGrokBuildAutoCompactThreshold(claim)) return false;
+        observed ??= claim;
+        return observed === claim;
+      })) conflicts.add(model);
+    },
+    contradicted(model: string) { return conflicts.has(model); },
+  };
+}
+
+function everyThresholdClaim(value: unknown, accepts: (claim: unknown) => boolean): boolean {
+  return everySessionHeader(value, header => {
+    for (const claim of [header, record(header.context)]) {
+      for (const key of thresholdNames) {
+        if (Object.hasOwn(claim, key) && !accepts(claim[key])) return false;
+      }
+    }
+    if (Array.isArray(header.configOptions)) {
+      for (const entry of header.configOptions) {
+        const { id, currentValue } = record(entry);
+        if (typeof id === 'string' && thresholdNames.includes(id) && !accepts(currentValue)) return false;
+      }
+    }
+    return true;
+  });
 }
 
 export function matchesSessionClaims(value: unknown, scope: SessionScope): boolean {

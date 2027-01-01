@@ -7,6 +7,7 @@ import type { AgentProviderSessionContext } from '@agen-ai/agent-runtime';
 import { CodexAppServerRequestError } from '../client.js';
 import { createCodexCallWaiters, waitForCodexCaller } from '../client/joinedCall.js';
 import { codexMethodUnoffered, CodexUnsupportedError } from '../client/unoffered.js';
+import { needsThreadFeatures, verifyThreadFeatures } from '../controls/featureReadback.js';
 import { verifyControlOpening } from '../controls/opening.js';
 import { controlOpeningSettings } from '../controls/wire.js';
 import type { CodexAuthMode } from '../homeLayout.js';
@@ -100,6 +101,9 @@ export function createCodexSessionMaterializer(options: CodexTurnDependencies & 
           // Codex may reload project settings at open. Recheck the executing process before exposing a binding.
           await work((signal) => verification.verify(client, signal));
           verifyControlOpening(controls, threadResult, verification.protects, observations.display);
+          if (needsThreadFeatures(controls.selection)) {
+            await work((signal) => verifyThreadFeatures(controls, client, signal, verification.assertCurrent, 'open'));
+          }
         }
       }
     } catch (error) {

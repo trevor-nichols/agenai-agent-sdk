@@ -13,13 +13,19 @@ import {
 } from '../../controlTypes.js';
 import type { GrokModelList, GrokModelOption, GrokSessionOptions } from './settings.js';
 
+type ProbeSample = Readonly<{ model: string; resolvedModelId?: string; autoCompactThresholdPercent?: number }>;
+
 interface Probe {
   readonly catalog: GrokModelList;
+  readonly toolIds?: GrokBuildControlMenu['toolIds'];
+  readonly denyRules?: GrokBuildControlMenu['denyRules'];
+  readonly launchOptions?: GrokBuildControlMenu['launchOptions'];
   readonly permissionModes: GrokBuildControlMenu['permissionModes'];
-  readonly original: Readonly<{ model: string; resolvedModelId?: string }>;
+  readonly autoCompactThresholdPercent?: number;
+  readonly original: ProbeSample;
   readonly state: () => GrokSessionOptions;
   readonly select: (configId: 'model' | 'reasoning_effort', value: string) => Promise<void>;
-  readonly idle: () => Promise<Readonly<{ model: string; resolvedModelId?: string }>>;
+  readonly idle: () => Promise<ProbeSample>;
 }
 
 // Every probe gets an independent read. Reserve the final model/effort and idle read for restoration.
@@ -55,14 +61,24 @@ export function matchesGrokMenu(menu: GrokBuildControlMenu, list: GrokModelList,
 }
 
 export async function probeGrokBuildPairs(input: Probe): Promise<GrokBuildControlMenu> {
+  const threshold = input.autoCompactThresholdPercent;
+  const missingThreshold = new Set<string>();
   // A setter acknowledgement can precede its notifications. Settle the
   // acknowledged state before another mutation, even for an excluded pair.
   async function select(key: 'model' | 'reasoning_effort', value: string) {
     await input.select(key, value);
-    return input.idle();
+    const sample = await input.idle();
+    if (threshold !== undefined && sample.autoCompactThresholdPercent === undefined) {
+      // A declined effort is never offered. Every accepted effort and every
+      // model-only read, including restoration, must independently qualify.
+      const state = input.state();
+      if (key === 'model' || state.effort?.current === value) missingThreshold.add(state.model.current);
+    }
+    return sample;
   }
 
   const initial = input.state();
+  if (input.original.autoCompactThresholdPercent === undefined) missingThreshold.add(initial.model.current);
   const models: GrokBuildControlModel[] = [];
   const exclusions: GrokBuildControlMenu['exclusions'][number][] = [];
   let remaining = MAX_PROBES;
@@ -148,6 +164,11 @@ export async function probeGrokBuildPairs(input: Probe): Promise<GrokBuildContro
   }
   if (!models.length) throw new ControlError('incomplete', 'discover');
   return snapshotControlData({
-    version: 1, fields: grokBuildControlFields, models, permissionModes: input.permissionModes, exclusions,
+    version: 1, fields: grokBuildControlFields, permissionModes: input.permissionModes, exclusions,
+    launchOptions: input.launchOptions ?? [],
+    ...(input.launchOptions?.includes('disallowedTools') && { toolIds: input.toolIds }),
+    ...(input.launchOptions?.includes('denyRules') && { denyRules: input.denyRules }),
+    models: models.map(row => threshold === undefined || missingThreshold.has(row.id)
+      ? row : { ...row, autoCompactThresholdPercent: threshold }),
   }, 512 * 1024);
 }

@@ -274,6 +274,7 @@ export const publicLifecycleExceptions: Readonly<Record<string, string>> = {
   './node:createCodexControlledProvider': 'Synchronous construction of the controlled driver without a caller signal',
   './node:createCodexControlledProvider().driver.materialize': 'Asynchronous instance registration takes no caller signal',
   './node:createCodexControlledProvider().prepare': 'Synchronous validation and creation of a one-use proposal',
+  './node:createCodexControlledProvider().prepare().launch.readOutput': 'Optional synchronous read of the approved private output request',
   './node:createCodexControlledProvider().prepare().launch.receipt': 'Synchronous snapshot of the existing observations',
   './node:createCodexControlledProvider().prepare().launch.revoke': 'Synchronous revocation without a caller wait',
   './node:createVerifiedCodexProvider': 'Synchronous construction of the verified driver and discovery function',

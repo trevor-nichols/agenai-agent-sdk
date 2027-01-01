@@ -7,7 +7,7 @@ import { containsHostSensitiveMaterial, controlReason } from '@agen-ai/provider-
 
 import { claudeCodeControlSchema } from '../../controlReceipt.js';
 import {
-  conflictsWithClaudeCodeFastMode, isClaudeCodeControlMode, isClaudeCodeControlModel, isClaudeCodeControlTool, type ClaudeCodeControlField,
+  claudeCodeModeConflict, conflictsWithClaudeCodeFastMode, isClaudeCodeControlMode, isClaudeCodeControlModel, isClaudeCodeControlTool, type ClaudeCodeControlField,
 } from '../../controlTypes.js';
 import { currentClaudeCodeCredentialGuard } from '../credentials.js';
 import { ClaudeCodeProviderError } from '../errors.js';
@@ -242,6 +242,7 @@ export function createClaudeCodeObservation(control: ClaudeCodeControlRuntime, c
   }
 
   function mode(source: typeof init | typeof status, value: unknown) {
+    if (claudeCodeModeConflict(selection, value)) mismatch('permissionMode');
     if (source === init && !delivered) return report('permissionMode', init, value);
     // ExitPlanMode and remembered native approvals can explicitly authorize a new mode.
     report('currentMode', source, value);
@@ -399,7 +400,8 @@ export function createClaudeCodeObservation(control: ClaudeCodeControlRuntime, c
           // establishes the inherited mode. A later restoration cannot erase drift.
           const expected = selection.permissionMode ?? core.state.initialPermissionMode;
           const observed = message.permissionMode;
-          if (!isClaudeCodeControlMode(observed) || (expected !== undefined && observed !== expected)) mismatch('permissionMode');
+          if (!isClaudeCodeControlMode(observed) || claudeCodeModeConflict(selection, observed)
+            || (expected !== undefined && observed !== expected)) mismatch('permissionMode');
           else core.state.initialPermissionMode ??= observed;
         }
         if (initialization && 'model' in message && message.model !== expectedModel) mismatch('model');

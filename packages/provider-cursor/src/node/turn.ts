@@ -2,8 +2,8 @@
 //                turn.ts - Run ingress, definitive control and ordered teardown
 // ------------------------------------------------------------------------------------------------
 
-import type { AgentTurnId, AgentSessionId } from '@agen-ai/agent-protocol';
-import { awaitSignal } from '@agen-ai/provider-kit';
+import type { AgentTurnId, AgentSessionId, AgentStructuredOutputRequest } from '@agen-ai/agent-protocol';
+import { awaitSignal, ControlError, controlReason } from '@agen-ai/provider-kit';
 import { createCursorJoinedWrite, type CursorJoinedWrite, type CursorWriteWait } from './joinedWrite.js';
 import type { RunResult } from '@cursor/sdk';
 import { isAgentRuntimeSessionCloseReason, type AgentProviderOutput, type AgentProviderTurnInterruptionResult } from '@agen-ai/agent-runtime';
@@ -11,7 +11,7 @@ import type { CursorCollaboration } from './collaboration.js';
 import { cursorCredentialDiscoveryCode, type CursorCredentialWarning } from './credentials.js';
 import type { CursorDisplay } from './display.js';
 import type { CursorIngress, CursorObservation } from './ingress.js';
-import { CursorFailure, cursorDeltaUpdate, cursorError, isCursorTransportFailure, record, type CursorNative } from './native.js';
+import { CursorFailure, cursorDeltaUpdate, cursorError, isCursorTransportFailure, type CursorNative } from './native.js';
 import { projectCursorNativeShape } from './nativeShape.js';
 import { createCursorPublication } from './publication.js';
 import { createCursorRouter } from './router.js';
@@ -20,6 +20,7 @@ import type { CursorControlRuntime } from './controls.js';
 import { createCursorControlObservation } from './controlObservation.js';
 import type { CursorRun } from './options.js';
 import { cursorCompactionUsage, cursorUsage } from './usage.js';
+import { createCursorPrimaryResult, cursorRunFailure, interruptedCursorUsage, isCursorAbort, publishCursorOutput, sumUsage } from './turnOutcome.js';
 import { createCursorSteering } from './turnSteering.js';
 import { createMarketplacePublication } from './marketplacePublication.js';
 import { createMcpAuthPublication } from './mcpAuthPublication.js';
@@ -29,6 +30,7 @@ type Outcome = 'completed' | 'canceled' | 'failed';
 type RunIngress = CursorRun;
 type RunControl = Pick<CursorControlRuntime, 'observer' | 'variant' | 'runChecked' | 'closeMcpApprovals'> & {
   readonly confirmInitialRun?: () => void;
+  readonly abortOnCancel?: true;
 };
 
 const defaultBuffer = { bytes: 8 * 1024 * 1024, items: 4_096 };
@@ -43,13 +45,15 @@ export function startCursorRun(input: {
   unlocking?: (signal: AbortSignal) => Promise<readonly CursorCredentialWarning[]> | undefined;
   onUnheldAttempts?: (listener: () => void) => () => void;
   start: (delta: (value: unknown) => void | Promise<void>, signal: AbortSignal, connection: (value: unknown) => void, write: CursorJoinedWrite) => Promise<RunIngress>;
-} & ({ manual: false; expectedAgentId: string; control?: RunControl } | { manual: true })) {
+} & ({ manual: false; expectedAgentId: string; control?: RunControl; output?: AgentStructuredOutputRequest } | { manual: true })) {
   const { native, display, collaboration, turnId, ingress: observations } = input;
   const controller = new AbortController();
   const write = createCursorJoinedWrite();
   const promptWait = input.manual ? undefined : write.enter();
   const selection = input.manual ? undefined : createCursorRunSelectionCollector(input.expectedAgentId);
   const control = input.manual ? undefined : input.control;
+  const output = !input.manual && control ? input.output : undefined;
+  const signaledAbort = (cause: unknown) => control?.abortOnCancel && controller.signal.aborted && isCursorAbort(cause);
   const evidence = control && selection
     ? createCursorControlObservation(control.observer, selection.primary, control.variant, control.closeMcpApprovals) : undefined;
   const limits = {
@@ -90,32 +94,12 @@ export function startCursorRun(input: {
   });
   const holdPublication = (observation: CursorObservation, bytes: number) => unlock?.retain(observation, bytes)
     ?? marketplace?.retain(observation, bytes) ?? mcpAuth?.retain(observation, bytes);
-  let primaryFields: ReadonlyMap<string, unknown> | undefined;
-  const waitForRun = (owned: RunIngress) => native.invoke(() => {
-    if (owned !== run || !selection) return owned.wait();
-    try {
-      const pending = owned.wait();
-      // Capture at native settlement, even if the stream is still draining or fails.
-      // Return the original promise so cancellation and recovery retain the same owner.
-      void pending.then((value) => {
-        control?.closeMcpApprovals();
-        primaryFields = selection.observeResult(value);
-      }, () => control?.closeMcpApprovals());
-      return pending;
-    } catch (cause) {
-      // A synchronous failure leaves no promise to observe while the stream drains.
-      control?.closeMcpApprovals();
-      throw cause;
-    }
-  }).finally(() => { settledRuns.add(owned); });
   const reportField = marketplace
     ? (value: string) => { void observations.post({ kind: 'diagnostic', value }); }
     : native.unknownField;
-  const resultShape = (result: RunResult) => {
-    const projected = projectCursorNativeShape('runResult', result, reportField, primaryFields);
-    primaryFields = undefined;
-    return projected;
-  };
+  const primary = createCursorPrimaryResult(selection, output, reportField, control?.closeMcpApprovals);
+  const waitForRun = (owned: RunIngress) => native.invoke(() => owned === run ? primary.wait(owned) : owned.wait())
+    .finally(() => { settledRuns.add(owned); });
 
   function post(kind: 'delta' | 'late' | 'connection' | 'message' | 'follow-up', value: unknown) {
     const fields = kind === 'message' ? selection?.observeInit(value, control) : undefined;
@@ -144,6 +128,12 @@ export function startCursorRun(input: {
   const dispatchCancel = () => {
     const owned = currentRun;
     if (!owned || settledRuns.has(owned)) return undefined;
+    // A bound Local send owns cancellation through its signal, including during startup.
+    // A second Run.cancel could race the SDK's own stop and rewrite its outcome.
+    if (control?.abortOnCancel && owned === run) {
+      controller.abort();
+      return undefined;
+    }
     const pending = cancellations.get(owned);
     if (pending) return pending;
     const attempt = stop ??= newStop();
@@ -190,8 +180,10 @@ export function startCursorRun(input: {
   function requestCancel() {
     if (cancelRequested || outcome !== undefined) return;
     cancelRequested = true;
-    control?.closeMcpApprovals();
+    // A consent callback can reenter here while the receipt is busy. Stop the
+    // pending dispatch synchronously and let its guard unwind before recording.
     controller.abort();
+    control?.closeMcpApprovals();
     pub.beginTeardown();
     if (marketplace?.pending) dispatchCancel();
     unlock?.cancel();
@@ -258,6 +250,7 @@ export function startCursorRun(input: {
     let result: RunResult | undefined;
     let failure: CursorFailure | undefined;
     let nativeError: { cause: unknown; operation: string } | undefined;
+    let aborted = false;
     const queuedUsage: unknown[] = [];
     let wait: Promise<RunResult> | undefined;
     let stream: AsyncIterator<unknown> | undefined;
@@ -306,15 +299,23 @@ export function startCursorRun(input: {
       }
       const settled = await wait;
       marketplace?.begin();
-      result = resultShape(settled);
+      result = primary.shape(settled);
     } catch (cause) {
       control?.closeMcpApprovals();
+      const canceledBeforeSend = control && cancelRequested && !write.dispatched;
+      if (canceledBeforeSend) {
+        const receipt = control.observer.receipt();
+        if (receipt.send === 'prepared' && receipt.cleanup === 'pending') {
+          control.observer.refuse(controlReason('canceled', 'send'));
+        }
+      }
       // Losing the response to agent.send leaves delivery unknown. A later stream or
       // wait failure already has a Run and must not rewrite primary delivery.
-      if (!run && write.dispatched && control?.observer.receipt().send === 'dispatched' && isCursorTransportFailure(cause)) {
+      aborted = !!signaledAbort(cause) || (!!canceledBeforeSend && cause instanceof ControlError && cause.reason.code === 'canceled');
+      if (!run && write.dispatched && control?.observer.receipt().send === 'dispatched' && (aborted || isCursorTransportFailure(cause))) {
         control.observer.uncertain();
       }
-      if (!cancelRequested || (!run && cause !== controller.signal.reason)) {
+      if (!aborted && (!cancelRequested || (!run && cause !== controller.signal.reason))) {
         nativeError = { cause, operation: 'run' };
         if (!mappingFailure && !cancelRequested) marketplace?.begin();
       }
@@ -322,8 +323,9 @@ export function startCursorRun(input: {
         await dispatchCancel()?.catch(() => undefined);
         await observations.finish();
         if (stream?.return) await native.call('close run stream', () => stream!.return!()).catch(() => undefined);
-        result = await wait?.then(resultShape).catch((cause: unknown) => {
-          nativeError ??= { cause, operation: 'wait for run' };
+        result = await wait?.then(primary.shape).catch((cause: unknown) => {
+          if (signaledAbort(cause)) aborted = true;
+          else nativeError ??= { cause, operation: 'wait for run' };
           return undefined;
         });
       }
@@ -366,9 +368,12 @@ export function startCursorRun(input: {
       warnDiscovery();
       failure = nativeError ? native.failure(nativeError.cause, nativeError.operation) : mappingFailure;
       const status: unknown = result?.status;
-      outcome = failure ? 'failed' : status === 'finished' ? 'completed'
+      // A stream abort can cross an already definitive native failure in wait().
+      outcome = failure || status === 'error' ? 'failed' : aborted ? 'canceled' : status === 'finished' ? 'completed'
         : status === 'cancelled' || (!run && cancelRequested) ? 'canceled' : 'failed';
-      if (outcome === 'failed' && !failure) failure = native.failure(result?.error, 'run');
+      if (outcome === 'failed' && !failure) {
+        failure = (control && cursorRunFailure(result?.error?.code)) ?? native.failure(result?.error, 'run');
+      }
       settlementError = failure?.error;
       try {
         let observed: readonly unknown[] = [];
@@ -385,7 +390,7 @@ export function startCursorRun(input: {
         }, () => {
           const usage = queuedUsage.length
             ? sumUsage([result?.usage, ...queuedUsage].filter((row) => row !== undefined)) ?? sumUsage(observed)
-            : result?.usage ?? sumUsage(observed);
+            : result?.usage ?? (aborted ? interruptedCursorUsage(currentRun) : undefined) ?? sumUsage(observed);
           if (input.usageKey !== undefined) pub.event('usage.observed', cursorCompactionUsage(input.usageKey, usage, outcome !== 'completed'));
           else {
             pub.event('usage.observed', cursorUsage(turnId, usage, outcome !== 'completed'));
@@ -398,7 +403,10 @@ export function startCursorRun(input: {
             const canPublish = (value: string) => !display.isProtectedIdentifier(value) && !!display.unchangedNativeValue(value);
             const report = selection.report(canPublish);
             evidence?.publish(report, canPublish, cancelRequested);
-            pub.terminal({ outcome, structuredOutput: { kind: 'not_requested' }, ...(error ? { error } : {}) }, report);
+            const receipt = control?.observer.receipt();
+            const structuredOutput = publishCursorOutput(primary.candidate, outcome!, error?.code, cancelRequested || !!receipt?.canceled,
+              report.kind === 'reported' && !receipt?.invalidation && !receipt?.overflow, canPublish);
+            pub.terminal({ outcome, structuredOutput, ...(error ? { error } : {}) }, report);
           }
         });
       } finally {
@@ -480,16 +488,6 @@ export function startCursorRun(input: {
     },
     steer: steering.steer,
   };
-}
-
-function sumUsage(observations: readonly unknown[]): Readonly<Record<string, number>> | undefined {
-  if (!observations.length) return undefined;
-  const rows = observations.map(record);
-  const names = ['inputTokens', 'outputTokens', 'cacheReadTokens', 'cacheWriteTokens', 'reasoningTokens'];
-  return Object.fromEntries(names.flatMap((name) => {
-    const values = rows.flatMap((row) => typeof row[name] === 'number' && Number.isSafeInteger(row[name]) ? [row[name]] : []);
-    return values.length ? [[name, values.reduce((a, b) => a + b, 0)]] : [];
-  }));
 }
 
 export type CursorExecution = ReturnType<typeof startCursorRun>;

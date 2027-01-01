@@ -24,6 +24,8 @@ import type { ClaudeCodeSdkLoader } from '../sdkLoader.js';
 import { readClaudeCodeControlMenu } from './catalog.js';
 import type { ClaudeCodeControlledProviderOptions } from './index.js';
 import type { ClaudeCodeControlRuntime } from './runtime.js';
+import { bindClaudeCodeSources } from './registrations.js';
+import { emptyClaudeCodePolicy } from './sourcePolicy.js';
 import { verifyClaudeCodeSources } from './startup.js';
 
 type Execution = ControlExecution<ClaudeCodeControlSelection, ClaudeCodeControlField, 'claude_code'>;
@@ -118,7 +120,14 @@ export function createClaudeCodeControlSource(
       checkIdentity?.();
     }
     verify();
-    const driver = buildClaudeCodeProviderDriver(options, {
+    // Probe with no user layers or extensions. Capture approved files first and recheck
+    // their identity at every subsequent authority check, including the last native write.
+    const { approvedSources, ...driverOptions } = options;
+    const checkSources = approvedSources && bindClaudeCodeSources(approvedSources, {
+      workingDirectory, configDir: options.configDir, home: options.env.HOME!,
+    });
+    checkIdentity = checkSources;
+    const driver = buildClaudeCodeProviderDriver(driverOptions, {
       workingDirectory, checkDiscovery: verify,
       bind(value) { ports = value; },
       current() {
@@ -135,11 +144,12 @@ export function createClaudeCodeControlSource(
     if (!path) throw new ControlError('unavailable', 'discover');
     const observed = identity(options, path);
     const checkPaths = () => {
+      checkSources?.();
       try { if (identity(options, path) === observed) return; } catch { /* Missing or inaccessible. */ }
       throw new ControlError('stale', 'discover');
     };
     checkIdentity = checkPaths;
-    const { version: executableVersion, permissionModes } = await probe(lifetime);
+    const { version: executableVersion, permissionModes, launchOptions } = await probe(lifetime);
     verify();
     if (!executableVersion) throw new ControlError('unavailable', 'discover');
     const version = await awaitSignal({ operation: sdk.version(), signal: lifetime });
@@ -153,8 +163,8 @@ export function createClaudeCodeControlSource(
     };
     verify();
     const { sourcePolicy } = options;
-    const { menu, account } = await queries.read({
-      purpose: 'claude_code_control_discovery', cwd: workingDirectory, signal: lifetime, control: { check: verify, sourcePolicy },
+    const { menu: choices, account } = await queries.read({
+      purpose: 'claude_code_control_discovery', cwd: workingDirectory, signal: lifetime, control: { check: verify, sourcePolicy: emptyClaudeCodePolicy },
     }, async ({ initialization, query: reads }, settings) => {
       verify();
       if (initialization.claudeCodeVersion !== executableVersion) throw new ControlError('mismatch', 'discover');
@@ -162,14 +172,20 @@ export function createClaudeCodeControlSource(
       verifyClaudeCodeSources(settings, 'discover');
       const rows = Object.hasOwn(initialization.raw, 'models') ? initialization.raw.models : await reads.supportedModels();
       verify();
-      return { menu: readClaudeCodeControlMenu(rows, permissionModes, sourcePolicy), account };
+      return { menu: readClaudeCodeControlMenu(rows, permissionModes, sourcePolicy, launchOptions), account };
     });
     verify();
+    // The prompt-free probe has its own ID. Expose a fresh, non-overridable reservation
+    // for the one launch tied to this discovery, before the host commits its lease.
+    const reservationId = randomUUID();
+    const menu = Object.freeze({ ...choices, reservationId });
     const evidence = { version, route, executableVersion, platform: process.platform };
     const publication = JSON.stringify({ menu, evidence });
     if (redact(publication) !== publication) throw new ControlError('denied', 'discover');
     runtime = () => ({
-      ...current(), workingDirectory, menu, executableVersion, nativeSessionId: randomUUID(),
+      // Startup compares only the native choices. The UUID is checked on the wire.
+      ...current(), workingDirectory, menu: choices, executableVersion, nativeSessionId: reservationId,
+      ...(approvedSources && checkSources && { approvedSources, matchesLayer: checkSources.matchesLayer }),
       checkAccount(value) {
         if (!isDeepStrictEqual(readAccount(value, route, 'open'), account)) throw new ControlError('stale', 'open');
       },

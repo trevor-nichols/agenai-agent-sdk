@@ -71,7 +71,7 @@ async function teardown(core: ClaudeCodeSessionCore, turn: ClaudeCodeTurnState, 
   // A field Claude added that the application's schema does not declare is left out, and named in a content-free diagnostic.
   const additive = (fieldPath: ClaudeCodeFitted) => emitClaudeCodeDiagnostic(core.input.diagnostics,
     { reasonCode: 'claude_code_additive_field', exitCode: null, signal: null, stderrBytes: 0, fieldPath: claudeCodePublishedField(fieldPath, undefined) });
-  const decided = exit.kind === 'result' ? claudeCodeTurnOutcome(exit.result, turn, core.assistantError, additive) : undefined;
+  const decided = exit.kind === 'result' ? claudeCodeTurnOutcome(exit.result, turn, core.assistantError, additive, core.input.control) : undefined;
   core.assistantError = undefined;
   // Items Claude never reported ending: never success, and failed where Claude lists a permission denial.
   const ending = decided ? decided.outcome : exit.kind === 'closed' ? 'canceled' : 'failed';

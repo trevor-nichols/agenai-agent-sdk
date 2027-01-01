@@ -5,6 +5,7 @@
 import {
   createAgentHost, createInMemoryAgentSessionStore, type AgentHostSessionRecord, type AgentHostTurnHandlers,
 } from '@agen-ai/agent-host';
+import type { AgentStructuredOutputRequest } from '@agen-ai/agent-protocol';
 import type {
   ControlApproval, ControlledProvider, ControlOptions, ControlProposal, ControlReceipt, ControlScope,
 } from '@agen-ai/provider-kit';
@@ -12,8 +13,10 @@ import type {
 export type HostExample<P extends string, S, F extends string> = ControlScope & {
   text: string;
   handlers: AgentHostTurnHandlers;
+  /** Omit this for a normal Task. Review a separate structured Task with its private schema. */
+  output?: AgentStructuredOutputRequest;
   /** Ask the operator about this exact proposal, including scope, sources and expiry. */
-  review: (proposal: ControlProposal<P, S, F>) => Promise<boolean>;
+  review: (proposal: ControlProposal<P, S, F>, output?: AgentStructuredOutputRequest) => Promise<boolean>;
   /** Retain final evidence even if opening, sending or cleanup throws. */
   record: (receipt: ControlReceipt<P, F>) => void | Promise<void>;
 };
@@ -46,7 +49,7 @@ export async function runApproved<P extends string, M, S, F extends string>(
     const discovery = await provider.discover({ instanceId, workingDirectory });
     if (discovery.kind !== 'available') throw new Error(discovery.reason.code);
     const prepared = provider.prepare({
-      discovery, sessionId, ...select(discovery.menu), expiresAtMs: Date.now() + 60_000,
+      discovery, sessionId, ...(input.output !== undefined && { output: input.output }), ...select(discovery.menu), expiresAtMs: Date.now() + 60_000,
     });
     if (prepared.kind !== 'ready') {
       readReceipt = () => prepared.receipt;
@@ -54,13 +57,17 @@ export async function runApproved<P extends string, M, S, F extends string>(
     }
     const { launch } = prepared;
     readReceipt = launch.receipt;
-    if (await input.review(launch.proposal) !== true) {
+    const output = launch.readOutput?.();
+    if (await input.review(launch.proposal, output) !== true) {
       launch.revoke();
       throw new Error('Proposal declined');
     }
     // Only the in-memory handle for this proposal can authorize opening and the first send.
     approval = launch.approval;
-    const session = await host.openSession({ instanceId, sessionId, cwd: workingDirectory, configuration: launch.configuration });
+    const session = await host.openSession({
+      instanceId, sessionId, cwd: workingDirectory, configuration: launch.configuration,
+      ...(output && launch.proposal.structuredOutput === 'session' && { output }),
+    });
     try {
       if (verifyBinding) {
         const record = await store?.load(sessionId);
@@ -71,8 +78,11 @@ export async function runApproved<P extends string, M, S, F extends string>(
         }
       }
       // Agent Host owns the single reader, including while a private request is pending.
-      const turn = await session.run({ parts: [{ type: 'text', text }], interactionMode: launch.interactionMode }, handlers);
-      return { outcome: turn.outcome, beforeClose: launch.receipt() };
+      const turn = await session.run({
+        parts: [{ type: 'text', text }], interactionMode: launch.interactionMode,
+        ...(output && launch.proposal.structuredOutput === 'turn' && { output }),
+      }, handlers);
+      return { outcome: turn.outcome, ...(output && { structuredOutput: turn.structuredOutput }), beforeClose: launch.receipt() };
     } finally {
       await cleanup(() => session.close());
     }

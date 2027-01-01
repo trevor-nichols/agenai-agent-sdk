@@ -8,6 +8,7 @@ import { createAcpStandardSessionOperations } from '@agen-ai/acp-transport/clien
 import { AcpClientError } from '@agen-ai/acp-transport';
 import { createAbortScope, createCleanupScope, ProviderStartupCleanupError } from '@agen-ai/provider-kit';
 
+import { grokBuildLaunchOptions } from '../controlTypes.js';
 import { createGrokBuildAcpBoundary } from './acpBoundary.js';
 import { closeGrokBuildAcpSession, initializeGrokBuildAcpSession } from './acpLifecycle.js';
 import {
@@ -102,9 +103,10 @@ export function createGrokBuildNativeRuntimeFactory(
       startup.signal.throwIfAborted();
       if (!input.source.isCurrent()) throw new GrokBuildNativeRuntimeError('grok_build_environment_source_changed');
       const workspaceRoot = await realpath(input.workingDirectory);
-      const permissionMode = control ? control.execution?.selection.permissionMode : input.settings?.permissionMode;
+      const execution = control?.execution;
+      const permissionMode = control ? execution?.selection.permissionMode : input.settings?.permissionMode;
       control?.check();
-      const launch = createGrokBuildLaunch(options, permissionMode, workspaceRoot, control?.launch);
+      const launch = createGrokBuildLaunch(options, permissionMode, workspaceRoot, control?.launch, execution?.selection);
       const boundary = createGrokBuildAcpBoundary({
         onModels: options.onModels, openingTrust: input.openingTrust, ...(control && { control }),
       });
@@ -128,8 +130,18 @@ export function createGrokBuildNativeRuntimeFactory(
         await process.terminate();
         capacity.release();
       });
-      const selected = control?.execution?.selection.permissionMode;
-      if (selected) control?.execution?.observer.sent('permissionMode', 'launch.permissionMode', selected);
+      if (execution) {
+        const { selection, observer } = execution;
+        if (selection.noAutoUpdate) observer.sent('noAutoUpdate', 'launch.noAutoUpdate', true);
+        if (selection.permissionMode) observer.sent('permissionMode', 'launch.permissionMode', selection.permissionMode);
+        for (const field of grokBuildLaunchOptions) {
+          if (Object.hasOwn(selection, field)) observer.sent(field, `launch.${field}`, selection[field]);
+        }
+        const threshold = selection.autoCompactThresholdPercent;
+        if (threshold !== undefined) observer.sent('autoCompactThresholdPercent', 'session.auto_compact_threshold_percent', threshold);
+        if (selection.webSettings) observer.sent('webSettings', 'profile.webSettings', selection.webSettings);
+        if (selection.instructionFiles) observer.sent('instructionFiles', 'paths.extra_rule_dirs', selection.instructionFiles);
+      }
       // The client never gets Grok's stderr, so its diagnostics hold only transport notes and no Grok stderr
       // line can pass for an ignored response.
       const client = createGrokBuildAcpClient(options, {

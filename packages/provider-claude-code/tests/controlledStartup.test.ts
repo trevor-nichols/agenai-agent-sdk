@@ -113,9 +113,10 @@ test('stale catalog, changed executable, missing mode or effort and partial repo
 test('parallel startup keeps revisions separate and checks source and effort drift before dispatch', async () => {
   const [left, right] = [fixture(), fixture()];
   await Promise.all([left.verify(), assert.rejects(right.verify({}, query, { sources: [{ source: 'projectSettings' }] }), ControlError)]);
-  verifyClaudeCodeSettingsAtInput(left.control, settings);
+  const signal = new AbortController().signal;
+  await verifyClaudeCodeSettingsAtInput(left.control, settings, query, signal);
   for (const value of [{ sources: [] }, { ...settings, sources: [{ source: 'localSettings' }] }, { ...settings, applied: { effort: 'high' } }]) {
-    assert.throws(() => verifyClaudeCodeSettingsAtInput(left.control, value), ControlError);
+    await assert.rejects(verifyClaudeCodeSettingsAtInput(left.control, value, query, signal), ControlError);
   }
   assert.equal(right.control.observer.receipt().observations.some(event => event.kind === 'reported'), false);
 });

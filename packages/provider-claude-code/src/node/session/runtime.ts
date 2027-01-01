@@ -521,7 +521,7 @@ export function createClaudeCodeRuntime(input: ClaudeCodeRuntimeInput) {
   });
 
   return Object.freeze({
-    prompts: createClaudeCodePromptCallbacks({ bridge: core.bridge, run, sessionId: () => core.state.sessionId }),
+    prompts: createClaudeCodePromptCallbacks({ bridge: core.bridge, control: input.control, run, sessionId: () => core.state.sessionId }),
     controlled: !!input.control,
     get state() { return core.state; },
     get connection() { return core.connection; },

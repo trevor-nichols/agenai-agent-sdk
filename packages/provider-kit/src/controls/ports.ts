@@ -15,14 +15,16 @@ import {
 } from '@agen-ai/agent-runtime';
 
 import { snapshotControlData } from './data.js';
+import { captureControlOutput, type ControlOutputBinding } from './structuredOutput.js';
 import { ControlError } from './types.js';
 
 export interface ControlPortHooks {
+  readonly output?: () => ControlOutputBinding | undefined;
   readonly catalog: () => AgentConfigurationCatalog;
   readonly claim: (input: Pick<AgentProviderCreateSessionInput, 'sessionId' | 'workingDirectory' | 'configuration' | 'signal'>)
     => AgentSessionConfiguration;
   readonly opened: () => void;
-  readonly begin: (input: Pick<AgentProviderStartTurnInput, 'interactionMode' | 'signal' | 'deadlineAt'>) => void;
+  readonly begin: (input: Pick<AgentProviderStartTurnInput, 'turnId' | 'interactionMode' | 'signal' | 'deadlineAt'>) => void;
   readonly failed: (phase: 'open' | 'send' | 'observe', error: unknown) => void;
   readonly terminal: (outcome: 'completed' | 'failed' | 'canceled' | 'expired') => void;
   readonly cleanup: (status: 'owed' | 'confirmed') => void;
@@ -33,14 +35,16 @@ export interface ControlPortHooks {
 
 const unsupported = Object.freeze({ kind: 'unsupported' as const });
 
-function controlledCapabilities(base: AgentCapabilities): AgentCapabilities {
+function controlledCapabilities(base: AgentCapabilities, scope?: 'session' | 'turn'): AgentCapabilities {
+  const native = base.turns.structuredOutput;
+  const structuredOutput = native.kind === 'supported' && native.scope === scope ? native : unsupported;
   const { collaboration, context: { compaction } } = base;
   const actions = collaboration.kind === 'supported'
     ? collaboration.controlActions.filter((action) => action === 'inspect' || action === 'stop') : [];
   return parseAgentCapabilities({
     ...base,
     sessions: { create: true, resume: false, branch: unsupported },
-    turns: { ...base.turns, steer: unsupported, structuredOutput: unsupported },
+    turns: { ...base.turns, steer: unsupported, structuredOutput },
     input: { text: true, images: unsupported, contentReferences: unsupported },
     context: { ...base.context, compaction: compaction.kind === 'supported' && compaction.triggers.includes('automatic')
       ? { ...compaction, triggers: ['automatic'] } : unsupported },
@@ -95,7 +99,7 @@ function sessionCatalog(catalog: AgentConfigurationCatalog, configuration: Agent
 // ------------------------------------------------------------------------------------------------
 
 function observeExecution(
-  execution: AgentProviderTurnExecution, sessionId: AgentSessionId, hooks: ControlPortHooks,
+  execution: AgentProviderTurnExecution, sessionId: AgentSessionId, hooks: ControlPortHooks, binding?: ControlOutputBinding,
 ): AgentProviderTurnExecution {
   const { turnId } = execution;
   let acquired = false;
@@ -107,15 +111,20 @@ function observeExecution(
     hooks.failed('observe', error);
   }
   function observe(output: AgentProviderOutput) {
-    if (output.kind !== 'event' || output.event.type !== 'turn.completed') return;
+    if (output.kind !== 'event' || output.event.type !== 'turn.completed') return output;
     const candidate = validateAgentProviderOutput(output);
     if (candidate.kind !== 'event' || candidate.event.type !== 'turn.completed' || terminal
       || candidate.event.sessionId !== sessionId || candidate.event.turnId !== turnId) {
-      failed(new ControlError('mismatch', 'observe'));
-      return;
+      const error = new ControlError('mismatch', 'observe');
+      if (binding) throw error;
+      failed(error);
+      return output;
     }
+    const event = binding?.terminal(candidate.event);
+    if (!binding && candidate.event.payload.structuredOutput.kind !== 'not_requested') throw new ControlError('unsupported', 'observe');
     terminal = true;
     hooks.terminal(candidate.event.payload.outcome);
+    return event ? Object.freeze({ ...candidate, event }) : output;
   }
   const outputs: AsyncIterable<AgentProviderOutput> = {
     [Symbol.asyncIterator]() {
@@ -123,23 +132,45 @@ function observeExecution(
       acquired = true;
       let source: AsyncIterator<AgentProviderOutput>;
       try { source = execution.outputs[Symbol.asyncIterator](); } catch (error) { failed(error); throw error; }
+      // An async generator can yield from finally on either cleanup path. Finish the same
+      // reader without publishing those values or certifying a terminal after abandonment.
+      let abandoned = false;
+      let closing: Promise<void> | undefined;
+      const done = { done: true, value: undefined } as const;
+      function abandon(reason?: { error: unknown }) {
+        if (closing) return closing;
+        abandoned = true;
+        const completion = Promise.withResolvers<void>();
+        closing = completion.promise;
+        async function finish() {
+          if (reason || !terminal) failed(reason ? reason.error : new ControlError('incomplete', 'observe'));
+          let result = reason && source.throw ? await source.throw(reason.error) : await source.return?.();
+          while (result && !result.done) result = await source.next();
+        }
+        void finish().then(completion.resolve, error => {
+          // Only release the failed close attempt. The same reader still owns cleanup.
+          closing = undefined;
+          completion.reject(error);
+        });
+        return closing;
+      }
       return {
         async next() {
           try {
+            if (abandoned) return done;
             const result = await source.next();
-            if (!result.done) observe(result.value);
-            else if (!terminal) failed(new ControlError('incomplete', 'observe'));
-            return result;
+            if (abandoned) return done;
+            if (!result.done) return { done: false as const, value: observe(result.value) };
+            if (!terminal) failed(new ControlError('incomplete', 'observe'));
+            return done;
           } catch (error) { failed(error); throw error; }
         },
         async return() {
-          if (!terminal) failed(new ControlError('incomplete', 'observe'));
-          return source.return ? source.return() : { done: true as const, value: undefined };
+          await abandon();
+          return done;
         },
         async throw(error) {
-          failed(error);
-          if (source.throw) return source.throw(error);
-          await source.return?.();
+          await abandon({ error });
           throw error;
         },
       };
@@ -153,9 +184,9 @@ function observeExecution(
 // ------------------------------------------------------------------------------------------------
 
 export function restrictControlPorts(
-  instance: MaterializedAgentProviderInstance, hooks: ControlPortHooks,
+  instance: MaterializedAgentProviderInstance, hooks: ControlPortHooks, scope?: 'session' | 'turn',
 ): MaterializedAgentProviderInstance {
-  const capabilities = controlledCapabilities(instance.capabilities);
+  const capabilities = controlledCapabilities(instance.capabilities, scope);
   const { adapter, configuration: _configuration, ...base } = instance;
   const closeSlot: AgentCleanupAttemptSlot = { current: null };
   const disposeSlot: AgentCleanupAttemptSlot = { current: null };
@@ -249,7 +280,9 @@ export function restrictControlPorts(
     if (retired) throw new ControlError('canceled', 'open');
     // Capture the opening before any consent or binding callback can replace its
     // identity, handlers or wait policy. The claim returns the validated configuration.
-    const { sessionId, workingDirectory, signal, onBindingCreated, approvalPolicy, output, hostBinding } = request;
+    const { sessionId, workingDirectory, signal, onBindingCreated, approvalPolicy, hostBinding } = request;
+    const binding = hooks.output?.();
+    const output = captureControlOutput(binding, request, 'open');
     const interactions = openingInteractions(request.interactions);
     const scope = { sessionId, workingDirectory, ...(signal !== undefined && { signal }) };
     // A losing claim never enters the winner's error or cleanup path.
@@ -257,18 +290,19 @@ export function restrictControlPorts(
     opening = true;
     let input: AgentProviderCreateSessionInput | undefined;
     try {
-      if (approvalPolicy !== undefined || output !== undefined || hostBinding !== undefined) {
+      if (output instanceof ControlError) throw output;
+      if (approvalPolicy !== undefined || hostBinding !== undefined) {
         throw new ControlError('unsupported', 'open');
       }
       if (retired) throw new ControlError('canceled', 'open');
       signal?.throwIfAborted();
-      input = Object.freeze({ ...scope, configuration, onBindingCreated, ...(interactions && { interactions }) });
+      input = Object.freeze({ ...scope, configuration, onBindingCreated, ...(output && { output }), ...(interactions && { interactions }) });
       session = await adapter.createSession(input);
       signal?.throwIfAborted();
       if (retired) throw new ControlError('canceled', 'open');
       hooks.opened();
       if (retired) throw new ControlError('canceled', 'open');
-      return wrapSession(session, input);
+      return wrapSession(session, input, binding);
     } catch (error) {
       const errors = [error];
       try { hooks.failed('open', error); } catch (observerError) { errors.push(observerError); }
@@ -297,7 +331,8 @@ export function restrictControlPorts(
     }
   }
 
-  function wrapSession(owner: AgentProviderSession, { sessionId, configuration }: AgentProviderCreateSessionInput): AgentProviderSession {
+  function wrapSession(owner: AgentProviderSession, { sessionId, configuration }: AgentProviderCreateSessionInput,
+    binding?: ControlOutputBinding): AgentProviderSession {
     const { collaboration } = owner;
     const actions = capabilities.collaboration;
     return Object.freeze<AgentProviderSession>({
@@ -321,27 +356,28 @@ export function restrictControlPorts(
         if (closing || retired) throw new ControlError('canceled', 'send');
         // Direct callers may bypass registry parsing. Capture the protocol data before
         // host consent callbacks run, preserving the live cancellation and start ports.
-        const { turnId, interactionMode, parts, summary, deadlineAt, output, signal, onProviderExecutionStarted } = turn;
+        const { turnId, interactionMode, parts, summary, deadlineAt, signal, onProviderExecutionStarted } = turn;
+        const output = captureControlOutput(binding, turn, 'send');
         const parsed = safeParseAgentTurnRunInput({
-          turnId, interactionMode, parts,
+          turnId, interactionMode, parts, ...(output && !(output instanceof ControlError) && { output }),
           ...(summary !== undefined && { summary }), ...(deadlineAt !== undefined && { deadlineAt }),
         });
         hooks.begin({
-          interactionMode, ...(signal !== undefined && { signal }),
+          turnId, interactionMode, ...(signal !== undefined && { signal }),
           ...(parsed.success && parsed.data.deadlineAt !== undefined && { deadlineAt: parsed.data.deadlineAt }),
         });
         try {
           if (closing || retired) throw new ControlError('canceled', 'send');
-          if (output !== undefined) return refuseMutation();
+          if (output instanceof ControlError) throw output;
           if (!parsed.success) throw new ControlError('invalid', 'send');
           if (parsed.data.parts.some(part => part.type !== 'text')) return refuseMutation();
           signal?.throwIfAborted();
           const execution = owner.startTurn(Object.freeze({
-            ...parsed.data, ...(signal !== undefined && { signal }),
+            ...parsed.data, ...(output && { output }), ...(signal !== undefined && { signal }),
             ...(onProviderExecutionStarted !== undefined && { onProviderExecutionStarted }),
           }));
           if (execution.turnId !== parsed.data.turnId) throw new ControlError('mismatch', 'send');
-          return observeExecution(execution, sessionId, hooks);
+          return observeExecution(execution, sessionId, hooks, binding);
         } catch (error) {
           hooks.failed('send', error);
           throw error;

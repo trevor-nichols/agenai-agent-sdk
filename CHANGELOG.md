@@ -17,9 +17,16 @@ Protocol V14, sandbox recovery v3 and the existing provider peer ranges.
   one text input. Require selected observations before input or reject the combination.
 - Choose an explicit native Codex sandbox for a fresh workspace. A clean new directory
   can use workspace-write without adding a project trust entry.
-- Select a complete Cursor model variant, check Claude Code startup settings with
-  explicit sources, or verify a fresh Grok Build session. Keep caller reservations by
-  default or explicitly authorize Grok to assign an independently verified native ID.
+  Check model and mode eligibility before selecting reasoning, verbosity and tool preferences.
+- Select a complete Cursor Local model variant. Where offered, set post-call limits,
+  route tool approvals and MCP challenges to the host, or opt into cancellation by signal.
+- Choose Claude Code settings sources and extensions for the funding route. Check
+  compaction settings, permission mode and sandbox readiness at startup.
+- Approve a separate output schema for a Claude Code session or an eligible Cursor turn.
+  Check the structured result independently of the native outcome.
+- Keep Grok Build reservations by default or authorize a verified provider-assigned ID.
+  Verify an explicit compaction threshold on the owned session. Suppress process updates
+  only for explicitly authorized isolated discovery and the matching Trial.
 - Replay provider receipts offline. Delivery, native outcome, mismatches and cleanup
   remain independent. Existing Codex and Cursor v1 selection readers keep their contracts.
 - A focused installed-consumer profile checks the four providers against the coordinated

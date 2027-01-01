@@ -17,6 +17,7 @@ import { claudeCodeOpeningSelections } from '../src/node/configuration.js';
 import { readClaudeCodeControlMenu } from '../src/node/controls/catalog.js';
 import { prepareClaudeCodeControls } from '../src/node/controls/prepare.js';
 import { fixture, model } from './support/controlledEvidence.js';
+import { assertHistoricalClaudeCodeReplay } from './support/historicalControlReceipts.js';
 
 const selector = { value: 'sonnet', resolvedModel: 'claude-sonnet-4-6', displayName: 'Sonnet',
   supportsEffort: true, supportedEffortLevels: ['low', 'high'], supportsAdaptiveThinking: true,
@@ -122,6 +123,10 @@ const proposal = { selection, proposalRevision: 'revision', launchId: 'launch',
 const requestId = 'ac917451-d521-46ce-a638-fa45b31421fd';
 const sessionId = 'a1d227be-5a30-42e3-a5f4-f947c3d42ff7';
 
+// Forge current-format observations without the provider-specific chronology checks.
+const { provider, fields, schemaRevision } = claudeCodeControlSchema;
+const loose = { provider, fields, schemaRevision };
+
 function sent(schema = claudeCodeControlSchema) {
   const recorder = createControlReceipt(schema, proposal);
   for (const name of Object.keys(selection) as (keyof typeof selection)[]) recorder.sent(name, 'queryOptions.' + name, selection[name]);
@@ -140,6 +145,8 @@ function ready(schema = claudeCodeControlSchema, effort: string | null = 'high')
 }
 
 test('primary replay separates delivery, active alias resolution, approvals, late conflicts, result and cleanup', () => {
+  assertHistoricalClaudeCodeReplay();
+  assert.deepEqual(parseClaudeCodeControlReceipt(ready(loose).receipt()), ready().receipt());
   const recorder = ready();
   assert.equal(recorder.receipt().fields.find(row => row.field === 'model')?.outcome, 'unavailable');
   recorder.dispatch();
@@ -269,10 +276,9 @@ for (const buffered of [true, false]) {
 }
 
 test('portable replay rejects model confirmation and use after a result or settlement', () => {
-  const { provider, fields } = claudeCodeControlSchema;
   for (const ended of ['result', 'settle']) {
     for (const source of ['assistant', 'system/init']) {
-      const recorder = ready({ provider, fields });
+      const recorder = ready(loose);
       recorder.dispatch();
       recorder.bind({ requestId });
       recorder.bind({ sessionId });
@@ -299,8 +305,6 @@ test('null effort is reported separately from absence and cannot confirm an expl
 });
 
 test('startup requires complete delivery, a single read per field and the selected permission mode before dispatch', () => {
-  const { provider, fields } = claudeCodeControlSchema;
-  const loose = { provider, fields };
   const early = createControlReceipt(loose, proposal);
   early.reported('permissionMode', 'initialize', 'default');
   const repeated = ready(loose);
@@ -319,9 +323,8 @@ test('startup requires complete delivery, a single read per field and the select
 });
 
 test('a Fast opt-out cannot dispatch after an active initialize report or hide later activation', () => {
-  const { provider, fields } = claudeCodeControlSchema;
   for (const source of ['initialize', 'system/init', 'result']) {
-    const recorder = sent({ provider, fields });
+    const recorder = sent(loose);
     recorder.reported('permissionMode', 'initialize', 'default');
     if (source === 'initialize') recorder.reported('fastModeState', source, 'on');
     recorder.dispatch();
@@ -353,9 +356,8 @@ test('only a failed queue push can leave a dispatch without a prompt ID', () => 
   recorder.settle('failed');
   recorder.cleanup('confirmed');
   assert.deepEqual(parseClaudeCodeControlReceipt(recorder.receipt()).ids, {});
-  const { provider, fields } = claudeCodeControlSchema;
   for (const scenario of ['cancel', 'cleanup', 'retry', 'delayed', 'bad-id']) {
-    const observer = ready({ provider, fields });
+    const observer = ready(loose);
     observer.dispatch();
     if (scenario === 'cancel') observer.cancel();
     if (scenario === 'cleanup') observer.cleanup('confirmed');
@@ -376,8 +378,7 @@ test('confirmed cleanup permits delayed settlement and invalidation without intr
   recorder.settle('failed');
   recorder.invalidate(controlReason('incomplete', 'observe'));
   assert.deepEqual(parseClaudeCodeControlReceipt(recorder.receipt()), recorder.receipt());
-  const { provider, fields } = claudeCodeControlSchema;
-  const late = ready({ provider, fields });
+  const late = ready(loose);
   late.dispatch();
   late.bind({ requestId });
   late.bind({ sessionId });
@@ -387,9 +388,8 @@ test('confirmed cleanup permits delayed settlement and invalidation without intr
 });
 
 test('clean completion requires a confirmed native session and a successful primary result', () => {
-  const { provider, fields } = claudeCodeControlSchema;
   for (const scenario of ['no-session', 'no-result', 'too-late', 'wrong-phase', 'failed-subtype']) {
-    const recorder = ready({ provider, fields });
+    const recorder = ready(loose);
     recorder.dispatch();
     recorder.bind({ requestId });
     if (scenario !== 'no-session') recorder.bind({ sessionId });
@@ -405,7 +405,7 @@ test('clean completion requires a confirmed native session and a successful prim
     assert.throws(() => parseClaudeCodeControlReceipt(recorder.receipt()), TypeError, scenario);
   }
   for (const reason of ['conversation_ended', 'five_hour_line_reached', 'aborted_tools', 'max_turns']) {
-    const recorder = ready({ provider, fields });
+    const recorder = ready(loose);
     recorder.dispatch();
     recorder.bind({ requestId });
     recorder.bind({ sessionId });
@@ -417,10 +417,9 @@ test('clean completion requires a confirmed native session and a successful prim
 });
 
 test('a withheld primary result detail requires invalidation and cannot hide an explicit failure', () => {
-  const { provider, fields } = claudeCodeControlSchema;
   for (const field of ['terminalSubtype', 'terminalReason'] as const) {
     for (const scenario of ['masked', 'missing', 'wrong-phase', 'too-late', 'failed']) {
-      const recorder = ready({ provider, fields });
+      const recorder = ready(loose);
       recorder.dispatch();
       recorder.bind({ requestId });
       recorder.bind({ sessionId });
@@ -465,10 +464,9 @@ test('a withheld result preserves completion only with a prior observation inval
 });
 
 test('offline replay refuses impossible chronology even when the shared state machine accepts it', () => {
-  const { provider, fields } = claudeCodeControlSchema;
   for (const scenario of ['early', 'foreign', 'mixed', 'no-session', 'late-startup', 'refusal', 'extension',
     'wrong-source', 'unobserved-model', 'partial', 'fallback', 'no-fallback', 'terminal-without-result']) {
-    const recorder = ready({ provider, fields });
+    const recorder = ready(loose);
     if (scenario === 'early') recorder.bind({ sessionId });
     else if (scenario === 'refusal') {
       recorder.refuse(controlReason('denied', 'send'));

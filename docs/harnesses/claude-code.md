@@ -121,6 +121,13 @@ with the switch. [Getting started](../getting-started.md#choose-a-model-and-its-
 
 ## One controlled Local session
 
+After discovery, use the fresh `menu.reservationId` to reserve native storage
+before approval. Check that the workspace and storage are yours and that no
+existing session uses this ID. Keep it separate from the SDK session ID and
+the probe. The driver uses this exact UUID in the new query. A reservation
+alone gives no authority to adopt or delete native state. Compare it with
+`receipt.ids.sessionId` once the harness reports its session.
+
 The Node export `createClaudeCodeControlledProvider` requires `version: 1`, `readAuthority`,
 `readApproval`, a credential route, a path to the executable or `bundled`, a private
 `configDir`, `env` with an absolute `HOME` and the policy below. Create the directories
@@ -152,6 +159,8 @@ with `launch.interactionMode`. Keep handling native approvals and questions norm
 A failed discovery, stale selection or missing required report calls for a new decision.
 
 Use `requireBeforeInput` for `permissionMode`, `effort`, `hooksApplied`, `hooks`,
+`pluginsApplied` with registered plugins, `autoCompactWindow` with a token window,
+`sandboxReady` and `sandboxEnabled` with the command sandbox,
 `permissionRules`, `autoCompactEnabled`, `autoCompactThreshold` or `fastModeState` when a
 reported value is essential. The startup mode must match any explicit mode. A catalog row
 cannot prove the active model, tool inventory or connected servers before the Task. Review
@@ -164,6 +173,114 @@ Close the session and dispose the host before saving `launch.receipt()`. Use the
 `parseClaudeCodeControlReceipt` export to check its structure. Preserve conflicting readback
 and uncertain delivery. A receipt cannot authorize a replay. The ordinary factory retains
 its existing sign-in, layered settings, default tools preset and session operations.
+
+### Advanced launch options
+
+Use `menu.launchOptions` to check the installed CLI's advertised restricted mode,
+permission prompts and schema switch. A missing capability blocks the corresponding
+choice. The provider checks the resulting native arguments again at spawn.
+
+- Choose `compaction: 'auto'` with at most one of `autoCompactWindow` (at least 100,000
+  tokens) and `autoCompactPercent` (integer 1–100). Keep other window and environment
+  writers out of the session. The provider requires a positive reported threshold.
+  A model can cap a requested window. The session refuses an incorrect window before
+  input. The percentage travels through `CLAUDE_AUTOCOMPACT_PCT_OVERRIDE`. A reported
+  threshold is in tokens and cannot establish whether Claude honored the percentage.
+- Use `restricted: true` with empty settings layers, strict empty MCP and no registered
+  sources. Omit tool presets, grants and explicit tool restoration. The native switch
+  conflicts with bypass. There is no verified restricted-mode readback.
+- Use `permissionPrompts: 'none'` for an explicitly unattended run. Claude retains rules
+  and hooks. A tool permission request or MCP elicitation under `none` invalidates the
+  run. The host still sees the request and can decline it. Independent dialogs remain available. Omit this option for
+  ordinary handling or explicitly choose `'host'`. Silent prompts conflict with Plan
+  review and explicitly restoring question or plan tools.
+- For a required command sandbox on macOS or Linux supply the entire value below.
+  Keep bypass, registered MCP, inline settings and plugins out of that session.
+  Both the initial and final checks require matching settings and a supported, enabled,
+  locked sandbox with no fallback, exclusions or dependency warnings. An absent status
+  reader prevents input. Older CLIs may omit `sandboxEnabled`. Use `sandboxReady` for
+  the operational report. Use separate external isolation for the whole Trial.
+
+```ts
+const sandbox = {
+  enabled: true,
+  failIfUnavailable: true,
+  allowUnsandboxedCommands: false,
+  autoAllowBashIfSandboxed: false,
+} as const
+```
+
+### Request a separate structured result
+
+Pass `output: { kind: 'json_schema', schema }` to `prepare` for a new session. Have the
+operator review the exact object from `launch.readOutput()` alongside the proposal.
+Only its session scope appears in the portable proposal. Keep sensitive data out of
+the schema because Claude also receives it as a command-line argument. Pass that same
+request as `output` to `host.openSession` and omit it from `session.run`.
+Inspect `turn.structuredOutput` independently of the native outcome. Never parse prose,
+retry, or accept a value from a filtered result. Omit `output` for a normal text Task.
+Verify filtered replies with your installed SDK and CLI before grading. SDK 0.3.353
+had a known success-reporting regression corrected in 0.3.354.
+
+## Register Claude sources
+
+Discovery starts a separate query with explicit empty settings sources, strict empty MCP and
+no registered extensions. The returned `menu.sourcePolicy` describes the new session the
+application may approve. Bind the files, servers, plugins and directories to the current
+authority revision and display those details to the approver. Repeat the exact policy in
+`selection`. Renew discovery and consent whenever the registration changes.
+
+| Choice | Host registration in `approvedSources` | Native delivery |
+| --- | --- | --- |
+| `settingSources` | `settingFiles` maps each chosen layer to the lowercase SHA-256 of its exact file bytes. | One ordered `--setting-sources=` argument. Only signed-in sessions can select layers. |
+| `mcpServers: 'registered'` | A named map of stdio server configurations with an absolute executable and an explicit `args` array. | One strict `--mcp-config` value. Use `'empty'` and omit the map for no registered servers. |
+| `inlineSettings: 'registered'` | `settings` contains passive preferences or approved native command hooks. | One `--settings` value alongside any other approved settings. |
+| `plugins: 'registered'` | `plugins` names private local directories holding approved text-only plugins. | The SDK checks the initialize payload with implicit MCP discovery skipped and requires `plugins_applied: true`. |
+| `autoMemoryDirectory: 'registered'` | Absolute `autoMemoryDirectory` outside the checkout. | The same absolute memory path in settings. |
+| `plansDirectory: 'registered'` | Absolute `plansDirectory` inside the approved workspace, outside configuration trees. | The path relative to the approved workspace in settings. |
+
+For example, a signed-in application can approve a project settings file containing only
+`{"language":"English"}` and a separate private plan directory. Get the reviewed digest
+from your approved source record before creating the provider.
+
+```ts
+const sourcePolicy = {
+  settingSources: ['project'], strictMcpConfig: true, mcpServers: 'empty',
+  plansDirectory: 'registered',
+} as const
+const provider = createClaudeCodeControlledProvider({
+  ...options, version: 1, credentials: 'harness-login', sourcePolicy,
+  approvedSources: {
+    settingFiles: { project: reviewedSha256 },
+    plansDirectory: privatePlansPath,
+  },
+})
+```
+
+The user file is `settings.json` under `configDir`. Project and local files are
+`.claude/settings.json` and `.claude/settings.local.json` under the working directory.
+The controlled file reader accepts `language`, `outputStyle`, `respectGitignore` and optional
+`$schema`. Each preference needs a single writer. At startup and before input, each approved
+layer must appear once with its approved contents. An explicit conflict with a registered setting
+in the command-line layer or the merged view stops the launch. Missing optional values
+remain unverified. A managed policy layer is independent. A key-funded session must supply `settingSources: []` and omit `settingFiles`.
+
+Use the Node entrypoint's `ClaudeCodeApprovedSources` type and the
+[complete example](../../examples/native-controls/claude-code.ts). Keep arguments and inline
+settings free of secrets. They appear on the local command line. Approve command dependencies
+before registration. Supply `args: []` for a hook without arguments to request direct execution.
+The application owns isolation, trust, seeds and cleanup. Use canonical private POSIX directories
+(mode 0700) for memory, plans and plugins. Keep memory and plugins outside the checkout.
+Use a separate descendant such as `private-plans` for plans, outside `.claude` and `.git`.
+Avoid backslashes. An external or malformed path can make Claude use its default directory.
+The receipt records command-line settings and MCP at launch, plugins on a successful initialize
+write, and any Boolean plugin acknowledgment separately. A negative acknowledgment blocks input.
+Changes to registered files,
+directories or executables invalidate the approval. Native writes inside memory and plan directories
+are permitted. Supplying a directory cannot establish a particular context read or write.
+The plugin transport requires one complete, canonical stream-JSON frame per SDK write.
+A malformed or repeated initialize frame closes the input pipe. A plugin acknowledgment,
+hook count or server status cannot establish execution.
 
 ## Permission modes and approvals
 

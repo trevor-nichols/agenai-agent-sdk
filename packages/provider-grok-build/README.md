@@ -74,6 +74,16 @@ and `readApproval` callbacks. The application owns the approved directories, sou
 and account revision. Give the driver an empty instance configuration. Keep login, source
 and project changes out of a running attempt. Prefer a fresh, isolated home for an API key.
 
+For an explicitly isolated evaluation, authorize `noAutoUpdate: true` at construction
+and repeat it in the Trial selection. The provider prefixes the three detection commands
+and the two ACP launches with `--no-auto-update`. Use canonical, private, application-owned
+directories with mode 0700 for HOME, GROK_HOME and the workspace. If GROK_HOME is
+separate, isolated discovery creates a missing private HOME/.grok directory and pins
+its identity. The host owns disposal of the entire private home.
+Keep sources empty or declare the exact approved settings. A conflicting grant, rejected
+switch or changed installation stops the launch. The receipt records argument delivery.
+There is no updater status report. Omit both inputs for the ordinary update behavior.
+
 Choose the identity policy before discovery. By default the application reserves the Trial
 UUID. For an isolated home and workspace on a daemon that assigns its own UUID, explicitly set
 `sessionIdentity: 'provider-assigned'` in both the factory and the approved selection. Never
@@ -83,6 +93,24 @@ After materialization, discover with the canonical working directory. The probe 
 opens a separate session and verifies idle settings and rollback. It sends no Task. Use only
 a returned model and one of its effort IDs. Inheritance requires a verified default or
 absence of effort support. Permission selections, when offered, show launch arguments only.
+
+An isolated application may declare `approvedSettings` at construction. An exact
+`project: { disabledPlugins: [] }` permits the project's matching empty plugin list.
+To request compaction at an integer percentage from 0 through 100, approve
+`profile: { autoCompactThresholdPercent: n }`, check the model row offers that exact
+number and include `autoCompactThresholdPercent: n` in the selection. Zero is a value.
+Omission inherits existing settings. Use only an application-owned disposable home.
+The driver can create a missing private profile at approved opening and never overwrites
+an existing file. Delete the home after disposal. Both idle reads must agree before input.
+
+For an isolated prewritten profile, register `profile.webSettings` or
+`profile.instructionFiles` under `approvedSettings`. Each needs a corresponding
+`'registered'` marker at selection. Web settings permit a fetch Boolean, a search
+allowlist or exclusion list and a fetch allowlist. Treat them as configured only.
+For instructions use `{ file, sha256 }` for a single private Markdown file in its
+own directory listed by `paths.extra_rule_dirs`. Both sessions must supply exact
+primary context evidence before any Task. Neither registration authorizes global
+settings, trust writes or update suppression.
 
 ```ts
 const prepared = provider.prepare({

@@ -14,6 +14,7 @@ import { createAgentProviderRegistry } from '@agen-ai/agent-runtime';
 import type { ProviderDiagnostic, ProviderStderrOption } from '@agen-ai/provider-kit';
 import { createGrokBuildProviderDriver } from '@agen-ai/provider-grok-build/node';
 import { GROK_BUILD_RECORDED_INITIALIZE } from '@agen-ai/provider-grok-build/testing';
+import { createGrokBuildProcessReporter } from '../src/node/diagnostics.js';
 import { grokBuildSessionContext, grokBuildTurnCommand } from './support/grokBuildAdapterTestHarness.js';
 
 const API_KEY = 'grok-diagnostic-fixture-key';
@@ -155,6 +156,18 @@ async function runScenario(input: Failure) {
 const EXITED = /^grok_build_(process_failed|acp_transport_failed)$/u;
 const TRANSPORT = /^grok_build_acp_transport_failed$/u;
 const PROTOCOL = /^grok_build_acp_protocol_failed$/u;
+
+test('a failed native spawn reports once and never hands a process to launch observers', async t => {
+  const cwd = await mkdtemp(join(tmpdir(), 'grok-spawn-'));
+  t.after(() => rm(cwd, { recursive: true, force: true }));
+  const events: ProviderDiagnostic[] = [];
+  const reporter = createGrokBuildProcessReporter({ onDiagnostic: event => events.push(event) });
+  assert.throws(() => reporter.start({
+    command: join(cwd, 'missing'), args: ['--no-auto-update', 'agent', '--no-leader', 'stdio'], cwd, env: {},
+  }), { reasonCode: 'grok_build_process_spawn_failed' });
+  await reporter.terminate();
+  assert.deepEqual(events.map(event => event.reasonCode), ['grok_build_process_spawn_failed']);
+});
 
 test('a Grok crash during configuration discovery reports one content-free diagnostic', async () => {
   const { reports, logs } = await runScenario({ phase: 'discovery', kind: 'exit', external: false, failOn: 'initialize' });

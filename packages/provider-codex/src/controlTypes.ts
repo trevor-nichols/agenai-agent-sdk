@@ -43,17 +43,15 @@ export const codexConfigPreferences = {
   requestUserInput: 'tools.experimental_request_user_input.enabled',
 } as const;
 
-export const unverifiedCodexPreferences = ['summary', 'verbosity', 'shellTool', 'viewImage', 'updatePlan', 'requestUserInput'] as const;
-
 const opening = Object.freeze({ scope: 'session', earliest: 'before_input' } as const);
 const active = Object.freeze({ scope: 'turn', earliest: 'during_run' } as const);
 const preference = Object.freeze({ scope: 'session', earliest: 'unavailable' } as const);
 export const codexControlFields = Object.freeze({
   model: opening, reasoningEffort: active, approvalPolicy: opening, approvalsReviewer: opening,
   access: opening, serviceTier: opening, collaboration: active,
-  summary: Object.freeze({ scope: 'turn', earliest: 'unavailable' } as const),
-  verbosity: preference, webSearch: preference, shellTool: preference, viewImage: preference,
-  imageGeneration: preference, updatePlan: preference, requestUserInput: preference,
+  summary: active,
+  verbosity: preference, webSearch: preference, shellTool: opening, viewImage: opening,
+  imageGeneration: opening, updatePlan: preference, requestUserInput: preference,
 } satisfies Record<keyof CodexControlSelection, object>);
 
 export interface CodexControlModel {
@@ -67,6 +65,14 @@ export interface CodexControlModel {
   readonly serviceTiers: readonly string[];
   readonly defaultServiceTier?: string;
   readonly multiAgentVersion?: string;
+  /** Per-model input eligibility. Feature readback cannot establish a tool call. */
+  readonly preferences?: Readonly<{
+    summary: readonly NonNullable<CodexControlSelection['summary']>[];
+    verbosity: readonly NonNullable<CodexControlSelection['verbosity']>[];
+    shellTool: readonly boolean[];
+    viewImage: readonly boolean[];
+    imageGeneration: readonly boolean[];
+  }>;
 }
 
 export interface CodexControlMenu {
@@ -86,6 +92,11 @@ export interface CodexControlMenu {
   }>[];
   readonly webSearchModes: readonly NonNullable<CodexControlSelection['webSearch']>[];
   readonly features: Readonly<Partial<Record<'shellTool' | 'viewImage' | 'imageGeneration', readonly boolean[]>>>;
+  /** Resolve against the selected collaboration mode. Omission uses default. */
+  readonly tools?: Readonly<Record<'default' | 'plan', Readonly<{
+    updatePlan: readonly boolean[];
+    requestUserInput: readonly boolean[];
+  }>>>;
   readonly exclusions: readonly Readonly<{
     field: CodexControlField;
     reason: 'unknown' | 'denied' | 'unsupported' | 'incomplete' | 'ambiguous';

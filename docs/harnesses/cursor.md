@@ -136,15 +136,33 @@ Keep `launch.approval` private. Use `launch.configuration` with the host and
 `launch.receipt()` and use `parseCursorControlReceipt` for offline replay.
 A cleanup failure can outlive a successful run.
 
+### Limits, cancellation and structured Tasks
+
+Use [run options](../../packages/provider-cursor/README.md#approve-run-options)
+from `menu.runOptions` on a new controlled run. Set positive integer
+`selection.maxSteps` or `selection.maxOutputTokens` for post-call main-loop limits.
+Allow for overshoot, reconnects, child usage and possible account refusal.
+`selection.abortOnCancel: true` sends the owned signal. Always drain and close.
+If handoff is uncertain, reconcile the original agent before deciding what to do.
+
+For a separately approved structured Task, select a concrete eligible model and
+supply `output` to preparation and the turn. Use only a successful, correlated
+`RunResult.structuredOutput` validated against the original schema.
+
 ## Permission modes and approvals
 
-The provider does not expose interactive tool approvals. Cursor uses its native settings,
-hooks, sandbox defaults and Auto-review. The provider reports the tool, shell and MCP activity.
-Newer SDK callback options require separate handling for private decisions and cancellation.
+The ordinary driver leaves decisions with Cursor. For one controlled run, configure
+`onToolApproval` and explicitly select `toolApproval: 'host'`. The private callback
+receives selected shell, file and MCP operations. The native SDK chooses which
+calls to present. Follow the [private request contract](../../packages/provider-cursor/README.md#handle-private-requests).
+Return the exact request ID and honor cancellation. Decline when unknown child
+scope cannot meet your policy.
 
 ## Questions
 
-Questions are unsupported for the same reason: headless Cursor has no elicitation response port.
+Ordinary questions have no public response channel. Configure `onMcpElicitation`
+and select `mcpElicitation: 'host'` for private MCP URL challenges. This is separate
+from `onMcpAuthRequest`. Accepting a completed challenge can retry the tool.
 
 ## Subagents
 
@@ -180,8 +198,8 @@ macOS and Linux, with Node.js 22.13 or newer for the recorded SDK releases. Wind
 
 ## Limitations
 
-- Approvals and questions are unsupported, as above.
-- Branching and native structured output are unsupported.
+- Public approval and question events have no response channel. Selected private callbacks use the factory handlers.
+- Branching is unavailable. Structured output requires the controlled route and an eligible peer and model.
 - A background subagent can stay open when Cursor reports no individual outcome for it.
 - An in-memory checkpoint fallback keeps the turn's outcome but warns that resumption after process exit is
   unconfirmed.

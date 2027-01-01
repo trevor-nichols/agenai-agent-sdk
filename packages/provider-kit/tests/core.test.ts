@@ -26,3 +26,4 @@ import './controls/driver.test.js';
 import './controls/ports.test.js';
 import './controls/projection.test.js';
 import './controls/receipt.test.js';
+import './controls/structuredOutput.test.js';

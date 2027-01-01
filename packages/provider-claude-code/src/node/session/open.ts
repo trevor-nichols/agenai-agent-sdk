@@ -109,15 +109,20 @@ function nativeOpening(opening: Opening): ClaudeCodeSessionOpening {
 
 export async function openClaudeCodeSession(options: ClaudeCodeOpeningOptions, opening: Opening): Promise<AgentProviderSession> {
   const context = opening.context;
-  const { control } = options;
+  const output = opening.kind === 'create' ? opening.context.output : undefined;
+  // The kit supplies its immutable approved request here. Keep that exact object
+  // through query construction, the last prompt check and native result validation.
+  const control = options.control && output ? Object.freeze({ ...options.control, output }) : options.control;
   if (control) {
     control.check();
     if (opening.kind !== 'create' || control.sessionId !== context.sessionId || control.workingDirectory !== context.workingDirectory
-      || opening.context.output || options.mcpServers || options.executionLimits) throw new ControlError('unsupported', 'open');
+      || options.mcpServers || options.executionLimits) throw new ControlError('unsupported', 'open');
+    if (options.control?.output !== undefined || (output !== undefined) !== !!control.checkSessionOutput) {
+      throw new ControlError('mismatch', 'open');
+    }
   }
   const native = control ? { kind: 'create' as const, sessionId: control.nativeSessionId } : nativeOpening(opening);
   const selections = claudeCodeOpeningSelections(context.configuration);
-  const output = opening.kind === 'create' ? opening.context.output : undefined;
   const report = { exitCode: null, signal: null, stderrBytes: 0, harnessLogs: options.diagnostics.harnessLogs };
   // The servers this launch hands Claude Code, its own copy: what masks its output is what it was given.
   const mcpServers = options.mcpServers && claudeCodeLaunchServers(options.mcpServers);
@@ -152,7 +157,11 @@ export async function openClaudeCodeSession(options: ClaudeCodeOpeningOptions, o
       let raw: unknown;
       const read = control ? reportRead(value => { raw = value; }) : readReport;
       const outcome = unsettled(await options.learning.budget().wait(read, signal));
-      if (control && outcome !== 'aborted' && !signal.aborted) verifyClaudeCodeSettingsAtInput(control, raw);
+      if (control && outcome !== 'aborted' && !signal.aborted) {
+        const connection = runtime.connection;
+        if (!connection) throw new ControlError('incomplete', 'send');
+        await verifyClaudeCodeSettingsAtInput(control, raw, connection.query, signal);
+      }
       return outcome;
     },
     instance: options.instance, disposalWrites: options.disposalWrites, incomplete: options.incomplete, keysPending: options.learning.keysPending, keysStarted: options.learning.keysStarted,
@@ -170,7 +179,7 @@ export async function openClaudeCodeSession(options: ClaudeCodeOpeningOptions, o
     ...(!control && selections.effort ? { effort: selections.effort } : {}),
     ...(mcpServers ? { mcpServers } : {}),
     ...(options.executionLimits ? { executionLimits: options.executionLimits } : {}),
-    ...(output ? { outputSchema: output.schema as unknown as Record<string, unknown> } : {}),
+    ...(!control && output ? { outputSchema: output.schema as unknown as Record<string, unknown> } : {}),
     prompts: runtime.prompts,
     stderr: reporter.onStderr, abortController: new AbortController(),
   });
@@ -196,6 +205,10 @@ export async function openClaudeCodeSession(options: ClaudeCodeOpeningOptions, o
     const reopened = options.exits?.get(native.kind === 'branch' ? native.sourceSessionId : native.sessionId);
     if (native.kind !== 'create' && reopened) await abortable(reopened, stop);
     stop.throwIfAborted();
+    if (control?.checkSessionOutput) {
+      if (!control.output) throw new ControlError('mismatch', 'open');
+      control.checkSessionOutput(control.output);
+    }
     const queryOptions = control ? applyClaudeCodeControls(base, control) : base;
     connection = await openClaudeCodeConnection({ sdk, options: queryOptions, ...(control && { control }), stderr: reporter.onStderr, signal: stop, onSpawned: reporter.spawned,
       unconfirmed: () => emitClaudeCodeDiagnostic(options.diagnostics, { ...report, reasonCode: 'claude_code_process_group_termination_unconfirmed' }),

@@ -11,16 +11,37 @@ export interface ClaudeCodeExecutionLimits {
   readonly taskBudget?: Readonly<{ total: number }>;
 }
 
+export type ClaudeCodeSettingSource = 'user' | 'project' | 'local';
+
+/** Registrations are bound to the host's private authority revision. Portable evidence
+ * records only which approved inputs were requested for the fresh session. */
 export interface ClaudeCodeControlSourcePolicy {
-  readonly settingSources: readonly [];
+  readonly settingSources: readonly ClaudeCodeSettingSource[];
   readonly strictMcpConfig: true;
-  readonly mcpServers: 'empty';
+  readonly mcpServers: 'empty' | 'registered';
+  readonly plugins?: 'registered';
+  readonly inlineSettings?: 'registered';
+  readonly autoMemoryDirectory?: 'registered';
+  readonly plansDirectory?: 'registered';
+}
+
+export function isClaudeCodeSettingSources(value: unknown): value is readonly ClaudeCodeSettingSource[] {
+  return Array.isArray(value) && value.length <= 3 && new Set(value).size === value.length
+    && Array.from(value).every(source => source === 'user' || source === 'project' || source === 'local');
 }
 
 export type ClaudeCodeControlThinking =
   | Readonly<{ type: 'adaptive'; display?: 'summarized' | 'omitted' }>
   | Readonly<{ type: 'enabled'; budgetTokens: number; display?: 'summarized' | 'omitted' }>
   | Readonly<{ type: 'disabled' }>;
+
+/** Require the native command sandbox without automatic approval or an unsandboxed fallback. */
+export type ClaudeCodeControlSandbox = Readonly<{
+  enabled: true;
+  failIfUnavailable: true;
+  allowUnsandboxedCommands: false;
+  autoAllowBashIfSandboxed: false;
+}>;
 
 export interface ClaudeCodeControlSelection extends ClaudeCodeControlSourcePolicy {
   readonly model: string;
@@ -33,6 +54,13 @@ export interface ClaudeCodeControlSelection extends ClaudeCodeControlSourcePolic
   readonly persistSession?: boolean;
   readonly autoMemoryEnabled?: boolean;
   readonly compaction?: 'auto' | 'manual' | 'disabled';
+  /** Native token window, at least 100,000. Use only with automatic compaction. */
+  readonly autoCompactWindow?: number;
+  /** Native integer percentage from 1 to 100, mutually exclusive with the token window. */
+  readonly autoCompactPercent?: number;
+  readonly permissionPrompts?: 'host' | 'none';
+  readonly restricted?: true;
+  readonly sandbox?: ClaudeCodeControlSandbox;
   readonly executionLimits?: ClaudeCodeExecutionLimits;
   readonly thinking?: ClaudeCodeControlThinking;
   readonly fastMode?: boolean;
@@ -46,12 +74,53 @@ const turn = Object.freeze({ scope: 'turn', earliest: 'during_run' } as const);
 export const claudeCodeControlFields = Object.freeze({
   model: running, effort: startup, permissionMode: startup, tools: session,
   disallowedTools: session, allowedTools: session, settingSources: session, strictMcpConfig: session,
-  mcpServers: session, persistSession: session, autoMemoryEnabled: session, compaction: session,
+  mcpServers: session, plugins: session, inlineSettings: session, autoMemoryDirectory: session, plansDirectory: session,
+  persistSession: session, autoMemoryEnabled: session, compaction: session,
   executionLimits: session, thinking: session, fastMode: session,
+  autoCompactWindow: startup, autoCompactPercent: session, permissionPrompts: session, restricted: session, sandbox: session,
 } satisfies Record<keyof ClaudeCodeControlSelection, object>);
 
+export function claudeCodeNeedsPermissionMode(choice: Partial<ClaudeCodeControlSelection>): boolean {
+  return choice.permissionMode !== undefined || choice.permissionPrompts === 'none'
+    || choice.restricted === true || choice.sandbox !== undefined;
+}
+
+/** Inherited and explicitly selected native modes must satisfy the same launch restrictions. */
+export function claudeCodeModeConflict(choice: Partial<ClaudeCodeControlSelection>, mode: unknown): boolean {
+  return (mode === 'plan' && choice.permissionPrompts === 'none')
+    || (mode === 'bypassPermissions' && (choice.restricted === true || choice.sandbox !== undefined));
+}
+
+/** Shared by preparation and replay after individual fields have passed their schema checks. */
+export function claudeCodeSelectionConflict(
+  choice: Partial<ClaudeCodeControlSelection>,
+): keyof ClaudeCodeControlSelection | undefined {
+  // A lower native cap is valid readback evidence even though it is not a valid requested window.
+  if (choice.autoCompactWindow !== undefined && (choice.autoCompactWindow < 100_000
+    || choice.compaction !== 'auto' || choice.autoCompactPercent !== undefined)) {
+    return 'autoCompactWindow';
+  }
+  if (choice.autoCompactPercent !== undefined && choice.compaction !== 'auto') return 'autoCompactPercent';
+  if (claudeCodeModeConflict(choice, choice.permissionMode)) {
+    if (choice.permissionMode === 'plan') return 'permissionPrompts';
+    return choice.restricted ? 'restricted' : 'sandbox';
+  }
+  if (choice.permissionPrompts === 'none' && ['EnterPlanMode', 'ExitPlanMode', 'AskUserQuestion'].some(tool =>
+    (choice.tools !== 'preset' && choice.tools?.includes(tool)) || choice.allowedTools?.includes(tool))) {
+    return 'permissionPrompts';
+  }
+  if (choice.restricted && (choice.settingSources?.length !== 0 || choice.mcpServers !== 'empty'
+    || choice.inlineSettings || choice.plugins || choice.autoMemoryDirectory || choice.plansDirectory
+    || choice.tools === 'preset' || choice.tools?.length || choice.allowedTools?.length)) {
+    return 'restricted';
+  }
+  if (choice.sandbox && (choice.inlineSettings || choice.plugins || choice.mcpServers === 'registered')) return 'sandbox';
+  return undefined;
+}
+
 export const claudeCodeObservationFields = Object.freeze({
-  hooks: startup, permissionRules: startup, hooksApplied: startup, autoCompactEnabled: startup, autoCompactThreshold: startup,
+  hooks: startup, permissionRules: startup, hooksApplied: startup, pluginsApplied: startup, autoCompactEnabled: startup, autoCompactThreshold: startup,
+  sandboxEnabled: startup, sandboxReady: startup,
   activeModel: turn, currentMode: running, nextMessageEffort: running, toolInventory: running, mcpStatus: running, fastModeState: startup,
   terminalReason: turn, terminalSubtype: turn,
 });
@@ -74,6 +143,10 @@ export interface ClaudeCodeControlModel {
 
 export interface ClaudeCodeControlMenu {
   readonly version: 1;
+  /** Fresh query UUID for a host to reserve in its own storage before approving.
+   * The reservation alone does not establish that Claude created a session. */
+  readonly reservationId?: string;
+  readonly launchOptions?: Readonly<{ restricted: boolean; permissionPrompts: boolean; structuredOutput: boolean }>;
   readonly models: readonly ClaudeCodeControlModel[];
   readonly permissionModes: readonly string[];
   readonly sourcePolicy?: ClaudeCodeControlSourcePolicy;

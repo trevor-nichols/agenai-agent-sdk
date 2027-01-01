@@ -10,7 +10,7 @@ export interface RegisteredSession {
   /** Whether the session may be handed out again: not closing, closed or holding unsettled cleanup. */
   readonly reusable: () => boolean;
   readonly assertOpenable: () => void;
-  /** Closes the native session for host disposal and keeps the stored record. */
+  /** Closes the native session for host disposal and keeps only resumable records. */
   readonly shutdown: () => Promise<void>;
 }
 

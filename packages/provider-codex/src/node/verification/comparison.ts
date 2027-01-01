@@ -6,6 +6,7 @@ import { isDeepStrictEqual } from 'node:util';
 
 import type { AgentConfigurationCatalog } from '@agen-ai/agent-protocol';
 
+import type { CodexControlBinding } from '../controls/runtime.js';
 import type { CodexEffectiveSettings } from '../effectiveSettings.js';
 import type { CodexAppServerClient } from '../client.js';
 import { CODEX_INFERRED_CREDENTIAL_LENGTH } from '../credentialValues.js';
@@ -18,6 +19,7 @@ import { readVerifiedCodexIdentity } from './identity.js';
 export interface CodexVerificationSource {
   readonly route: CodexAuthMode;
   readonly authorityRevision?: string;
+  readonly readModelCatalog?: CodexControlBinding['readModelCatalog'];
   readonly protectedValues: readonly string[];
   readonly display: CodexDisplay;
   readonly publish: (value: AgentConfigurationCatalog) => AgentConfigurationCatalog;
@@ -78,7 +80,7 @@ function createPrivacy({ protectedValues, authorityRevision }: CodexVerification
 /** Opt-in reads share the same identity bracket as the original verified catalog. */
 interface ControlInspection {
   readonly model: (row: CodexJsonObject) => void;
-  readonly read: (config: CodexJsonValue) => Promise<void>;
+  readonly read: (config: CodexJsonValue, imageAccount: boolean) => Promise<void>;
   readonly confirm: (config: CodexJsonValue) => void;
 }
 
@@ -103,13 +105,13 @@ export async function observeVerifiedCodex(
   }, controls?.model);
   assertCurrent();
   if (controls) {
-    await controls.read(before.config);
+    await controls.read(before.config, before.imageAccount);
     assertCurrent();
   }
   const after = await readVerifiedCodexIdentity(client, cwd, route, signal, assertCurrent);
   privacy.remember(after.sensitive);
   assertCurrent();
-  if (before.identity !== after.identity) throw new Error('account_changed');
+  if (before.identity !== after.identity || (controls && before.imageAccount !== after.imageAccount)) throw new Error('account_changed');
   controls?.confirm(after.config);
   if (!isDeepStrictEqual(verifiedCatalogDefaults(before.config), verifiedCatalogDefaults(after.config))) throw new Error('catalog_incomplete');
   let catalog: AgentConfigurationCatalog;

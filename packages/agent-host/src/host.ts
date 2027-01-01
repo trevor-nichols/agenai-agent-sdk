@@ -2,16 +2,17 @@
 //                host.ts - Standalone host: instances, session ids and disposal - Dependencies: protocol
 // ------------------------------------------------------------------------------------------------
 
-import { parseAgentSessionId, type AgentSessionConfiguration } from "@agen-ai/agent-protocol";
+import { parseAgentSessionId, type AgentSessionConfiguration, type AgentStructuredOutputRequest } from "@agen-ai/agent-protocol";
 
 import { createAgentHostAuthenticationController, type AgentHostAuthenticationController } from "./authentication.js";
-import { buildSessionConfiguration, readInstanceCatalog } from "./configuration.js";
+import { buildSessionConfiguration, readInstanceCatalog, sessionOutput } from "./configuration.js";
 import { cleanupError, hostError, isHostCleanup } from "./errors.js";
 import { createSessionIds } from "./ids.js";
 import type { Fence } from "./ledger.js";
 import { createAgentHostCapacity, validateAgentHostLimits } from "./limits.js";
 import { createNativeRegistry, type NativeInstance } from "./native/index.js";
 import {
+  assertHostSessionResumable,
   discardAgentHostLiveSession,
   openAgentHostLiveSession,
   resumeAgentHostLiveSession,
@@ -31,6 +32,7 @@ interface NewSessionInput {
   readonly sessionId: string;
   readonly workingDirectory: string;
   readonly how: "create" | "branch";
+  readonly output?: AgentStructuredOutputRequest;
   /** Reads the harness's catalog when the session needs one; the opening owns that read. */
   readonly configure: () => Promise<AgentSessionConfiguration>;
   readonly opening: (configuration: AgentSessionConfiguration, onBindingCreated: (binding: never) => void) => Readonly<{ sessionId: string }>;
@@ -131,9 +133,12 @@ export async function createAgentHost(input: CreateAgentHostInput): Promise<Agen
       const configuration = await session.configure();
       const opened = await openAgentHostLiveSession(sessionContext, {
         record: { sessionId, instanceId: instance.instanceId, providerKey: instance.capabilities.providerKey,
-          workingDirectory: session.workingDirectory, configuration },
+          workingDirectory: session.workingDirectory, configuration, ...(session.output === undefined ? {} : { resumable: false }) },
         how: session.how,
-        opening: (onBindingCreated) => session.opening(configuration, onBindingCreated),
+        opening: (onBindingCreated) => ({
+          ...session.opening(configuration, onBindingCreated),
+          ...(session.output === undefined ? {} : { output: session.output }),
+        }),
       });
       return { context: sessionContext, ...opened, created: true };
     } });
@@ -201,10 +206,12 @@ export async function createAgentHost(input: CreateAgentHostInput): Promise<Agen
       const instance = requireInstance(open.instanceId);
       context(instance).assertOpenable();
       const sessionId = open.sessionId ?? `session:${globalThis.crypto.randomUUID()}`;
+      const workingDirectory = open.cwd;
+      const output = sessionOutput(instance, open.output);
       return openNew(instance, {
-        sessionId, workingDirectory: open.cwd, how: "create",
+        sessionId, workingDirectory, how: "create", ...(output === undefined ? {} : { output }),
         configure: () => buildSessionConfiguration(instance, open.configuration),
-        opening: (configuration, onBindingCreated) => ({ sessionId: parseAgentSessionId(sessionId), workingDirectory: open.cwd, configuration, onBindingCreated }),
+        opening: (configuration, onBindingCreated) => ({ sessionId: parseAgentSessionId(sessionId), workingDirectory, configuration, onBindingCreated }),
       });
     },
     /** Takes the stored record over under a new owner, so a handle that held it before cannot change it any more. */
@@ -224,6 +231,7 @@ export async function createAgentHost(input: CreateAgentHostInput): Promise<Agen
         }
         const sessionContext = { ...context(instance), issuer };
         sessionContext.assertOpenable();
+        assertHostSessionResumable(stored);
         admitted(instance, sessionId);
         const hold = createRecordHold(store, stored);
         const live = await returnOnFailure(hold, stored, async () => {

@@ -127,18 +127,40 @@ ready, with Claude's method in the readiness diagnostics.
 
 ## One approved Local prompt
 
+After discovery, use the fresh `menu.reservationId` to reserve native storage
+before approval. Check that the workspace and storage are yours and that no
+existing session uses this ID. Keep it separate from the SDK session ID and
+the probe. The driver uses this exact UUID in the new query. A reservation
+alone gives no authority to adopt or delete native state. Compare it with
+`receipt.ids.sessionId` once the harness reports its session.
+
 Use `createClaudeCodeControlledProvider` from `@agen-ai/provider-claude-code/node` for one
 fresh, authorized text prompt. Supply an explicit executable (or `bundled`), credential
 route, existing private `configDir` and a minimal environment with an absolute `HOME`.
 Use a dedicated directory per Trial. The host owns isolation, state and changes to credentials.
-Declare `sourcePolicy: { settingSources: [], strictMcpConfig: true, mcpServers: 'empty' }`
-and include the same fields in the selection. Managed policy and native services may still apply.
+For a session without registrations, declare
+`sourcePolicy: { settingSources: [], strictMcpConfig: true, mcpServers: 'empty' }`.
+Repeat the policy in the selection. A signed-in session can select approved settings files.
+API-key sessions always require an empty list. Both routes accept individually registered
+inline settings, stdio MCP servers, text-only plugins and private memory and plan directories.
+Keep memory and plugins outside the checkout. Use a private descendant of the workspace for plans.
+The host provides `approvedSources` at construction, identifies those inputs with its authority
+revision and shows the actual choices for consent. Only the source names and registration
+markers enter the proposal and receipt. Treat argv settings and server definitions as visible
+to local process inspection. Keep credentials out of them. Managed policy may still apply.
 
 Materialize the driver, call `discover` on the actual working directory, then `prepare` with
 a concrete selector, optional advertised effort and startup settings. Return the one-use
 approval handle only for the reviewed proposal. Use the approved session ID, configuration
 and interaction mode. Discovery owns the no-input readiness check. The controlled route
 does not enroll, resume, branch, steer or accept a second Task.
+
+For a controlled JSON response, approve `output` at preparation, inspect the private
+`launch.readOutput()` and open the fresh session with that request. Leave the first turn
+unchanged. A filtered reply or a value that needs repair cannot become a JSON answer.
+A selected automatic window requires matching native context. Percentage delivery and
+threshold readback remain separate. The strict command sandbox checks operational status
+at opening and before input. It cannot prove that each action ran inside a sandbox.
 
 The driver refuses the launch if Claude Code reports prior primary activity before the
 first prompt. Examples include a tool waiting on a foreground task, a session model

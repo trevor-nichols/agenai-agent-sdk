@@ -154,6 +154,32 @@ After disposal, read `launch.receipt()` and use `parseCodexControlReceipt`
 from the package root for offline replay. Keep the host's consent record separate
 from the receipt. The existing `codex.turn_selection.v1` reader is unchanged.
 
+### Choose preferences for one Task
+
+Select from the dispatch model's `preferences`, `menu.webSearchModes` and the
+active mode's `menu.tools.default` or `menu.tools.plan`. The
+[example](../../examples/native-controls/codex.ts) checks each choice and
+requires the selected thread flags before sending input. A disabled flag still
+requires an explicit `false`. Leave a setting out to preserve the native default.
+
+The picker lacks some [model metadata](https://github.com/openai/codex/blob/cc8ab2ea5654c15673ca3095fee461c88429a0c3/codex-rs/protocol/src/openai_models.rs#L447-L516).
+For positive shell selection, verbosity or a summary other than `none`, give the
+factory a synchronous `readModelCatalog({ instanceId, workingDirectory, route, version })`.
+Return the private JSON string from an approved [debug models invocation](https://github.com/openai/codex/blob/cc8ab2ea5654c15673ca3095fee461c88429a0c3/codex-rs/cli/src/main.rs#L2331-L2372)
+on that exact binary, home, account, route and configuration. Bind the source and
+revision to `readAuthority`. Keep the snapshot private and stable through dispatch.
+Acquiring it can contact the service or fall back to cached or bundled data.
+Omit the reader if you cannot establish the origin or keep credentials isolated.
+Do not copy an API key into a new environment to populate this menu.
+
+The SDK compares the dispatch slug, effort list, default and input modalities.
+Only a matching eligible row can add choices. It checks selected shell, viewer
+and image generation flags on the [opened thread](https://github.com/openai/codex/blob/cc8ab2ea5654c15673ca3095fee461c88429a0c3/codex-rs/app-server/src/request_processors/catalog_processor.rs#L376-L449)
+and again before input. This verifies configuration. Keep tool availability,
+actual use and billing separate. The primary turn may report its own summary.
+A silent turn leaves it unconfirmed. Revision 2 receipts preserve these distinctions.
+The reader still accepts earlier untagged records.
+
 ### Open a fresh writable workspace
 
 For either ChatGPT or an API key, create and isolate the directory before discovery.

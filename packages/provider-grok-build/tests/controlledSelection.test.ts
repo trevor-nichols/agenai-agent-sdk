@@ -37,6 +37,47 @@ test('ACP string selectors qualify each sampling model, then restore model befor
   assert.deepEqual(menu.models[0]?.efforts.map(row => [row.isDefault, row.current]), [[true, false], [false, true]]);
 });
 
+test('a percentage requires approval and native readback on every qualified effort of that model', async t => {
+  const baseline = await discover(t);
+  const unapproved = fixture(t, undefined, undefined, { reportedThreshold: () => 65 });
+  await unapproved.open();
+  assert.deepEqual(unapproved.pairs.menu(), baseline);
+
+  for (const phase of ['opening', 'high effort']) {
+    for (const missing of [undefined, null, '65', -1, 1.5, 101]) {
+      let withheld = false;
+      const probe = fixture(t, undefined, undefined, {
+        approvedThreshold: 0,
+        // A later successful restoration read cannot repair either missing observation.
+        reportedThreshold(model, effort, read) {
+          if (phase === 'opening') return read === 0 ? missing : 85;
+          if (read === 0 || model !== primary || effort !== 'effort-high' || withheld) return 85;
+          withheld = true;
+          return missing;
+        },
+      });
+      await probe.open();
+      const [incomplete, supported] = probe.pairs.menu().models;
+      assert.deepEqual(incomplete, baseline.models[0], phase);
+      assert.deepEqual(supported, { ...baseline.models[1], autoCompactThresholdPercent: 0 }, phase);
+    }
+  }
+});
+
+test('a discovery header can disprove a picker percentage but cannot confirm a missing one', async t => {
+  for (const reported of [85, 65, 101, null]) {
+    const probe = fixture(t, undefined, undefined, {
+      approvedThreshold: 65,
+      reportedThreshold: model => model === primary ? 85 : 65,
+      afterIdle: { context: { autoCompactThresholdPercent: reported } },
+    });
+    await probe.open();
+    const [first, second] = probe.pairs.menu().models;
+    assert.equal(first?.autoCompactThresholdPercent, reported === 85 ? 65 : undefined);
+    assert.equal(second?.autoCompactThresholdPercent, reported === 65 ? 65 : undefined);
+  }
+});
+
 test('startup catalogs must be unscoped and agree with each other and the authenticated list', async t => {
   const list = { currentModelId: primary, defaultModelId: primary, availableModels: modelRows };
   const trial = { menu: await discover(t), model: primary, effort: 'effort-high' };

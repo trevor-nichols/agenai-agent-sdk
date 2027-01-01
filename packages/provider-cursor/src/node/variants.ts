@@ -129,7 +129,10 @@ function readVariants(source: unknown, parameters: Parameters, text: Text): Curs
   });
 }
 
-export function readCursorControlCatalog(models: unknown, display: CursorDisplay, sandboxEnabled: boolean) {
+export function readCursorControlCatalog(
+  models: unknown, display: CursorDisplay, sandboxEnabled: boolean,
+  runOptions?: (models: readonly CursorControlModelRow[]) => CursorControlMenu['runOptions'],
+) {
   let source: unknown;
   try { source = snapshotControlData(models, menuBudget); } catch { reject(); }
   const text = catalogText(display);
@@ -172,7 +175,9 @@ export function readCursorControlCatalog(models: unknown, display: CursorDisplay
   }
   text.recheck();
   if (!sandboxEnabled) exclusions.push({ field: 'sandboxEnabled', reason: 'unsupported' });
+  const runs = runOptions?.(eligible);
   const menu = snapshotControlData<CursorControlMenu>({
+    ...(runs && { runOptions: runs }),
     version: 1, fields: cursorControlFields, models: eligible, exclusions, modes: ['agent', 'plan'],
     tools: cursorControlTools, settingSources: cursorControlSettingSources, sandboxEnabled: sandboxEnabled ? [false, true] : [false],
   }, menuBudget);

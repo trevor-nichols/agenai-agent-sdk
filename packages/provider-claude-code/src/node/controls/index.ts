@@ -13,6 +13,9 @@ import type {
 } from '../../controlTypes.js';
 import { CLAUDE_CODE_PROVIDER_KEY } from '../../identity.js';
 import { validateClaudeCodeProviderOptions, type ClaudeCodeProviderOptions } from '../options.js';
+import { isClaudeCodeSourcePolicy } from './sourcePolicy.js';
+import { snapshotClaudeCodeSources } from './registrations.js';
+import type { ClaudeCodeApprovedSources } from './registrationTypes.js';
 import { createClaudeCodeControlSource } from './discovery.js';
 import { prepareClaudeCodeControls } from './prepare.js';
 
@@ -24,7 +27,11 @@ export type ClaudeCodeControlledProvider = ControlledProvider<
 export type ClaudeCodeControlledProviderOptions = ControlOptions<'claude_code'>
   & Omit<ClaudeCodeProviderOptions, 'mcpServers' | 'executionLimits' | 'stderr'>
   & Required<Pick<ClaudeCodeProviderOptions, 'credentials' | 'env' | 'configDir' | 'pathToClaudeCodeExecutable'>>
-  & Readonly<{ sourcePolicy: ClaudeCodeControlSourcePolicy }>;
+  & Readonly<{
+    sourcePolicy: ClaudeCodeControlSourcePolicy;
+    /** Resolve 'registered' only from these host inputs after approval. */
+    approvedSources?: ClaudeCodeApprovedSources;
+  }>;
 
 const processVariables = new Set([
   'HOME', 'PATH', 'LANG', 'LC_ALL', 'LC_CTYPE', 'TMPDIR', 'TEMP', 'TMP', 'USER', 'LOGNAME', 'TERM', 'SystemRoot', 'PATHEXT',
@@ -45,13 +52,15 @@ function capture(input: ClaudeCodeControlledProviderOptions): ClaudeCodeControll
     throw new TypeError('Specify the Claude Code credentials, configuration directory and executable.');
   }
   const sourcePolicy = snapshotControlData(input.sourcePolicy);
-  if (!Array.isArray(sourcePolicy.settingSources) || sourcePolicy.settingSources.length !== 0
-    || sourcePolicy.strictMcpConfig !== true || sourcePolicy.mcpServers !== 'empty' || Object.keys(sourcePolicy).length !== 3) {
-    throw new TypeError('Claude Code discovery requires empty settings sources and an empty strict MCP configuration.');
+  const route = credentials === 'harness-login' ? 'harness-login' : 'api-key';
+  if (!isClaudeCodeSourcePolicy(sourcePolicy) || (route === 'api-key' && sourcePolicy.settingSources.length > 0)) {
+    throw new TypeError('Invalid Claude Code source policy for this funding route.');
   }
+  const approvedSources = snapshotClaudeCodeSources(input, sourcePolicy, route);
   const { sdk, processHost, displayPolicy, onDiagnostic, now, limits, extraSecretValues, clientApp } = input;
   const options = Object.freeze({
     version, readApproval, readAuthority, sourcePolicy, env, configDir, pathToClaudeCodeExecutable,
+    ...(approvedSources && { approvedSources }),
     credentials: credentials === 'harness-login' ? credentials : Object.freeze({ apiKey: credentials.apiKey }),
     ...(sdk && { sdk }), ...(processHost && { processHost }), ...(displayPolicy && { displayPolicy }),
     ...(onDiagnostic && { onDiagnostic }), ...(now && { now }), ...(clientApp && { clientApp }),
@@ -68,7 +77,7 @@ export function createClaudeCodeControlledProvider(input: ClaudeCodeControlledPr
     schema: claudeCodeControlSchema,
     async materialize(definition, current) {
       const source = await createClaudeCodeControlSource(options, definition, current);
-      return { ...source, prepare: prepareClaudeCodeControls };
+      return { ...source, structuredOutput: 'session', prepare: prepareClaudeCodeControls };
     },
   });
 }

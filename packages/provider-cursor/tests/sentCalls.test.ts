@@ -37,7 +37,7 @@ const sites: Readonly<Record<string, readonly string[]>> = {
 const writes = new Set(Object.keys(sites));
 const reads = new Set(['module.Agent', 'module.Cursor', 'module.getDefaultSdkAuthPath', 'module.version', 'Cursor.auth', 'Cursor.models',
   'Agent.listRuns', 'agent.agentId', 'agent.model', 'run.agentId', 'run.status', 'run.stream', 'run.wait', 'run.supports', 'auth.status',
-  'models.list']);
+  'models.list', 'module.RUN_LIMIT_REACHED_CODE', 'run.usage']);
 
 test('every write the provider sends to Cursor goes through the sent-call primitive, found by symbol', () => {
   const census = cursorSdkCensus();
@@ -79,7 +79,7 @@ function patchedOwners(edits: readonly Edit[]) {
 }
 
 test('the owner trace rejects missing, null, unrelated and conditional-spread prompt owners', t => {
-  const anchor = '}), write);\n        return initialRun';
+  const anchor = '}), write, selected?.signal && { isCancellation: isCursorAbort });\n        return initialRun';
   for (const [label, owner] of [
     ['missing', ''],
     ['null', ', null'],
@@ -185,6 +185,7 @@ test('the provider\'s direct fetches, timers and aborts are counted by site', ()
   assert.deepEqual(census.filter(site => site.startsWith('src/')), [
     'src/node/authentication.ts createCursorAuthentication.dispose abort',
     'src/node/cleanup.ts withinCursorDeadline.timer setTimeout',
+    'src/node/controlRequests.ts createCursorControlRequests.decide.cancel abort',
     'src/node/credentials.ts createCursorCredentialGuard.cancelDiscovery abort',
     'src/node/credentials.ts createCursorCredentialGuard.scan.finish abort',
     'src/node/credentials.ts createCursorCredentialGuard.scan.timer setTimeout',
@@ -196,6 +197,7 @@ test('the provider\'s direct fetches, timers and aborts are counted by site', ()
     'src/node/marketplacePublication.ts createMarketplacePublication.retain abort',
     'src/node/mcpAuthPublication.ts createMcpAuthPublication.begin.current.release abort',
     'src/node/session.ts createCursorSession.close.cleanup abort',
+    'src/node/turn.ts startCursorRun.dispatchCancel abort',
     'src/node/turn.ts startCursorRun.requestCancel abort',
     'src/node/unlockAttempts.ts createUnlockAttempts.pending.timer setTimeout',
   ]);

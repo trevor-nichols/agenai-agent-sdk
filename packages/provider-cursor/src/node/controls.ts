@@ -5,7 +5,7 @@
 import { isDeepStrictEqual } from 'node:util';
 
 import { createAgentProviderReadiness } from '@agen-ai/agent-runtime';
-import { ControlError, createAbortScope, type ControlledProvider, type ControlOptions } from '@agen-ai/provider-kit';
+import { compareHarnessVersions, ControlError, createAbortScope, type ControlledProvider, type ControlOptions } from '@agen-ai/provider-kit';
 import { createControlledProvider, snapshotControlData, type ControlExecution } from '@agen-ai/provider-kit/node';
 
 import { cursorControlSchema } from '../controlReceipt.js';
@@ -15,6 +15,7 @@ import type { CursorAuthentication } from './authentication.js';
 import { loadCursorModels } from './configuration.js';
 import { cursorControlAuthority } from './controlAuthority.js';
 import { prepareCursorControls } from './controlPreparation.js';
+import { createCursorControlRequests, type CursorControlHandlers } from './controlRequests.js';
 import type { CursorDisplay } from './display.js';
 import { buildCursorProviderDriver } from './driver.js';
 import { cursorError, type CursorNative } from './native.js';
@@ -22,7 +23,7 @@ import type { CursorCredentialRoute, CursorProviderOptions, CursorSdkModule } fr
 import { readCursorControlCatalog, resolveCursorVariant } from './variants.js';
 
 export type CursorControlledProviderOptions = Omit<CursorProviderOptions, 'settingSources' | 'credentialDiscovery'>
-  & ControlOptions<'cursor_sdk'> & {
+  & ControlOptions<'cursor_sdk'> & CursorControlHandlers & {
     readonly credentialDiscovery?: 'declared-only';
     /** Private team used for both the model list and Agent.create. */
     readonly cursorTeamId?: number;
@@ -45,6 +46,8 @@ export interface CursorControlSource {
 export interface CursorControlRuntime extends ControlExecution<CursorControlSelection, CursorControlField, 'cursor_sdk'> {
   readonly variant: ReturnType<typeof resolveCursorVariant>;
   readonly cursorTeamId?: number;
+  readonly localRequests: ReturnType<typeof createCursorControlRequests>['local'];
+  readonly bindRequests: (signal: AbortSignal, deadline?: string) => void;
   readonly mcpApprovalGuard: () => (() => boolean) | undefined;
   readonly runChecked: () => void;
   readonly closeMcpApprovals: () => void;
@@ -54,6 +57,7 @@ export interface CursorControlRuntime extends ControlExecution<CursorControlSele
 }
 
 export interface CursorControlBinding {
+  readonly supportsStructuredTurn: () => boolean;
   readonly bind: (source: CursorControlSource) => void;
   readonly current: () => CursorControlRuntime;
 }
@@ -79,12 +83,49 @@ function nativeOptions(input: CursorControlledProviderOptions): CursorProviderOp
   });
 }
 
+// Cursor has no per-field capability call. Select the Local option vocabulary from
+// the installed peer's declarations, just as for credential and shell changes. This
+// says nothing about server entitlement. Unknown revisions retain the baseline.
+function localOptions(source: CursorControlSource, handlers: CursorControlHandlers) {
+  const declared = (since: string) => {
+    const order = source.version && compareHarnessVersions(source.version, since);
+    return order === 0 || order === 1;
+  };
+  const limits = source.sdk?.RUN_LIMIT_REACHED_CODE === 'run_limit_reached' && declared('1.5.4');
+  const structured = declared('1.5.6');
+  return {
+    structured,
+    menu: (models: CursorControlMenu['models']) => ({
+      maxSteps: limits, maxOutputTokens: limits,
+      mcpElicitation: !!handlers.onMcpElicitation && declared('1.5.5'),
+      toolApproval: !!handlers.onToolApproval && declared('1.6.0'),
+      abortOnCancel: declared('1.6.1'),
+      // Only a concrete catalog ID can identify a documented family. Display labels
+      // and aliases may name a different model or a provider-managed router.
+      structuredOutputModels: structured
+        ? models.map(model => model.id).filter(id => /^(?:claude|gpt|grok)(?:[-_.:]|$)/iu.test(id)) : [],
+    }),
+  };
+}
+
+function captureHandlers(input: CursorControlHandlers): CursorControlHandlers {
+  const result: CursorControlHandlers = {};
+  for (const name of ['onMcpElicitation', 'onToolApproval'] as const) {
+    if (!(name in input)) continue;
+    const descriptor = Object.getOwnPropertyDescriptor(input, name);
+    if (!descriptor?.enumerable || typeof descriptor.value !== 'function') throw new TypeError('Invalid Cursor request handler.');
+    Object.defineProperty(result, name, { value: descriptor.value, enumerable: true });
+  }
+  return Object.freeze(result);
+}
+
 export function createCursorControlledProvider(input: CursorControlledProviderOptions): CursorControlledProvider {
   if ('teamId' in input) throw new TypeError('Specify the Cursor team with cursorTeamId.');
   const { cursorTeamId, sandboxReady = false } = input;
   if (cursorTeamId !== undefined && (!Number.isSafeInteger(cursorTeamId) || cursorTeamId <= 0)) throw new TypeError('Invalid Cursor team.');
   if (typeof sandboxReady !== 'boolean') throw new TypeError('Invalid Cursor sandbox readiness.');
   const options = nativeOptions(input);
+  const handlers = captureHandlers(input);
   const sandbox = sandboxReady && (process.platform === 'darwin' || process.platform === 'linux');
   return createControlledProvider(input, {
     providerKey: CURSOR_PROVIDER_KEY, schema: cursorControlSchema,
@@ -112,7 +153,7 @@ export function createCursorControlledProvider(input: CursorControlledProviderOp
           verify();
           const rows = await loadCursorModels(source, signal, cursorTeamId, verify);
           verify();
-          const next = readCursorControlCatalog(rows, source.display, sandbox);
+          const next = readCursorControlCatalog(rows, source.display, sandbox, localOptions(source, handlers).menu);
           await authority.verify(phase, signal);
           verify();
           return next;
@@ -122,6 +163,7 @@ export function createCursorControlledProvider(input: CursorControlledProviderOp
       }
 
       const driver = buildCursorProviderDriver(options, {
+        supportsStructuredTurn: () => localOptions(source, handlers).structured,
         bind(value) {
           source = value;
           authority = cursorControlAuthority(value);
@@ -142,11 +184,31 @@ export function createCursorControlledProvider(input: CursorControlledProviderOp
             try { execution.check(); } catch { return false; }
             return active();
           };
+          const requests = createCursorControlRequests(handlers, execution.selection, () => {
+            if (!active()) throw new ControlError('denied', 'send');
+            execution.check();
+            if (!active()) throw new ControlError('denied', 'send');
+          });
+          let requestScope: ReturnType<typeof createAbortScope> | undefined;
           return {
             ...execution, variant, workingDirectory, ...(cursorTeamId !== undefined && { cursorTeamId }),
+            localRequests: requests.local,
+            bindRequests(signal, deadline) {
+              if (!execution.selection.toolApproval && !execution.selection.mcpElicitation) return;
+              const stop = Math.min(execution.expiresAtMs, deadline ? Date.parse(deadline) : Infinity);
+              requestScope = createAbortScope({
+                callerSignal: signal, ...(execution.approvalSignal && { ownerSignal: execution.approvalSignal }),
+                deadline: new Date(Math.min(stop, 8_640_000_000_000_000)),
+              });
+              requests.bind(requestScope.signal);
+            },
             mcpApprovalGuard: () => active() ? approve : undefined,
             runChecked() { if (approvals === 'waiting') approvals = 'open'; },
-            closeMcpApprovals() { approvals = 'closed'; },
+            closeMcpApprovals() {
+              approvals = 'closed';
+              requests.close();
+              requestScope?.dispose();
+            },
             guard(check) { checkAgent = check; },
             async verify(signal) {
               const fresh = await snapshot(execution.check, signal);
@@ -161,6 +223,7 @@ export function createCursorControlledProvider(input: CursorControlledProviderOp
       // fall back to this local answer for sign-in. Explicit login remains on the adapter.
       const { authenticationState: _authenticationState, ...controlled } = instance;
       return {
+        ...(instance.capabilities.turns.structuredOutput.kind === 'supported' && { structuredOutput: 'turn' as const }),
         instance: {
           ...controlled,
           checkReadiness(input) {

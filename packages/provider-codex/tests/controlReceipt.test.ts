@@ -14,12 +14,16 @@ import { codexControlFields } from '../src/controlTypes.js';
 import { codexSessionSelections } from '../src/node/configurationCatalog.js';
 import { prepareCodexControls } from '../src/node/controls/prepare.js';
 import { codexPreferenceConfig, observeCodexPreferences } from '../src/node/controls/preferences.js';
+import { assertHistoricalCodexReplay } from './support/historicalControlReceipt.js';
+
+test('the original Codex receipt replays offline and rejects mixed or malformed records', assertHistoricalCodexReplay);
 
 const menu: CodexControlMenu = {
   version: 1, fields: codexControlFields,
   models: [{
     id: 'picker', model: 'dispatch', label: 'Example', isDefault: true,
     supportedReasoningEfforts: ['medium', 'future-99'], defaultReasoningEffort: 'medium', serviceTiers: ['default', 'fast'],
+    preferences: { summary: [], verbosity: [], shellTool: [], viewImage: [], imageGeneration: [false] },
   }],
   approvalPolicies: ['on-request', 'never'], approvalsReviewers: ['user', 'auto_review'],
   sandboxModes: ['read-only'], permissionProfiles: [':read-only'],
@@ -78,7 +82,7 @@ test('selection is closed across omissions, dependencies, policy boundaries and 
 });
 
 // The shared observer computes consistent timing, field outcomes and revisions for negative replay cases.
-const shared = { provider: codexControlSchema.provider, fields: codexControlSchema.fields };
+const shared = { provider: codexControlSchema.provider, schemaRevision: 2, fields: codexControlSchema.fields };
 
 function opening(schema = codexControlSchema) {
   const observer = createControlReceipt(schema, { ...proposal, selection: explicit });
@@ -95,6 +99,7 @@ function opening(schema = codexControlSchema) {
   observer.reported('approvalsReviewer', 'thread/start', explicit.approvalsReviewer);
   observer.reported('access', 'thread/start', explicit.access);
   observer.reported('serviceTier', 'thread/start', { kind: 'listed', id: 'priority' });
+  observer.reported('imageGeneration', 'experimentalFeature/list', false);
   return observer;
 }
 
@@ -174,7 +179,8 @@ test('portable replay distinguishes opening defaults, canonical tier, sent prefe
   assert.equal(field('reasoningEffort')?.outcome, 'unavailable');
   assert.equal(field('serviceTier')?.outcome, 'matched');
   assert.equal(field('imageGeneration')?.selected, false);
-  assert.equal(field('imageGeneration')?.outcome, 'unavailable');
+  assert.equal(field('imageGeneration')?.outcome, 'matched');
+  assert.equal(field('webSearch')?.outcome, 'unavailable');
   assert.ok(before.observations.some(fact => fact.kind === 'reported' && fact.field === 'openingReasoningEffort'));
   observer.bind({ requestId: '1', turnId: 'turn' });
   observer.reported('reasoningEffort', 'thread/read', explicit.reasoningEffort);

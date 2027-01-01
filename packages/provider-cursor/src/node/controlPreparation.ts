@@ -12,7 +12,7 @@ import { CURSOR_CONFIGURATION_FIELDS as keys } from '../index.js';
 import { resolveCursorVariant } from './variants.js';
 
 function selectable(key: string): key is keyof CursorControlSelection {
-  return Object.hasOwn(cursorControlFields, key);
+  return key !== 'structuredOutput' && Object.hasOwn(cursorControlFields, key);
 }
 
 function validate(menu: CursorControlMenu, selection: CursorControlSelection) {
@@ -34,6 +34,9 @@ function validate(menu: CursorControlMenu, selection: CursorControlSelection) {
     throw new ControlError('unsupported', 'prepare', 'sandboxEnabled');
   }
   if (selection.mode && !menu.modes.includes(selection.mode)) throw new ControlError('unsupported', 'prepare', 'mode');
+  for (const key of ['maxSteps', 'maxOutputTokens', 'toolApproval', 'mcpElicitation', 'abortOnCancel'] as const) {
+    if (Object.hasOwn(selection, key) && menu.runOptions?.[key] !== true) throw new ControlError('unsupported', 'prepare', key);
+  }
 }
 
 // Host selectors are sorted, while the private selection retains pair order, explicit [] and Max.
@@ -51,12 +54,20 @@ function approvedCatalog({ model, autoReview }: CursorControlSelection) {
 }
 
 export const prepareCursorControls: ControlSource<CursorControlMenu, CursorControlSelection, CursorControlField>['prepare'] =
-  ({ menu, selection, requireBeforeInput }) => {
+  ({ menu, selection, requireBeforeInput, structuredOutput }) => {
     validate(menu, selection);
+    if (structuredOutput !== undefined) {
+      const eligible = menu.runOptions?.structuredOutputModels;
+      if (structuredOutput !== 'turn' || !Array.isArray(eligible) || !eligible.includes(selection.model.id)) {
+        throw new ControlError('unsupported', 'prepare', 'structuredOutput');
+      }
+    }
     for (const field of requireBeforeInput) {
       if (!selectable(field) || cursorControlFields[field].earliest !== 'before_input') {
         throw new ControlError('unsupported', 'prepare', field);
       }
     }
-    return { ...approvedCatalog(selection), interactionMode: selection.mode === 'plan' ? 'plan' : 'default', fields: selection };
+    // Only the kit can approve a private output schema. The portable marker identifies the send option.
+    const fields = structuredOutput === 'turn' ? { ...selection, structuredOutput: true } : selection;
+    return { ...approvedCatalog(selection), interactionMode: selection.mode === 'plan' ? 'plan' : 'default', fields };
   };

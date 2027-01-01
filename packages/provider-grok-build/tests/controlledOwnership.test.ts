@@ -27,7 +27,7 @@ const version = '3.7.22';
 const cwd = '/fixture/approved-workspace';
 const model = 'grok-fixture';
 const launch = { version, build: '000000000000', platform: 'test', channel: 'stable',
-  permissionModes: [], command: 'scripted', check() {} };
+  permissionModes: [], launchOptions: [], toolIds: [], denyRules: [], command: 'scripted', check() {} };
 const agentInfo = { name: 'Grok', version };
 const infoMethod = '_x.ai/session/info';
 const authMethod = '_x.ai/auth/info';
@@ -68,7 +68,7 @@ function fixture(t: TestContext, input: {
       accounts.push(value);
     },
     ...(!input.discovery && {
-      menu: { version: 1, fields: grokBuildControlFields, permissionModes: [], exclusions: [],
+      menu: { version: 1, fields: grokBuildControlFields, permissionModes: [], launchOptions: [], toolIds: [], denyRules: [], exclusions: [],
         models: [{ id: model, label: model, efforts: [], inherited: { samplingModel: model } }] },
       execution: {
         selection, observer, sessionId: parseAgentSessionId('sdk-session'), expiresAtMs: Date.now() + 30_000,

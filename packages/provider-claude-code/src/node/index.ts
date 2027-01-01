@@ -12,6 +12,7 @@ export function createClaudeCodeProviderDriver(options: ClaudeCodeProviderOption
   return buildClaudeCodeProviderDriver(options);
 }
 
+export type { ClaudeCodeApprovedSettings, ClaudeCodeApprovedSources } from './controls/registrationTypes.js';
 export { createClaudeCodeControlledProvider, type ClaudeCodeControlledProvider, type ClaudeCodeControlledProviderOptions } from './controls/index.js';
 export type { ClaudeAgentSdkModule, ClaudeCodeExecutionLimits, ClaudeCodeMcpServerConfig, ClaudeCodeProviderOptions } from './options.js';
 export type { ClaudeCodeDiagnostic } from './diagnostics.js';

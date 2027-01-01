@@ -92,7 +92,7 @@ export async function ordinary(t: TestContext, schedule: Parameters<typeof creat
 //                Drive the controlled collector directly through the same ingress watch
 // ------------------------------------------------------------------------------------------------
 
-const selection = {
+const baseSelection = {
   model: 'chosen', reasoningEffort: 'low', approvalPolicy: 'on-request', approvalsReviewer: 'user',
   access: { kind: 'sandbox', mode: 'read-only' }, serviceTier: { kind: 'listed', id: 'fast' }, collaboration: 'default',
 } as const satisfies CodexControlSelection;
@@ -108,7 +108,10 @@ const opening = {
 
 export const observationThread = { threadId, turnId, sandbox, active, opening };
 
-export function controlledObservation(protects: (value: unknown) => boolean = () => false) {
+export function controlledObservation(
+  protects: (value: unknown) => boolean = () => false, summary?: CodexControlSelection['summary'],
+) {
+  const selection = { ...baseSelection, ...(summary !== undefined && { summary }) };
   const observer = createControlReceipt(codexControlSchema, {
     proposalRevision: 'proposal', launchId: 'launch', runtime: { route: 'chatgpt', version: 'fixture' }, selection,
   });
@@ -143,7 +146,7 @@ export function controlledObservation(protects: (value: unknown) => boolean = ()
     verifyControlOpening(controls, response, protects, CODEX_RAW_DISPLAY);
     assert.equal(invalidated, false);
     admitControlWrite(controls, 'turn/start');
-    watch.start(collector, 'request', { threadId, model: 'chosen', effort: 'low' });
+    watch.start(collector, 'request', { threadId, model: 'chosen', effort: 'low', ...(summary !== undefined && { summary }) });
   }
   function finish(admission: 'checked_before_send' | 'invalidated' = 'checked_before_send') {
     const legacy = collector.report(turnId, admission);
@@ -155,7 +158,7 @@ export function controlledObservation(protects: (value: unknown) => boolean = ()
       && entry.source !== 'thread/start' ? [entry] : []) };
   }
   return {
-    watch, dispatch, finish, observer, invalidated: () => invalidated,
+    watch, dispatch, finish, observer, controls, invalidated: () => invalidated,
     update: (threadSettings: CodexJsonObject, owner = threadId) => watch.received({
       method: 'thread/settings/updated', params: { threadId: owner, threadSettings },
     }),

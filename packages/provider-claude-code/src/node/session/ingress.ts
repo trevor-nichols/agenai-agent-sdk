@@ -23,7 +23,7 @@ import { publishClaudeCodeUsage } from '../usage.js';
 import type { ClaudeCodeHeldEntry, ClaudeCodeSessionCore } from './core.js';
 import { claudeCodeIngressNodes, claudeCodeSubagentRefs, replayedClaudeCodeEnvelope, routeClaudeCodeFrame } from './router.js';
 import { observeClaudeCodeInit, observeClaudeCodeLifecycle } from './state.js';
-import { claudeCodeAssistantError, type ClaudeCodeTurnExit, type ClaudeCodeTurnState } from './turn.js';
+import { claudeCodeAssistantError, claudeCodeOutputRefused, type ClaudeCodeTurnExit, type ClaudeCodeTurnState } from './turn.js';
 
 /** Turns Claude starts itself. Their results can still name queued prompts they consumed. */
 const AUTONOMOUS_ORIGINS: ReadonlySet<string> = new Set([
@@ -33,6 +33,24 @@ const AUTONOMOUS_ORIGINS: ReadonlySet<string> = new Set([
 const subagentFrame = (message: NativeRecord) =>
   message.agent_id !== undefined || (message.parent_tool_use_id !== null && message.parent_tool_use_id !== undefined);
 const autonomousFrame = (message: NativeRecord) => AUTONOMOUS_ORIGINS.has(nativeString(nativeRecord(message.origin).kind) ?? '');
+
+/** Record only accepted primary frames in routing order. The intake reader can already
+ * be ahead of an independent result, so its current start marker cannot attribute a delta. */
+function observeOutputRefusal(turn: ClaudeCodeTurnState, message: NativeRecord) {
+  if (turn.refusedOutput === 'prompt') return;
+  if (message.type === 'system' && message.subtype === 'model_refusal_no_fallback') {
+    const target = message.refused_user_message_uuid;
+    if (target === turn.promptUuid) turn.refusedOutput = 'prompt';
+    else if (target === null || target === undefined) turn.refusedOutput = 'unassigned';
+    return;
+  }
+  const event = nativeRecord(message.event);
+  const stop = message.type === 'assistant' ? nativeRecord(message.message).stop_reason
+    : message.type === 'stream_event' && event.type === 'message_delta' ? nativeRecord(event.delta).stop_reason : undefined;
+  if (claudeCodeOutputRefused(stop)) {
+    turn.refusedOutput = claudeCodeUserMessageIds(message).includes(turn.promptUuid) ? 'prompt' : 'unassigned';
+  }
+}
 
 // At routing time, the preceding assistant calls have reached the turn's tool
 // map. A tool result has its own UUID and usually carries no prompt stamp.
@@ -113,6 +131,7 @@ export function createClaudeCodeIngress(core: ClaudeCodeSessionCore,
       if (resultRoute.clearUnassigned) {
         core.assistantError = undefined;
         core.lastChainUuid = undefined;
+        if (core.active?.refusedOutput === 'unassigned') delete core.active.refusedOutput;
       }
       return publish({ kind: 'frame', message });
     }
@@ -147,6 +166,7 @@ export function createClaudeCodeIngress(core: ClaudeCodeSessionCore,
     // A message with no output of its own still reaches the turn when it carries a warning or degraded-state notice.
     if ((handling === 'environment' || handling === 'no_output') && claudeCodeNotices(message).length === 0) return;
     const main = !subagentFrame(message) && primary(message);
+    if (main && core.input.control?.output && core.active?.dispatched) observeOutputRefusal(core.active, message);
     if (main && typeof message.uuid === 'string' && (message.type === 'assistant'
       || (message.type === 'user' && (!controls || ownsUserAnchor(core.active, message))))) core.lastChainUuid = message.uuid;
     if (message.type === 'assistant' && main) core.assistantError = claudeCodeAssistantError(message) ?? core.assistantError;

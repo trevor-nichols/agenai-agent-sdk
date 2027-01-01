@@ -11,6 +11,8 @@ import type { GrokBuildControlField, GrokBuildControlMenu, GrokBuildControlSelec
 import { GROK_BUILD_PROVIDER_KEY } from '../../identity.js';
 import type { GrokBuildProviderOptions } from '../../options.js';
 import { grokBuildInstanceOptions } from '../instanceOptions.js';
+import { snapshotGrokBuildSettings, type GrokBuildApprovedSettings } from './approvedSettings.js';
+import { grokDiscoveryUpdateGrant } from './updatePolicy.js';
 import { createGrokBuildControlSource } from './discovery.js';
 
 export type GrokBuildControlledProvider = ControlledProvider<
@@ -24,6 +26,10 @@ export type GrokBuildControlledProviderOptions = ControlOptions<'grok_build'>
     credentials: 'harness-login' | Readonly<{ apiKey: string }>;
     /** Choose before discovery. The default requires a caller-reserved UUID. */
     sessionIdentity?: 'reserved' | 'provider-assigned';
+    /** Approve isolated discovery before any probes. Repeat this choice in the one-use Trial selection. */
+    noAutoUpdate?: true;
+    /** Exact contents in private application-owned directories. Only a selected threshold can create a missing profile. */
+    approvedSettings?: GrokBuildApprovedSettings;
   }>;
 
 const processVariables = new Set([
@@ -31,7 +37,7 @@ const processVariables = new Set([
 ]);
 const supported: ReadonlySet<string> = new Set([
   'version', 'readApproval', 'readAuthority', 'binaryPath', 'homePath', 'clientInfo', 'env', 'credentials',
-  'processFactory', 'displayPolicy', 'onDiagnostic', 'limits', 'sessionIdentity',
+  'processFactory', 'displayPolicy', 'onDiagnostic', 'limits', 'sessionIdentity', 'approvedSettings', 'noAutoUpdate',
 ] satisfies (keyof GrokBuildControlledProviderOptions)[]);
 
 function capture(input: GrokBuildControlledProviderOptions) {
@@ -62,11 +68,15 @@ export function createGrokBuildControlledProvider(input: GrokBuildControlledProv
   if (sessionIdentity !== 'reserved' && sessionIdentity !== 'provider-assigned') {
     throw new TypeError('Unsupported Grok Build session identity.');
   }
+  const noAutoUpdate = grokDiscoveryUpdateGrant(input);
   const options = capture(input);
+  const approvedSettings = snapshotGrokBuildSettings(input);
   const reservations = new Set<string>();
   return createControlledProvider(input, {
     providerKey: GROK_BUILD_PROVIDER_KEY,
     schema: grokBuildControlSchema,
-    materialize: (definition, current) => createGrokBuildControlSource(options, definition, current, reservations, sessionIdentity),
+    materialize: (definition, current) => createGrokBuildControlSource(
+      options, definition, current, reservations, sessionIdentity, approvedSettings, noAutoUpdate,
+    ),
   });
 }

@@ -16,7 +16,7 @@ application must have. Handle `unavailable` discovery and `rejected` preparation
 | --- | --- | --- |
 | [Codex](examples/native-controls/codex.ts) | `createCodexControlledProvider` | Require model and access at opening. Check the turn's reasoning effort later. |
 | [Cursor](examples/native-controls/cursor.ts) | `createCursorControlledProvider` | Choose a concrete model and complete advertised variant, including Max state. |
-| [Claude Code](examples/native-controls/claude-code.ts) | `createClaudeCodeControlledProvider` | Approve empty setting sources and strict empty MCP. Check permission mode and any required effort before the prompt. |
+| [Claude Code](examples/native-controls/claude-code.ts) | `createClaudeCodeControlledProvider` | Choose [approved sources](docs/harnesses/claude-code.md#register-claude-sources) per route. API keys require empty settings layers. Both routes require strict MCP. |
 | [Grok Build](examples/native-controls/grok-build.ts) | `createGrokBuildControlledProvider` | Reserve a fresh UUID or opt in to an independently verified provider-assigned ID before discovery. |
 
 Use a named import. An older installation missing the factory must stop before creating
@@ -51,8 +51,10 @@ The [host example](examples/native-controls/host.ts) shows the full lifetime.
    process or create an empty session. Always dispose the owner.
 3. Pass the returned discovery object to `prepare` with a new SDK session ID, the selected
    settings, required observations and a short expiry in milliseconds since the Unix epoch.
-   Show the frozen `launch.proposal` to the authorized caller. Return the original
-   `launch.approval` handle only for its approved scope. Copies and saved JSON have no authority.
+   Show the frozen `launch.proposal` to the authorized caller. For structured output,
+   pass `output` to `prepare` and review `launch.readOutput()` alongside the proposal.
+   Return the original `launch.approval` handle only for its approved scope.
+   Copies and saved JSON have no authority.
 4. Call `host.openSession` with the same instance, session ID and directory plus
    `launch.configuration`. Use `launch.interactionMode` for one text turn. A direct
    adapter uses `launch.sessionConfiguration`, `onBindingCreated` and one output reader.
@@ -71,7 +73,29 @@ For a [fresh Codex workspace](docs/harnesses/codex.md#approve-a-single-local-tas
 alongside the selected model and reasoning effort. Use a dedicated approved home. Keep
 the process pinned to the Trial directory. Do not add a project trust entry. If the menu
 withholds workspace-write, stop. The caller owns isolation and changes to the directory
-until cleanup finishes.
+until cleanup finishes. For [Codex preferences](docs/harnesses/codex.md#choose-preferences-for-one-task),
+check the selected model and mode. Bind an approved private model catalog to the
+same authority for positive shell, verbosity and non-`none` summary choices.
+Use the revision 2 reader for both new and untagged receipts.
+
+For [Cursor Local](docs/harnesses/cursor.md#limits-cancellation-and-structured-tasks),
+inspect `menu.runOptions` before selecting run limits, private callbacks or cancellation.
+Approve a structured schema separately for the original turn. Use the revision 2
+reader for new and untagged Cursor receipts.
+
+For [Claude advanced options](docs/harnesses/claude-code.md#advanced-launch-options),
+choose one compaction unit. Check sandbox readiness separately from permission mode.
+A structured answer needs a separately approved schema at session opening. Treat a
+filtered or unavailable result as unusable even when the native turn completed.
+Handle `conversation_ended` as a provider failure. Preserve partial output and usage.
+
+For a [Grok compaction threshold](docs/harnesses/grok-build.md#approve-private-settings),
+keep the approved private sources unchanged and require two matching idle reports.
+The percentage alone cannot establish that compaction ran.
+
+For [isolated Grok runs](docs/harnesses/grok-build.md#control-updates-during-an-isolated-trial),
+approve `noAutoUpdate: true` at construction and in the Trial selection. This requires
+private roots and leaves ordinary launches and persistent settings unchanged.
 
 ## Replay evidence
 
@@ -80,13 +104,16 @@ or `parseGrokBuildControlReceipt` from its provider package root. Parse saved JS
 a running harness. Check the approved proposal, original identity, send status, individual
 fields, invalidation, terminal result and cleanup separately. Authenticate stored evidence
 in your application. Parsing validates consistency and cannot establish who wrote the record.
+Keep the original receipt intact. The optional `schemaRevision` identifies a provider's
+field inventory. Earlier records omit it. The separate `revision` counts observations.
 Prior `codex.turn_selection.v1` and `cursor.run_selection.v1` records still use their original readers.
 
 ## Scope of the candidate checks
 
-The scripted checks cover one successful choice and a refusal for each provider. They use
-Cursor SDK 1.7.0 and Claude Agent SDK 0.3.358. At the minimum peer versions the installed
-check covers imports and default behavior only.
+The scripted checks cover successful choices and refusals for all four providers.
+They include Codex preferences and fresh workspaces, structured results with Cursor
+SDK 1.7.0 and Claude Agent SDK 0.3.358, and both Grok identity paths. At the minimum
+peer versions the installed check covers imports and default behavior only.
 
 In an earlier 0.5.5 candidate on macOS arm64, an API-key Task completed with Codex 0.180.0
 in a fresh workspace-write sandbox. The private configuration stayed unchanged. Claude
@@ -113,7 +140,9 @@ proof="$(mktemp -d "$(pwd -P)/../controls.XXXXXXXX")"
 proof="$(cd "$proof" && pwd -P)/installed"
 pnpm test:external-consumer --profile native-controls --output "$proof"
 node "$proof/consumer/dist/replay.js"
-node scripts/release/verify-release-set.mjs --release-directory "$proof/packs"
+(cd "$proof" && shasum -a 256 -c packages.sha256)
+node scripts/release/verify-release-set.mjs --release-ref refs/tags/v0.5.5 \
+  --release-directory "$proof/packs"
 ```
 
 The focused profile packs the coordinated family, installs selected packages from those

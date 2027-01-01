@@ -58,7 +58,9 @@ const controlledModels = {
   }], nextCursor: null,
 };
 
-export function createWorkspacePeer(controls?: 'matched' | 'dropped' | 'fresh') {
+export function createWorkspacePeer(controls?: 'matched' | 'dropped' | 'fresh' | 'preferences') {
+  const preferences = controls === 'preferences';
+  const featureTrace: string[] = [];
   const children: ScriptedCodexProcess[] = [];
   const sessionReads: string[] = [];
   const sessionDirectories: string[] = [];
@@ -72,22 +74,40 @@ export function createWorkspacePeer(controls?: 'matched' | 'dropped' | 'fresh') 
       const { id, method } = message;
       const route = { modelProvider: 'openai', cwd };
       switch (method) {
-        case 'initialize': return child.push({ id, result: { userAgent: CODEX_RECORDED_USER_AGENT, codexHome: env?.CODEX_HOME ?? null } });
+        case 'initialize': return child.push({ id, result: {
+          userAgent: preferences ? 'codex_cli_rs/0.180.0 (fixture; x86_64) synthetic' : CODEX_RECORDED_USER_AGENT,
+          codexHome: env?.CODEX_HOME ?? null,
+        } });
         case 'config/read':
-          if (controls === 'fresh') {
+          if (controls === 'fresh' || preferences) {
             if (!env?.CODEX_HOME) throw new Error('Missing synthetic Codex home.');
             return child.push({ id, result: freshConfiguration(env.CODEX_HOME) });
           }
           return child.push({ id, result: controls ? controlledConfig : configuration });
         case 'model/list':
+          if (preferences) return child.push({ id, result: {
+            data: controlledModels.data.map(row => ({ ...row, inputModalities: ['text', 'image'] })), nextCursor: null,
+          } });
           if (controls) return child.push({ id, result: controlledModels });
           for (const reply of respond(message)) child.push(reply);
           return;
         case 'collaborationMode/list': return child.push({ id, result: { data: [] } });
-        case 'modelProvider/capabilities/read': return child.push({ id, result: {} });
-        case 'experimentalFeature/list': return child.push({ id, result: {
-          data: [{ name: 'fast_mode', stage: 'stable', enabled: true, defaultEnabled: true }], nextCursor: null,
-        } });
+        case 'modelProvider/capabilities/read':
+          return child.push({ id, result: preferences ? { webSearch: true, imageGeneration: true } : {} });
+        case 'experimentalFeature/list': {
+          const names = preferences
+            ? ['fast_mode', 'shell_tool', 'view_image', 'image_generation', 'default_mode_request_user_input'] : ['fast_mode'];
+          const scoped = message.params?.threadId != null;
+          if (scoped) {
+            if (message.params?.threadId !== threadId || message.params.compact !== false) throw new Error('Wrong feature scope');
+            featureTrace.push('thread flags');
+          }
+          // Only the opened root sees view_image disabled. A server-level read must never confirm that choice.
+          const data = names.map(name => ({
+            name, stage: 'stable', enabled: !(scoped && name === 'view_image'), defaultEnabled: true,
+          }));
+          return child.push({ id, result: { data, nextCursor: null } });
+        }
         case 'modelProvider/list': return child.push({ id, result: { defaultProviderId: 'openai', data: [provider] } });
         case 'account/read':
           if (purpose === 'session') sessionReads.push(peer.workspace);
@@ -96,7 +116,8 @@ export function createWorkspacePeer(controls?: 'matched' | 'dropped' | 'fresh') 
             workspaceRouting: { chatgptAccountId: peer.workspace, backendOrigin: 'https://chatgpt.com', accountRoutingOverride: 'NO_CONSTRAINT' },
           } });
         case 'thread/start':
-          if (controls === 'fresh') return child.push({ id, result: {
+          if (preferences) featureTrace.push(method);
+          if (controls === 'fresh' || preferences) return child.push({ id, result: {
             ...route, thread: { id: threadId, ...route }, model: 'gpt-5.6-luna', reasoningEffort: 'medium',
             approvalPolicy: 'on-request', approvalsReviewer: 'user',
             runtimeWorkspaceRoots: [cwd], sandbox: { type: 'workspaceWrite', writableRoots: [], networkAccess: false },
@@ -109,12 +130,16 @@ export function createWorkspacePeer(controls?: 'matched' | 'dropped' | 'fresh') 
           } });
           return child.push({ id, result: { ...route, thread: { id: threadId, ...route }, model: 'gpt-6-luna', reasoningEffort: null } });
         case 'turn/start': {
+          if (preferences) featureTrace.push(method);
+          const turn = { id: 'native-turn', items: [], status: 'inProgress' };
+          if (preferences) child.push({ id, result: { turn } });
           // Observed settings deliberately come from the peer, independent of the provider's request.
           child.push({ method: 'thread/settings/updated', params: {
-            threadId, threadSettings: { model: 'gpt-5.6-luna', effort: 'low', modelProvider: 'openai' },
+            threadId, threadSettings: {
+              model: 'gpt-5.6-luna', effort: 'low', modelProvider: 'openai', ...(preferences && { summary: 'concise' }),
+            },
           } });
-          const turn = { id: 'native-turn', items: [], status: 'inProgress' };
-          child.push({ id, result: { turn } });
+          if (!preferences) child.push({ id, result: { turn } });
           child.push({ method: 'turn/started', params: { threadId, turn } });
           return child.push({ method: 'turn/completed', params: { threadId, turn: { ...turn, status: 'completed' } } });
         }
@@ -127,7 +152,7 @@ export function createWorkspacePeer(controls?: 'matched' | 'dropped' | 'fresh') 
   const writes = (method: string) => children.flatMap((child) => child.sentMessages.flatMap((message) =>
     'method' in message && message.method === method ? [message.params] : []));
   return {
-    peer, spawn, sessionReads, sessionDirectories, tasks: () => writes('turn/start'), openings: () => writes('thread/start'),
+    peer, spawn, sessionReads, sessionDirectories, featureTrace, tasks: () => writes('turn/start'), openings: () => writes('thread/start'),
     configWrites: () => [...writes('config/value/write'), ...writes('config/batchWrite')],
     closed: () => children.every((child) => child.killed()),
   };

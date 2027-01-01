@@ -8,6 +8,6 @@ export { createClaudeCodeCapabilities, type CreateClaudeCodeCapabilitiesInput } 
 export { CLAUDE_CODE_PROVIDER_DESCRIPTION, type ClaudeCodeProviderDescription } from './description.js';
 export type {
   ClaudeCodeControlField, ClaudeCodeControlMenu, ClaudeCodeControlModel, ClaudeCodeControlReceipt,
-  ClaudeCodeControlSelection, ClaudeCodeControlSourcePolicy, ClaudeCodeControlThinking,
+  ClaudeCodeControlSandbox, ClaudeCodeControlSelection, ClaudeCodeControlSourcePolicy, ClaudeCodeControlThinking, ClaudeCodeSettingSource,
 } from './controlTypes.js';
 export { parseClaudeCodeControlReceipt } from './controlReceipt.js';

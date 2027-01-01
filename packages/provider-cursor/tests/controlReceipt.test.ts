@@ -17,7 +17,10 @@ import { createCursorRunSelectionCollector } from '../src/node/runSelection.js';
 import { projectCursorNativeShape } from '../src/node/nativeShape.js';
 import { events, turn } from './support.js';
 import { controlPeer, heldRun } from './support/controlPeer.js';
+import { assertHistoricalCursorReplay } from './support/historicalControlReceipt.js';
 import type { McpAuthDecision } from './support/selectionPlatform.js';
+
+test('the original Cursor receipt replays offline and rejects mixed or malformed records', assertHistoricalCursorReplay);
 
 for (const [identity, invalidation, idOnly = false] of [
   ['matching', undefined], ['omitted', 'ambiguous'], ['foreign', 'mismatch'],
@@ -338,7 +341,8 @@ function fixture() {
 }
 
 // Let the shared replay engine derive consistent envelopes for impossible Cursor histories.
-const envelope = { provider: cursorControlSchema.provider, fields: cursorControlSchema.fields };
+const { provider, fields, schemaRevision } = cursorControlSchema;
+const envelope = { provider, fields, schemaRevision };
 const mode = { field: 'mode', destination: 'agent.send.mode', value: 'agent' } as const;
 
 test('a mode write can only appear immediately before its dispatch in a portable snapshot', () => {

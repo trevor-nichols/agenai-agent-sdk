@@ -7,7 +7,7 @@ import { isDeepStrictEqual } from 'node:util';
 import { AGENT_PROTOCOL_COLLECTION_MAX_LENGTH } from '@agen-ai/agent-protocol';
 import { containsHostSensitiveMaterial, controlReason } from '@agen-ai/provider-kit';
 
-import { codexControlSchema, isCodexControlIdentifier } from '../../controlReceipt.js';
+import { codexControlSchema, isCodexControlIdentifier, isCodexSummary } from '../../controlReceipt.js';
 import type { CodexControlField, CodexControlSelection } from '../../controlTypes.js';
 import { isCodexSelectionText, type CodexTurnSelection } from '../../turnSelection.js';
 import type { CodexDisplay } from '../displayText.js';
@@ -29,7 +29,7 @@ export function matchesControlSettings(controls: CodexControlRuntime, settings: 
   if (!matchesControlApproval(controls, settings.approvalPolicy, settings.approvalsReviewer, true)
     || !matchesControlAccess(controls, settings.sandboxPolicy, settings.activePermissionProfile, true)) return false;
   if (controls.observer.receipt().send !== 'prepared') return true;
-  // Codex derives the thread model from the collaboration settings. Mode and effort are turn defaults.
+  // Codex derives the thread model from the collaboration settings. Mode, effort and summary are turn defaults.
   const nested = codexRecord(codexRecord(settings.collaborationMode).settings);
   return (settings.model === undefined || settings.model === controls.selection.model)
     && (nested.model === undefined || nested.model === controls.selection.model)
@@ -138,7 +138,14 @@ export function createCodexControlObservation(
     if (!sameWorkspace) conflict('access');
     if (source !== 'thread/settings/updated') return;
 
-    const { approvalPolicy, approvalsReviewer, sandboxPolicy, activePermissionProfile, serviceTier } = data;
+    // Only this turn's collector sees attributed settings updates. Earlier sticky defaults and
+    // thread snapshots cannot establish the effect of turn/start.summary.
+    const { summary, approvalPolicy, approvalsReviewer, sandboxPolicy, activePermissionProfile, serviceTier } = data;
+    if (selection.summary !== undefined && summary !== undefined) {
+      if (summary !== selection.summary) revoke();
+      if (isCodexSummary(summary)) report('summary', summary);
+      else conflict('summary');
+    }
     if (approvalPolicy === 'on-request' || approvalPolicy === 'never') report('approvalPolicy', approvalPolicy);
     if (approvalsReviewer === 'user' || approvalsReviewer === 'auto_review') report('approvalsReviewer', approvalsReviewer);
     if (!matchesControlApproval(controls, approvalPolicy, undefined, true)) conflict('approvalPolicy');
@@ -218,7 +225,10 @@ export function createCodexControlObservation(
       observer.bind({ requestId, turnId });
       for (const fact of owned) {
         switch (fact.kind) {
-          case 'reported': observer.reported(fact.field, fact.source, fact.value); break;
+          case 'reported':
+            observer.reported(fact.field, fact.source, fact.value);
+            if (fact.field === 'summary' && fact.value !== selection.summary) invalidate('mismatch', 'summary');
+            break;
           case 'conflict':
             observer.conflict(fact.field, fact.source);
             invalidate('mismatch', fact.field);

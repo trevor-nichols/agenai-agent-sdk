@@ -4,22 +4,33 @@
 
 import { ControlError } from '@agen-ai/provider-kit';
 import {
-  codexConfigPreferences as keys, unverifiedCodexPreferences, type CodexControlMenu,
+  codexConfigPreferences as keys, type CodexControlMenu,
   type CodexControlObserver, type CodexControlSelection,
 } from '../../controlTypes.js';
 
 const preferences = Object.keys(keys) as (keyof typeof keys)[];
 
 export function validateCodexPreferences(menu: CodexControlMenu, selection: CodexControlSelection): void {
-  // The picker lacks summary and verbosity support bits. Registry flags alone cannot prove mode-specific tools.
-  for (const field of unverifiedCodexPreferences) {
-    if (Object.hasOwn(selection, field)) throw new ControlError('unsupported', 'prepare', field);
+  const model = menu.models.find(row => row.model === selection.model)?.preferences;
+  const mode = menu.tools?.[selection.collaboration ?? 'default'];
+  if (selection.summary !== undefined && !model?.summary.includes(selection.summary)) {
+    throw new ControlError('unsupported', 'prepare', 'summary');
+  }
+  if (selection.verbosity !== undefined && !model?.verbosity.includes(selection.verbosity)) {
+    throw new ControlError('unsupported', 'prepare', 'verbosity');
+  }
+  for (const field of ['shellTool', 'viewImage', 'imageGeneration'] as const) {
+    const value = selection[field];
+    if (value !== undefined && (!model?.[field].includes(value) || !menu.features[field]?.includes(value))) {
+      throw new ControlError('unsupported', 'prepare', field);
+    }
+  }
+  for (const field of ['updatePlan', 'requestUserInput'] as const) {
+    const value = selection[field];
+    if (value !== undefined && !mode?.[field].includes(value)) throw new ControlError('unsupported', 'prepare', field);
   }
   if (selection.webSearch !== undefined && !menu.webSearchModes.includes(selection.webSearch)) {
     throw new ControlError('denied', 'prepare', 'webSearch');
-  }
-  if (selection.imageGeneration !== undefined && !menu.features.imageGeneration?.includes(selection.imageGeneration)) {
-    throw new ControlError('unsupported', 'prepare', 'imageGeneration');
   }
 }
 

@@ -5,15 +5,17 @@
 import { randomUUID } from 'node:crypto';
 import { realpathSync, statSync } from 'node:fs';
 import { parseAgentInstanceId, parseAgentSessionId, type AgentConfigurationCatalog, type AgentInstanceId,
-  type AgentProviderKey, type AgentSessionConfiguration, type AgentSessionId, type AgentTurnInteractionMode } from '@agen-ai/agent-protocol';
+  type AgentProviderKey, type AgentSessionConfiguration, type AgentSessionId, type AgentStructuredOutputCapability,
+  type AgentStructuredOutputRequest, type AgentTurnId, type AgentTurnInteractionMode } from '@agen-ai/agent-protocol';
 import type { AgentProviderInstanceDefinition, MaterializedAgentProviderInstance, MaybePromise } from '@agen-ai/agent-runtime';
 import { awaitSignal } from '../../lifecycle/awaitSignal.js';
-import { checkControlSource, createControlAdmission, readControlAuthority } from '../../controls/admission.js';
+import { checkControlSource, createControlAdmission, readControlAuthority, readControlInput } from '../../controls/admission.js';
+import { prepareControlOutput, type ControlOutputBinding } from '../../controls/structuredOutput.js';
 import { observeReceipt } from '../../controls/receiptReplay.js';
 import { CONTROL_MENU_BYTES, snapshotControlData } from '../../controls/data.js';
 import { projectControlConfiguration } from '../../controls/projection.js';
 import { restrictControlPorts, type ControlPortHooks } from '../../controls/ports.js';
-import { createControlReceipt, type ControlReceiptSchema, type ControlReceiptObserver } from '../../controls/receipt.js';
+import { createControlReceipt, type ControlReceiptSpec, type ControlReceiptObserver } from '../../controls/receipt.js';
 import {
   ControlError, controlReason, type ControlApproval, type ControlDiscovery, type ControlDiscoveryInput, type ControlledProvider,
   type ControlLaunch, type ControlOptions, type ControlPhase, type ControlPreparation, type ControlReason, type ControlResult,
@@ -24,18 +26,27 @@ import {
 //                Provider integration
 // ------------------------------------------------------------------------------------------------
 
+type DispatchOutput = Readonly<{ turnId: AgentTurnId; output: AgentStructuredOutputRequest }>;
+
 /** Only a trusted native writer receives this port. Reserve synchronously at the final write. */
 export interface ControlExecution<S, F extends string, P extends string> {
   readonly selection: S;
   readonly sessionId: AgentSessionId;
   readonly expiresAtMs: number;
   readonly observer: ControlReceiptObserver<P, F>;
+  /** Retire outstanding private decisions on revocation. Does not cancel the primary Task. */
+  readonly approvalSignal?: AbortSignal;
   readonly check: () => void;
-  readonly reserveSend: ControlReceiptObserver<P, F>['dispatch'];
+  /** Required at the query writer for a session-scoped structured Task. */
+  readonly checkSessionOutput?: (output: AgentStructuredOutputRequest) => void;
+  /** Compare the actual native request and active turn during final consent. Never include the schema in sent. */
+  readonly reserveSend: (sent?: Parameters<ControlReceiptObserver<P, F>['dispatch']>[0], structured?: DispatchOutput) => void;
 }
 
 export interface ControlSource<M, S, F extends string> {
   readonly instance: MaterializedAgentProviderInstance;
+  /** Opt in only when this route's native writer and final result mapping support the declared scope. */
+  readonly structuredOutput?: 'session' | 'turn';
   /** Capture private provider observations in this materialization's closure. Discovery must own probe cleanup. */
   readonly discover: (input: {
     readonly workingDirectory: string;
@@ -48,6 +59,7 @@ export interface ControlSource<M, S, F extends string> {
     readonly selection: S;
     readonly sessionId: AgentSessionId;
     readonly requireBeforeInput: readonly F[];
+    readonly structuredOutput?: 'session' | 'turn';
   }) => Readonly<{
     catalog: AgentConfigurationCatalog;
     sessionConfiguration: AgentSessionConfiguration;
@@ -60,12 +72,13 @@ export interface ControlSource<M, S, F extends string> {
 
 export interface ControlProviderSpec<P extends string, M, S, F extends string> {
   readonly providerKey: AgentProviderKey;
-  readonly schema: ControlReceiptSchema<P, F>;
+  readonly schema: ControlReceiptSpec<P, F>;
   readonly materialize: (definition: AgentProviderInstanceDefinition, current: () => ControlExecution<S, F, P>) =>
     MaybePromise<ControlSource<M, S, F>>;
 }
 
 type Prepared<P extends string, S, F extends string> = {
+  readonly output?: ControlOutputBinding;
   readonly launch: ControlLaunch<P, S, F>;
   readonly execution: ControlExecution<S, F, P>;
   readonly projection: ReturnType<typeof projectControlConfiguration>;
@@ -78,20 +91,6 @@ function directoryIdentity(cwd: string): string {
   const stat = statSync(cwd, { bigint: true });
   if (!stat.isDirectory()) throw new ControlError('invalid', 'discover');
   return `${stat.dev}:${stat.ino}`;
-}
-
-function readInput<T extends object>(input: T, keys: readonly (keyof T)[]): T {
-  const prototype = Object.getPrototypeOf(input);
-  if (prototype !== Object.prototype && prototype !== null) throw new TypeError('Expected a plain control input.');
-  const result: Record<string, unknown> = Object.create(null);
-  for (const key of Reflect.ownKeys(input)) {
-    const descriptor = Object.getOwnPropertyDescriptor(input, key);
-    if (typeof key !== 'string' || !keys.some((known) => known === key) || !descriptor?.enumerable || !('value' in descriptor)) {
-      throw new TypeError('Invalid control property.');
-    }
-    result[key] = descriptor.value;
-  }
-  return result as T;
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -124,6 +123,9 @@ export function createControlledProvider<P extends string, M, S, F extends strin
     const retired = new AbortController();
     let source: ControlSource<M, S, F> | undefined;
     let state: 'idle' | 'discovering' | 'discovered' | 'preparing' | 'ready' | 'opening' | 'opened' | 'sending' | 'closed' = 'idle';
+    let capability: AgentStructuredOutputCapability = { kind: 'unsupported' };
+    let turnId: AgentTurnId | undefined;
+    let sessionOutputChecked = false;
     let choice: Prepared<P, S, F> | undefined;
     let discovery: ControlDiscovery<M> | undefined;
     let runtime: ControlRuntime;
@@ -203,6 +205,8 @@ export function createControlledProvider<P extends string, M, S, F extends strin
       state = 'preparing';
       try {
         const sessionId = parseAgentSessionId(input.sessionId);
+        if ('output' in input && input.output === undefined) throw new ControlError('invalid', 'prepare');
+        const output = input.output === undefined ? undefined : prepareControlOutput(capability, input.output);
         const selection = snapshotControlData(input.selection);
         const required = snapshotControlData(input.requireBeforeInput === undefined ? [] : input.requireBeforeInput);
         if (!Array.isArray(required) || new Set(required).size !== required.length) throw new ControlError('invalid', 'prepare');
@@ -216,26 +220,48 @@ export function createControlledProvider<P extends string, M, S, F extends strin
         const scope = Object.freeze({ instanceId, workingDirectory: cwd, sessionId });
         const approval = Object.freeze({}) as ControlApproval<P>;
         const admission = createControlAdmission({ scope, authority, approval, readAuthority, readApproval, expiresAtMs });
-        const projectionInput = source.prepare({ menu: discovery.menu, sessionId, selection, requireBeforeInput: required });
+        const projectionInput = source.prepare({ menu: discovery.menu, sessionId, selection, requireBeforeInput: required,
+          ...(output && { structuredOutput: output.scope }) });
         const { interactionMode, fields } = projectionInput;
         if (interactionMode !== 'default' && interactionMode !== 'plan') throw new ControlError('invalid', 'prepare');
         const projection = projectControlConfiguration(projectionInput.catalog, projectionInput.sessionConfiguration);
         const revision = randomUUID();
+        let dispatchOutput: DispatchOutput | undefined;
         const observer = observeReceipt(schema, { proposalRevision: revision, launchId: randomUUID(), runtime,
           selection: fields, requireBeforeInput: required }, () => {
           if (state !== 'sending') throw new ControlError('denied', 'send');
-          admission.reserveSend(() => checkSource('send'));
+          admission.reserveSend(() => {
+            checkSource('send');
+            if (output) {
+              if (!dispatchOutput) throw new ControlError('mismatch', 'send');
+              const checked = readControlInput(dispatchOutput, ['turnId', 'output']);
+              if (checked.turnId !== turnId) throw new ControlError('mismatch', 'send');
+              output.match(checked.output, 'send');
+              checkScope('send');
+            } else if (dispatchOutput !== undefined) throw new ControlError('unsupported', 'send');
+          });
         });
         const proposal = Object.freeze({ version: 1 as const, provider: schema.provider, revision, discoveryRevision: discovery.revision,
-          scope, runtime, selection, requireBeforeInput: required, expiresAtMs });
+          scope, runtime, selection, requireBeforeInput: required, expiresAtMs, ...(output && { structuredOutput: output.scope }) });
         const execution = Object.freeze({
-          selection, sessionId, observer, expiresAtMs,
+          selection, sessionId, observer, expiresAtMs, approvalSignal: admission.approvalSignal,
           check() {
             const phase = state === 'sending' ? 'send' : 'open';
             checkScope(phase);
             admission.check(() => checkSource(phase), phase);
           },
-          reserveSend(sent?: Parameters<ControlExecution<S, F, P>['reserveSend']>[0]) {
+          ...(output?.scope === 'session' && {
+            checkSessionOutput(request: AgentStructuredOutputRequest) {
+              if (state !== 'opening' || sessionOutputChecked) throw new ControlError('reused', 'open');
+              admission.check(() => {
+                checkSource('open');
+                output.match(request, 'open');
+                checkScope('open');
+              });
+              sessionOutputChecked = true;
+            },
+          }),
+          reserveSend(sent?: Parameters<ControlExecution<S, F, P>['reserveSend']>[0], structured?: DispatchOutput) {
             if (state !== 'sending') throw new ControlError('denied', 'send');
             if (reserving) {
               admission.revoke();
@@ -244,20 +270,23 @@ export function createControlledProvider<P extends string, M, S, F extends strin
             reserving = true;
             try {
               checkScope('send');
+              dispatchOutput = structured;
               observer.dispatch(sent);
             } catch (error) {
               failed('send', error);
               throw error;
             } finally {
+              dispatchOutput = undefined;
               reserving = false;
             }
           },
         });
         const launch = Object.freeze({ proposal, approval, interactionMode, configuration: projection.configuration,
-          sessionConfiguration: projection.sessionConfiguration, receipt: observer.receipt, revoke: admission.revoke });
+          ...(output && { readOutput: output.read }), sessionConfiguration: projection.sessionConfiguration,
+          receipt: observer.receipt, revoke: admission.revoke });
         if (read('prepare') !== authority) throw new ControlError('stale', 'prepare');
         checkScope('prepare');
-        choice = { launch, admission, projection, execution };
+        choice = { launch, admission, projection, execution, ...(output && { output }) };
         state = 'ready';
         return Object.freeze({ kind: 'ready', launch });
       } catch (error) {
@@ -292,6 +321,7 @@ export function createControlledProvider<P extends string, M, S, F extends strin
       }
     }
     const hooks: ControlPortHooks = {
+      output: () => choice?.output,
       catalog() {
         if (!choice || retired.signal.aborted) throw new ControlError('unavailable', 'open');
         return choice.projection.catalog;
@@ -315,6 +345,7 @@ export function createControlledProvider<P extends string, M, S, F extends strin
       },
       opened() {
         if (!choice || state !== 'opening') throw new ControlError('denied', 'open');
+        if (choice.output?.scope === 'session' && !sessionOutputChecked) throw new ControlError('incomplete', 'open');
         choice.execution.check();
         openingSignal = undefined;
         state = 'opened';
@@ -324,6 +355,7 @@ export function createControlledProvider<P extends string, M, S, F extends strin
         state = 'sending';
         try {
           if (input.interactionMode !== choice.launch.interactionMode) throw new ControlError('mismatch', 'send');
+          turnId = input.turnId;
           sendingSignal = input.signal;
           if (input.deadlineAt !== undefined) choice.admission.limitTo(Date.parse(input.deadlineAt));
           choice.execution.check();
@@ -336,6 +368,9 @@ export function createControlledProvider<P extends string, M, S, F extends strin
       terminal(outcome) {
         if (!choice) return;
         const { observer } = choice.execution;
+        if (choice.output && outcome === 'completed' && observer.receipt().send !== 'dispatched') {
+          throw new ControlError('incomplete', 'observe');
+        }
         if (observer.receipt().send === 'prepared') failed('send', new ControlError('unavailable', 'send'));
         else if (!observer.receipt().terminal && observer.receipt().send !== 'refused') observer.settle(outcome);
         state = 'closed';
@@ -359,7 +394,9 @@ export function createControlledProvider<P extends string, M, S, F extends strin
           if (!choice || state === 'ready') throw new ControlError('denied', 'open');
           return choice.execution;
         });
-        return restrictControlPorts(source.instance, hooks);
+        const instance = restrictControlPorts(source.instance, hooks, source.structuredOutput);
+        capability = instance.capabilities.turns.structuredOutput;
+        return instance;
       },
     };
     return registered;
@@ -384,7 +421,7 @@ export function createControlledProvider<P extends string, M, S, F extends strin
     driver,
     async discover(input: ControlDiscoveryInput): Promise<ControlDiscovery<M> | ControlUnavailable<F>> {
       try {
-        const value = readInput(input, ['instanceId', 'workingDirectory', 'signal']);
+        const value = readControlInput(input, ['instanceId', 'workingDirectory', 'signal']);
         const instance = instances.get(value.instanceId);
         if (!instance) throw new ControlError('unavailable', 'discover');
         return await instance.discover(value);
@@ -394,7 +431,7 @@ export function createControlledProvider<P extends string, M, S, F extends strin
     },
     prepare(input: ControlPreparation<M, S, F>) {
       try {
-        const value = readInput(input, ['sessionId', 'discovery', 'selection', 'expiresAtMs', 'requireBeforeInput']);
+        const value = readControlInput(input, ['sessionId', 'discovery', 'selection', 'expiresAtMs', 'requireBeforeInput', 'output']);
         const instance = discoveries.get(value.discovery);
         if (!instance) throw new ControlError('stale', 'prepare');
         return instance.prepare(value);

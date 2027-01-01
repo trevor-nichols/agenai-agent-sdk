@@ -5,11 +5,12 @@
 import { ControlError } from '@agen-ai/provider-kit';
 
 import {
-  codexControlFields, unverifiedCodexPreferences, type CodexControlAccess, type CodexControlField, type CodexControlMenu,
+  codexControlFields, type CodexControlAccess, type CodexControlField, type CodexControlMenu,
 } from '../../controlTypes.js';
 import type { CodexEffectiveSettings } from '../effectiveSettings.js';
 import type { CodexAuthMode } from '../homeLayout.js';
 import type { CodexJsonObject, CodexJsonValue } from '../protocol.js';
+import { codexModelSupport, type readCodexModelCatalog } from './modelCatalog.js';
 import { incomplete, object, type CodexControlFacts, type CodexWorkspaceSources } from './discoveryReads.js';
 
 type Exclusion = CodexControlMenu['exclusions'][number];
@@ -89,30 +90,64 @@ export function serviceTierFilter(facts: CodexControlFacts) {
   return (id: string) => id === 'flex' || (id === 'ultrafast' ? ultra : fast);
 }
 
-function preferences(facts: CodexControlFacts, exclusions: Exclusion[]) {
+interface ModelEvidence {
+  catalog: ReturnType<typeof readCodexModelCatalog> | undefined;
+  modalities: (slug: string) => readonly string[] | undefined;
+  imageAccount: boolean;
+}
+
+function preferences(
+  facts: CodexControlFacts, route: CodexAuthMode, models: CodexControlMenu['models'], evidence: ModelEvidence, exclusions: Exclusion[],
+) {
   const { provider, requirements, features: registry } = facts;
   const webSearchModes = provider?.webSearch === true
     ? eligible(['disabled', 'cached', 'indexed', 'live'] as const, requirements.allowedWebSearchModes) : [];
   if (!webSearchModes.length) exclusions.push({ field: 'webSearch', reason: provider ? 'denied' : 'unsupported' });
   const required = flags(requirements.featureRequirements);
-  const features: { imageGeneration?: boolean[] } = {};
-  const image = registry?.image_generation;
-  if (!image || (image.stage !== 'stable' && image.stage !== 'beta')) {
-    exclusions.push({ field: 'imageGeneration', reason: registry ? 'unknown' : 'unsupported' });
-  } else if (provider?.imageGeneration !== true) {
-    exclusions.push({ field: 'imageGeneration', reason: provider ? 'denied' : 'unsupported' });
-  } else {
-    const forced = required?.image_generation;
-    features.imageGeneration = [false, true].filter((value) => forced === undefined || forced === value);
+  const mapping = { shellTool: 'shell_tool', viewImage: 'view_image', imageGeneration: 'image_generation' } as const;
+  function values(field: keyof typeof mapping, enabled: boolean) {
+    const name = mapping[field];
+    const feature = registry?.[name];
+    if (!feature || (feature.stage !== 'stable' && feature.stage !== 'beta')
+      || (field === 'imageGeneration' && provider?.imageGeneration !== true)) return [];
+    const forced = required?.[name];
+    return [false, true].filter(value => (!value || enabled) && (forced === undefined || forced === value));
   }
-  // A registry entry cannot establish that a loaded model or mode offers a tool.
-  for (const field of unverifiedCodexPreferences) exclusions.push({ field, reason: 'unknown' });
-  return { webSearchModes, features };
+  const rows = models.map(model => {
+    const modalities = evidence.modalities(model.model);
+    const support = codexModelSupport(evidence.catalog, model, modalities, route);
+    const images = modalities?.includes('image') === true;
+    const preferences: NonNullable<typeof model.preferences> = {
+      summary: support.summary ? ['auto', 'concise', 'detailed', 'none'] : ['none'],
+      verbosity: support.verbosity ? ['low', 'medium', 'high'] : [],
+      shellTool: values('shellTool', support.shell),
+      viewImage: values('viewImage', images),
+      imageGeneration: values('imageGeneration', images && evidence.imageAccount && route === 'chatgpt'),
+    };
+    return { ...model, preferences };
+  });
+  const features: Partial<Record<keyof typeof mapping, boolean[]>> = {};
+  for (const field of ['shellTool', 'viewImage', 'imageGeneration'] as const) {
+    const choices = [false, true].filter(value => rows.some(row => row.preferences[field].includes(value)));
+    if (choices.length) features[field] = choices;
+    else exclusions.push({ field, reason: required?.[mapping[field]] !== undefined ? 'denied' : 'unsupported' });
+  }
+  if (!rows.some(row => row.preferences.verbosity.length)) exclusions.push({ field: 'verbosity', reason: 'unknown' });
+  // The checklist handler refuses Plan. Question registration in Default depends on a
+  // separate feature. Never enable that feature as a side effect of selecting the tool.
+  const mode = registry?.default_mode_request_user_input;
+  const questions = mode?.enabled && ['stable', 'beta', 'underDevelopment'].includes(mode.stage)
+    && required?.default_mode_request_user_input !== false;
+  const tools = {
+    default: { updatePlan: [false, true], requestUserInput: questions ? [false, true] : [false] },
+    plan: { updatePlan: [false], requestUserInput: [false, true] },
+  };
+  return { models: rows, webSearchModes, features, tools };
 }
 
 export function eligibleControls(
   route: CodexAuthMode, workspace: CodexWorkspaceSources, config: CodexJsonObject, facts: CodexControlFacts,
-  settings: CodexEffectiveSettings, models: CodexControlMenu['models'],
+  settings: CodexEffectiveSettings, models: CodexControlMenu['models'], evidence: ModelEvidence,
 ) {
   const { requirements: policy } = facts;
   assertLocal(policy, route);
@@ -136,8 +171,8 @@ export function eligibleControls(
   const collaborationModes = facts.collaborationModes ?? [];
   if (!collaborationModes.length) exclusions.push({ field: 'collaboration', reason: 'unsupported' });
   const menu: CodexControlMenu = {
-    version: 1, fields: codexControlFields, inherit, models, approvalPolicies, approvalsReviewers,
-    sandboxModes, permissionProfiles, collaborationModes, ...preferences(facts, exclusions), exclusions,
+    version: 1, fields: codexControlFields, inherit, approvalPolicies, approvalsReviewers,
+    sandboxModes, permissionProfiles, collaborationModes, ...preferences(facts, route, models, evidence, exclusions), exclusions,
   };
   return { menu, inheritedAccess, inheritedApprovalPolicy, inheritedApprovalsReviewer };
 }

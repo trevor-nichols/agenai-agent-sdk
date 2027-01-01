@@ -7,75 +7,16 @@ import { appendFile, mkdir, readFile, rename, writeFile } from 'node:fs/promises
 import { join } from 'node:path';
 import test, { type TestContext } from 'node:test';
 
-import { parseAgentInstanceId, parseAgentSessionId, parseAgentTurnId, type AgentRequest, type AgentRequestResolution } from '@agen-ai/agent-protocol';
-import { createAgentProviderRegistry } from '@agen-ai/agent-runtime';
+import { parseAgentTurnId, type AgentRequest, type AgentRequestResolution } from '@agen-ai/agent-protocol';
+import { controlReason } from '@agen-ai/provider-kit';
 import * as sdk from '@anthropic-ai/claude-agent-sdk';
-import { writeScriptedClaudeCodeExecutable } from '@agen-ai/provider-claude-code/testing';
 
 import { parseClaudeCodeControlReceipt } from '../src/index.js';
-import { createClaudeCodeControlledProvider, type ClaudeCodeControlledProviderOptions } from '../src/node/controls/index.js';
-import { FAKE_API_KEY, temporaryDirectory } from './support/harness.js';
+import type { ClaudeCodeControlledProviderOptions } from '../src/node/controls/index.js';
+import { fixture, keyAccount, loginAccount, model, sessionId, sourcePolicy } from './support/controlledSources.js';
+import { temporaryDirectory } from './support/harness.js';
 import { result as terminal } from './support/planPeer.js';
 import { INITIALIZE, PEER_SESSION, peerUuid, readTraffic, userFramesIn, type ScriptedClaudeCodePeerStep } from './support/realPeer.js';
-import { reply } from './support/reportPeer.js';
-
-const sourcePolicy = { settingSources: [], strictMcpConfig: true, mcpServers: 'empty' } as const;
-const model = { value: 'claude-sonnet-4-6', displayName: 'Sonnet 4.6', supportsEffort: true, supportedEffortLevels: ['low', 'high'] };
-const keyAccount = { apiProvider: 'firstParty', tokenSource: 'none', apiKeySource: 'ANTHROPIC_API_KEY' };
-const loginAccount = { apiProvider: 'firstParty', tokenSource: 'claude.ai', email: 'private@example.invalid' };
-const instanceId = parseAgentInstanceId('controlled-claude-discovery');
-const sessionId = parseAgentSessionId('approved-claude-code');
-
-async function fixture(t: TestContext, input: {
-  readonly login?: boolean;
-  readonly steps?: readonly ScriptedClaudeCodePeerStep[];
-  readonly settings?: Record<string, unknown>;
-  readonly context?: Record<string, unknown>;
-  readonly overrides?: Record<string, unknown>;
-  readonly options?: Partial<ClaudeCodeControlledProviderOptions>;
-} = {}) {
-  const home = await temporaryDirectory(t);
-  const workingDirectory = join(home, 'project');
-  const configDir = join(home, 'config');
-  await mkdir(workingDirectory);
-  await mkdir(configDir);
-  const executable = await writeScriptedClaudeCodeExecutable(home, {
-    peer: { steps: input.steps ?? [], responses: { initialize: [reply('initialize', {
-      ...INITIALIZE.response.response, account: input.login ? loginAccount : keyAccount, models: [model], ...input.overrides,
-    })], get_settings: [reply('settings', input.settings ?? { effective: {}, sources: [] })],
-    ...(input.context && { get_context_usage: [reply('context', input.context)] }) } },
-  });
-  // Bake only the test harness's log and script paths into its file. No test-only env
-  // variable is admitted by the provider. Log the names of credentials, never their values.
-  const commands = join(home, 'commands');
-  await writeFile(commands, '');
-  const script = await readFile(executable.path, 'utf8');
-  await writeFile(executable.path, script.replace('const readline =', `
-    fs.appendFileSync(${JSON.stringify(commands)}, JSON.stringify({
-      command: process.argv[2], cwd: process.cwd(), apiKey: !!process.env.ANTHROPIC_API_KEY
-    }) + '\\n');
-    Object.assign(process.env, ${JSON.stringify(executable.environment)});
-    const readline =`));
-  const options: ClaudeCodeControlledProviderOptions = {
-    version: 1, readAuthority: () => 'scope-a', readApproval: () => null,
-    credentials: input.login ? 'harness-login' : { apiKey: FAKE_API_KEY }, sourcePolicy,
-    env: { PATH: process.env.PATH ?? '/usr/bin:/bin', HOME: home }, configDir,
-    pathToClaudeCodeExecutable: executable.path, ...input.options,
-  };
-  const controlled = createClaudeCodeControlledProvider(options);
-  const definition = { instanceId, driverConfiguration: {}, providerKey: controlled.driver.providerKey };
-  const registry = await createAgentProviderRegistry({ drivers: [controlled.driver], definitions: [definition] });
-  t.after(() => registry.dispose());
-  const instance = registry.requireInstance(instanceId);
-  return {
-    options, executable, instance, workingDirectory, dispose: () => registry.dispose(),
-    commands: () => readTraffic<{ command: string; cwd: string; apiKey: boolean }>(commands),
-    discover: (signal?: AbortSignal) => controlled.discover({ instanceId, workingDirectory, ...(signal && { signal }) }),
-    prepare: (discovery: Parameters<typeof controlled.prepare>[0]['discovery'], extras: { fastMode?: boolean } = {}) => controlled.prepare({
-      discovery, selection: { ...sourcePolicy, model: model.value, effort: 'high', ...extras }, sessionId, expiresAtMs: Date.now() + 60_000,
-    }),
-  };
-}
 
 for (const login of [false, true]) {
   const route = login ? 'harness-login' : 'api-key';
@@ -434,18 +375,33 @@ function answer(request: AgentRequest, accept: boolean): AgentRequestResolution 
     answers: [{ fieldId: field.fieldId, kind: 'confirmation', confirmed: accept }] };
 }
 
-for (const change of ['none', 'revoke', 'revision', 'withdraw in callback', 'revoke during approval read'] as const) {
+for (const change of [
+  'none', 'revoke', 'revision', 'withdraw in callback', 'revoke during approval read', 'plans replaced',
+  'explicit host', 'unexpected tool callback', 'unexpected MCP elicitation',
+] as const) {
   test(`pending approvals honor consent at native handoff (${change})`, { timeout: 15_000 }, async t => {
-    const requests = [
-      { subtype: 'can_use_tool', tool_use_id: 'tool', tool_name: 'Read', input: { file_path: 'sample' } },
-      { subtype: 'elicitation', mcp_server_name: 'fixture', message: 'Confirm?', requested_schema: { type: 'object', properties: {} } },
-      { subtype: 'request_user_dialog', dialog_kind: 'auto_mode_server_fallback', payload: { title: 'Confirm?' } },
-    ];
+    const tool = { subtype: 'can_use_tool', tool_use_id: 'tool', tool_name: 'Read', input: { file_path: 'sample' } };
+    const mcp = { subtype: 'elicitation', mcp_server_name: 'fixture', message: 'Confirm?', requested_schema: { type: 'object', properties: {} } };
+    const dialog = { subtype: 'request_user_dialog', dialog_kind: 'auto_mode_server_fallback', payload: { title: 'Confirm?' } };
+    const unexpected = change === 'unexpected tool callback' || change === 'unexpected MCP elicitation';
+    const permissionPrompts = unexpected ? 'none' : change === 'explicit host' ? 'host' : undefined;
+    // A dialog alone does not contradict 'none'. Exercise both possible first violations independently.
+    const requests = !unexpected ? [tool, mcp, dialog]
+      : change === 'unexpected tool callback' ? [dialog, tool, mcp] : [dialog, mcp, tool];
+    const allowed = (index: number) => change === 'none' || change === 'explicit host' || (unexpected && index === 0);
     let authority = 'original';
     let approved: ReturnType<ClaudeCodeControlledProviderOptions['readApproval']> = null;
     let onRead: (() => void) | undefined;
+    const home = await temporaryDirectory(t);
+    const plansDirectory = join(home, 'project', 'private-plans');
+    if (change === 'plans replaced') await mkdir(plansDirectory, { recursive: true, mode: 0o700 });
     const f = await fixture(t, {
-      login: true, options: { readApproval: () => { onRead?.(); return approved; }, readAuthority: () => authority },
+      login: true, home, options: {
+        readApproval: () => { onRead?.(); return approved; }, readAuthority: () => authority,
+        ...(change === 'plans replaced' && {
+          sourcePolicy: { ...sourcePolicy, plansDirectory: 'registered' }, approvedSources: { plansDirectory },
+        }),
+      },
       steps: [
         { awaitUser: 'prompt' },
         ...requests.flatMap((request, i) => [
@@ -456,7 +412,7 @@ for (const change of ['none', 'revoke', 'revision', 'withdraw in callback', 'rev
     });
     const discovery = await f.discover();
     assert.equal(discovery.kind, 'available');
-    const prepared = f.prepare(discovery);
+    const prepared = f.prepare(discovery, permissionPrompts ? { permissionPrompts } : {});
     assert.equal(prepared.kind, 'ready');
     const { launch } = prepared;
     approved = launch.approval;
@@ -467,17 +423,27 @@ for (const change of ['none', 'revoke', 'revision', 'withdraw in callback', 'rev
     const execution = session.startTurn({
       turnId: parseAgentTurnId('controlled-request'), interactionMode: launch.interactionMode, parts: [{ type: 'text', text: 'Review.' }],
     });
+    let opened = 0;
     for await (const output of execution.outputs) {
       if (output.kind !== 'event' || output.event.type !== 'request.opened') continue;
       const request = output.event.payload.request;
+      const index = opened++;
+      if (unexpected) {
+        assert.deepEqual(launch.receipt().invalidation, index === 0 ? undefined : controlReason('mismatch', 'observe', 'permissionPrompts'));
+        assert.equal(controlAnswers(await readTraffic(f.executable.traffic)).length, index);
+      }
       if (change === 'revoke') launch.revoke();
       if (change === 'revision') authority = 'changed';
       if (change === 'revoke during approval read') onRead = launch.revoke;
+      if (change === 'plans replaced' && request.requestKind === 'approval') {
+        await rename(plansDirectory, plansDirectory + '.prior');
+        await mkdir(plansDirectory, { mode: 0o700 });
+      }
       const result = await execution.resolveRequest({
         resolution: answer(request, true),
         onProviderExecutionStarted() { if (change === 'withdraw in callback') approved = null; },
       });
-      if (change === 'none') assert.equal(result.status, 'delivered');
+      if (allowed(index)) assert.equal(result.status, 'delivered');
       else {
         assert.equal(result.status, 'rejected');
         assert.equal(result.requestState, 'pending');
@@ -487,14 +453,22 @@ for (const change of ['none', 'revoke', 'revision', 'withdraw in callback', 'rev
     }
     await session.close({ reason: 'shutdown' });
     await f.dispose();
+    assert.equal(opened, requests.length);
     const traffic = await readTraffic(f.executable.traffic);
     assert.equal(userFramesIn(traffic).length, 1);
     const answers = controlAnswers(traffic);
     assert.deepEqual(answers.map(entry => entry.request_id), requests.map((_, i) => peerUuid(i)));
-    assert.equal(answers[0]!.response.behavior, change === 'none' ? 'allow' : 'deny');
-    assert.equal(answers[1]!.response.action, change === 'none' ? 'accept' : 'decline');
-    assert.deepEqual(answers[2]!.response, { behavior: 'completed', result: change === 'none' ? 'continue' : 'interrupt' });
-    assert.equal(launch.receipt().terminal, 'completed');
-    assert.equal(launch.receipt().cleanup, 'confirmed');
+    for (const [i, request] of requests.entries()) {
+      const { response } = answers[i]!;
+      if (request === tool) assert.equal(response.behavior, allowed(i) ? 'allow' : 'deny');
+      else if (request === mcp) assert.equal(response.action, allowed(i) ? 'accept' : 'decline');
+      else assert.deepEqual(response, { behavior: 'completed', result: allowed(i) ? 'continue' : 'interrupt' });
+    }
+    const receipt = parseClaudeCodeControlReceipt(launch.receipt());
+    if (unexpected || allowed(0)) {
+      assert.deepEqual(receipt.invalidation, unexpected ? controlReason('mismatch', 'observe', 'permissionPrompts') : undefined);
+    }
+    assert.equal(receipt.terminal, 'completed');
+    assert.equal(receipt.cleanup, 'confirmed');
   });
 }

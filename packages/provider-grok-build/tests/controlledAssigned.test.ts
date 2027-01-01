@@ -4,7 +4,7 @@
 
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test, { type TestContext } from 'node:test';
@@ -13,6 +13,11 @@ import { parseAgentInstanceId, parseAgentSessionId, parseAgentTurnId } from '@ag
 import { GROK_BUILD_PROVIDER_KEY, parseGrokBuildControlReceipt } from '../src/index.js';
 import { createGrokBuildControlledProvider, type GrokBuildControlledProviderOptions } from '../src/node/index.js';
 import { createScriptedGrokBuildProcess, grokBuildConfigOption, type GrokBuildJson as Json } from '../src/testing/index.js';
+import { testControlledLaunchOptions } from './support/controlledLaunchOptions.js';
+import { setupTrialProfile } from './support/controlledSettings.js';
+import { testControlledInstructions } from './support/controlledInstructions.js';
+import { installControlledProbe, testControlledUpdatePolicy, type UpdateTrial } from './support/controlledUpdatePolicy.js';
+import { testControlledWebSettings } from './support/controlledWebSettings.js';
 import { done, drain, grokAnswers } from './support/grokBuildRequestTestSupport.js';
 
 const sessionIdentity = 'provider-assigned';
@@ -23,6 +28,7 @@ const selection = { sessionIdentity, model, effort } as const;
 const required = ['sessionIdentity', 'model', 'samplingModel', 'effort'] as const;
 const list = '_x.ai/sessions/list';
 const info = '_x.ai/session/info';
+const threshold = 'autoCompactThresholdPercent';
 const configOptions = [grokBuildConfigOption('model', model), grokBuildConfigOption('reasoning_effort', effort)];
 const catalog = {
   currentModelId: model, _meta: { acceptsUnlistedModelIds: true },
@@ -34,7 +40,7 @@ const catalog = {
 const empty = { result: { sessions: [] } };
 const heldPrompts = { state: 'reported', queued: [], received: [] };
 type Row = Record<string, Json>;
-type Trial = {
+type Trial = UpdateTrial & {
   probeBefore?: (resident: Row) => Row;
   before?: (resident: Row) => Row;
   id?: 'probe' | 'protocol' | 'invalid' | 'missing';
@@ -43,15 +49,12 @@ type Trial = {
   omitDetailModel?: boolean;
   idle?: Row;
   omitQueue?: boolean;
-  permissionMode?: 'default';
   roster?: (resident: Row) => Row;
   early?: 'permission' | 'trust';
   startupCatalog?: Row;
   finalResident?: Row;
   finalIdle?: Row;
   stale?: boolean;
-  withdraw?: boolean;
-  closeUncertain?: boolean;
 };
 
 async function discover(t: TestContext, trial: Trial, mode: 'reserved' | 'omitted' | 'provider-assigned' = sessionIdentity) {
@@ -59,50 +62,56 @@ async function discover(t: TestContext, trial: Trial, mode: 'reserved' | 'omitte
   t.after(() => rmSync(root, { recursive: true, force: true }));
   const homePath = join(root, 'state');
   const cwd = join(root, 'trial');
-  mkdirSync(homePath);
-  mkdirSync(cwd);
+  mkdirSync(homePath, { mode: 0o700 });
+  mkdirSync(cwd, { mode: 0o700 });
+  const { profile, checkProfile, missing } = setupTrialProfile(homePath, cwd, trial);
   const binaryPath = join(root, 'grok');
-  writeFileSync(binaryPath, `#!/bin/sh
-case "$*" in
-  --version) echo 'grok 2.0.31 (6601fc1d2a9d, public 1.0.122) [unified]' ;;
-  --help) echo '  --permission-mode <MODE> [possible values: default, auto]' ;;
-  'agent --help') echo '  --no-leader' ;;
-  *) exit 1 ;;
-esac
-`, { mode: 0o700 });
+  const probes = installControlledProbe(binaryPath, trial);
 
   const instanceId = parseAgentInstanceId('assigned-grok');
   const sessionId = parseAgentSessionId(randomUUID());
-  const probeId = randomUUID();
+  let probeId: string = randomUUID();
   const nativeId = trial.id === 'probe' ? probeId : trial.id === 'protocol' ? sessionId
     : trial.id === 'invalid' ? '00000000-0000-1000-8000-000000000000' : randomUUID();
   let approval: ReturnType<GrokBuildControlledProviderOptions['readApproval']> = null;
   let created = false;
   let final = false;
   let processNumber = 0;
+  let reportedThreshold: number | undefined;
+  const methodId = trial.apiKey ? 'xai.api_key' : 'cached_token';
   const peer = createScriptedGrokBuildProcess({
-    initialize: {
-      protocolVersion: 1, _meta: { agentVersion: '2.0.31' }, authMethods: [{ id: 'cached_token', name: 'Login' }],
+    initialize: () => ({
+      protocolVersion: 1, authMethods: [{ id: methodId, name: 'Scripted' }],
+      ...(trial.fault !== 'missing ACP version' && { _meta: { agentVersion: '2.0.31' } }),
+      ...(trial.fault === (processNumber === 1 ? 'probe version conflict' : 'trial version conflict')
+        && { agentInfo: { name: 'Grok', version: '1.0.122' } }),
       agentCapabilities: { sessionCapabilities: { close: {} } },
-    },
-    onRequest({ method }, notify, request): Json | undefined {
+    }),
+    onRequest({ method, params }, notify, request): Json | undefined {
       if (method === 'initialize') {
         processNumber++;
         created = false;
       }
       const probe = processNumber === 1;
+      if (probe && trial.reserved && method === 'session/new') {
+        const reserved = ((params as Row)._meta as Row).sessionId;
+        assert.ok(typeof reserved === 'string');
+        probeId = reserved;
+      }
       const id = probe ? probeId : nativeId;
       const resident = { sessionId: id, cwd, origin: { kind: 'local' }, resident: true, activity: 'idle',
         modelId: model, reasoningEffort: wireEffort };
       switch (method) {
-        case '_x.ai/auth/info': return { methodId: 'cached_token', principalId: 'scripted' };
+        case '_x.ai/auth/info': return trial.apiKey ? { methodId } : { methodId, principalId: 'scripted' };
         case list:
           if (!created) return (probe ? trial.probeBefore : trial.before)?.(resident) ?? empty;
           if (!probe && !final && trial.roster) return trial.roster(resident);
           if (final && trial.withdraw) approval = null;
+          if (final) trial.beforeInput?.(profile);
           return { result: { sessions: [{ ...resident, ...(final && trial.finalResident) }] } };
         case 'session/new': {
           created = true;
+          trial.onNewSession?.({ homePath, cwd, id, probe });
           if (mode === sessionIdentity) notify('_x.ai/models/update', probe ? catalog : trial.startupCatalog ?? catalog);
           if (!probe && trial.early === 'permission') void request('session/request_permission', {
             sessionId: id, toolCall: { toolCallId: 'edit', title: 'Edit', kind: 'edit' },
@@ -122,7 +131,8 @@ esac
           if (final && trial.stale) notify('session/update', { sessionId: id, update: {
             sessionUpdate: 'config_option_update', configOptions,
           } });
-          return { result: { sessionId: id, cwd, context: { toolCallCount: 0 }, turnIndex: 0, model,
+          return { result: { sessionId: id, cwd, turnIndex: 0, model,
+            context: { toolCallCount: 0, ...(reportedThreshold !== undefined && { autoCompactThresholdPercent: reportedThreshold }) },
             ...((probe || !trial.omitQueue) && { heldPrompts }),
             ...(!probe && (final ? trial.finalIdle : trial.idle)) } };
         case '_x.ai/models/list': return catalog;
@@ -134,7 +144,14 @@ esac
   });
   const provider = createGrokBuildControlledProvider({
     version: 1, env: { HOME: root }, binaryPath, homePath, clientInfo: { name: 'test', version: '1' },
-    credentials: 'harness-login', readAuthority: () => 'account-one', processFactory: peer.processFactory,
+    credentials: trial.apiKey ? { apiKey: randomUUID() } : 'harness-login',
+    readAuthority: () => trial.fault === 'denied' ? null : 'account-one',
+    ...(trial.noAutoUpdate && { noAutoUpdate: true }),
+    ...(trial.approvedSettings && { approvedSettings: trial.approvedSettings }),
+    processFactory(input) {
+      reportedThreshold = checkProfile(input.env.GROK_HOME, peer.launches.length === 0);
+      return peer.processFactory(input);
+    },
     ...(mode !== 'omitted' && { sessionIdentity: mode }),
     readApproval(scope) {
       return scope.instanceId === instanceId && scope.workingDirectory === cwd && scope.sessionId === sessionId ? approval : null;
@@ -142,24 +159,38 @@ esac
   });
   const instance = await provider.driver.materialize({ instanceId, providerKey: GROK_BUILD_PROVIDER_KEY, driverConfiguration: {} });
   const discovery = await provider.discover({ instanceId, workingDirectory: cwd });
+  if (missing) assert.equal(existsSync(profile), false);
   const frames = (method: string) => peer.received.filter(frame => frame.method === method).map(frame => frame.params as Row);
-  return { provider, instance, discovery, peer, cwd, sessionId, probeId, nativeId, frames,
-    approve(handle: NonNullable<typeof approval>) { approval = handle; },
+  return { provider, instance, discovery, peer, cwd, sessionId, probeId, nativeId, frames, profile, binaryPath, probes,
+    approve(handle: typeof approval) { approval = handle; },
     beforeDispatch() { final = true; },
   };
 }
 
 async function prepare(t: TestContext, trial: Trial = {}) {
-  const fixture = await discover(t, trial);
+  const mode = trial.reserved ? 'reserved' : sessionIdentity;
+  const fixture = await discover(t, trial, mode);
   const { discovery, sessionId, provider, instance, cwd, frames, probeId } = fixture;
   assert.equal(discovery.kind, 'available', JSON.stringify(discovery));
-  assert.equal(discovery.menu.sessionIdentity, sessionIdentity);
+  assert.equal(discovery.menu.sessionIdentity, mode);
+  assert.equal(discovery.menu.noAutoUpdate, trial.noAutoUpdate);
   assert.deepEqual(frames('session/close').map(frame => frame.sessionId), [probeId]);
   const input = { discovery, sessionId, expiresAtMs: Date.now() + 30_000 };
-  const approved = trial.permissionMode ? { ...selection, permissionMode: trial.permissionMode } : selection;
-  const prepared = provider.prepare({ ...input, selection: approved, requireBeforeInput: required });
+  const percent = trial.approvedSettings?.profile?.autoCompactThresholdPercent;
+  if (percent !== undefined) assert.equal(discovery.menu.models[0]?.autoCompactThresholdPercent, percent);
+  const approved = {
+    ...(trial.reserved ? { model, effort, reservationId: fixture.nativeId } : selection),
+    ...(trial.noAutoUpdate && { noAutoUpdate: true as const }),
+    ...trial.preferences,
+    ...(percent !== undefined && { autoCompactThresholdPercent: percent }),
+  };
+  const identity = trial.reserved ? 'reservationId' : 'sessionIdentity';
+  const prepared = provider.prepare({ ...input, selection: approved,
+    requireBeforeInput: [identity, 'model', 'samplingModel', 'effort', ...(percent !== undefined ? [threshold] as const : []),
+      ...(approved.instructionFiles ? ['instructionFiles'] as const : [])] });
   assert.equal(prepared.kind, 'ready');
   const { launch } = prepared;
+  assert.equal(launch.interactionMode, 'default');
   assert.deepEqual(launch.proposal.selection, approved);
   fixture.approve(launch.approval);
   const bindings: string[] = [];
@@ -285,7 +316,7 @@ for (const [name, trial] of [
   ['missing roster effort', { roster: roster({ reasoningEffort: null }) }],
   ['conflicting roster model option', { roster: roster(wrongOption) }],
   ['conflicting legacy roster effort', { roster: roster(wrongLegacy) }],
-  ['conflicting roster permission', { permissionMode: 'default', roster: roster(wrongPermission) }],
+  ['conflicting roster permission', { preferences: { permissionMode: 'default' }, roster: roster(wrongPermission) }],
   ['conflicting roster turn count', { ...stableCounts, roster: roster(wrongTurns) }],
 ] satisfies [string, Trial][]) {
   test(`an independently verified session can be closed without publishing a binding — ${name}`, async t => {
@@ -306,7 +337,7 @@ for (const [name, trial] of [
 }
 
 async function dispatch(t: TestContext, trial: Trial, allowed: boolean) {
-  const { launch, open, beforeDispatch, instance, bindings, receipt, frames, peer, nativeId, probeId, sessionId } = await prepare(t, trial);
+  const { launch, open, beforeDispatch, instance, bindings, receipt, frames, peer, nativeId, probeId, sessionId, probes } = await prepare(t, trial);
   assert.equal(launch.proposal.scope.sessionId, sessionId);
   const session = await open();
   assert.deepEqual(bindings, [nativeId]);
@@ -326,17 +357,24 @@ async function dispatch(t: TestContext, trial: Trial, allowed: boolean) {
   assert.equal(result.send, allowed ? 'settled' : 'refused');
   assert.equal(result.cleanup, trial.closeUncertain ? 'owed' : 'confirmed');
   assert.equal(result.ids.sessionId, nativeId);
-  assert.equal(result.observations.some(fact => fact.kind === 'sent' && fact.field === 'reservationId'), false);
-  assert.ok(result.observations.some(fact => fact.kind === 'reported' && fact.field === 'sessionIdentity'
-    && fact.value === sessionIdentity && fact.source === list && fact.timing === 'before_input'));
+  assert.equal(result.observations.some(fact => fact.kind === 'sent' && fact.field === 'reservationId'), !!trial.reserved);
+  assert.ok(result.observations.some(fact => fact.kind === 'reported' && fact.timing === 'before_input' && (trial.reserved
+    ? fact.field === 'reservationId' && fact.value === nativeId && fact.source === info
+    : fact.field === 'sessionIdentity' && fact.value === sessionIdentity && fact.source === list)));
   assert.deepEqual(frames('session/close').map(frame => frame.sessionId), [probeId, nativeId]);
   assert.deepEqual(frames('session/prompt').map(frame => frame.sessionId), allowed ? [nativeId] : []);
   assert.equal(peer.terminations.length, 2);
-  return { peer, frames, nativeId, probeId, result };
+  return { peer, frames, nativeId, probeId, result, probes };
 }
 
+testControlledLaunchOptions(discover, dispatch, selection);
+testControlledUpdatePolicy(discover, prepare, dispatch, selection);
+testControlledWebSettings(discover, prepare, dispatch, selection);
+testControlledInstructions(discover, prepare, dispatch, selection);
+
 test('approval binds the returned UUID, independently verifies both processes and sends one prompt', async t => {
-  const { peer, frames, nativeId, probeId } = await dispatch(t, {}, true);
+  const { peer, frames, nativeId, probeId, result } = await dispatch(t, {}, true);
+  assert.equal(result.observations.some(fact => 'field' in fact && fact.field === threshold), false);
   const [probe, trial] = frames('session/new');
   assert.equal(Object.hasOwn((probe!._meta ?? {}) as Row, 'sessionId'), false);
   assert.deepEqual(trial!._meta, { modelId: model, reasoningEffort: wireEffort });
@@ -347,9 +385,70 @@ test('approval binds the returned UUID, independently verifies both processes an
   assert.deepEqual(steps, [list, 'session/new', list, 'session/close', list, 'session/new', list, list, 'session/prompt', 'session/close']);
 });
 
+function percentageTrial(reserved: boolean, percent: number, prewritten = false): Trial {
+  return {
+    reserved, prewritten, preferences: { permissionMode: 'default' },
+    approvedSettings: {
+      profile: { autoCompactThresholdPercent: percent, ...(prewritten && { disabledPlugins: [] }) },
+      project: { disabledPlugins: [] },
+    },
+  };
+}
+
+test('only the approved percentage is selectable and requiring it rules out omission', async t => {
+  const { discovery, sessionId, provider, instance, frames, profile } = await discover(t, percentageTrial(false, 0));
+  assert.equal(discovery.kind, 'available');
+  assert.equal(discovery.menu.models[0]?.autoCompactThresholdPercent, 0);
+  const input = { discovery, sessionId, expiresAtMs: Date.now() + 30_000 };
+  for (const percent of [-1, 1.5, 101, 65]) {
+    const result = provider.prepare({ ...input, selection: { ...selection, autoCompactThresholdPercent: percent } });
+    assert.equal(result.kind, 'rejected');
+    assert.equal(result.receipt.send, 'refused');
+  }
+  assert.equal(provider.prepare({ ...input, selection, requireBeforeInput: [threshold] }).kind, 'rejected');
+  assert.equal(await instance.dispose(), undefined);
+  assert.equal(existsSync(profile), false);
+  assert.equal(frames('session/new').length, 1);
+  assert.equal(frames('session/prompt').length, 0);
+});
+
+for (const reserved of [false, true]) {
+  const mode = reserved ? 'reserved' : 'assigned';
+  test(`${mode} sessions use the approved percentage in the profile and both idle reads`, async t => {
+    for (const percent of [0, 1, 65, 100]) {
+      const { result, frames, nativeId } = await dispatch(t, percentageTrial(reserved, percent, percent === 1 || percent === 65), true);
+      assert.equal(result.fields.find(row => row.field === threshold)?.outcome, 'matched');
+      assert.deepEqual(frames(info).filter(frame => frame.sessionId === nativeId), [{ sessionId: nativeId }, { sessionId: nativeId }]);
+      const report = { kind: 'reported', timing: 'before_input', field: threshold, source: info, value: percent };
+      assert.deepEqual(result.observations.filter(fact => 'field' in fact && fact.field === threshold), [
+        { kind: 'sent', timing: 'before_input', field: threshold, destination: 'session.auto_compact_threshold_percent', value: percent },
+        report, report,
+      ]);
+    }
+  });
+
+  test(`${mode} sessions with a missing or changed percentage close without prompting`, async t => {
+    const conflicting: Row[] = [{ toolCallCount: 0 }, { toolCallCount: 0, autoCompactThresholdPercent: 1 }];
+    for (const context of conflicting) {
+      const trial = percentageTrial(reserved, 0);
+      const opening = await prepare(t, { ...trial, idle: { context } });
+      await assert.rejects(opening.open);
+      assert.equal(await opening.instance.dispose(), undefined);
+      assert.equal(opening.receipt().send, 'refused');
+      assert.equal(opening.receipt().cleanup, 'confirmed');
+      assert.deepEqual(opening.bindings, []);
+      assert.deepEqual(opening.frames('session/prompt'), []);
+      assert.deepEqual(opening.frames('session/close').map(row => row.sessionId), [opening.probeId, opening.nativeId]);
+
+      const { result } = await dispatch(t, { ...trial, finalIdle: { context } }, false);
+      assert.equal(result.fields.find(row => row.field === threshold)?.outcome, 'mismatch');
+    }
+  });
+}
+
 test('matching roster options, permission and turn counts at opening and dispatch allow one prompt', async t => {
   const matching = { _meta: { configOptions, 'x.ai/sessionConfig': legacyEffort(effort), permissionMode: 'default', turns: 3 } };
-  await dispatch(t, { ...stableCounts, permissionMode: 'default', roster: roster(matching), finalResident: matching }, true);
+  await dispatch(t, { ...stableCounts, preferences: { permissionMode: 'default' }, roster: roster(matching), finalResident: matching }, true);
 });
 
 for (const [name, trial, conflict] of [
@@ -360,7 +459,7 @@ for (const [name, trial, conflict] of [
   ['option ID in place of native effort', { finalResident: { reasoningEffort: effort } }, 'effort'],
   ['conflicting roster model option', { finalResident: wrongOption }, 'model'],
   ['conflicting legacy roster effort', { finalResident: wrongLegacy }, 'effort'],
-  ['conflicting roster permission', { permissionMode: 'default', finalResident: wrongPermission }],
+  ['conflicting roster permission', { preferences: { permissionMode: 'default' }, finalResident: wrongPermission }],
   ['conflicting roster turn count', { ...stableCounts, finalResident: wrongTurns }],
   ['active resident', { finalResident: { activity: 'running' } }],
   ['unreported final queue', { finalIdle: { heldPrompts: null } }],

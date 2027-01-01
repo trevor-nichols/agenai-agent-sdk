@@ -182,10 +182,26 @@ Ultrafast requires Fast unless `configRequirements/read` confirms independent sp
 modes. An explicit Ultrafast denial still applies. Every selected tier must be
 confirmed at opening. A priority tier does not establish billing.
 
-Web search and image generation can be sent as preferences
-when offered. Their effective tool use remains unverified. Model summary, verbosity,
-shell, image viewing, plan updates and synchronous question preferences lack enough
-eligibility evidence. The ordinary and verified drivers retain their existing defaults.
+Inspect the selected model's `preferences`, `menu.webSearchModes` and the matching
+`menu.tools.default` or `menu.tools.plan`. The combined `menu.features` can include
+options available only on other models. Omit a field to inherit it. An explicit
+`false` writes the native setting. Plan disallows positive checklist updates.
+Default-mode questions need their own enabled feature.
+
+For a summary other than `none`, verbosity or positive shell selection, provide
+`readModelCatalog` to the controlled factory. Return current private JSON stdout
+from the same authorized `codex debug models` environment synchronously. Bind its
+origin and revision to `readAuthority`. Omit this reader if the origin is uncertain.
+The driver only reads the supplied snapshot and compares it with the live picker.
+It never starts another CLI or changes the credential route.
+
+Summary travels on the primary turn. Only its correlated settings event can
+confirm the value. For selected `shellTool`, `viewImage` and `imageGeneration`,
+the driver checks the root thread's flags at opening and again before input.
+You can require each selected flag before sending. These reports confirm the
+configured flags only. Tool availability and use need separate evidence.
+Verbosity, search, checklist updates and questions have no setting readback.
+The ordinary and verified drivers retain their existing defaults.
 
 ## Verified sessions
 

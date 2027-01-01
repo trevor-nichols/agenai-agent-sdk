@@ -57,6 +57,7 @@ export interface ClaudeCodeProbeResult {
   readonly version?: string;
   /** `--permission-mode` choices from the installed `--help`, in Claude's order. */
   readonly permissionModes: readonly string[];
+  readonly launchOptions?: Readonly<{ restricted: boolean; permissionPrompts: boolean; structuredOutput: boolean }>;
   /** Login methods from `claude auth help login`, such as `--claudeai` and `--console`. */
   readonly loginMethods: readonly string[];
 }
@@ -120,6 +121,11 @@ export async function probeClaudeCode(input: ClaudeCodeProbeInput): Promise<Clau
   return Object.freeze({
     ...(parsed ? { version: parsed } : {}),
     permissionModes: Object.freeze(parseClaudeCodePermissionModes(help ?? '')),
+    ...(input.checkDiscovery && { launchOptions: Object.freeze({
+      restricted: /^[ \t]+--restricted(?=\s|$)/mu.test(help ?? ''),
+      permissionPrompts: /^[ \t]+--permission-prompts(?=\s|$)/mu.test(help ?? ''),
+      structuredOutput: /^[ \t]+--json-schema(?=\s|$)/mu.test(help ?? ''),
+    }) }),
     loginMethods: loginMethods ?? [],
   });
 }

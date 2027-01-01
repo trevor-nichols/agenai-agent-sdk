@@ -37,6 +37,153 @@ A successful initialization leaves live session ownership and settings unverifie
 session ID changes or Grok drops a setting, retain the refusal and cleanup status.
 A retry requires a fresh driver instance, discovery, identity and approval. Never switch policies automatically.
 
+## Control updates during an isolated Trial
+
+Grok [documents a process switch](https://docs.grok.com/build/cli/headless-scripting)
+for automated ACP. For a reproducible Trial create separate, application-owned directories
+for `env.HOME`, `homePath` and the workspace. Use canonical POSIX paths and mode 0700.
+Keep state outside the checkout. When `homePath` is separate from `HOME/.grok`, the
+isolated driver reserves a missing `HOME/.grok` directory with mode 0700 before
+discovery and checks its identity through dispatch. The installed CLI can otherwise
+create it during startup. This creates no settings or trust file. The application
+owns removal of its disposable home after cleanup.
+Keep configuration empty or explicitly authorize
+[private settings](#approve-private-settings).
+
+```ts
+const provider = createGrokBuildControlledProvider({
+  ...options, version: 1, noAutoUpdate: true,
+})
+// Materialize the driver, discover and verify the model and effort with this provider.
+if (discovery.kind !== 'available' || discovery.menu.noAutoUpdate !== true) {
+  throw new Error('Isolated update policy unavailable')
+}
+const selection = { ...approvedPairAndIdentity, noAutoUpdate: true } as const
+```
+
+The factory choice authorizes the earlier discovery probes. Review the same choice in
+the one-use proposal before opening the Trial. Omit both inputs for vendor defaults.
+Do not pass a raw argument. The SDK prefixes the version and help probes, the discovery
+ACP process and the approved Trial with `--no-auto-update`. An unsupported option stops
+the attempt. The SDK never retries without it or writes an update preference.
+
+A successful launch records `launch.noAutoUpdate` as sent. It cannot confirm that the
+updater did nothing. Do not require this field as a before-input observation. Receipt
+revision 5 retains the update marker introduced in revision 4. The reader accepts earlier inventories.
+
+## Approve private settings
+
+Use a disposable, application-owned Grok home and project. Prepare any approved plugin
+list before discovery. This example expects a project `.grok/config.toml` containing only
+`[plugins]` followed on the next line by `disabled = []`. Omit `project` if that file is
+absent. Use private directories and files (0700 and 0600 on POSIX).
+
+```ts
+const percent = 65;
+const provider = createGrokBuildControlledProvider({
+  ...options, version: 1,
+  approvedSettings: {
+    project: { disabledPlugins: [] },
+    profile: { autoCompactThresholdPercent: percent },
+  },
+});
+// Materialize and discover in the final workspace. Choose an offered model and effort.
+if (row.autoCompactThresholdPercent !== percent) throw new Error('Percentage unavailable');
+const prepared = provider.prepare({
+  discovery, sessionId, expiresAtMs: Date.now() + 60_000,
+  selection: {
+    reservationId: randomUUID(), model: row.id, effort: effort.id,
+    autoCompactThresholdPercent: percent,
+  },
+  requireBeforeInput: ['reservationId', 'model', 'effort', 'samplingModel', 'autoCompactThresholdPercent'],
+});
+if (prepared.kind === 'rejected') throw new Error(prepared.reason.code);
+```
+
+The profile is `config.toml` under the private Grok home. You can supply the matching
+`[session]` value `auto_compact_threshold_percent = 65` in advance. For a missing profile
+and an explicitly approved threshold, the SDK creates a new file exclusively at Trial
+opening. It never overwrites an existing file. Dispose the SDK owner before removing the
+private home. Keep the same sources throughout discovery, opening and dispatch.
+
+Omission inherits the native configuration. Zero requests zero. An explicit choice requires
+two matching idle reports on the owned session. The setting alone cannot establish that
+compaction ran. Permission modes remain independently selectable when the approved sources
+have no competing mode writer. A delivered permission argument cannot confirm an approval.
+
+### Register web settings and instructions
+
+Use the same private directory rules as for isolated discovery. The two registrations
+are independent of update suppression. Prewrite the exact user profile before discovery,
+review it with the operator and bind its contents to the host authority. For example,
+this profile requests a search allowlist and a disabled fetch tool.
+
+```toml
+[features]
+web_fetch = false
+[toolset.web_search]
+allowed_domains = ["example.invalid"]
+```
+
+Set `approvedSettings.profile.webSettings` to
+`{ webFetch: false, searchAllowedDomains: ['example.invalid'] }`.
+Require `menu.webSettings === 'registered'` and include `webSettings: 'registered'`
+in the selection. The SDK rejects missing files, extra keys and altered profiles.
+This is delivery only. Requiring a web report before input fails.
+
+- Set `approvedSettings.profile.webSettings.disableWebSearch` to the Boolean
+  recorded in the top-level TOML key `disable_web_search`. Place that key before
+  any table header. Omit the property when the key is absent. The 2.0.31
+  configuration guide describes search alone for this key. Its CLI help
+  associates the separate `--disable-web-search` switch with both tools.
+  Never infer the status of either tool from delivery.
+- Use `webFetch` for `features.web_fetch`. When requesting disabled search,
+  omit both search domain lists. Otherwise use either `searchAllowedDomains` or
+  `searchExcludedDomains`. The latter corresponds to `excluded_domains`.
+  `fetchAllowedDomains` uses `[toolset.web_fetch]` and `allowed_domains` and conflicts
+  with an explicit `webFetch: false`. A fetch list can replace a native default.
+- This SDK registration accepts one to five distinct lowercase ASCII domain
+  names per list. It rejects empty lists, wildcards, IP addresses and URLs.
+  Do not combine a web registration with the combined CLI switch, web inventory
+  filters or web deny rules. Keep domain values in the private approval record.
+- To register instructions, put a single plain UTF-8 Markdown file such as
+  `rules.md` (0600, at most 64 KiB) in its own private directory (0700) outside
+  the workspace and Grok state. Use no frontmatter or leading whitespace.
+  Set `[paths]` with `extra_rule_dirs = ["/absolute/private/rules"]` to that
+  directory in the prewritten profile. Supply `approvedSettings.profile.instructionFiles`
+  as `{ file, sha256 }` with its canonical absolute filename and lowercase hex
+  digest. Require and select `instructionFiles: 'registered'`.
+- Both sessions need a fresh native primary `prompt_context.json` for the exact
+  workspace, listing exactly that file, content and configured source. The SDK
+  checks the Trial context again before input. Use a short workspace path whose
+  percent-encoded name fits in 255 bytes. Hashed buckets are unsupported.
+  No file body, digest or path appears in the receipt. The report establishes
+  context inclusion. It cannot demonstrate compliance with an instruction.
+
+## Request native launch options
+
+Use `menu.permissionModes` and `menu.launchOptions` for the selected executable and sources.
+A supplied flag must be advertised unambiguously. Inherit by omitting the field. Use the
+one-way options only when the application accepts delivery without proof of enforcement.
+Requiring one in `requireBeforeInput` rejects the proposal.
+
+| Field | Native argument | Scope |
+| --- | --- | --- |
+| `permissionMode` | `--permission-mode` | One advertised mode. Native permission requests still require independent answers. |
+| `disableWebSearch` | `--disable-web-search` | One request covering search and fetch. Other networking is independent. |
+| `disableMemory` | `--no-memory` | Request no cross-session memory for this process. |
+| `disableSubagents` | `--no-subagents` | Request no subagents. Workflow execution has separate controls. |
+| `disablePlan` | `--no-plan` | Incompatible with `permissionMode: 'plan'`. |
+| `disallowedTools` | `--disallowed-tools` | Nonempty, distinct built-in IDs from `menu.toolIds`, joined once with commas. |
+| `denyRules` | `--deny` | One argument per distinct permission filter from `menu.denyRules`. |
+
+For example, `read_file` belongs to the inventory and `Read` belongs to the permission
+filters. Choosing both for the same target fails before launch. Avoid overlapping
+the subagent switch with removal of `task`, or the web switch with `WebSearch` or
+`WebFetch` rules. Removing both `run_terminal_cmd` and `task` can affect related wait
+and kill operations. The menu describes accepted requests. It cannot tell you which
+built-ins are present in the final session or prove that any request took effect.
+
 ## Install
 
 Install Grok Build with xAI's installer and check it runs in your application's environment:

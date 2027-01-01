@@ -86,7 +86,8 @@ export const prepareCodexControls: ControlSource<CodexControlMenu, CodexControlS
   ({ menu, selection, requireBeforeInput }) => {
     validateChoice(menu, selection);
     for (const field of requireBeforeInput) {
-      if (!selectionKey(field) || codexControlFields[field].earliest !== 'before_input') {
+      if (!selectionKey(field) || codexControlFields[field].earliest !== 'before_input'
+        || ((field === 'shellTool' || field === 'viewImage' || field === 'imageGeneration') && selection[field] === undefined)) {
         throw new ControlError('unsupported', 'prepare', field);
       }
     }

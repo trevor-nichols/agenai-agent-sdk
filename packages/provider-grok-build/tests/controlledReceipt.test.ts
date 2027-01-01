@@ -17,6 +17,10 @@ import {
 import { grokBuildSessionSelections } from '../src/node/configurationCatalog.js';
 import { prepareGrokBuildControls } from '../src/node/controls/prepare.js';
 import { readGrokBuildPromptUsage } from '../src/promptUsage.js';
+import { registerGrokBuildThresholdReceipts } from './support/controlledThresholdReceipt.js';
+import { assertHistoricalGrokBuildReplay } from './support/historicalControlReceipts.js';
+
+registerGrokBuildThresholdReceipts();
 
 const reservationId = '67a7ec82-072d-4451-bb30-af5e03b82e1a';
 const sessionId = parseAgentSessionId('sdk-session');
@@ -75,6 +79,26 @@ test('discovery fixes one identity mode for the selection and required evidence'
   assert.throws(() => prepare(selection, ['sessionIdentity']), ControlError);
 });
 
+test('the update setting must match discovery exactly on either session identity path', () => {
+  const rejected = (code: string) => (error: unknown) => error instanceof ControlError
+    && error.reason.code === code && error.reason.phase === 'prepare' && error.reason.field === 'noAutoUpdate';
+  for (const [catalog, choice] of [[menu, selection], [assignedMenu, assigned]] as const) {
+    const isolated = { ...catalog, noAutoUpdate: true } as const;
+    const approved = { ...choice, noAutoUpdate: true } as const;
+    const normal = prepare(choice, [], catalog);
+    const trial = prepare(approved, [], isolated);
+    assert.deepEqual(trial.fields, { ...normal.fields, noAutoUpdate: true });
+    assert.deepEqual(grokBuildSessionSelections(trial.sessionConfiguration), grokBuildSessionSelections(normal.sessionConfiguration));
+    assert.throws(() => prepare(choice, [], isolated), rejected('stale'));
+    assert.throws(() => prepare(approved, [], catalog), rejected('stale'));
+    assert.throws(() => prepare(approved, ['noAutoUpdate'], isolated), rejected('unsupported'));
+    for (const noAutoUpdate of [false, undefined, null, 1, 'true']) {
+      assert.throws(() => prepare({ ...choice, noAutoUpdate }, [], isolated), rejected('invalid'));
+      assert.throws(() => prepare(choice, [], { ...catalog, noAutoUpdate } as GrokBuildControlMenu), rejected('stale'));
+    }
+  }
+});
+
 test('reject mixed model menus, unsupported settings, ambiguous projections and impossible before-input requirements', () => {
   for (const value of [
     {}, { model }, { reservationId }, { ...selection, reservationId: 'not-a-uuid' },
@@ -101,8 +125,8 @@ test('reject mixed model menus, unsupported settings, ambiguous projections and 
 const proposal = { proposalRevision: 'revision', launchId: 'launch', runtime: { version: 'fixture', route: 'api-key' },
   selection: prepare(selection).fields };
 const assignedProposal = { ...proposal, selection: prepare(assigned, [], assignedMenu).fields };
-const { provider, fields } = grokBuildControlSchema;
-const generic = { provider, fields };
+const { provider, fields, schemaRevision } = grokBuildControlSchema;
+const generic = { provider, fields, schemaRevision };
 const requestId = 'agenai-grok-5';
 const turnId = 'agenai-turn-task';
 const usage = { revision: 'grok-prompt-usage-1', accounting: 'delta', scope: 'turn', descendants: 'unknown', auxiliary: 'unknown',
@@ -142,6 +166,7 @@ function dispatched(schema = grokBuildControlSchema, mode: 'reserved' | 'assigne
 }
 
 test('assigned replay retains the native UUID, explicit consent and roster proof without a sent reservation', () => {
+  assertHistoricalGrokBuildReplay('assigned');
   const observer = dispatched(grokBuildControlSchema, 'assigned');
   observer.reported('promptResult', 'session/prompt', 'end_turn');
   observer.reported('promptUsage', 'session/prompt._meta.usage', usage);
@@ -188,10 +213,7 @@ test('an in-flight opening can still establish cleanup ownership after disposal 
     const receipt = parseGrokBuildControlReceipt(observer.receipt());
     assert.equal(receipt.ids.sessionId, id);
     assert.equal(receipt.cleanup, 'confirmed');
-    if (field === 'reservationId') {
-      const historical = { ...receipt, fields: receipt.fields.filter(row => row.field !== 'sessionIdentity') };
-      assert.deepEqual(parseGrokBuildControlReceipt(historical), historical);
-    }
+    if (field === 'reservationId') assertHistoricalGrokBuildReplay('canceled');
   }
 });
 
@@ -265,9 +287,11 @@ test('a settings refusal preserves independently proven cleanup ownership in ass
 });
 
 test('historical reserved receipts replay with exactly the original field inventory', () => {
+  assertHistoricalGrokBuildReplay('reserved-only');
+  assertHistoricalGrokBuildReplay('reserved');
+  assertHistoricalGrokBuildReplay('revision-2');
+  assertHistoricalGrokBuildReplay('revision-3');
   const current = dispatched().receipt();
-  const historical = { ...current, fields: current.fields.filter(row => row.field !== 'sessionIdentity') };
-  assert.deepEqual(parseGrokBuildControlReceipt(JSON.parse(JSON.stringify(historical))), historical);
   for (const field of ['model', 'reservationId', 'promptUsage']) {
     assert.throws(() => parseGrokBuildControlReceipt({ ...current, fields: current.fields.filter(row => row.field !== field) }), TypeError);
   }

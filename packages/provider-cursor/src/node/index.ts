@@ -7,3 +7,7 @@ export { createCursorProviderDriver, type CursorProviderDriver } from './driver.
 export type {
   CursorAgent, CursorLocalAgentStore, CursorMcpServerConfig, CursorProviderDiagnostic, CursorProviderOptions, CursorRun, CursorSdkModule, CursorSettingSource,
 } from './options.js';
+export type {
+  CursorControlHandlers, CursorControlRequestContext, CursorMcpElicitationDecision, CursorMcpElicitationRequest,
+  CursorToolApprovalDecision, CursorToolApprovalRequest,
+} from './controlRequests.js';

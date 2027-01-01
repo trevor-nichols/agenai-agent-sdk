@@ -281,6 +281,7 @@ const PACKAGES = [
       "@agen-ai/agent-runtime": "^0.5.5",
       "@agen-ai/provider-kit": "^0.5.5",
       "@agen-ai/validation": "^0.5.5",
+      "smol-toml": "1.6.0",
       zod: "4.4.3",
     },
     exports: {

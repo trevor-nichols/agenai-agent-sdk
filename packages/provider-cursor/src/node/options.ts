@@ -6,6 +6,7 @@ import { z } from 'zod/v4';
 import type { AgentOptions, LocalAgentOptions, LocalAgentStore, McpServerConfig, ModelSelection, Run, SDKAgent, SDKUserMessage, SendOptions, SettingSource } from '@cursor/sdk';
 import type { ProviderDiagnostic, ProviderDisplayPolicy, ProviderLimits } from '@agen-ai/provider-kit';
 import type { CursorControlModel, CursorControlSelection } from '../controlTypes.js';
+import type { createCursorControlRequests } from './controlRequests.js';
 import { cursorKeyEnvironment, type CursorKeyEnvironment } from './apiKeys.js';
 import { awaitCursorApplication } from './rejections.js';
 import { CURSOR_CONFIGURATION_FIELDS, CURSOR_DEFAULT_OPTION, CURSOR_DEFAULT_SETTING_SOURCES } from '../index.js';
@@ -15,7 +16,7 @@ export type CursorMcpServerConfig = McpServerConfig;
 export type CursorLocalAgentStore = LocalAgentStore;
 export type CursorProviderDiagnostic = ProviderDiagnostic & { readonly fieldPath?: string };
 export type CursorRun = Pick<Run, 'stream' | 'wait' | 'cancel' | 'steer'>
-  & Partial<Pick<Run, 'supports' | 'id' | 'agentId' | 'requestId' | 'model'>>;
+  & Partial<Pick<Run, 'usage' | 'supports' | 'id' | 'agentId' | 'requestId' | 'model'>>;
 export type CursorAgent = Pick<SDKAgent, 'agentId' | 'model' | 'close' | typeof Symbol.asyncDispose> & {
   readonly send: (message: string | SDKUserMessage, options?: SendOptions) => Promise<CursorRun>;
   readonly summarize?: () => Promise<CursorRun>;
@@ -37,6 +38,7 @@ export interface CursorSdkModule {
   };
   readonly getDefaultSdkAuthPath?: Native['getDefaultSdkAuthPath'];
   readonly version?: string;
+  readonly RUN_LIMIT_REACHED_CODE?: string;
 }
 
 export interface CursorProviderOptions {
@@ -121,6 +123,7 @@ export function cursorAgentOptions(input: {
   controls?: {
     readonly selection: CursorControlSelection;
     readonly cursorTeamId?: number;
+    readonly localRequests: ReturnType<typeof createCursorControlRequests>['local'];
     readonly mcpApprovalGuard: () => (() => boolean) | undefined;
   };
   onConnectionStateChange: (value: unknown) => void;
@@ -143,6 +146,7 @@ export function cursorAgentOptions(input: {
       ...(selection?.sandboxEnabled !== undefined && { sandboxOptions: { enabled: selection.sandboxEnabled } }),
       ...(selection?.enableAgentRetries !== undefined && { enableAgentRetries: selection.enableAgentRetries }),
       onConnectionStateChange: input.onConnectionStateChange,
+      ...input.controls?.localRequests,
       ...(review === 'enabled' || review === 'disabled' ? { autoReview: review === 'enabled' } : {}),
       ...(options.agentStore ? { store: options.agentStore } : {}),
       ...(mcpAuth ? { async onMcpAuthRequest({ serverName, toolCallId }) {

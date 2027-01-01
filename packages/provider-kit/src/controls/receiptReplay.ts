@@ -7,7 +7,7 @@ import {
 } from '@agen-ai/agent-protocol';
 import { AGENT_PROVIDER_EVIDENCE_BYTES_LIMIT } from '@agen-ai/agent-runtime';
 
-import type { ControlFieldSpec, ControlReceipt, ControlReceiptObserver, ControlReceiptSchema } from './receipt.js';
+import type { ControlFieldSpec, ControlReceipt, ControlReceiptObserver, ControlReceiptSpec } from './receipt.js';
 import { check, detached, equal, id, invalid, oneOf, record } from './receiptData.js';
 import { CONTROL_REASON_CODES, ControlError, controlReason, type ControlReason, type ControlRuntime } from './types.js';
 
@@ -21,13 +21,13 @@ const conflictCount = collectionLimit - 12;
 const detailBytes = conflictBytes - 2048;
 const detailCount = conflictCount - 2;
 
-function fieldName<F extends string>(schema: Pick<ControlReceiptSchema<string, F>, 'fields'>, value: unknown): F {
+function fieldName<F extends string>(schema: Pick<ControlReceiptSpec<string, F>, 'fields'>, value: unknown): F {
   const known = (key: string): key is F => Object.hasOwn(schema.fields, key);
   const key = id(value);
   return known(key) ? key : invalid();
 }
 
-function reason<F extends string>(schema: Pick<ControlReceiptSchema<string, F>, 'fields'>, input: unknown): ControlReason<F> {
+function reason<F extends string>(schema: Pick<ControlReceiptSpec<string, F>, 'fields'>, input: unknown): ControlReason<F> {
   const data = record(input);
   const result = controlReason(
     oneOf(data.code, CONTROL_REASON_CODES),
@@ -56,7 +56,7 @@ function valueFor(spec: ControlFieldSpec, value: unknown): AgentJsonValue {
 }
 
 function checked<P extends string, F extends string>(
-  schema: ControlReceiptSchema<P, F>, receipt: ControlReceipt<P, F>,
+  schema: ControlReceiptSpec<P, F>, receipt: ControlReceipt<P, F>,
 ): ControlReceipt<P, F> {
   const snapshot = Object.freeze(receipt);
   check(bytes(snapshot) <= AGENT_PROVIDER_EVIDENCE_BYTES_LIMIT);
@@ -65,10 +65,13 @@ function checked<P extends string, F extends string>(
 }
 
 function initial<P extends string, F extends string>(
-  schema: ControlReceiptSchema<P, F>, data: Record<string, unknown>,
+  schema: ControlReceiptSpec<P, F>, data: Record<string, unknown>,
 ): ControlReceipt<P, F> {
   id(schema.provider);
+  const { schemaRevision } = schema;
+  check(schemaRevision === undefined || (Number.isSafeInteger(schemaRevision) && schemaRevision >= 2));
   const common = {
+    ...(schemaRevision === undefined ? {} : { schemaRevision }),
     version: 1, provider: schema.provider, revision: 1, ids: Object.freeze({}), cleanup: 'pending',
     observations: Object.freeze([]), canceled: false, overflow: false,
   } as const;
@@ -122,7 +125,7 @@ function updateField<F extends string>(
 }
 
 function transition<P extends string, F extends string>(
-  schema: ControlReceiptSchema<P, F>, current: ControlReceipt<P, F>, data: Record<string, unknown>,
+  schema: ControlReceiptSpec<P, F>, current: ControlReceipt<P, F>, data: Record<string, unknown>,
 ): ControlReceipt<P, F> {
   const preparing = current.send === 'prepared' && current.cleanup === 'pending';
   const running = current.send === 'dispatched' || current.send === 'uncertain';
@@ -250,7 +253,7 @@ function transition<P extends string, F extends string>(
 // ------------------------------------------------------------------------------------------------
 
 export function observeReceipt<P extends string, F extends string>(
-  schema: ControlReceiptSchema<P, F>, proposal: unknown, beforeDispatch?: () => void,
+  schema: ControlReceiptSpec<P, F>, proposal: unknown, beforeDispatch?: () => void,
 ): ControlReceiptObserver<P, F> {
   let current: ControlReceipt<P, F>;
   try {
@@ -316,29 +319,39 @@ export function observeReceipt<P extends string, F extends string>(
   });
 }
 
-/** Rebuild every derived fact from the original selection. Exact comparison also enforces closed keys. */
-export function replayReceipt<P extends string, F extends string>(
-  schema: ControlReceiptSchema<P, F>, value: unknown,
+/** Reconstruct all derived facts, including the complete sorted inventory of inherited fields. */
+function rebuild<P extends string, F extends string>(
+  schema: ControlReceiptSpec<P, F>, wire: Record<string, unknown>,
+): ControlReceipt<P, F> {
+  check(Array.isArray(wire.fields) && Array.isArray(wire.observations));
+  const selection: Record<string, unknown> = Object.create(null);
+  const requireBeforeInput: F[] = [];
+  for (const item of wire.fields) {
+    const entry = record(item);
+    const field = fieldName(schema, entry.field);
+    if (Object.hasOwn(entry, 'selected')) selection[field] = entry.selected;
+    if (entry.required) requireBeforeInput.push(field);
+  }
+  const proposal = 'launchId' in wire ? {
+    proposalRevision: wire.proposalRevision, launchId: wire.launchId,
+    runtime: wire.runtime, selection, requireBeforeInput,
+  } : { refusal: wire.refusal };
+  let current = initial(schema, proposal);
+  for (const item of wire.observations) current = transition(schema, current, record(item));
+  check(equal(current, wire));
+  return current;
+}
+
+/** Choose exactly one provider grammar. A failed validation never retries under a different schema. */
+export function replayReceipt<P extends string, F extends string, Previous extends F>(
+  schema: ControlReceiptSpec<P, F>, value: unknown, previous?: ControlReceiptSpec<P, Previous>,
 ): ControlReceipt<P, F> {
   try {
     const wire = record(detached(value));
-    check(Array.isArray(wire.fields) && Array.isArray(wire.observations));
-    const selection: Record<string, unknown> = Object.create(null);
-    const requireBeforeInput: F[] = [];
-    for (const item of wire.fields) {
-      const entry = record(item);
-      const field = fieldName(schema, entry.field);
-      if (Object.hasOwn(entry, 'selected')) selection[field] = entry.selected;
-      if (entry.required) requireBeforeInput.push(field);
-    }
-    const proposal = 'launchId' in wire ? {
-      proposalRevision: wire.proposalRevision, launchId: wire.launchId,
-      runtime: wire.runtime, selection, requireBeforeInput,
-    } : { refusal: wire.refusal };
-    let current = initial(schema, proposal);
-    for (const item of wire.observations) current = transition(schema, current, record(item));
-    check(equal(current, wire));
-    return current;
+    check(wire.version === 1 && wire.provider === schema.provider);
+    if (wire.schemaRevision === schema.schemaRevision) return rebuild(schema, wire);
+    check(previous && previous.provider === schema.provider && wire.schemaRevision === previous.schemaRevision);
+    return rebuild(previous, wire);
   } catch {
     return invalid();
   }

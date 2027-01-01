@@ -6,14 +6,16 @@ import { isDeepStrictEqual } from 'node:util';
 
 import { ControlError, controlReason, createAbortScope } from '@agen-ai/provider-kit';
 
-import { conflictsWithClaudeCodeFastMode, isClaudeCodeControlEffort, isClaudeCodeControlMode } from '../../controlTypes.js';
+import { claudeCodeModeConflict, claudeCodeNeedsPermissionMode, conflictsWithClaudeCodeFastMode, isClaudeCodeControlEffort, isClaudeCodeControlMode } from '../../controlTypes.js';
 import { isNativeRecord, nativeCount, nativeRecord, type NativeRecord } from '../sdk/contracts.js';
 import { abortable, type ClaudeCodeNativeConnection } from '../session/native.js';
 import { readClaudeCodeControlMenu } from './catalog.js';
+import { registeredClaudeCodeSettings } from './options.js';
+import { verifyCompactionContext, verifyContextModel, verifyRuntimeSettings, verifySandboxDialog } from './runtimeSettings.js';
 import type { ClaudeCodeControlRuntime } from './runtime.js';
 
 type Query = object;
-type Read = 'getHooksListing' | 'listPermissionRules' | 'getContextUsage' | 'supportedModels';
+type Read = 'getSandboxDialog' | 'getHooksListing' | 'listPermissionRules' | 'getContextUsage' | 'supportedModels';
 
 /** Each read is independent. A timed-out read cannot write evidence when its reply finally arrives. */
 async function read(query: Query, name: Read, signal: AbortSignal): Promise<unknown> {
@@ -70,21 +72,47 @@ function rulesCount(value: unknown, workingDirectory: string): number | undefine
   return rules.length;
 }
 
-/** With settingSources empty, the CLI can still report inline flags and mandatory policy. */
-export function verifyClaudeCodeSources(settings: unknown, phase: 'discover' | 'open' | 'send'): void {
-  const sources = nativeRecord(settings).sources;
+// Flag and merged views can be sparse. A missing view cannot establish delivery, but
+// an explicit contradiction invalidates the approved input even if its file is unchanged.
+export function verifyClaudeCodeSources(
+  settings: unknown, phase: 'discover' | 'open' | 'send', control?: ClaudeCodeControlRuntime,
+): void {
+  const { sources, effective } = nativeRecord(settings);
   if (!list(sources)) throw new ControlError('incomplete', phase, 'settingSources');
+  const registered = control ? Object.entries(registeredClaudeCodeSettings(control)) : [];
+  function compare(report: unknown) {
+    for (const [key, expected] of registered) {
+      if (isNativeRecord(report) && Object.hasOwn(report, key) && !isDeepStrictEqual(report[key], expected)) {
+        const field = key === 'plansDirectory' || key === 'autoMemoryDirectory' ? key : 'inlineSettings';
+        throw new ControlError('mismatch', phase, field);
+      }
+    }
+  }
+
+  compare(effective);
+  const flags: unknown[] = [];
+  const pending = new Set<string>(control?.selection.settingSources.map(source => source + 'Settings'));
   for (const entry of sources) {
-    if (entry.source !== 'flagSettings' && entry.source !== 'policySettings') {
+    if (entry.source === 'policySettings') continue;
+    if (entry.source === 'flagSettings') {
+      flags.push(entry.settings);
+      compare(entry.settings);
+      continue;
+    }
+    if (typeof entry.source !== 'string' || !pending.delete(entry.source) || !control?.matchesLayer?.(entry.source, entry.settings)) {
       throw new ControlError('mismatch', phase, 'settingSources');
     }
   }
+  if (pending.size) throw new ControlError('incomplete', phase, 'settingSources');
+  if (control && phase !== 'discover') verifyRuntimeSettings(control, settings, flags, phase);
 }
 
 // This is the masking pass immediately before the queue push, independent of the opening read.
 // A later response cannot retroactively supply the required startup proof.
-export function verifyClaudeCodeSettingsAtInput(control: ClaudeCodeControlRuntime, settings: unknown) {
-  verifyClaudeCodeSources(settings, 'send');
+export async function verifyClaudeCodeSettingsAtInput(
+  control: ClaudeCodeControlRuntime, settings: unknown, query: Query, signal: AbortSignal,
+) {
+  verifyClaudeCodeSources(settings, 'send', control);
   const applied = nativeRecord(nativeRecord(settings).applied);
   const expected = control.selection.effort;
   const previous = control.observer.receipt().observations.find(event => event.kind === 'reported'
@@ -92,14 +120,26 @@ export function verifyClaudeCodeSettingsAtInput(control: ClaudeCodeControlRuntim
   if (previous?.kind === 'reported' && !Object.hasOwn(applied, 'effort')) throw new ControlError('incomplete', 'send', 'effort');
   if (Object.hasOwn(applied, 'effort') && ((expected !== undefined && expected !== applied.effort)
     || (previous?.kind === 'reported' && previous.value !== applied.effort))) throw new ControlError('stale', 'send', 'effort');
+  if (control.selection.sandbox) {
+    const scope = createAbortScope({ callerSignal: signal, deadline: new Date(Date.now() + 5_000) });
+    try {
+      const dialog = await read(query, 'getSandboxDialog', scope.signal);
+      signal.throwIfAborted();
+      control.check();
+      verifySandboxDialog(control, dialog, 'send');
+    } finally {
+      scope.dispose();
+    }
+  }
 }
 
 async function readStartup(control: ClaudeCodeControlRuntime, query: Query, settings: unknown, stop: AbortSignal, timeout: number) {
   const scope = createAbortScope({ callerSignal: stop, deadline: new Date(Date.now() + timeout) });
   try {
-    const [hooks, rules, context] = await Promise.all([
+    const [hooks, rules, context, dialog] = await Promise.all([
       read(query, 'getHooksListing', scope.signal),
       read(query, 'listPermissionRules', scope.signal), read(query, 'getContextUsage', scope.signal),
+      control.selection.sandbox ? read(query, 'getSandboxDialog', scope.signal) : undefined,
     ]);
     stop.throwIfAborted();
     control.check();
@@ -113,21 +153,16 @@ async function readStartup(control: ClaudeCodeControlRuntime, query: Query, sett
     if (listed !== undefined) observer.reported('hooks', 'getHooksListing', { count: listed });
     const count = rulesCount(rules, control.workingDirectory);
     if (count !== undefined) observer.reported('permissionRules', 'listPermissionRules', { count });
-    const { isAutoCompactEnabled, autoCompactThreshold, apiUsage } = nativeRecord(context);
+    const { apiUsage, model } = nativeRecord(context);
     // Context occupancy includes the system prompt and tools. Only the last
     // API response's output tokens establish prior assistant output here.
     if (nativeCount(nativeRecord(apiUsage).output_tokens)) {
       observer.invalidate(controlReason('mismatch', 'observe'));
       throw new ControlError('mismatch', 'open');
     }
-    if (typeof isAutoCompactEnabled === 'boolean') {
-      observer.reported('autoCompactEnabled', 'context', isAutoCompactEnabled);
-      if (control.selection.compaction && isAutoCompactEnabled !== (control.selection.compaction === 'auto')) {
-        throw new ControlError('mismatch', 'open', 'compaction');
-      }
-    }
-    const threshold = nativeCount(autoCompactThreshold);
-    if (threshold !== undefined) observer.reported('autoCompactThreshold', 'context', threshold);
+    verifyContextModel(control, model);
+    verifyCompactionContext(control, context);
+    if (control.selection.sandbox) verifySandboxDialog(control, dialog, 'open');
   } finally {
     scope.dispose();
   }
@@ -138,7 +173,7 @@ export async function verifyClaudeCodeStartup(
   settings: unknown, stop: AbortSignal, timeout = 5_000, permissionModes = control.menu.permissionModes,
 ): Promise<void> {
   control.check();
-  verifyClaudeCodeSources(settings, 'open');
+  verifyClaudeCodeSources(settings, 'open', control);
   const { initialization, query } = connection;
   const { raw } = initialization;
   const { menu, selection, observer } = control;
@@ -147,16 +182,25 @@ export async function verifyClaudeCodeStartup(
   const models = Object.hasOwn(raw, 'models') ? raw.models : await read(query, 'supportedModels', stop);
   stop.throwIfAborted();
   control.check();
-  const fresh = readClaudeCodeControlMenu(models, permissionModes, menu.sourcePolicy);
+  const fresh = readClaudeCodeControlMenu(models, permissionModes, menu.sourcePolicy, menu.launchOptions);
   if (!isDeepStrictEqual(fresh, menu)) throw new ControlError('stale', 'open', 'model');
 
   const mode = raw.current_permission_mode;
   if (isClaudeCodeControlMode(mode)) observer.reported('permissionMode', 'initialize', mode);
   else if (mode !== undefined) observer.conflict('permissionMode', 'initialize');
-  else if (selection.permissionMode !== undefined) throw new ControlError('incomplete', 'open', 'permissionMode');
+  else if (claudeCodeNeedsPermissionMode(selection)) {
+    throw new ControlError('incomplete', 'open', 'permissionMode');
+  }
+  if (claudeCodeModeConflict(selection, mode)) throw new ControlError('mismatch', 'open', 'permissionMode');
   if (typeof raw.hooks_applied === 'boolean') observer.reported('hooksApplied', 'initialize', raw.hooks_applied);
   else if (raw.hooks_applied !== undefined) observer.conflict('hooksApplied', 'initialize');
 
+  if (selection.plugins && raw.plugins_applied !== true) throw new ControlError('mismatch', 'open', 'pluginsApplied');
+  if (selection.sandbox && Object.hasOwn(raw, 'sandbox_enabled')) {
+    if (typeof raw.sandbox_enabled !== 'boolean') throw new ControlError('invalid', 'open', 'sandboxEnabled');
+    observer.reported('sandboxEnabled', 'initialize', raw.sandbox_enabled);
+    if (!raw.sandbox_enabled) throw new ControlError('mismatch', 'open', 'sandboxEnabled');
+  }
   const fast = raw.fast_mode_state;
   if (fast === 'off' || fast === 'on' || fast === 'cooldown') observer.reported('fastModeState', 'initialize', fast);
   else if (fast !== undefined) observer.conflict('fastModeState', 'initialize');

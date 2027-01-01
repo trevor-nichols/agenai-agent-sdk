@@ -61,6 +61,8 @@ export interface AgentHostOpenSessionInput {
   readonly sessionId?: string;
   /** A string chooses a single-select option id; harness defaults fill every other field. */
   readonly configuration?: Readonly<Record<string, string | AgentConfigurationValue>>;
+  /** Bind a native session-scoped schema at creation. The binding cannot be resumed, branched or steered. */
+  readonly output?: AgentStructuredOutputRequest;
 }
 
 /** Hosts created by this package expose native login discovery. Existing structural hosts remain valid. */
@@ -176,6 +178,8 @@ export interface AgentHostSessionRecord {
   readonly workingDirectory: string;
   readonly configuration: AgentSessionConfiguration;
   readonly binding: AgentSessionBinding;
+  /** Session-scoped output cannot be restored. Persist this marker, never the request or result. */
+  readonly resumable?: false;
   /** The acquisition that holds this record: every host write and delete is conditional on it. */
   readonly owner: string;
   readonly createdAt: string;

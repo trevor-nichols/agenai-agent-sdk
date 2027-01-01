@@ -8,6 +8,7 @@ import { GrokBuildAuthenticationProbeError, type GrokBuildAcpAttestation } from 
 import { openGrokBuildConnection } from './connection.js';
 import { grokBuildPermissionModesFromHelp, type GrokBuildEffectiveSettings } from './effectiveSettings.js';
 import type { GrokBuildNativeRuntimeOptions } from './nativeContracts.js';
+import { grokControlledProcessArgs } from './controls/updatePolicy.js';
 import { grokBuildLogPaths } from './environmentVariables.js';
 
 export async function runGrokBuildBoundedCommand(input: {
@@ -16,6 +17,7 @@ export async function runGrokBuildBoundedCommand(input: {
   readonly cwd: string;
   readonly env: Readonly<Record<string, string>>;
   readonly maxBytes: number;
+  readonly preserveIndentation?: boolean;
   readonly timeoutMs?: number;
   readonly signal?: AbortSignal;
   readonly acquireCapacity: GrokBuildNativeRuntimeOptions['acquireCapacity'];
@@ -41,7 +43,10 @@ export async function runGrokBuildBoundedCommand(input: {
       finish() {},
     }, input.diagnosticCode);
     const result = await command.finished;
-    if (!scope.signal.aborted && !result.stopped && result.exit?.code === 0) return Buffer.concat(chunks).toString('utf8').trim();
+    if (!scope.signal.aborted && !result.stopped && result.exit?.code === 0) {
+      const text = Buffer.concat(chunks).toString('utf8');
+      return input.preserveIndentation ? text.trimEnd() : text.trim();
+    }
     if (!input.signal?.aborted) await command.reportFailure(input.diagnosticCode);
     return null;
   } finally {
@@ -57,12 +62,14 @@ export async function readGrokBuildControlProbe(input: {
   readonly probeEnv: Readonly<Record<string, string>>;
   readonly signal: AbortSignal;
   readonly check: () => void;
+  readonly noAutoUpdate?: true;
 }, args: readonly ['--version'] | readonly ['--help'] | readonly ['agent', '--help']) {
   const { native, command, cwd, probeEnv, signal, check } = input;
   check();
   signal.throwIfAborted();
   const output = await runGrokBuildBoundedCommand({
-    command, args, cwd, env: probeEnv, signal,
+    command, args: grokControlledProcessArgs(input, args), cwd, env: probeEnv, signal,
+    preserveIndentation: args[0] !== '--version',
     maxBytes: args[0] === '--version' ? 1_024 : 256 * 1_024,
     timeoutMs: native.limits?.processStartTimeoutMs,
     acquireCapacity: native.acquireCapacity,

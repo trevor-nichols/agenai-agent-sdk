@@ -3,15 +3,19 @@
 // ------------------------------------------------------------------------------------------------
 
 import {
+  agentProtocolSerializedJsonBytes,
   parseAgentConfigurationRevisionId,
+  safeParseAgentOutputSchema,
   safeParseAgentSessionConfigurationFor,
   type AgentConfigurationCatalog,
   type AgentConfigurationField,
   type AgentConfigurationValue,
   type AgentSessionConfiguration,
+  type AgentStructuredOutputRequest,
 } from "@agen-ai/agent-protocol";
 
 import { hostError } from "./errors.js";
+import { inspect } from "./inspection.js";
 import type { NativeInstance } from "./native/index.js";
 
 // ------------------------------------------------------------------------------------------------
@@ -50,6 +54,31 @@ function currentValue(field: AgentConfigurationField): AgentConfigurationValue {
 // ------------------------------------------------------------------------------------------------
 //                Session Configuration
 // ------------------------------------------------------------------------------------------------
+
+/** Snapshot the caller's request before any catalog or store read. The runtime rechecks it on create. */
+export function sessionOutput(instance: NativeInstance, output: unknown): AgentStructuredOutputRequest | undefined {
+  if (output === undefined) return undefined;
+  const capability = instance.capabilities.turns.structuredOutput;
+  if (capability.kind !== "supported" || capability.scope !== "session") {
+    throw hostError("agent_host_configuration_invalid", `Instance ${instance.instanceId} does not accept session-scoped output.`);
+  }
+  const request = inspect(() => {
+    if (output === null || typeof output !== "object") return undefined;
+    const prototype: unknown = Object.getPrototypeOf(output);
+    if (prototype !== Object.prototype && prototype !== null) return undefined;
+    const keys = Reflect.ownKeys(output);
+    if (keys.length !== 2 || !keys.includes("kind") || !keys.includes("schema")) return undefined;
+    const kind = Object.getOwnPropertyDescriptor(output, "kind");
+    const schema = Object.getOwnPropertyDescriptor(output, "schema");
+    if (!kind?.enumerable || !("value" in kind) || kind.value !== "json_schema"
+      || !schema?.enumerable || !("value" in schema)) return undefined;
+    const parsed = safeParseAgentOutputSchema(schema.value, { maxOutputBytes: capability.maxOutputBytes });
+    if (!parsed.success || agentProtocolSerializedJsonBytes(parsed.data) > capability.maxSchemaBytes) return undefined;
+    return Object.freeze({ kind: "json_schema" as const, schema: parsed.data });
+  }, undefined);
+  if (request === undefined) throw hostError("agent_host_configuration_invalid", "The session output request is invalid or exceeds the provider's limits.");
+  return request;
+}
 
 function refusedChoice(instance: NativeInstance, key: string) {
   return hostError("agent_host_configuration_invalid",

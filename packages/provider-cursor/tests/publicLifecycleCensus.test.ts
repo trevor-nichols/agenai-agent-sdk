@@ -45,7 +45,7 @@ test('public Cursor declarations lead to a classified await and callback census'
   const census = publicLifecycleCensus();
   requireCoverage(census);
   const awaits = census.waits.filter(({ kind }) => kind === 'await').length;
-  assert.equal(census.callbacks.length, 9);
+  assert.equal(census.callbacks.length, 11);
   t.diagnostic(`${census.methods.length} method paths, ${awaits} awaits, ${census.waits.length - awaits} caller-wait calls, ${census.callbacks.length} callbacks`);
 });
 
@@ -66,6 +66,12 @@ test('the census fails on a bypassed wait, a direct callback and an uncovered ne
     { label: 'direct start observer', patch: replace('src/node/session.ts',
       ["native.acknowledge('onProviderExecutionStarted', () => turn.onProviderExecutionStarted?.());", 'turn.onProviderExecutionStarted?.();']),
     failure: /Direct application callback: .*turn\.onProviderExecutionStarted/u },
+    { label: 'tool approval outside the callback guard', patch: replace('src/node/controlRequests.ts',
+      ['awaitCursorApplication(() => onToolApproval?.(request, scope), () => {})', 'onToolApproval?.(request, scope)']),
+    failure: /Direct application callback: .*onToolApproval/u },
+    { label: 'private request without cancellation', patch: replace('src/node/controlRequests.ts',
+      ['await Promise.race([ask(request, context), canceled.promise])', 'await ask(request, context)']),
+    failure: /Unclassified await: .*decide\.result: ask/u },
     { label: 'new returned method', patch: replace('src/node/driver.ts',
       ['export interface CursorProviderDriver extends AgentProviderDriver {',
         'export interface CursorProviderDriver extends AgentProviderDriver {\n  readonly extraRead: () => Promise<void>;'],

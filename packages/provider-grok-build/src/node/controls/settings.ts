@@ -4,8 +4,9 @@
 
 import { ControlError } from '@agen-ai/provider-kit';
 
-import { isGrokBuildControlIdentifier, isGrokBuildControlModel } from '../../controlTypes.js';
+import { isGrokBuildAutoCompactThreshold, isGrokBuildControlIdentifier, isGrokBuildControlModel } from '../../controlTypes.js';
 import { GROK_BUILD_SESSION_HEADER_KEYS, recordGrokBuildValue as record } from '../nativeShape.js';
+import { matchesGrokBuildThreshold } from './sessionClaims.js';
 
 const SELECTION_HEADERS = [...GROK_BUILD_SESSION_HEADER_KEYS, 'models', 'modelState'];
 
@@ -243,12 +244,16 @@ export function grokBuildSettingReaders(safe: (value: string) => boolean, phase:
     return catalog(list);
   }
 
-  function sampling(info: Readonly<Record<string, unknown>>) {
+  function sampling(info: Readonly<Record<string, unknown>>, envelope: unknown = info) {
     const model = identifier(info.model);
     if (!isGrokBuildControlModel(model)) incomplete();
     const turns = info.turns;
     if (turns !== undefined && (typeof turns !== 'number' || !Number.isSafeInteger(turns) || turns < 0)) incomplete();
-    return { model, turns, ...(info.resolvedModelId != null && { resolvedModelId: identifier(info.resolvedModelId) }) };
+    const threshold = record(info.context).autoCompactThresholdPercent;
+    const verified = isGrokBuildAutoCompactThreshold(threshold) && matchesGrokBuildThreshold(info, threshold)
+      && (envelope === info || matchesGrokBuildThreshold(envelope, threshold));
+    return { model, turns, ...(info.resolvedModelId != null && { resolvedModelId: identifier(info.resolvedModelId) }),
+      ...(verified && { autoCompactThresholdPercent: threshold }) };
   }
 
   return { identifier, config, opening, selection, catalog, startupCatalog, sampling };

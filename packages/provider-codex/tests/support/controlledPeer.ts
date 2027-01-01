@@ -14,7 +14,7 @@ import type { ControlApproval } from '@agen-ai/provider-kit';
 
 import { CODEX_PROVIDER_KEY, type CodexControlField, type CodexControlSelection } from '../../src/index.js';
 import { createCodexControlledProvider, type CodexControlledProviderOptions } from '../../src/node/index.js';
-import type { CodexJsonObject } from '../../src/node/protocol.js';
+import { codexRecord, type CodexJsonObject } from '../../src/node/protocol.js';
 import { CODEX_TEST_BINARY } from './codexHarness.js';
 import { DEFAULT_PRESET, PLAN_PRESET } from './turnPlanCodex.js';
 import { createVerificationPeer, verificationAccount } from './verificationPeer.js';
@@ -27,7 +27,7 @@ export const model = {
   hidden: false, isDefault: true, defaultReasoningEffort: 'medium',
   supportedReasoningEfforts: ['low', 'medium', 'future'].map((reasoningEffort) => ({ reasoningEffort, description: 'An effort' })),
   serviceTiers: [{ id: 'priority', name: 'Fast', description: 'Faster responses' }],
-  defaultServiceTier: 'priority', multiAgentVersion: 'v2',
+  defaultServiceTier: 'priority', multiAgentVersion: 'v2', inputModalities: ['text', 'image'],
 };
 export const secondModel = {
   ...model, id: 'picker-sol', model: 'gpt-6.1-sol', displayName: 'Sol', isDefault: false,
@@ -72,8 +72,13 @@ export function configuration({ key = false, revision = 'a', values = {} }: {
 }
 
 type Schedule = NonNullable<Parameters<typeof createVerificationPeer>[0]>;
-type Fixture = Schedule & Pick<CodexControlledProviderOptions, 'limits' | 'displayPolicy'> & { key?: boolean };
-export async function controls(t: TestContext, { key = false, reads, limits, displayPolicy, ...schedule }: Fixture = {}) {
+type Fixture = Schedule & Pick<CodexControlledProviderOptions, 'limits' | 'displayPolicy' | 'readModelCatalog'> & {
+  key?: boolean;
+  defaultQuestions?: boolean;
+};
+export async function controls(t: TestContext, {
+  key = false, reads, limits, displayPolicy, readModelCatalog, defaultQuestions, ...schedule
+}: Fixture = {}) {
   const workingDirectory = await realpath(await mkdtemp(join(tmpdir(), 'controlled-codex-')));
   const instanceId = parseAgentInstanceId('controlled-codex');
   const approvals = new Map<AgentSessionId, ControlApproval<'codex'>>();
@@ -83,7 +88,7 @@ export async function controls(t: TestContext, { key = false, reads, limits, dis
   const provider = {
     id: 'openai', name: 'OpenAI', canEdit: false, baseUrl: key ? keyFlags.openai_base_url : null, settings: { type: 'openai' },
   };
-  const peer = createVerificationPeer({
+  const peer: ReturnType<typeof createVerificationPeer> = createVerificationPeer({
     turn: ({ threadId }) => ({ afterReceipt: [settings(threadId)] }),
     ...schedule, opening: { ...opening, runtimeWorkspaceRoots: [workingDirectory], ...schedule.opening },
     reads: {
@@ -96,11 +101,21 @@ export async function controls(t: TestContext, { key = false, reads, limits, dis
         : params.cursor === 'page-two' ? { result: { data: [secondModel], nextCursor: null } } : absent(),
       'collaborationMode/list': () => ({ result: { data: [DEFAULT_PRESET, PLAN_PRESET] } }),
       'modelProvider/capabilities/read': () => ({ result: { webSearch: true, imageGeneration: true } }),
-      'experimentalFeature/list': () => ({ result: {
-        data: ['shell_tool', 'view_image', 'image_generation', 'fast_mode'].map((name) =>
-          ({ name, stage: 'stable', enabled: true, defaultEnabled: true })),
-        nextCursor: null,
-      } }),
+      'experimentalFeature/list': ({ params }) => {
+        // Only the opened root sees the actual thread/start overrides. Discovery stays independent.
+        let overrides: CodexJsonObject = {};
+        if (params.threadId != null) {
+          const reply = peer.receipts('thread/start')[0];
+          if (!reply || !('result' in reply) || params.threadId !== codexRecord(codexRecord(reply.result).thread).id) return absent();
+          overrides = codexRecord(peer.writes('thread/start')[0]?.params?.config);
+        }
+        const data = ['shell_tool', 'view_image', 'image_generation', 'fast_mode'].map(name =>
+          ({ name, stage: 'stable', enabled: overrides['features.' + name] ?? true, defaultEnabled: true }));
+        if (defaultQuestions !== undefined) data.push({
+          name: 'default_mode_request_user_input', stage: 'stable', enabled: defaultQuestions, defaultEnabled: false,
+        });
+        return { result: { data, nextCursor: null } };
+      },
       ...reads,
     },
   });
@@ -112,6 +127,7 @@ export async function controls(t: TestContext, { key = false, reads, limits, dis
       return peer.spawn(file, args, options);
     },
     ...(key && { credentials: { apiKey: 'sk-synthetic-controls' } }),
+    ...(readModelCatalog && { readModelCatalog }),
     readAuthority: () => host.authority,
     readApproval: (scope) => host.readApproval(scope),
   });

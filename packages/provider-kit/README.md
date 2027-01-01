@@ -120,6 +120,29 @@ are for provider authors. They keep consent outside serializable session configu
    Authenticate storage and compare approved identities separately. A parsed record cannot
    authorize execution or prove the source of the data.
 
+### Structured Tasks
+
+An adapter must explicitly opt in at the scope of its native structured output capability.
+Pass `output` at preparation. Review the immutable request from `launch.readOutput()` privately
+before approval. Supply it at session creation for session scope or on the first turn for
+turn scope. Keep the other input free of output overrides. The approval covers only that
+launch. Portable proposals identify the scope and omit the schema.
+
+For session scope, check the exact request with `execution.checkSessionOutput(request)` at
+the native opening writer. At the first send, use
+`execution.reserveSend(entries, { turnId, output })` with the actual request. Reuse the
+existing terminal reader. Validate the original result without an extra turn or a text repair.
+Check provider support before requesting a structured Task.
+
+### Changing a receipt inventory
+
+Keep the version 1 envelope. The original field inventory has no `schemaRevision`.
+Give an expanded schema an explicit `schemaRevision` starting at 2 and keep the previous
+schema for offline use. Pass it as the third argument to
+`parseControlReceipt(current, value, previous)`. The revision selects one reader before
+reconstruction. Replaying an old selection with new inherited fields changes its meaning.
+Keep `revision` for the observation counter. Authenticate stored records separately.
+
 ## Live smoke settings
 
 A provider's live tests call `readLiveSmokeSettings(providerKey)` and skip

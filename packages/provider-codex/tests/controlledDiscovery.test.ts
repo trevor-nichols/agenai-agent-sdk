@@ -21,6 +21,8 @@ test('a fresh probe keeps dispatch names, future efforts, tiers and preset depen
   assert.equal(luna?.model, model.model);
   assert.equal(luna?.defaultReasoningEffort, 'medium');
   assert.ok(luna?.supportedReasoningEfforts.includes('future'));
+  assert.equal(Object.hasOwn(luna, 'effortOrder'), false);
+  assert.equal(Object.hasOwn(luna, 'modalities'), false);
   assert.ok(luna.serviceTiers.includes('default'));
   assert.ok(luna.serviceTiers.includes('priority'));
   assert.equal(luna.defaultServiceTier, 'priority');
@@ -102,6 +104,45 @@ for (const fault of ['hidden', 'duplicate default', 'alias collision', 'missing 
     assert.doesNotMatch(JSON.stringify(result), /private backend detail/u);
     assert.equal(peer.writes('model/list').length, 2);
     peer.assertClosed();
+  });
+}
+
+for (const conflict of ['first page', 'second page', 'before opening', 'before input'] as const) {
+  test(`overlapping model pages must agree on effort order (${conflict})`, async t => {
+    const efforts = model.supportedReasoningEfforts.map(row => row.reasoningEffort);
+    const catalog = JSON.stringify({ models: [{
+      slug: pair.model, visibility: 'list', supported_in_api: true, input_modalities: model.inputModalities,
+      supported_reasoning_levels: efforts.map(effort => ({ effort })), default_reasoning_level: model.defaultReasoningEffort,
+      shell_type: 'unified_exec', support_verbosity: true, supports_reasoning_summary_parameter: true,
+    }] });
+    let drift = false;
+    const { discover, approve, adapter, peer } = await controls(t, {
+      readModelCatalog: () => catalog,
+      reads: {
+        'model/list': ({ params }) => {
+          const first = params.cursor == null;
+          const reverse = first ? conflict === 'first page' : conflict === 'second page' || drift;
+          const row = reverse ? { ...model, supportedReasoningEfforts: model.supportedReasoningEfforts.toReversed() } : model;
+          return { result: { data: [row], nextCursor: first ? 'next' : null } };
+        },
+      },
+    });
+    if (conflict === 'first page' || conflict === 'second page') {
+      assert.equal((await discover()).kind, 'unavailable');
+      assert.equal(peer.writes('model/list').length, 2);
+    } else {
+      // Identical overlapping rows must still allow the original pair to qualify.
+      const { launch, input } = await approve({ ...pair, summary: 'auto' });
+      const session = conflict === 'before input' ? await adapter.createSession(input) : undefined;
+      drift = true;
+      if (session) {
+        await assert.rejects(submit(session));
+        await session.close({ reason: 'other' });
+      } else await assert.rejects(async () => adapter.createSession(input));
+      assert.equal(launch.receipt().send, 'refused');
+    }
+    assert.equal(peer.writes('thread/start').length, conflict === 'before input' ? 1 : 0);
+    assert.equal(peer.writes('turn/start').length, 0);
   });
 }
 

@@ -12,6 +12,7 @@ import {
   claudeCodeControlFields, isClaudeCodeControlEffort, isClaudeCodeControlMode, isClaudeCodeControlModel,
   isClaudeCodeSelector, type ClaudeCodeControlMenu, type ClaudeCodeControlModel, type ClaudeCodeControlSourcePolicy,
 } from '../../controlTypes.js';
+import { isClaudeCodeSourcePolicy } from './sourcePolicy.js';
 import { claudeCodeAppliedMode } from '../permissionModes.js';
 
 const flagKeys = ['supportsEffort', 'supportsAdaptiveThinking', 'supportsThinkingOff', 'supportsFastMode', 'supportsAutoMode'] as const;
@@ -73,6 +74,7 @@ function modes(choices: readonly string[], exclusions: Exclusion[]) {
 /** The source owner compares a second independent read against this immutable projection before opening. */
 export function readClaudeCodeControlMenu(
   models: unknown, permissionModes: readonly string[], sourcePolicy?: ClaudeCodeControlSourcePolicy,
+  launchOptions?: ClaudeCodeControlMenu['launchOptions'],
 ): ClaudeCodeControlMenu {
   let rows: unknown;
   try {
@@ -82,10 +84,7 @@ export function readClaudeCodeControlMenu(
   } catch { invalid(); }
   if (!Array.isArray(rows) || rows.length > AGENT_CONFIGURATION_OPTIONS_MAX_LENGTH) invalid();
   if (!rows.length) invalid('unknown');
-  if (sourcePolicy !== undefined && (!sourcePolicy || !Array.isArray(sourcePolicy.settingSources) || sourcePolicy.settingSources.length
-    || sourcePolicy.strictMcpConfig !== true || sourcePolicy.mcpServers !== 'empty' || Object.keys(sourcePolicy).length !== 3)) {
-    invalid('denied', 'settingSources');
-  }
+  if (sourcePolicy !== undefined && !isClaudeCodeSourcePolicy(sourcePolicy)) invalid('denied', 'settingSources');
   const exclusions: Exclusion[] = [];
   const eligible: ClaudeCodeControlModel[] = [];
   const selectors = new Set<string>();
@@ -119,6 +118,6 @@ export function readClaudeCodeControlMenu(
   }
   return snapshotControlData<ClaudeCodeControlMenu>({
     version: 1, fields: claudeCodeControlFields, models: eligible, permissionModes: modes(permissionModes, exclusions),
-    ...(sourcePolicy && { sourcePolicy }), exclusions,
+    ...(sourcePolicy && { sourcePolicy }), ...(launchOptions && { launchOptions }), exclusions,
   }, 1024 * 1024);
 }

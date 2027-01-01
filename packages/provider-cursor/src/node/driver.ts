@@ -223,11 +223,14 @@ function createCursorProviderDriver(options: CursorProviderOptions, bindingContr
             const release = controls ? { canRelease: false } : undefined;
             const disposeAgent = cursorAgentDisposal(agent, native, release);
             const closeAgent = async (write?: CursorJoinedWrite) => {
+              // Do not spend the single disposal on an empty handle. In this race a
+              // rejected send can still acquire an executor after asyncDispose returns.
+              if (initialRun?.awaitingStartup) await initialRun.release(write);
               // The executor lease and the reserved first run are independent cleanup obligations.
               try {
                 await disposeAgent(write);
               } finally {
-                await initialRun?.release(write);
+                if (initialRun?.pending) await initialRun.release(write);
               }
               if (release && (!release.canRelease || !initialRun)) throw new ControlError('incomplete', 'cleanup');
             };
@@ -308,7 +311,8 @@ function createCursorProviderDriver(options: CursorProviderOptions, bindingContr
 
         return {
           instanceId, reportApplicationCallbackFailure: native.applicationFailure,
-          capabilities: buildCursorCapabilities({ authentication: auth.authentication.kind === 'supported', resume: !!resume, loaded: !!sdk }),
+          capabilities: buildCursorCapabilities({ authentication: auth.authentication.kind === 'supported',
+            resume: !!resume, loaded: !!sdk, structuredTurn: bindingControls?.supportsStructuredTurn() ?? false }),
           adapter: {
             createSession: (context) => open(context, undefined, context.onBindingCreated),
             resumption: resume ? { kind: 'supported', resumeSession: (context) => open(context, context.binding.conversationId) } : unsupported,

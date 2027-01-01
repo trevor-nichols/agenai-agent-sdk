@@ -17,8 +17,9 @@ import { createGrokBuildInstanceRuntime } from '../driver.js';
 import { withGrokBuildWarningHandoff } from '../instanceBoundary.js';
 import { parseGrokBuildInstanceConfiguration } from '../instanceOptions.js';
 import { createGrokBuildSessionMaterializer, type GrokBuildMaterializedSession } from '../sessionMaterializer.js';
+import type { GrokBuildApprovedSettings } from './approvedSettings.js';
 import { createGrokBuildAssignment } from './assignment.js';
-import { readGrokBuildControlLaunch, type GrokBuildControlLaunch } from './launch.js';
+import { readGrokBuildControlLaunch, type DiscoveredGrokBuildLaunch } from './launch.js';
 import { prepareGrokBuildControls } from './prepare.js';
 import { reserveGrokBuild, type GrokBuildExecution } from './runtime.js';
 
@@ -27,6 +28,7 @@ type Source = ControlSource<GrokBuildControlMenu, GrokBuildControlSelection, Gro
 export function createGrokBuildControlSource(
   options: Parameters<typeof createGrokBuildInstanceRuntime>[1], definition: AgentProviderInstanceDefinition,
   current: () => GrokBuildExecution, reservations: Set<string>, sessionIdentity: 'reserved' | 'provider-assigned',
+  approvedSettings?: GrokBuildApprovedSettings, noAutoUpdate?: true,
 ): Source {
   if (Object.keys(parseGrokBuildInstanceConfiguration(definition.driverConfiguration)).length) {
     throw new ControlError('unsupported', 'discover');
@@ -41,7 +43,7 @@ export function createGrokBuildControlSource(
     if (!principal && !active?.control.execution) principal = Object.freeze({ ...observed });
     if (!isDeepStrictEqual(principal, observed)) throw new ControlError('stale', active?.control.execution ? 'open' : 'discover');
   }
-  let launch: GrokBuildControlLaunch | undefined;
+  let launch: DiscoveredGrokBuildLaunch | undefined;
   let menu: GrokBuildControlMenu | undefined;
   let active: ReturnType<typeof reserveGrokBuild> | undefined;
   let owner: GrokBuildMaterializedSession | undefined;
@@ -71,18 +73,26 @@ export function createGrokBuildControlSource(
   }
 
   async function discover({ workingDirectory: cwd, signal, check }: Parameters<Source['discover']>[0]) {
-    launch = await readGrokBuildControlLaunch({ native, probeEnv, cwd, signal, check });
+    launch = await readGrokBuildControlLaunch({
+      native, probeEnv, cwd, signal, check, ...(approvedSettings && { approvedSettings }), ...(noAutoUpdate && { noAutoUpdate }),
+    });
+    if (launch.noAutoUpdate !== noAutoUpdate) throw new ControlError('mismatch', 'discover', 'noAutoUpdate');
     active = reserveGrokBuild({ route, account, workingDirectory: cwd, ...identity(cwd, 'discover'), launch, check }, credentials);
     const { control } = active;
     owner = await materialize({ workingDirectory: cwd, sessionId: randomUUID(), providerThreadId: null, control, signal });
     try {
       control.check();
-      menu = Object.freeze({ ...control.pairs.menu(), sessionIdentity });
     } finally {
       await release();
     }
     control.check();
     if (active.owed()) throw new ControlError('uncertain', 'discover');
+    // Include contrary session headers received while closing the probe.
+    menu = Object.freeze({
+      ...control.pairs.menu(), sessionIdentity, ...(noAutoUpdate && { noAutoUpdate }),
+      ...(launch.webSettings && { webSettings: launch.webSettings }),
+      ...(launch.beginInstructions && { instructionFiles: 'registered' as const }),
+    });
     const result = { menu, runtime: { version: launch.version, executableVersion: launch.version, platform: launch.platform, route } };
     return credentials?.verify(result) ?? result;
   }
@@ -97,7 +107,15 @@ export function createGrokBuildControlSource(
         throw new ControlError('denied', 'open');
       }
       execution.check();
+      if (execution.selection.noAutoUpdate !== launch.noAutoUpdate) throw new ControlError('stale', 'open', 'noAutoUpdate');
+      if (execution.selection.webSettings !== launch.webSettings) throw new ControlError('stale', 'open', 'webSettings');
+      if (!!execution.selection.instructionFiles !== !!launch.beginInstructions) throw new ControlError('stale', 'open', 'instructionFiles');
       const binding = identity(input.workingDirectory, 'open', execution.selection.reservationId);
+      if (execution.selection.autoCompactThresholdPercent !== undefined) {
+        input.signal?.throwIfAborted();
+        launch.activateThreshold(execution.selection.autoCompactThresholdPercent);
+        execution.check();
+      }
       active = reserveGrokBuild({
         route, account, workingDirectory: input.workingDirectory, ...binding, launch, execution, menu, check: execution.check,
       }, credentials);

@@ -79,7 +79,7 @@ function projectionFields(value: object, path: string, inModel: boolean, observe
     : type === 'system' ? ['subtype', 'agent_id', 'run_id', 'model'] : [];
   return Object.fromEntries(Object.keys(value).map((key) => {
     if (path === 'stream' && key === 'type') return [key, type];
-    if (!metadata.includes(key)) return [key, path === 'runResult' ? optionalField(value, key) : Reflect.get(value, key)];
+    if (!metadata.includes(key)) return [key, path === 'runResult' ? read(key) : Reflect.get(value, key)];
     const data = read(key);
     return [key, key === 'model' || typeof data === 'string' ? data : undefined];
   }));

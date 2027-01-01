@@ -17,16 +17,21 @@ import {
 } from './ownership.js';
 import { assertGrokBuildControlMode } from './permission.js';
 import { matchesGrokMenu, probeGrokBuildPairs } from './probePairs.js';
+import { createThresholdProbe, matchesGrokBuildThreshold } from './sessionClaims.js';
 import type { GrokBuildControlRuntime } from './runtime.js';
 import { grokBuildSettingReaders, type GrokModelList, type GrokSessionOptions } from './settings.js';
 
 export function createGrokBuildPairs(control: GrokBuildControlRuntime) {
   const { workingDirectory, execution } = control;
+  // Take the freshness snapshot before either native process can create its session.
+  const readInstructions = control.launch.beginInstructions?.(control.reservationId);
   const phase = execution ? 'open' : 'discover';
   const read = grokBuildSettingReaders(control.safe, phase);
   const consistentTurnCount = createGrokBuildTurnCountCheck();
   const observer = execution?.observer;
   const choice = execution?.selection;
+  const threshold = choice?.autoCompactThresholdPercent;
+  const probe = !execution && control.launch.autoCompactThresholdPercent !== undefined ? createThresholdProbe() : undefined;
   const row = control.menu?.models.find(model => model.id === choice?.model);
   const selected = row?.efforts.find(option => option.id === choice?.effort);
   const expected = choice?.effort === undefined ? row?.inherited : selected;
@@ -99,7 +104,12 @@ export function createGrokBuildPairs(control: GrokBuildControlRuntime) {
   function created(value: unknown) {
     if (original) throw new ControlError('reused', phase);
     assertSessionHeader(value);
+    if (threshold !== undefined && !matchesGrokBuildThreshold(value, threshold)) {
+      control.invalidate('autoCompactThresholdPercent');
+      throw new ControlError('mismatch', phase, 'autoCompactThresholdPercent');
+    }
     const claims = read.opening(value);
+    probe?.observe(claims.current.model.current, value);
     if (choice && claims.effortValue !== undefined && claims.effortValue !== row?.efforts.find(option => option.id === effortId)?.value) {
       throw new ControlError('mismatch', phase, 'effort');
     }
@@ -112,7 +122,12 @@ export function createGrokBuildPairs(control: GrokBuildControlRuntime) {
     const model = choice?.model ?? current?.model.current;
     const effort = choice ? effortId : current?.effort?.current;
     if (!model) throw new ControlError('incomplete', phase, 'model');
+    probe?.observe(model, value);
     try {
+      // Full idle reads emit their own paired sampling and threshold facts.
+      if (source !== GROK_BUILD_SESSION_INFO_METHOD && threshold !== undefined && !matchesGrokBuildThreshold(value, threshold)) {
+        throw new ControlError('mismatch', phase, 'autoCompactThresholdPercent');
+      }
       const claim = read.selection(value, model, effort, source === GROK_BUILD_SESSIONS_LIST_METHOD ? 'roster' : 'sparse');
       if (claim === undefined) return;
       // Discovery has no ID-to-value mapping until the first models/list reply.
@@ -126,11 +141,13 @@ export function createGrokBuildPairs(control: GrokBuildControlRuntime) {
     } catch (error) {
       failed = error instanceof ControlError ? error : new ControlError('invalid', phase);
       const name = failed.reason.field;
-      const field = name === 'model' || name === 'effort' ? name : undefined;
+      const field = name === 'model' || name === 'effort' || name === 'autoCompactThresholdPercent' ? name : undefined;
       // Notifications can arrive while the opening catalog read is pending.
       // Record a conflict only once the corresponding opening facts exist.
       const receipt = observer?.receipt();
-      const canReport = source === GROK_BUILD_SESSIONS_LIST_METHOD ? receipt?.cleanup === 'pending' : receipt?.cleanup !== 'confirmed';
+      const beforeInputOnly = source === GROK_BUILD_SESSIONS_LIST_METHOD
+        || (source === GROK_BUILD_MODELS_LIST_METHOD && field === 'autoCompactThresholdPercent');
+      const canReport = beforeInputOnly ? receipt?.cleanup === 'pending' : receipt?.cleanup !== 'confirmed';
       if (field && receipt && receipt.send !== 'refused' && canReport && (source === GROK_BUILD_SESSION_INFO_METHOD
         || receipt.observations.some(fact => fact.kind === 'reported' && fact.field === 'samplingModel'))) {
         observer?.conflict(field, source);
@@ -259,6 +276,7 @@ export function createGrokBuildPairs(control: GrokBuildControlRuntime) {
       ...options,
       onBeforeWrite(context) {
         options.onBeforeWrite?.(context);
+        probe?.begin();
         pendingHeaders = [];
       },
       onResponseReceived(response) {
@@ -293,7 +311,7 @@ export function createGrokBuildPairs(control: GrokBuildControlRuntime) {
     check();
     const info = readGrokBuildIdleInfo(value, sessionId, workingDirectory, control.assignment ? 'sessionIdentity' : 'reservationId');
     assertIdleClaims(info, value);
-    const current = read.sampling(info);
+    const current = read.sampling(info, value);
     if (execution) reportSampling(current);
     // Unlike sparse notifications, complete idle reads must also agree on presence.
     if (openingTurns !== current.turns) throw new ControlError('stale', execution ? 'send' : phase);
@@ -308,8 +326,11 @@ export function createGrokBuildPairs(control: GrokBuildControlRuntime) {
     // observations and require a quiet second read. Never repeat the setter.
     const refreshed = revision;
     const second = await readIdle(signal);
-    if (revision !== refreshed || !isDeepStrictEqual(first, second)) throw new ControlError('stale', phase);
-    return second;
+    const { autoCompactThresholdPercent: beforeThreshold, ...prior } = first;
+    const { autoCompactThresholdPercent: afterThreshold, ...settled } = second;
+    if (revision !== refreshed || !isDeepStrictEqual(prior, settled)) throw new ControlError('stale', phase);
+    // Missing or unstable optional evidence withholds only this setting.
+    return beforeThreshold === afterThreshold ? second : settled;
   }
 
   async function readCatalog(signal: AbortSignal) {
@@ -337,6 +358,14 @@ export function createGrokBuildPairs(control: GrokBuildControlRuntime) {
 
   function reportSampling(actual: ReturnType<typeof read.sampling>) {
     observer!.reported('samplingModel', GROK_BUILD_SESSION_INFO_METHOD, actual.model);
+    if (threshold !== undefined) {
+      const observed = actual.autoCompactThresholdPercent;
+      if (observed === undefined) observer!.conflict('autoCompactThresholdPercent', GROK_BUILD_SESSION_INFO_METHOD);
+      else observer!.reported('autoCompactThresholdPercent', GROK_BUILD_SESSION_INFO_METHOD, observed);
+      if (observed !== threshold) {
+        throw new ControlError(observed === undefined ? 'incomplete' : 'mismatch', opening ? 'open' : 'send', 'autoCompactThresholdPercent');
+      }
+    }
     if (actual.resolvedModelId) observer!.reported('resolvedModelId', GROK_BUILD_SESSION_INFO_METHOD, actual.resolvedModelId);
     if (actual.model !== expected?.samplingModel) throw new ControlError('mismatch', phase, 'samplingModel');
   }
@@ -347,6 +376,27 @@ export function createGrokBuildPairs(control: GrokBuildControlRuntime) {
     const effort = model?.efforts.find(entry => entry.id === current.effort?.current);
     if (!effort) throw new ControlError('mismatch', opening ? phase : 'send', 'effort');
     return effort.value;
+  }
+
+  function confirmInstructions() {
+    if (!readInstructions) return;
+    const source = 'prompt_context.json';
+    function reject(cause: unknown): never {
+      const code = cause instanceof ControlError ? cause.reason.code : 'unavailable';
+      failed = new ControlError(code, opening ? phase : 'send', 'instructionFiles');
+      if (code === 'mismatch') observer?.conflict('instructionFiles', source);
+      throw failed;
+    }
+    let recheck: () => void;
+    try { recheck = readInstructions(nativeSessionId()); }
+    catch (error) { return reject(error); }
+    observer?.reported('instructionFiles', source, 'registered');
+    control.guard(() => {
+      if (control.sent() || !control.canClose()) return;
+      if (failed) throw failed;
+      try { recheck(); }
+      catch (error) { reject(error); }
+    });
   }
 
   async function open(
@@ -362,10 +412,11 @@ export function createGrokBuildPairs(control: GrokBuildControlRuntime) {
     if (execution) reportOptions('configOptions', first);
     check();
     assertIdleClaims(info, envelope);
-    const initial = read.sampling(info);
+    const initial = read.sampling(info, envelope);
     openingTurns = initial.turns;
     if (execution) reportSampling(initial);
     if (control.assignment) assertResident(resident);
+    if (execution) confirmInstructions();
     const fresh = await readCatalog(signal);
     if (fresh.current !== first.model.current) throw new ControlError('mismatch', phase, 'model');
     const effort = nativeEffort(fresh, first);
@@ -380,8 +431,13 @@ export function createGrokBuildPairs(control: GrokBuildControlRuntime) {
     } else {
       menu = await probeGrokBuildPairs({
         catalog: fresh, state, original: initial, permissionModes: control.launch.permissionModes,
+        launchOptions: control.launch.launchOptions, toolIds: control.launch.toolIds, denyRules: control.launch.denyRules,
+        autoCompactThresholdPercent: control.launch.autoCompactThresholdPercent,
         select: (key, value) => select(key, value, signal), idle: () => settleDiscovery(signal),
       });
+      // Native model switches can rewrite the discovery context. Pin it after
+      // probing finishes. A Trial never switches away from its approved pair.
+      confirmInstructions();
     }
     signal.throwIfAborted();
     opening = false;
@@ -401,8 +457,16 @@ export function createGrokBuildPairs(control: GrokBuildControlRuntime) {
 
   return {
     sessionChoices, sent, created, open, update, verifyIdle, check,
-    menu() {
+    menu(): GrokBuildControlMenu {
       if (!menu || opening || failed) throw new ControlError('incomplete', 'discover');
+      if (probe) {
+        const models = menu.models.map(model => {
+          if (!probe.contradicted(model.id)) return model;
+          const { autoCompactThresholdPercent: _withheld, ...remaining } = model;
+          return Object.freeze(remaining);
+        });
+        return Object.freeze({ ...menu, models: Object.freeze(models) });
+      }
       return menu;
     },
   };

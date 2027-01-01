@@ -25,6 +25,9 @@ export interface CodexControlRuntime extends CodexControlExecution {
 }
 
 export interface CodexControlBinding {
+  readonly readModelCatalog?: (scope: Readonly<{
+    workingDirectory: string; route: 'chatgpt' | 'api_key'; version: string;
+  }>) => string | undefined;
   readonly guard: (check: () => void) => void;
   readonly current: () => CodexControlRuntime;
   readonly observed: (snapshot: CodexControlSnapshot, checkGeneration: () => void) => void;

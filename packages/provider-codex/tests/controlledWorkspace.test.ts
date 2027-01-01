@@ -357,11 +357,14 @@ test('a live thread/read from a different tree cannot confirm the turn even with
 
 for (const key of [false, true]) {
   const route = key ? 'api_key' : 'chatgpt';
-  for (const trust of ['none', 'unrelated', 'exact', 'untrusted'] as const) {
-    test(`${route} starts the approved writable thread in the pinned process directory (trust entry ${trust})`, async (t) => {
+  for (const scenario of ['none', 'unrelated', 'exact', 'untrusted', 'fresh with preferences'] as const) {
+    test(`${route} starts the approved writable thread in the pinned process directory (${scenario})`, async (t) => {
+      const preferences = scenario === 'fresh with preferences';
+      const trust = preferences ? 'none' : scenario;
       const run = await fixture(t, key, { trust });
       const { peer, workingDirectory, launches } = run;
-      const { receipt } = await run.execute(selection, ['access', 'approvalPolicy', 'approvalsReviewer', 'model']);
+      const chosen = preferences ? { ...selection, webSearch: 'disabled', imageGeneration: false } as const : selection;
+      const { receipt } = await run.execute(chosen, ['access', 'approvalPolicy', 'approvalsReviewer', 'model']);
       assert.equal(launches.filter(({ purpose }) => purpose === 'session').length, 1);
       assert.ok(launches.some(({ purpose }) => purpose === 'probe'));
       for (const { cwd, args } of launches) {
@@ -377,6 +380,7 @@ for (const key of [false, true]) {
       assert.equal(historyMode, key ? 'legacy' : undefined);
       assert.deepEqual(start, {
         model: pair.model, sandbox: 'workspace-write', approvalPolicy: 'on-request', approvalsReviewer: 'user',
+        ...(preferences && { config: { web_search: 'disabled', 'features.image_generation': false } }),
       });
       assert.equal(peer.writes('turn/start').length, 1);
       const { input, ...turn } = peer.writes('turn/start')[0]!.params!;

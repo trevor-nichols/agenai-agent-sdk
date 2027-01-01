@@ -124,7 +124,8 @@ export function registerCodexVerification(instanceId: AgentInstanceId, readAutho
   return {
     discover, verifyAuthority,
     connect(value: Source) {
-      source = { ...value, authorityRevision: initial };
+      source = { ...value, authorityRevision: initial,
+        ...(controls?.readModelCatalog && { readModelCatalog: controls.readModelCatalog }) };
     },
     claim({ workingDirectory, sessionId, configuration }: AgentProviderSessionContext, restoring: () => boolean) {
       const active = source;

@@ -9,7 +9,7 @@ import { agentProtocolSerializedJsonBytes } from '@agen-ai/agent-protocol';
 import { AGENT_PROVIDER_EVIDENCE_BYTES_LIMIT } from '@agen-ai/agent-runtime';
 
 import {
-  createControlReceipt, parseControlReceipt, type ControlFieldSpec, type ControlReceiptSchema,
+  createControlReceipt, parseControlReceipt, type ControlFieldSpec, type ControlReceiptSpec,
 } from '../../src/controls/receipt.js';
 import { ControlError, controlReason } from '../../src/controls/types.js';
 
@@ -17,7 +17,7 @@ const model: ControlFieldSpec = {
   scope: 'session', earliest: 'before_input', sources: ['session.model', 'usage.model'], destinations: ['options.model'],
   accepts: value => value === 'one' || value === 'two',
 };
-const schema: ControlReceiptSchema<'fixture', 'model' | 'budget' | 'defaults'> = {
+const schema: ControlReceiptSpec<'fixture', 'model' | 'budget' | 'defaults'> = {
   provider: 'fixture',
   fields: {
     model,
@@ -38,6 +38,46 @@ const proposal = {
 };
 const replay = (value: unknown) => parseControlReceipt(schema, JSON.parse(JSON.stringify(value)));
 const modelField = (value: ReturnType<typeof replay>) => value.fields.find(entry => entry.field === 'model');
+
+test('a revision selects one complete inventory, including fields inherited by older proposals', () => {
+  const expanded = {
+    provider: 'fixture',
+    schemaRevision: 2,
+    fields: { ...schema.fields, extra: model },
+  } as const;
+  const parse = (value: unknown) => parseControlReceipt(expanded, value, schema);
+  const historical = createControlReceipt(schema, proposal).receipt();
+  const next = createControlReceipt(expanded, proposal);
+  next.sent('model', 'options.model', 'one');
+  next.reported('model', 'session.model', 'one');
+  const current = next.receipt();
+  assert.equal(current.schemaRevision, 2);
+  assert.equal(current.revision, 3);
+  assert.deepEqual(parse(historical), historical);
+  assert.deepEqual(parse(current), current);
+  assert.equal(current.fields.length, historical.fields.length + 1);
+  const { schemaRevision, ...untagged } = current;
+  for (const mixed of [
+    untagged, { ...historical, schemaRevision }, { ...current, schemaRevision: 3 },
+    { ...historical, version: 2 }, { ...current, fields: historical.fields },
+    { ...historical, runtime: { ...proposal.runtime, route: 'different' } },
+  ]) assert.throws(() => parse(mixed), /Invalid native control receipt/u);
+  assert.throws(() => parseControlReceipt(expanded, historical));
+  assert.throws(() => parseControlReceipt(schema, current));
+  for (const revision of [0, 1, 1.5, Number.MAX_SAFE_INTEGER + 1]) {
+    assert.throws(() => createControlReceipt({ ...expanded, schemaRevision: revision }, proposal));
+  }
+});
+
+test('a refusal with no inventory still uses exactly the named schema and its field vocabulary', () => {
+  const expanded = { provider: 'fixture', schemaRevision: 2, fields: { ...schema.fields, extra: model } } as const;
+  const refused = createControlReceipt(expanded, { refusal: controlReason('unsupported', 'prepare', 'extra') }).receipt();
+  assert.deepEqual(refused.fields, []);
+  assert.deepEqual(parseControlReceipt(expanded, refused, schema), refused);
+  const { schemaRevision, ...untagged } = refused;
+  assert.equal(schemaRevision, 2);
+  assert.throws(() => parseControlReceipt(expanded, untagged, schema));
+});
 
 test('a native thinking token budget admits only a nonnegative integer, even through a permissive field', () => {
   const make = (budgetTokens: unknown) => createControlReceipt(schema, {

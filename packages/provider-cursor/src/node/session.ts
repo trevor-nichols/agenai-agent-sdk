@@ -22,6 +22,7 @@ import { createCursorCloseReport, createCursorJoinedWrite, type CursorCleanupWai
 import { CursorFailure, cursorError, isCursorTransportFailure, type CursorNative } from './native.js';
 import { CURSOR_CONFIGURATION_FIELDS, CURSOR_DEFAULT_OPTION, CURSOR_DEFAULT_SETTING_SOURCES } from '../index.js';
 import type { CursorAgent, CursorProviderOptions } from './options.js';
+import { isCursorAbort } from './turnOutcome.js';
 import { startCursorRun, type CursorExecution } from './turn.js';
 import { awaitCursorApplication } from './rejections.js';
 import { cursorTurnMessage } from './turnInput.js';
@@ -160,6 +161,7 @@ export function createCursorSession(input: {
         observer: controls.observer, variant: controls.variant,
         runChecked: controls.runChecked, closeMcpApprovals: controls.closeMcpApprovals,
         confirmInitialRun: initialRun?.confirmAgent,
+        ...(controls.selection.abortOnCancel && { abortOnCancel: true }),
       },
       prepare: (signal) => input.refreshCredentials(signal, false), ...marketplace,
       ...(options.limits === undefined ? {} : { limits: options.limits }),
@@ -170,13 +172,13 @@ export function createCursorSession(input: {
         native.acknowledge('onProviderExecutionStarted', () => turn.onProviderExecutionStarted?.());
         signal.throwIfAborted();
         const mode = turn.interactionMode === 'plan' ? 'plan' : 'agent';
-        if (controls) admitCursorSend(controls, mode, signal);
+        const selected = controls && admitCursorSend(controls, mode, signal, turn);
         const send = () => native.dispatch('send prompt', 'agent.send', () => agent.send(message, {
-          mode,
+          mode, ...selected,
           onDelta: delta,
           local: { onConnectionStateChange: connection },
-        }), write);
-        return initialRun ? initialRun.claim(send) : send();
+        }), write, selected?.signal && { isCancellation: isCursorAbort });
+        return initialRun ? initialRun.claim(send, selected?.signal) : send();
       },
     }));
     latestTurn = execution;

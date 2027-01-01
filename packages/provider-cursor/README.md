@@ -92,11 +92,60 @@ Optional `sandboxEnabled`, `autoReview` and `enableAgentRetries` retain either
 Boolean value. Enabling the shell sandbox requires a supported platform and
 `sandboxReady: true` after the host has qualified its native helper and policy.
 An option sent to Cursor cannot prove enforcement. `mode: 'plan'` selects the
-native Plan send. The ordinary mode is `'agent'`. Native limits, approval and
-elicitation callbacks, structured output and a direct send signal stay outside
-this selection. Use the session's interrupt and cleanup lifecycle.
+native Plan send. The ordinary mode is `'agent'`. Check `menu.runOptions` before
+requesting any of the following features. An unknown SDK or an unavailable
+field keeps the original path available. Requesting an unavailable option
+fails preparation.
 
-An interrupt during `agent.send` waits for the returned handle's identity. If
+### Approve run options
+
+- Set `selection.maxSteps` (1–4,294,967,295) and/or `selection.maxOutputTokens`
+  (1–9,007,199,254,740,991) to positive integers. The driver sends only those
+  keys under `agent.send`'s `limits`. Provider queue and cleanup limits are
+  separate. Cursor checks after main-loop model calls. The last call can
+  overshoot and still finish normally. Reconnects can miss calls and children
+  are outside the counters. Preserve partial output, usage, account refusals
+  and `run_limit_reached`. Apply a separate spending policy.
+- Set `selection.abortOnCancel: true` to pass the owner's run signal to
+  `agent.send`. Cancellation before handoff sends nothing. Losing the handle
+  after handoff leaves acceptance uncertain. A matching native `ABORT_ERR`
+  after startup preserves already published text and available usage. Drain
+  the reader and await disposal. If an aborted send lost its handle, an empty
+  list cannot rule out a late executor. Keep cleanup owed until the original
+  reservation reaches a terminal state and its executor is released. Retry
+  cleanup only. Never replay a Task to recover a missing result.
+- For a structured Task, choose an ID in `menu.runOptions.structuredOutputModels`
+  and pass `output: { kind: 'json_schema', schema }` beside `selection` in
+  `prepare`. Review `launch.readOutput?.()` privately and pass it as `output`
+  on the one turn. The approved schema goes to `agent.send` as `outputSchema`.
+  Only the original root `RunResult.structuredOutput` can supply a JSON result.
+  Check terminal outcome, run identity and structured availability. Keep
+  `structured_output_not_json` and `structured_output_schema_mismatch` errors.
+  Never repair the text or assume children inherit the schema.
+
+### Handle private requests
+
+Supply `onToolApproval` or `onMcpElicitation` to the controlled factory and
+select `toolApproval: 'host'` or `mcpElicitation: 'host'` respectively.
+Only the selected callbacks reach `AgentOptions.local`. Cursor decides which
+operations need approval. Omission preserves its ordinary behavior.
+
+Each callback receives `(request, { requestId, scope, signal })`. Return the
+same private `requestId` with `kind: 'approved'` or `kind: 'rejected'` for a
+tool. A rejection can set `interrupt: true`. For an HTTPS URL challenge,
+return the ID and `action: 'accept'`, `'decline'` or `'cancel'`. Accept only
+after completing the interaction. Cursor may retry the challenged call.
+MCP login and ordinary questions use different paths.
+
+A callback can arrive before `agent.send` returns. Use the request ID even
+when several requests share or omit a tool-call ID. Scope is `'unknown'`.
+Decline if your policy requires root or child attribution. Keep the full
+request private, including commands, paths, diffs and URLs. Honor the signal.
+Revocation retires pending requests. Late replies, exceptions, malformed
+decisions and unknown shapes cannot grant access. No raw request, response
+or schema goes into the revision 2 receipt. Untagged receipts remain readable.
+
+Without the send signal, an interrupt during `agent.send` waits for the returned handle's identity. If
 `Run.agentId` is missing, unreadable or different from the created agent, the
 driver returns `cursor_interrupt_unconfirmed` without calling that handle's
 `cancel()`. It still reads the stream and result. Close reconciles the original

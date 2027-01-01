@@ -39,7 +39,9 @@ export class CodexAppServerConfigurationClient extends CodexAppServerIngress {
     return this.request('modelProvider/capabilities/read', {}, { signal });
   }
 
-  listControlFeatures(input: { names: readonly string[]; limit: number; cursor?: string }, signal: AbortSignal): Promise<CodexJsonValue> {
+  listControlFeatures(
+    input: { names: readonly string[]; limit: number; cursor?: string; threadId?: string }, signal: AbortSignal,
+  ): Promise<CodexJsonValue> {
     return this.request('experimentalFeature/list', { ...input, compact: false }, { signal });
   }
 

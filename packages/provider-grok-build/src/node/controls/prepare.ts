@@ -8,7 +8,8 @@ import { buildControlConfiguration, type ControlSource } from '@agen-ai/provider
 
 import { grokBuildControlSchema } from '../../controlReceipt.js';
 import {
-  grokBuildControlFields, isGrokBuildControlModel, type GrokBuildControlField, type GrokBuildControlMenu,
+  grokBuildConflictingOption, grokBuildControlFields, grokBuildLaunchOptions, isGrokBuildControlModel,
+  type GrokBuildControlField, type GrokBuildControlMenu,
   type GrokBuildControlModel, type GrokBuildControlSelection,
 } from '../../controlTypes.js';
 import {
@@ -56,6 +57,11 @@ export const prepareGrokBuildControls: ControlSource<
     if (!selectable(key)) throw new ControlError('unsupported', 'prepare');
     if (!grokBuildControlSchema.fields[key].accepts(selection[key])) throw new ControlError('invalid', 'prepare', key);
   }
+  for (const field of ['noAutoUpdate', 'webSettings', 'instructionFiles'] as const) {
+    if (Object.hasOwn(selection, field) !== Object.hasOwn(menu, field) || selection[field] !== menu[field]) {
+      throw new ControlError('stale', 'prepare', field);
+    }
+  }
   if (menu.sessionIdentity !== undefined && menu.sessionIdentity !== 'reserved' && menu.sessionIdentity !== 'provider-assigned') {
     throw new ControlError('unsupported', 'prepare', 'sessionIdentity');
   }
@@ -71,12 +77,31 @@ export const prepareGrokBuildControls: ControlSource<
   if (selection.permissionMode !== undefined && !menu.permissionModes.includes(selection.permissionMode)) {
     throw new ControlError('unsupported', 'prepare', 'permissionMode');
   }
+  for (const field of grokBuildLaunchOptions) {
+    if (Object.hasOwn(selection, field) && !menu.launchOptions?.includes(field)) {
+      throw new ControlError('unsupported', 'prepare', field);
+    }
+  }
+  if (selection.disallowedTools?.some(id => !menu.toolIds?.includes(id))) {
+    throw new ControlError('unsupported', 'prepare', 'disallowedTools');
+  }
+  if (selection.denyRules?.some(rule => !menu.denyRules?.includes(rule))) {
+    throw new ControlError('unsupported', 'prepare', 'denyRules');
+  }
+  const conflict = grokBuildConflictingOption(selection);
+  if (conflict) throw new ControlError('invalid', 'prepare', conflict);
   const matching = menu.models.filter(row => row.id === selection.model);
   if (matching.length > 1) throw new ControlError('ambiguous', 'prepare', 'model');
   const model = matching[0] ?? unavailable(menu, 'model', selection);
   const { samplingModel, effort, inherited } = pair(model, selection, menu);
+  const threshold = selection.autoCompactThresholdPercent;
+  if ((threshold !== undefined && threshold !== model.autoCompactThresholdPercent)
+    || (threshold === undefined && requireBeforeInput.includes('autoCompactThresholdPercent'))) {
+    throw new ControlError('unsupported', 'prepare', 'autoCompactThresholdPercent');
+  }
   for (const field of requireBeforeInput) {
-    if (field === excluded || !Object.hasOwn(grokBuildControlSchema.fields, field) || grokBuildControlSchema.fields[field].earliest !== 'before_input'
+    if (field === excluded || (field === 'instructionFiles' && !selection.instructionFiles)
+      || !Object.hasOwn(grokBuildControlSchema.fields, field) || grokBuildControlSchema.fields[field].earliest !== 'before_input'
       || (field === 'effort' && !effort) || (field === 'resolvedModelId' && !model.resolvedModelId)) {
       throw new ControlError('unsupported', 'prepare', field);
     }

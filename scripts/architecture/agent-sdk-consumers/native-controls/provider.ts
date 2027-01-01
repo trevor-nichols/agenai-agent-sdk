@@ -6,14 +6,14 @@ import assert from 'node:assert/strict';
 
 import type { AgentConfigurationCatalog } from '@agen-ai/agent-protocol';
 import { createFakeAgentProvider } from '@agen-ai/agent-runtime/testing';
-import { parseControlReceipt, type ControlOptions, type ControlReceiptSchema } from '@agen-ai/provider-kit';
+import { parseControlReceipt, type ControlOptions, type ControlReceiptSpec } from '@agen-ai/provider-kit';
 import { buildControlConfiguration, createControlledProvider } from '@agen-ai/provider-kit/node';
 
 type Model = 'fake-model' | 'fake-model-2';
 type Selection = Readonly<{ model: Model }>;
 export type Options = ControlOptions<'fake-provider'>;
 
-const schema: ControlReceiptSchema<'fake-provider', 'model'> = {
+const schema: ControlReceiptSpec<'fake-provider', 'model'> = {
   provider: 'fake-provider',
   fields: {
     model: {

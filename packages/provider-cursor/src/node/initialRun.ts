@@ -20,6 +20,7 @@ export function ownCursorInitialRun(input: {
   const { agent, sdk, native, cwd, store } = input;
   const list = sdk.Agent.listRuns;
   let claimed = false;
+  let dispatchedSignal: AbortSignal | undefined;
   let sending: Promise<unknown> | undefined;
   let releasing: Promise<void> | undefined;
 
@@ -43,6 +44,9 @@ export function ownCursorInitialRun(input: {
         && status !== 'finished' && status !== 'error' && status !== 'cancelled'))))) {
       throw new ControlError('ambiguous', 'cleanup');
     }
+    // An aborted send can reject before the executor appears. Even if it returns
+    // an unverified handle, only a terminal row confirms that the SDK stopped it.
+    if (dispatchedSignal?.aborted && (!run || status === 'running')) throw new ControlError('uncertain', 'cleanup');
     if (items.length === 1 && !nextCursor && run && agentId === (input.createdAgentId ?? agent.agentId) && status === 'running') {
       signal?.throwIfAborted();
       await native.dispatch('cancel unclaimed initial run', 'run.cancel', () => run.cancel(), write);
@@ -52,11 +56,14 @@ export function ownCursorInitialRun(input: {
 
   return {
     get pending() { return !claimed; },
+    // A Local signal can reject send before the SDK has even requested its executor.
+    get awaitingStartup() { return !claimed && dispatchedSignal?.aborted === true; },
     // Controlled sessions confirm the creating agent from the Run's single identity read.
     // Without that confirmation release() still owns the original reservation.
-    confirmAgent() { claimed = true; },
-    claim<T>(send: () => Promise<T>): Promise<T> {
+    confirmAgent() { claimed = true; dispatchedSignal = undefined; },
+    claim<T>(send: () => Promise<T>, signal?: AbortSignal): Promise<T> {
       if (claimed) return send();
+      if (input.createdAgentId !== undefined) dispatchedSignal = signal;
       const operation = send().then((run) => {
         if (input.createdAgentId === undefined) claimed = true;
         return run;

@@ -18,8 +18,10 @@ export interface ControlFieldSpec {
   readonly matches?: (selected: unknown, observed: unknown) => boolean;
 }
 
-export interface ControlReceiptSchema<P extends string = string, F extends string = string> {
+export interface ControlReceiptSpec<P extends string = string, F extends string = string> {
   readonly provider: P;
+  /** Omitted for the original field inventory. New inventories start at 2. */
+  readonly schemaRevision?: number;
   readonly fields: Readonly<Record<F, ControlFieldSpec>>;
   /** Pure provider-specific checks, for example mandatory IDs, legal sources and combinations. */
   readonly validate?: (receipt: ControlReceipt<P, F>) => boolean;
@@ -66,6 +68,8 @@ type Observation<F extends string> = Readonly<{
 export interface ControlReceipt<P extends string = string, F extends string = string> {
   readonly version: 1;
   readonly provider: P;
+  /** Provider field format. Independent of the envelope version and the observation counter. */
+  readonly schemaRevision?: number;
   readonly revision: number;
   readonly proposalRevision?: string;
   readonly launchId?: string;
@@ -106,14 +110,18 @@ export interface ControlReceiptObserver<P extends string = string, F extends str
 
 /** Capture facts from existing native observers. Never pass raw events, credentials or caller text. */
 export function createControlReceipt<P extends string, F extends string>(
-  schema: ControlReceiptSchema<P, F>, proposal: Proposal<NoInfer<F>>,
+  schema: ControlReceiptSpec<P, F>, proposal: Proposal<NoInfer<F>>,
 ): ControlReceiptObserver<P, F> {
   return observeReceipt(schema, proposal);
 }
 
-/** Verify internal consistency only. Authenticate the journal and compare approved IDs separately. */
-export function parseControlReceipt<P extends string, F extends string>(
-  schema: ControlReceiptSchema<P, F>, value: unknown,
+/**
+ * Verify internal consistency only. Authenticate the journal and compare approved IDs separately.
+ * A previous inventory is for offline reads only. Select by revision before processing observations.
+ */
+export function parseControlReceipt<P extends string, F extends string, Previous extends F = F>(
+  schema: ControlReceiptSpec<P, F>, value: unknown,
+  previous?: ControlReceiptSpec<NoInfer<P>, Previous>,
 ): ControlReceipt<P, F> {
-  return replayReceipt(schema, value);
+  return replayReceipt(schema, value, previous);
 }

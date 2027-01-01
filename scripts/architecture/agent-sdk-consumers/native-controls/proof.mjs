@@ -47,7 +47,8 @@ async function copySources(directory, publicExamples) {
     if (file.endsWith('.ts')) await copy(here, join('direct', file));
   }
   for (const file of [
-    'cursor/controls.ts', 'cursor/session.ts', 'provider-claude-code/controls.ts', 'provider-grok-build/controls.ts',
+    'cursor/controls.ts', 'cursor/session.ts', 'provider-claude-code/controls.ts', 'provider-claude-code/structured.ts',
+    'provider-grok-build/controls.ts',
     ...['peer', 'replay', 'verification', 'version'].map(name => 'provider-codex/example/' + name + '.ts'),
   ]) await copy(dirname(here), file);
   for (const file of await readdir(join(publicExamples, 'native-controls'))) {

@@ -2,12 +2,14 @@
 //                provider.ts - Bind one prepared control launch to Codex's verified account and menu
 // ------------------------------------------------------------------------------------------------
 
+import type { AgentInstanceId } from '@agen-ai/agent-protocol';
 import { ControlError, type ControlledProvider, type ControlOptions } from '@agen-ai/provider-kit';
 import { createControlledProvider } from '@agen-ai/provider-kit/node';
 
 import { CODEX_PROVIDER_KEY } from '../../index.js';
 import { codexControlSchema } from '../../controlReceipt.js';
 import type { CodexControlField, CodexControlMenu, CodexControlSelection } from '../../controlTypes.js';
+import { readCodexCallback } from '../applicationCallbacks.js';
 import { buildCodexProviderDriver } from '../driver.js';
 import type { CodexProviderOptions } from '../options.js';
 import { registerCodexVerification } from '../verification/discovery.js';
@@ -16,12 +18,28 @@ import type { CodexControlSnapshot } from './discovery.js';
 import { prepareCodexControls } from './prepare.js';
 import type { CodexControlRuntime } from './runtime.js';
 
-export type CodexControlledProviderOptions = CodexProviderOptions & ControlOptions<'codex'>;
+export type CodexControlledProviderOptions = CodexProviderOptions & ControlOptions<'codex'> & {
+  /** Optional private stdout from the same approved runtime's `codex debug models`.
+   * Bind its origin and revision to readAuthority. This synchronous reader must
+   * return a current snapshot, without network access or credential changes.
+   */
+  readonly readModelCatalog?: (scope: Readonly<{
+    instanceId: AgentInstanceId;
+    workingDirectory: string;
+    route: 'chatgpt' | 'api_key';
+    version: string;
+  }>) => string;
+};
 export type CodexControlledProvider = ControlledProvider<'codex', CodexControlMenu, CodexControlSelection, CodexControlField>;
 
 /** Discover on the materialized instance, then approve one immutable proposal through the host's consent store. */
 export function createCodexControlledProvider(options: CodexControlledProviderOptions): CodexControlledProvider {
   const { version, readAuthority, readApproval } = options;
+  const catalog = Object.getOwnPropertyDescriptor(options, 'readModelCatalog');
+  if ('readModelCatalog' in options && (!catalog?.enumerable || typeof catalog.value !== 'function')) {
+    throw new TypeError('Invalid Codex model catalog reader.');
+  }
+  const readModelCatalog = options.readModelCatalog;
   return createControlledProvider({ version, readAuthority, readApproval }, {
     providerKey: CODEX_PROVIDER_KEY, schema: codexControlSchema,
     async materialize(definition, current) {
@@ -51,6 +69,10 @@ export function createCodexControlledProvider(options: CodexControlledProviderOp
         return { binding, model: selection.model, reasoningEffort: selection.reasoningEffort, expiresAtMs };
       }, () => { binding = undefined; }, {
         current: runtime,
+        ...(readModelCatalog && { readModelCatalog: scope => readCodexCallback(
+          () => readModelCatalog(Object.freeze({ ...scope, instanceId: definition.instanceId })),
+          (value): value is string => typeof value === 'string',
+        ) }),
         guard(check) { checkConnection = check; },
         observed(snapshot, check) { observed = snapshot; checkGeneration = check; },
       });

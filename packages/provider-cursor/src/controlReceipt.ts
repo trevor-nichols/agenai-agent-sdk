@@ -2,7 +2,7 @@
 //                controlReceipt.ts - Offline checks for one Cursor Local agent and primary run
 // ------------------------------------------------------------------------------------------------
 
-import { parseControlReceipt, type ControlFieldSpec, type ControlReceiptSchema } from '@agen-ai/provider-kit';
+import { parseControlReceipt, type ControlFieldSpec, type ControlReceiptSpec } from '@agen-ai/provider-kit';
 import {
   cursorControlFields, cursorControlSettingSources, cursorControlTools, isConcreteCursorModel, isCursorControlIdentifier,
   type CursorControlField, type CursorControlReceipt,
@@ -54,7 +54,7 @@ function setting(
   return { ...cursorControlFields[name], destinations: [destination], sources: [], accepts };
 }
 
-const fields = {
+const previousFields = {
   model: {
     ...setting('model', 'AgentOptions.model', model), matches: matchesCursorModel,
     sources: ['agent.model', 'Run.model', 'RunResult.model', 'system/init.model'],
@@ -70,7 +70,24 @@ const fields = {
   toolInventory: {
     scope: 'run', earliest: 'during_run', destinations: [], sources: ['system/init.tools'], accepts: inventory,
   },
+} satisfies Record<string, ControlFieldSpec>;
+
+// The SDK checks its step counter as an unsigned 32-bit integer and the token counter as a safe integer.
+const positive = (value: unknown): value is number => typeof value === 'number' && Number.isSafeInteger(value) && value > 0;
+const fields = {
+  ...previousFields,
+  toolApproval: setting('toolApproval', 'AgentOptions.local.onToolApproval', value => value === 'host'),
+  mcpElicitation: setting('mcpElicitation', 'AgentOptions.local.onMcpElicitation', value => value === 'host'),
+  maxSteps: setting('maxSteps', 'agent.send.limits.maxSteps', value => positive(value) && value <= 0xffff_ffff),
+  maxOutputTokens: setting('maxOutputTokens', 'agent.send.limits.maxOutputTokens', positive),
+  structuredOutput: setting('structuredOutput', 'agent.send.outputSchema', value => value === true),
+  abortOnCancel: setting('abortOnCancel', 'agent.send.signal', value => value === true),
 } satisfies Record<CursorControlField, ControlFieldSpec>;
+
+const createOrder = [
+  'model', 'settingSources', 'tools', 'disallowedTools', 'sandboxEnabled', 'autoReview', 'enableAgentRetries', 'toolApproval', 'mcpElicitation',
+] as const;
+const sendOrder = ['mode', 'maxSteps', 'maxOutputTokens', 'structuredOutput', 'abortOnCancel'] as const;
 
 function validWrite(field: CursorControlField, selected: unknown, value: unknown) {
   if (field === 'toolInventory' || value === undefined) return false;
@@ -90,6 +107,9 @@ function valid(receipt: CursorControlReceipt): boolean {
   const selected = new Map(receipt.fields.filter(entry => 'selected' in entry).map(entry => [entry.field, entry.selected]));
   const choice = selected.get('model');
   if (!model(choice) || !isConcreteCursorModel(choice.id) || selected.has('toolInventory')) return false;
+  const creation = createOrder.filter(field => field === 'settingSources' || selected.has(field));
+  const run = sendOrder.filter(field => field === 'mode' || selected.has(field));
+  let runWrites = 0;
   const sent = new Set<CursorControlField>();
   const surfaces = new Set<string>();
   const inventories: Inventory[] = [];
@@ -102,21 +122,23 @@ function valid(receipt: CursorControlReceipt): boolean {
   let correlated = false;
   for (const fact of receipt.observations) {
     if (refused && fact.kind !== 'cleanup') return false;
-    // The kit validates the mode draft and then commits it atomically with dispatch.
-    if (!dispatched && sent.has('mode') && fact.kind !== 'dispatch') return false;
+    // The kit validates each draft write and then commits the complete send atomically with dispatch.
+    if (!dispatched && runWrites && fact.kind !== 'sent' && fact.kind !== 'dispatch') return false;
     switch (fact.kind) {
       case 'sent':
-        if (bound !== (fact.field === 'mode') || !validWrite(fact.field, selected.get(fact.field), fact.value)) return false;
+        if (!validWrite(fact.field, selected.get(fact.field), fact.value)) return false;
+        if (bound) {
+          if (fact.field !== run[runWrites]) return false;
+          runWrites++;
+        } else if (fields[fact.field].scope !== 'session'
+          || (receipt.schemaRevision === 2 && creation[sent.size] !== fact.field)) return false;
         sent.add(fact.field);
         break;
       case 'bind':
         if (settled) return false;
         if (fact.ids.sessionId) {
           if (!sent.has('model') || dispatched) return false;
-          if (!receipt.overflow) {
-            if (!sent.has('settingSources')) return false;
-            for (const field of selected.keys()) if (field !== 'mode' && !sent.has(field)) return false;
-          }
+          if (!receipt.overflow && creation.some(field => !sent.has(field))) return false;
           bound = true;
         }
         if (fact.ids.runId || fact.ids.requestId) {
@@ -125,7 +147,7 @@ function valid(receipt: CursorControlReceipt): boolean {
         }
         break;
       case 'dispatch':
-        if (!bound || !sent.has('mode')) return false;
+        if (!bound || runWrites !== run.length) return false;
         dispatched = true;
         break;
       case 'refuse':
@@ -179,15 +201,19 @@ function valid(receipt: CursorControlReceipt): boolean {
   return true;
 }
 
-export const cursorControlSchema: ControlReceiptSchema<'cursor_sdk', CursorControlField> = {
-  provider: 'cursor_sdk', fields, validate: valid,
+export const cursorControlSchema: ControlReceiptSpec<'cursor_sdk', CursorControlField> = {
+  provider: 'cursor_sdk', schemaRevision: 2, fields, validate: valid,
+};
+
+const previousSchema: ControlReceiptSpec<'cursor_sdk', keyof typeof previousFields> = {
+  provider: 'cursor_sdk', fields: previousFields, validate: valid,
 };
 
 /** Validate stored evidence offline. Compare the authenticated proposal and native identities separately. */
 export function parseCursorControlReceipt(value: unknown): CursorControlReceipt {
-  const receipt = parseControlReceipt(cursorControlSchema, value);
+  const receipt = parseControlReceipt(cursorControlSchema, value, previousSchema);
   // A stored snapshot cannot end inside the shared observer's private dispatch draft.
   const last = receipt.observations.at(-1);
-  if (last?.kind === 'sent' && last.field === 'mode') throw new TypeError('Invalid native control receipt.');
+  if (last?.kind === 'sent' && fields[last.field].scope === 'run') throw new TypeError('Invalid native control receipt.');
   return receipt;
 }

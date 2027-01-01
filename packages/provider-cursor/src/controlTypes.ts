@@ -24,21 +24,30 @@ export interface CursorControlSelection {
   readonly sandboxEnabled?: boolean;
   readonly autoReview?: boolean;
   readonly enableAgentRetries?: boolean;
+  /** Route native approval and elicitation requests to the approved host handlers. */
+  readonly toolApproval?: 'host';
+  readonly mcpElicitation?: 'host';
   readonly mode?: 'agent' | 'plan';
+  /** Native main-loop limits, checked after calls. Neither guarantees a spending ceiling. */
+  readonly maxSteps?: number;
+  readonly maxOutputTokens?: number;
+  /** Bind the first send to the session owner's cancellation signal. */
+  readonly abortOnCancel?: true;
 }
 
-/** A run's observed inventory is evidence only. It is never a filter or a pre-input guarantee. */
-export type CursorControlField = keyof CursorControlSelection | 'toolInventory';
+/** Inventory is observation only. The output marker comes from the private turn request. */
+export type CursorControlField = keyof CursorControlSelection | 'structuredOutput' | 'toolInventory';
 export type CursorControlReceipt = ControlReceipt<'cursor_sdk', CursorControlField>;
 export type CursorControlObserver = ControlReceiptObserver<'cursor_sdk', CursorControlField>;
 
 const preference = Object.freeze({ scope: 'session', earliest: 'unavailable' } as const);
+const run = Object.freeze({ scope: 'run', earliest: 'unavailable' } as const);
 export const cursorControlFields = Object.freeze({
   model: Object.freeze({ scope: 'session', earliest: 'before_input' } as const),
   tools: preference, disallowedTools: preference, settingSources: preference, sandboxEnabled: preference,
-  autoReview: preference, enableAgentRetries: preference,
-  mode: Object.freeze({ scope: 'run', earliest: 'unavailable' } as const),
-} satisfies Record<keyof CursorControlSelection, object>);
+  autoReview: preference, enableAgentRetries: preference, toolApproval: preference, mcpElicitation: preference,
+  mode: run, maxSteps: run, maxOutputTokens: run, structuredOutput: run, abortOnCancel: run,
+} satisfies Record<Exclude<CursorControlField, 'toolInventory'>, object>);
 
 // Cursor's Local catalog can synthesize "default" for "auto-smart" even when "auto" is already taken.
 // Also reserve generic router and host default IDs. Native observations may still contradict a concrete choice.
@@ -80,6 +89,15 @@ export interface CursorControlMenu {
   readonly settingSources: readonly CursorControlSettingSource[];
   readonly sandboxEnabled: readonly boolean[];
   readonly modes: readonly NonNullable<CursorControlSelection['mode']>[];
+  readonly runOptions?: Readonly<{
+    maxSteps: boolean;
+    maxOutputTokens: boolean;
+    toolApproval: boolean;
+    mcpElicitation: boolean;
+    abortOnCancel: boolean;
+    /** Canonical model IDs eligible for the private structured turn request. */
+    structuredOutputModels: readonly string[];
+  }>;
   readonly exclusions: readonly Readonly<{
     field: keyof CursorControlSelection;
     reason: 'unknown' | 'denied' | 'unsupported' | 'incomplete' | 'ambiguous';

@@ -3,16 +3,25 @@
 // ------------------------------------------------------------------------------------------------
 
 import { lstatSync, realpathSync, statSync } from 'node:fs';
-import { dirname, isAbsolute, join } from 'node:path';
+import { isAbsolute } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 import { containsHostSensitiveMaterial, ControlError } from '@agen-ai/provider-kit';
 
-import type { GrokBuildControlPermissionMode } from '../../controlTypes.js';
+import {
+  isGrokBuildControlPermissionMode, type GrokBuildControlPermissionMode, type GrokBuildDenyRule,
+  type GrokBuildLaunchOption, type GrokBuildToolId,
+} from '../../controlTypes.js';
 import { resolveGrokBuildBinaryPath } from '../binary.js';
-import { grokBuildPermissionModesFromHelp } from '../effectiveSettings.js';
+import { grokBuildOptions, listedGrokBuildValues } from './help.js';
 import type { GrokBuildNativeRuntimeOptions } from '../nativeContracts.js';
 import { readGrokBuildControlProbe } from '../processProbe.js';
 import { grokBuildControlVersion } from '../version.js';
+import {
+  bindApprovedGrokBuildSettings, grokBuildSettingsPaths, snapshotGrokBuildSettings, type GrokBuildApprovedSettings,
+} from './approvedSettings.js';
+import { grokBuildLaunchOptionsFromHelp } from './launchOptions.js';
+import { bindInstructions } from './instructions.js';
+import { grokDiscoveryUpdateGrant, grokIsolatedUpdateFlag } from './updatePolicy.js';
 
 export interface GrokBuildControlLaunch {
   readonly version: string;
@@ -21,21 +30,26 @@ export interface GrokBuildControlLaunch {
   readonly channel: string;
   readonly platform: string;
   readonly permissionModes: readonly GrokBuildControlPermissionMode[];
+  readonly launchOptions: readonly GrokBuildLaunchOption[];
+  readonly toolIds: readonly GrokBuildToolId[];
+  readonly denyRules: readonly GrokBuildDenyRule[];
+  readonly autoCompactThresholdPercent?: number;
+  readonly webSettings?: 'registered';
+  readonly beginInstructions?: ReturnType<typeof bindInstructions>['begin'];
+  readonly noAutoUpdate?: true;
   readonly command: string;
   readonly check: (native?: GrokBuildNativeRuntimeOptions, cwd?: string) => void;
 }
 
-function permissionModes(help: string): readonly GrokBuildControlPermissionMode[] {
-  // Never borrow another option's enumeration when a new CLI changes the help layout.
-  const rows = help.split(/\r?\n(?=[ \t]*-)/u).map(line => line.trim())
-    .filter(line => /^--permission-mode(?:\s|$)/u.test(line));
-  if (rows.length !== 1 || !/^--permission-mode[ \t]+<[A-Z_]+>\s/u.test(rows[0]!)) return [];
-  const lists = [...rows[0]!.matchAll(/\[possible values:\s*([^\]]+)\]/gu)];
-  if (lists.length !== 1) return [];
-  const modes = grokBuildPermissionModesFromHelp(rows[0]!);
-  if (modes.length !== lists[0]![1]!.split(',').length) return [];
-  return modes.filter((mode): mode is GrokBuildControlPermissionMode =>
-    mode === 'default' || mode === 'auto' || mode === 'bypassPermissions');
+/** Only the materializer can activate an approved selection. Other readers need immutable evidence. */
+export interface DiscoveredGrokBuildLaunch extends GrokBuildControlLaunch {
+  readonly activateThreshold: (selection: number) => void;
+}
+
+function permissionModes(options: ReturnType<typeof grokBuildOptions>): readonly GrokBuildControlPermissionMode[] {
+  const mode = options.get('--permission-mode');
+  if (!mode || !/^--permission-mode <[A-Z_]+>(?: |$)/u.test(mode.declaration)) return [];
+  return (listedGrokBuildValues(mode.block) ?? []).filter(isGrokBuildControlPermissionMode);
 }
 
 function identity(path: string, directory: boolean) {
@@ -47,19 +61,12 @@ function identity(path: string, directory: boolean) {
 }
 
 function sources(cwd: string, home: string, grokHome: string) {
-  const paths = new Set<string>([join(grokHome, 'config.toml')]);
-  for (const dir of [grokHome, join(home, '.grok'), '/etc/grok']) {
-    paths.add(join(dir, 'managed_config.toml'));
-    paths.add(join(dir, 'requirements.toml'));
-  }
-  for (let dir = cwd; ; dir = dirname(dir)) {
-    paths.add(join(dir, '.grok', 'config.toml'));
-    if (dirname(dir) === dir) break;
-  }
+  const { profile, policy, projects } = grokBuildSettingsPaths(cwd, home, grokHome);
+  const paths = new Set([profile, ...policy, ...projects]);
   return [...paths].map(path => lstatSync(path, { throwIfNoEntry: false }) && identity(path, false));
 }
 
-function capture(native: GrokBuildNativeRuntimeOptions, cwd: string) {
+function capture(native: GrokBuildNativeRuntimeOptions, cwd: string, approved?: GrokBuildApprovedSettings) {
   const { binaryPath, clientInfo, authMode, inheritedAuth, env, processFactory } = native;
   const { HOME: home, GROK_HOME: grokHome } = env;
   if (!binaryPath || !isAbsolute(binaryPath) || !isAbsolute(cwd) || !home || !isAbsolute(home) || !grokHome || !isAbsolute(grokHome)
@@ -72,37 +79,58 @@ function capture(native: GrokBuildNativeRuntimeOptions, cwd: string) {
   if (workspace.real !== cwd) throw new ControlError('invalid', 'discover');
   return {
     command: binaryPath, executable: identity(binaryPath, false), cwd, workspace, home: identity(home, true),
-    grokHome: identity(grokHome, true), settings: sources(cwd, home, grokHome), env: { ...env },
+    grokHome: identity(grokHome, true), env: { ...env },
+    // Without an application grant, retain the existing metadata-only reader for inherited settings.
+    inherited: approved ? [] : sources(cwd, home, grokHome),
     clientInfo: { ...clientInfo }, authMode, inheritedAuth, processFactory,
   };
 }
 
-function bindLaunch(native: GrokBuildNativeRuntimeOptions, cwd: string) {
+function bindLaunch(native: GrokBuildNativeRuntimeOptions, cwd: string, grant?: GrokBuildApprovedSettings, isolated = false) {
+  // An isolated launch without a settings grant permits only empty sources.
+  const approved = grant ?? (isolated ? {} : undefined);
   let baseline: ReturnType<typeof capture>;
-  try { baseline = capture(native, cwd); }
-  catch (error) {
+  let settings: ReturnType<typeof bindApprovedGrokBuildSettings> | undefined;
+  try {
+    baseline = capture(native, cwd, approved);
+    if (approved) settings = bindApprovedGrokBuildSettings(cwd, native.env.HOME!, native.env.GROK_HOME!, approved, isolated);
+  } catch (error) {
     if (error instanceof ControlError) throw error;
     throw new ControlError('unavailable', 'discover');
   }
   function check(current = native, directory = cwd, phase: 'open' | 'discover' = 'open') {
     try {
-      if (isDeepStrictEqual(capture(current, directory), baseline)) return;
+      if (isDeepStrictEqual(capture(current, directory, approved), baseline)) {
+        settings?.check();
+        return;
+      }
     } catch {
       // Do not surface paths or file system errors.
     }
     throw new ControlError('stale', phase);
   }
-  return { command: baseline.command, clean: baseline.settings.every(file => !file || file.size === 0n), check };
+  function activateThreshold(selection: number) {
+    if (!settings || !Object.is(selection, approved?.profile?.autoCompactThresholdPercent)) {
+      throw new ControlError('denied', 'open', 'autoCompactThresholdPercent');
+    }
+    check();
+    try { settings.activate(selection); }
+    catch { throw new ControlError('stale', 'open', 'autoCompactThresholdPercent'); }
+    check();
+  }
+  return { command: baseline.command, clean: baseline.inherited.every(file => !file || file.size === 0n), check, activateThreshold };
 }
 
-/** Only immutable launch facts and synchronous source checks survive the discovery lease. */
+/** The discovery lease ends before an approved fresh session may project a threshold. */
 export async function readGrokBuildControlLaunch(input: {
   readonly native: GrokBuildNativeRuntimeOptions;
   readonly cwd: string;
   readonly probeEnv: Readonly<Record<string, string>>;
+  readonly approvedSettings?: GrokBuildApprovedSettings;
+  readonly noAutoUpdate?: true;
   readonly signal: AbortSignal;
   readonly check: () => void;
-}): Promise<GrokBuildControlLaunch> {
+}): Promise<DiscoveredGrokBuildLaunch> {
   input.signal.throwIfAborted();
   input.check();
   const { native, cwd } = input;
@@ -114,16 +142,37 @@ export async function readGrokBuildControlLaunch(input: {
     || probeEnv.GROK_AUTH_PROVIDER_COMMAND !== undefined || !isDeepStrictEqual(probeEnv, expected)) {
     throw new ControlError('denied', 'discover');
   }
-  const { command, clean, check } = bindLaunch(native, cwd);
-  const probe = { native, command, cwd, probeEnv, signal: input.signal, check() {
+  const approved = snapshotGrokBuildSettings(input);
+  const noAutoUpdate = grokDiscoveryUpdateGrant(input);
+  const grant = noAutoUpdate ? { noAutoUpdate } : {};
+  const web = approved?.profile?.webSettings;
+  const instructionFiles = approved?.profile?.instructionFiles;
+  const bound = bindLaunch(native, cwd, approved, !!(noAutoUpdate || web || instructionFiles));
+  const { command, clean, activateThreshold } = bound;
+  const rules = instructionFiles && bindInstructions(instructionFiles, cwd, native.env.HOME!, native.env.GROK_HOME!);
+  const check: typeof bound.check = (...args) => {
+    bound.check(...args);
+    rules?.check();
+  };
+  const threshold = approved?.profile?.autoCompactThresholdPercent;
+  const probe = { ...grant, native, command, cwd, probeEnv, signal: input.signal, check() {
     input.check();
     check(native, cwd, 'discover');
   } };
   const version = grokBuildControlVersion(await readGrokBuildControlProbe(probe, ['--version']));
   if (!version || Object.values(version).some(value => containsHostSensitiveMaterial(value)
     || (native.credentialGuard && native.credentialGuard.redact(value) !== value))) throw new ControlError('incomplete', 'discover');
-  const root = await readGrokBuildControlProbe(probe, ['--help']);
-  const agent = await readGrokBuildControlProbe(probe, ['agent', '--help']);
-  if (!/^[ \t]*--no-leader[ \t]*\r?$/mu.test(agent)) throw new ControlError('unsupported', 'discover');
-  return Object.freeze({ ...version, command, permissionModes: Object.freeze(clean ? permissionModes(root) : []), check });
+  const flag = noAutoUpdate ? grokIsolatedUpdateFlag : undefined;
+  const root = grokBuildOptions(await readGrokBuildControlProbe(probe, ['--help']), flag);
+  if (flag && !root.size) throw new ControlError('unsupported', 'discover', 'noAutoUpdate');
+  const agent = grokBuildOptions(await readGrokBuildControlProbe(probe, ['agent', '--help']), flag);
+  if (flag && !agent.size) throw new ControlError('unsupported', 'discover', 'noAutoUpdate');
+  if (agent.get('--no-leader')?.declaration !== '--no-leader') throw new ControlError('unsupported', 'discover');
+  return Object.freeze({
+    ...version, ...grant, command, permissionModes: Object.freeze(clean ? permissionModes(root) : []), check, activateThreshold,
+    ...grokBuildLaunchOptionsFromHelp(clean ? root : new Map()),
+    ...(web && { webSettings: 'registered' as const }),
+    ...(rules && { beginInstructions: rules.begin }),
+    ...(threshold !== undefined && { autoCompactThresholdPercent: threshold }),
+  });
 }

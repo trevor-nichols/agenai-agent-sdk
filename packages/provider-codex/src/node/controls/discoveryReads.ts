@@ -111,10 +111,10 @@ function collaborationModes(result?: CodexJsonObject): readonly Preset[] | undef
   return presets;
 }
 
-const names = ['fast_mode', 'ultrafast_mode', 'shell_tool', 'view_image', 'image_generation'];
+const names = ['fast_mode', 'ultrafast_mode', 'shell_tool', 'view_image', 'image_generation', 'default_mode_request_user_input'];
 type Feature = { stage: string; enabled: boolean; defaultEnabled: boolean };
 
-async function featureList(client: CodexAppServerClient, signal: AbortSignal, check: () => void) {
+export async function featureList(client: CodexAppServerClient, signal: AbortSignal, check: () => void, threadId?: string) {
   const features = new Map<string, Feature>();
   const cursors = new Set<string>();
   const limit = AGENT_CONFIGURATION_OPTIONS_MAX_LENGTH;
@@ -123,9 +123,10 @@ async function featureList(client: CodexAppServerClient, signal: AbortSignal, ch
   for (let page = 0; page < 100; page++) {
     check();
     const result = await optional('experimentalFeature/list', () =>
-      client.listControlFeatures({ names, limit, ...(cursor && { cursor }) }, signal));
+      client.listControlFeatures({ names, limit, ...(threadId && { threadId }), ...(cursor && { cursor }) }, signal));
     if (!result) return page === 0 ? undefined : incomplete();
     const { data, nextCursor } = result;
+    if (result.threadId != null && result.threadId !== threadId) incomplete();
     if (result.states != null || !Array.isArray(data) || data.length > limit) incomplete();
     count += data.length;
     if (count > 1_000) incomplete();
