@@ -8,6 +8,7 @@ import { isDeepStrictEqual } from 'node:util';
 import type { AcpClient, AcpRequestOptions } from '@agen-ai/acp-transport';
 import { ControlError } from '@agen-ai/provider-kit';
 import { serializeBoundedCanonicalJson } from '@agen-ai/provider-kit/node';
+import { grokBuildSourceLists } from '../../controlTypes.js';
 import { parseGrokBuildNativePlugins, parseGrokBuildNativeSkills } from '../environment/native.js';
 import { recordGrokBuildValue as record } from '../nativeShape.js';
 import { sourceRoot, type GrokBuildSources } from './nativeSources.js';
@@ -80,15 +81,21 @@ function verifyServer(value: unknown, root: string, stdio: GrokBuildSources['std
 /** Skills are cwd-scoped. The other three methods take the verified native session ID. */
 export function bindSourceRegistry(sources: GrokBuildSources, home: string, cwd: string, grokHome: string) {
   const root = sourceRoot(home);
-  return async (client: AcpClient, sessionId: string, options: AcpRequestOptions, phase: 'discover' | 'open' | 'send') => {
-    async function read(domain: 'plugins' | 'skills' | 'hooks' | 'mcp') {
+  return async (
+    client: AcpClient, sessionId: string, options: AcpRequestOptions, phase: 'discover' | 'open' | 'send',
+    checkSession: (value: unknown, method: string) => void,
+  ) => {
+    async function read(domain: keyof typeof grokBuildSourceLists) {
       const params: Record<string, string> = domain === 'skills' ? { cwd } : { sessionId };
-      const value = await client.request('_x.ai/' + domain + '/list', params, options);
+      const method = grokBuildSourceLists[domain];
+      const value = await client.request(method, params, options);
       serializeBoundedCanonicalJson(value, { maximumBytes: 2 * 1024 * 1024, maximumDepth: 32 });
       matches(isDeepStrictEqual(Object.keys(record(value)), ['result']));
       const result = record(value).result;
-      matches(matchesSessionClaims(result, { sessionId, cwd }));
-      // Entries may describe other workspaces. Check only the list headers.
+      // Skills are workspace-wide unless the reply itself identifies a session.
+      const scoped = domain !== 'skills' || !everySessionHeader(result, row => !Object.hasOwn(row, 'sessionId'));
+      matches(matchesSessionClaims(result, { sessionId, cwd, ...(scoped && { activity: 'idle' as const }) }));
+      if (scoped) checkSession(result, method);
       if (!everySessionHeader(result, completeInventory)) throw new ControlError('incomplete', phase, 'nativeSources');
       return value;
     }

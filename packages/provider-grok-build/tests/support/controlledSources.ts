@@ -15,7 +15,7 @@ import { snapshotGrokBuildSettings } from '../../src/node/controls/approvedSetti
 export interface SourceTest {
   sources?: {
     setup(home: string): UpdateTrial;
-    list(method: string, probe: boolean, final: boolean): Json;
+    list(method: string, probe: boolean, final: boolean, sessionId: string): Json;
   };
 }
 
@@ -34,13 +34,14 @@ const nativeSources = {
   stdio: { name: 'local-server', sha256: digest(executable) },
 } as const;
 
-function fixture(fault?: Fault, apiKey = false) {
+function fixture(fault?: Fault, apiKey = false, percent?: number) {
   let plugin = '';
   let profile = '';
   let hook = '';
   let command = '';
   const trial: UpdateTrial & SourceTest = {
     apiKey, reserved: apiKey, preferences: { nativeSources: 'registered' },
+    approvedSettings: { profile: { nativeSources, ...(percent !== undefined && { autoCompactThresholdPercent: percent }) } },
     sources: {
       setup(home) {
         const root = join(home, 'approved-sources');
@@ -59,10 +60,10 @@ function fixture(fault?: Fault, apiKey = false) {
         if (fault === 'extra file') writeFileSync(join(plugin, '.mcp.json'), '{}');
         if (fault === 'ambient') mkdirSync(join(profile, 'hooks'));
         return {
-          approvedSettings: { profile: { nativeSources } },
           profileText: '[plugins]\npaths = ["' + plugin + '"]\n[[hooks.PostToolUse]]\n[[hooks.PostToolUse.hooks]]\n'
             + 'type = "command"\ncommand = "' + hook + '"\n[mcp_servers.local-server]\ncommand = "' + command + '"\n'
-            + (fault === 'args' ? 'args = ["unapproved"]\n' : ''),
+            + (fault === 'args' ? 'args = ["unapproved"]\n' : '')
+            + (percent === undefined ? '' : '[session]\nauto_compact_threshold_percent = ' + percent + '\n'),
         };
       },
       list(method, probe, final): Json {
@@ -93,16 +94,18 @@ function fixture(fault?: Fault, apiKey = false) {
   return trial;
 }
 
-function inventory(domain: 'plugins' | 'skills' | 'hooks' | 'mcp', phase: 'discover' | 'open' | 'send', claims: Record<string, Json>) {
-  const trial = fixture();
+function inventory(
+  domain: 'plugins' | 'skills' | 'hooks' | 'mcp', phase: 'discover' | 'open' | 'send',
+  claims: Record<string, Json>, trial = fixture(), echoSession = true,
+) {
   const sources = trial.sources!;
   const list = sources.list;
-  sources.list = (method, probe, final): Json => {
-    const reply = list(method, probe, final);
+  sources.list = (method, probe, final, sessionId): Json => {
+    const reply = list(method, probe, final, sessionId);
     if (method !== '_x.ai/' + domain + '/list' || phase !== (probe ? 'discover' : final ? 'send' : 'open')) return reply;
     assert.ok(reply && typeof reply === 'object' && !Array.isArray(reply));
     assert.ok(reply.result && typeof reply.result === 'object' && !Array.isArray(reply.result));
-    return { result: { ...reply.result, ...claims } };
+    return { result: { ...reply.result, ...(echoSession && { sessionId }), ...claims } };
   };
   return trial;
 }
@@ -172,6 +175,43 @@ export function testControlledSources(discover: Run<Discover>, prepare: Run<Prep
       assert.equal(peer.received.some(frame => frame.method === 'session/prompt'), false);
     });
   }
+
+  const conflicts: [Parameters<typeof inventory>[0], Record<string, Json>][] = [
+    ['hooks', { runningPromptId: 'other' }], ['plugins', { turnIndex: 1 }],
+    ['mcp', { context: { toolCallCount: 1 } }], ['skills', { heldPrompts: ['other'] }],
+    ['hooks', { permissionMode: 'auto' }], ['plugins', { currentModelId: 'other' }],
+    ['skills', { reasoningEffort: 'high' }],
+  ];
+  for (const [domain, header] of conflicts) {
+    test('private native sources reject contradictory ' + domain + ' session header ' + Object.keys(header)[0], async t => {
+      const trial = inventory(domain, 'send', { _meta: header });
+      trial.preferences = { ...trial.preferences, permissionMode: 'default' };
+      const { result, peer } = await dispatch(t, trial, false);
+      assert.equal(result.refusal?.code, 'mismatch');
+      assert.equal(peer.received.some(frame => frame.method === 'session/prompt'), false);
+      const field = 'currentModelId' in header ? 'model' : 'reasoningEffort' in header ? 'effort' : undefined;
+      if (field) {
+        assert.equal(result.fields.find(row => row.field === field)?.outcome, 'mismatch');
+        assert.ok(result.observations.some(fact => fact.kind === 'conflict' && fact.field === field
+          && fact.source === '_x.ai/' + domain + '/list' && fact.timing === 'before_input'));
+      }
+    });
+  }
+
+  test('a scoped list contradicting an approved threshold survives receipt replay on the key route', async t => {
+    const trial = inventory('mcp', 'send', { header: { context: { autoCompactThresholdPercent: 70 } } }, fixture(undefined, true, 65));
+    const { result } = await dispatch(t, trial, false);
+    assert.equal(result.fields.find(row => row.field === 'autoCompactThresholdPercent')?.outcome, 'mismatch');
+    assert.ok(result.observations.some(fact => fact.kind === 'conflict' && fact.field === 'autoCompactThresholdPercent'
+      && fact.source === '_x.ai/mcp/list' && fact.timing === 'before_input'));
+  });
+
+  test('a session-scoped registry rejects activity even without an echoed session ID', async t => {
+    const trial = inventory('hooks', 'discover', { header: { runningPromptId: 'other' } }, fixture(), false);
+    const probe = await discover(t, trial);
+    await probe.instance.dispose();
+    assert.equal(probe.discovery.kind, 'unavailable');
+  });
 
   test('private native sources accept a final page with unrelated additive metadata', async t => {
     await dispatch(t, inventory('skills', 'send', {

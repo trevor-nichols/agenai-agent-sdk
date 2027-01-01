@@ -7,7 +7,7 @@ import { isDeepStrictEqual } from 'node:util';
 import type { AcpClient, AcpRequestOptions } from '@agen-ai/acp-transport';
 import { ControlError } from '@agen-ai/provider-kit';
 
-import type { GrokBuildControlMenu } from '../../controlTypes.js';
+import { grokBuildSourceLists, type GrokBuildControlMenu } from '../../controlTypes.js';
 import { GROK_BUILD_MODELS_LIST_METHOD, GROK_BUILD_SESSIONS_LIST_METHOD } from '../acpExtensions.js';
 import { GROK_BUILD_REQUEST_TIMEOUT_MS } from '../constants.js';
 import { recordGrokBuildValue as record } from '../nativeShape.js';
@@ -146,6 +146,7 @@ export function createGrokBuildPairs(control: GrokBuildControlRuntime) {
       // Record a conflict only once the corresponding opening facts exist.
       const receipt = observer?.receipt();
       const beforeInputOnly = source === GROK_BUILD_SESSIONS_LIST_METHOD
+        || Object.values(grokBuildSourceLists).some(method => source === method)
         || (source === GROK_BUILD_MODELS_LIST_METHOD && field === 'autoCompactThresholdPercent');
       const canReport = beforeInputOnly ? receipt?.cleanup === 'pending' : receipt?.cleanup !== 'confirmed';
       if (field && receipt && receipt.send !== 'refused' && canReport && (source === GROK_BUILD_SESSION_INFO_METHOD
@@ -158,9 +159,9 @@ export function createGrokBuildPairs(control: GrokBuildControlRuntime) {
     }
   }
 
-  function assertResident(resident: unknown) {
-    assertSessionHeader(resident);
-    assertSelection(resident, GROK_BUILD_SESSIONS_LIST_METHOD);
+  function assertListHeader(value: unknown, method: string) {
+    assertSessionHeader(value);
+    assertSelection(value, method);
   }
 
   function assertIdleClaims(info: unknown, envelope: unknown) {
@@ -415,7 +416,7 @@ export function createGrokBuildPairs(control: GrokBuildControlRuntime) {
     const initial = read.sampling(info, envelope);
     openingTurns = initial.turns;
     if (execution) reportSampling(initial);
-    if (control.assignment) assertResident(resident);
+    if (control.assignment) assertListHeader(resident, GROK_BUILD_SESSIONS_LIST_METHOD);
     if (execution) confirmInstructions();
     const fresh = await readCatalog(signal);
     if (fresh.current !== first.model.current) throw new ControlError('mismatch', phase, 'model');
@@ -441,7 +442,7 @@ export function createGrokBuildPairs(control: GrokBuildControlRuntime) {
       confirmInstructions();
     }
     if (control.launch.verifySources) {
-      await control.launch.verifySources(active, nativeSessionId(), requestOptions(signal), phase);
+      await control.launch.verifySources(active, nativeSessionId(), requestOptions(signal), phase, assertListHeader);
       control.check();
       check();
     }
@@ -455,8 +456,12 @@ export function createGrokBuildPairs(control: GrokBuildControlRuntime) {
     checked = revision;
     await verifyGrokBuildAuth(client, control, signal, timeoutMs);
     check();
-    if (control.assignment) assertResident(await control.assignment.verifyRoster(client, requestOptions(signal)));
-    if (control.launch.verifySources) await control.launch.verifySources(client, nativeSessionId(), requestOptions(signal), 'send');
+    if (control.assignment) {
+      assertListHeader(await control.assignment.verifyRoster(client, requestOptions(signal)), GROK_BUILD_SESSIONS_LIST_METHOD);
+    }
+    if (control.launch.verifySources) {
+      await control.launch.verifySources(client, nativeSessionId(), requestOptions(signal), 'send', assertListHeader);
+    }
     await readIdle(signal);
     check();
     control.guard(check);

@@ -189,6 +189,33 @@ test('one-sided default evidence only permits explicit effort and a null display
   assert.ok(!observer!.receipt().observations.some(entry => entry.kind === 'reported' && entry.field === 'resolvedModelId'));
 });
 
+for (const shape of ['direct', 'envelope', 'result'] as const) {
+  test(`incomplete ${shape} model catalog headers stop discovery and Trial opening before selection`, async t => {
+    const trial = { menu: await discover(t), model: primary, effort: 'effort-high' };
+    for (const session of [undefined, trial]) {
+      for (const _meta of [{ partial: true }, { nextCursor: 'more' }, { header: { truncated: true } }]) {
+        const probe = fixture(t, session, undefined, { catalog: (_, list) => {
+          if (shape === 'direct') return { ...list, _meta };
+          return shape === 'envelope' ? { _meta, result: list } : { result: { ...list, _meta } };
+        } });
+        await assert.rejects(probe.open(), (error: unknown) => error instanceof ControlError
+          && error.reason.code === 'incomplete' && error.reason.phase === (session ? 'open' : 'discover'));
+        assert.deepEqual(probe.writes.map(write => write.method), ['_x.ai/models/list']);
+        if (!session) assert.throws(probe.pairs.menu, ControlError);
+      }
+    }
+  });
+}
+
+test('complete model catalog headers leave unrelated option payloads opaque', async t => {
+  const probe = fixture(t, undefined, undefined, { catalog: (_, list) => ({
+    _meta: { partial: false }, result: { ...list, _meta: { nextCursor: null },
+      availableModels: modelRows.map(row => ({ ...row, header: { truncated: true } })) },
+  }) });
+  await probe.open();
+  assert.deepEqual(probe.pairs.menu(), await discover(t));
+});
+
 test('session-scoped catalog replies must agree with the opening before any probe or input', async t => {
   const trial = { menu: await discover(t), model: primary, effort: 'effort-high', permissionMode: 'default' } as const;
   for (const detail of [{ turnIndex: 42 }, { turns: 4 }, { cwd: '/foreign' }, { sessionId: randomUUID() },

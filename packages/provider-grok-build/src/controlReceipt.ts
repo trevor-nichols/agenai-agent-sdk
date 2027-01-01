@@ -5,7 +5,7 @@
 import { parseControlReceipt, type ControlFieldSpec, type ControlReceiptSpec } from '@agen-ai/provider-kit';
 
 import {
-  grokBuildControlFields, grokBuildLaunchOptions, grokBuildObservationFields, hasGrokBuildLaunchConflict,
+  grokBuildControlFields, grokBuildLaunchOptions, grokBuildObservationFields, grokBuildSourceLists, hasGrokBuildLaunchConflict,
   isGrokBuildSandboxProfile, isGrokBuildAutoCompactThreshold, isGrokBuildControlIdentifier, isGrokBuildControlModel, isGrokBuildControlPermissionMode,
   isGrokBuildDenyRuleList, isGrokBuildReservationId, isGrokBuildToolList, isOriginalGrokBuildDenyRuleList, isOriginalGrokBuildToolList,
   isRevisionFiveGrokBuildDenyRuleList, isRevisionFiveGrokBuildToolList,
@@ -92,8 +92,12 @@ const revisionFiveFields = {
     sources: ['prompt_context.json'], accepts: value => value === 'registered' },
 } satisfies Record<RevisionFiveField, ControlFieldSpec>;
 
+const sourceLists: readonly string[] = Object.values(grokBuildSourceLists);
 const fields = {
   ...revisionFiveFields,
+  model: { ...revisionFiveFields.model, sources: [...revisionFiveFields.model.sources, ...sourceLists] },
+  effort: { ...revisionFiveFields.effort, sources: [...revisionFiveFields.effort.sources, ...sourceLists] },
+  [threshold]: { ...revisionFiveFields[threshold], sources: [...revisionFiveFields[threshold].sources, ...sourceLists] },
   sandboxProfile: launchField('sandboxProfile', isGrokBuildSandboxProfile),
   nativeSources: { ...grokBuildControlFields.nativeSources, destinations: ['profile.nativeSources'],
     sources: [], accepts: value => value === 'registered' },
@@ -245,6 +249,11 @@ function valid(receipt: GrokBuildControlReceipt): boolean {
             || (selected.has('effort') && configured.get('effort') !== selected.get('effort'))
             || !followsSampling(receipt.observations, index, selected)) return false;
           instructions = fact.kind === 'reported' ? 'matched' : 'conflict';
+        } else if (sourceLists.includes(fact.source)) {
+          // Registry headers can disprove a choice between the two idle reads, never confirm one.
+          if (!sent.has('nativeSources') || fact.kind !== 'conflict' || fact.timing !== 'before_input'
+            || dispatched || samples !== 1 || (fact.field === threshold && !checkThreshold)) return false;
+          if (fact.field === threshold) thresholdBlocked = true;
         } else if (fact.field === threshold) {
           if (!checkThreshold || !samples) return false;
           if (fact.source === info) {

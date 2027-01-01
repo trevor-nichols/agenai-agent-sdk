@@ -6,7 +6,7 @@ import { ControlError } from '@agen-ai/provider-kit';
 
 import { isGrokBuildAutoCompactThreshold, isGrokBuildControlIdentifier, isGrokBuildControlModel } from '../../controlTypes.js';
 import { GROK_BUILD_SESSION_HEADER_KEYS, recordGrokBuildValue as record } from '../nativeShape.js';
-import { completeInventory, matchesGrokBuildThreshold } from './sessionClaims.js';
+import { completeInventory, everySessionHeader, matchesGrokBuildThreshold } from './sessionClaims.js';
 
 const SELECTION_HEADERS = [...GROK_BUILD_SESSION_HEADER_KEYS, 'models', 'modelState'];
 
@@ -208,10 +208,10 @@ export function grokBuildSettingReaders(safe: (value: string) => boolean, phase:
 
   function catalog(value: unknown): GrokModelList {
     const envelope = record(value);
-    complete(envelope);
+    if (!everySessionHeader(envelope, completeInventory)) incomplete();
     if ('result' in envelope && ('availableModels' in envelope || 'currentModelId' in envelope)) ambiguous();
     const list = 'result' in envelope ? record(envelope.result) : envelope;
-    complete(list);
+    if (list !== envelope && !everySessionHeader(list, completeInventory)) incomplete();
     const current = identifier(list.currentModelId);
     const acceptsUnlistedModelIds = record(list._meta).acceptsUnlistedModelIds;
     if (acceptsUnlistedModelIds !== undefined && typeof acceptsUnlistedModelIds !== 'boolean') incomplete();

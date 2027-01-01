@@ -58,6 +58,25 @@ function completed(fields: Choices) {
   return observer.receipt();
 }
 
+test('source lists can only contradict a registered choice between idle reads', () => {
+  for (const registered of [false, true]) {
+    const observer = start(registered ? { nativeSources: 'registered' } : {});
+    if (registered) observer.sent('nativeSources', 'profile.nativeSources', 'registered');
+    observer.sent('reservationId', 'session/new._meta.sessionId', reservationId);
+    observer.sent('model', 'session/new._meta.modelId', model);
+    observer.bind({ sessionId: reservationId });
+    observer.reported('reservationId', info, reservationId);
+    observer.reported('model', 'configOptions', model);
+    const source = '_x.ai/plugins/list';
+    assert.throws(() => observer.conflict('model', source));
+    observer.reported('samplingModel', info, model);
+    assert.throws(() => observer.reported('model', source, model));
+    if (!registered) assert.throws(() => observer.conflict('model', source));
+    observer.reported('samplingModel', info, model);
+    assert.throws(() => observer.conflict('model', source));
+  }
+});
+
 test('revision 6 records launch requests in order without claiming enforcement after success', () => {
   const wire = completed({ ...requests, [threshold]: 60 });
   const receipt = parseGrokBuildControlReceipt(JSON.parse(JSON.stringify(wire)));

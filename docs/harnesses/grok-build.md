@@ -217,7 +217,8 @@ Discovery, Trial opening and final admission compare the plugin, hook and MCP li
 by session ID and the skills list by workspace. Each reply must contain the complete
 list in one page. A conflicting session or workspace in a response header, a partial
 list, missing or extra entries, disabled sources, unresolved servers or changes to
-the approved files prevent dispatch.
+the approved files prevent dispatch. A session header reporting activity or contradicting
+the approved selection also stops input, even if the next idle read would agree.
 The agent names come from the plugin inventory. Receipt evidence records delivery
 only. It cannot prove the agent loaded, a hook ran or a child inherited a tool.
 The SDK does not supply a client MCP transport. These cases use scripted ACP peers.

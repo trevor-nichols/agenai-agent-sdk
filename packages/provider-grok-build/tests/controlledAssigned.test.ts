@@ -105,7 +105,7 @@ async function discover(t: TestContext, trial: Trial, mode: 'reserved' | 'omitte
       const resident = { sessionId: id, cwd, origin: { kind: 'local' }, resident: true, activity: 'idle',
         modelId: model, reasoningEffort: wireEffort };
       if (trial.sources && method && /^_x\.ai\/(plugins|skills|hooks|mcp)\/list$/u.test(method)) {
-        return trial.sources.list(method, probe, final);
+        return trial.sources.list(method, probe, final, id);
       }
       switch (method) {
         case '_x.ai/auth/info': return trial.apiKey ? { methodId } : { methodId, principalId: 'scripted' };

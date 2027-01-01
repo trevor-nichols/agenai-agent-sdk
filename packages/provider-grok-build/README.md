@@ -181,6 +181,10 @@ stops input. The driver checks ownership and activity in session replies and pri
 notifications, including `x.ai/sessionDetail` and legacy `x.ai/sessionConfig` headers.
 A model list reply or update can name the session inside a wrapped result.
 The same checks apply there. A catalog without any session ID describes the process.
+A partial catalog, including a pagination marker in a nested header, cannot supply choices.
+Plugin, hook and MCP lists belong to the requested session. Skills lists are workspace-wide
+unless they identify a session. Session headers can contradict the approved settings
+or report activity even when the listed entries match.
 Individual option rows describe settings and cannot establish ownership.
 The driver checks the reported model and effort independently because
 two effort levels can share a sampling model. A partial header alone cannot confirm

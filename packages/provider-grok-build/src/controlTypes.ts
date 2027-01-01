@@ -14,6 +14,11 @@ export function isGrokBuildSandboxProfile(value: unknown): value is GrokBuildSan
 const modes = ['default', 'acceptEdits', 'auto', 'dontAsk', 'bypassPermissions', 'plan'] as const;
 export type GrokBuildControlPermissionMode = typeof modes[number];
 
+// Only the list headers can contradict a controlled selection. The rows describe extensions.
+export const grokBuildSourceLists = Object.freeze({
+  plugins: '_x.ai/plugins/list', skills: '_x.ai/skills/list', hooks: '_x.ai/hooks/list', mcp: '_x.ai/mcp/list',
+});
+
 export const grokBuildLaunchOptions = Object.freeze([
   'disableWebSearch', 'disableMemory', 'disableSubagents', 'disablePlan', 'disallowedTools', 'denyRules', 'tools',
 ] as const);
