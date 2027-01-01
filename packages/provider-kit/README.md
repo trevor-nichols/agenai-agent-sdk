@@ -69,6 +69,57 @@ and dependent labels and descriptions as display text, as it does for
 top-level options. It drops an entry whole when one of its option IDs or its
 default may not be shown, so that menu reads as unknown.
 
+## One approved native session
+
+Applications should use their provider's factory and offline reader. The following ports
+are for provider authors. They keep consent outside serializable session configuration.
+
+1. Use `createControlledProvider` from `@agen-ai/provider-kit/node` with a provider schema,
+   a materializer and the application's two synchronous readers. Register a private instance
+   for one launch. Its materializer must defer native discovery, own every probe and retain
+   cleanup until disposal. Use a fresh instance for another launch.
+2. Discover in the canonical directory. Retain account, source, policy and runtime facts
+   privately. Return a bounded menu of complete choices and a safe runtime description.
+   Call `check()` after asynchronous reads. Missing authority or cancellation prevents use.
+3. Validate the whole choice in `prepare`. Reject unknown fields. Build protocol selections
+   with `buildControlConfiguration` and describe the receipt fields. Review the frozen
+   proposal in the application. Return the identical approval handle only while the
+   principal, instance, session, directory and proposal remain authorized.
+4. Send `launch.configuration` to the standalone host or `launch.sessionConfiguration` to
+   the direct adapter. Use the approved session ID and pass `launch.interactionMode` in
+   the object form of the turn. Keep idle parking off. Opening interactions require the
+   direct adapter. The controlled port captures the text and turn fields synchronously
+   before calling host consent readers. Only the signal and start observer remain live.
+   The earlier of the launch expiry and the turn's optional `deadlineAt` limits
+   dispatch and subsequent grants. Neither clock restarts during verification.
+   Preserve the harness's questions and approval prompts.
+5. In the driver, obtain the current execution after admission. Recheck provider-specific
+   facts in the source's synchronous `check` port. Observe only the original native operation.
+   Validate the final immutable frame. Pass its `{ field, destination, value }` entries to
+   `reserveSend(entries)`. They become visible together with dispatch only if the final
+   consent check succeeds. Use `observer.sent` separately for startup values. Write the
+   primary frame with no callbacks or waits after reservation. A throw after reservation
+   leaves delivery uncertain. Never replay the Task.
+   For later requests, translate the native decision before checking consent. Call
+   `check()` after host callbacks and queue waits, immediately before handing over a grant,
+   answer or lasting settings change. Keep one-shot refusals and cancellation available
+   after revocation. Only the provider knows how a native reply affects the session.
+   The kit tracks terminal output using the existing reader.
+6. If opening fails with unfinished cleanup, retain the error and call its `retryCleanup()`.
+   A direct adapter caller can verify ownership with
+   `isAgentProviderSessionCleanupErrorFor(error, input)` from `@agen-ai/agent-runtime`
+   using the exact object passed to `createSession`. The retry only finishes cleanup.
+   It cannot reopen the session or send the Task. Disposing the controlled instance
+   also starts or joins that same retry. If it fails, disposal reports `session opening`
+   as owed and the instance ID stays reserved. Retry disposal after resolving the cause.
+7. Close any returned session and dispose the instance even after a failure. Disposing
+   during opening revokes authorization immediately. An in-flight reply can still identify
+   the session the provider must close before the opening records its refusal. Inspect
+   `launch.receipt()` after cleanup. Retain the cleanup owner for any remaining debt. Parse saved receipts with
+   the provider's portable reader, which uses `parseControlReceipt` from the kit root.
+   Authenticate storage and compare approved identities separately. A parsed record cannot
+   authorize execution or prove the source of the data.
+
 ## Live smoke settings
 
 A provider's live tests call `readLiveSmokeSettings(providerKey)` and skip

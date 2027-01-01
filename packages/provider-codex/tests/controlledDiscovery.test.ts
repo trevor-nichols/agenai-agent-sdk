@@ -1,0 +1,308 @@
+// ------------------------------------------------------------------------------------------------
+//                controlledDiscovery.test.ts - Discovery against a changing native directory - Dependencies: controlledPeer
+// ------------------------------------------------------------------------------------------------
+
+import './support/requireHomeGuard.js';
+import assert from 'node:assert/strict';
+import test from 'node:test';
+
+import type { CodexJsonValue } from '../src/node/protocol.js';
+import { absent, configuration, controls, model, pair, secondModel, settings } from './support/controlledPeer.js';
+import { waitUntil } from './support/providerExecutionReader.js';
+import { submit } from './support/verifiedSession.js';
+
+test('a fresh probe keeps dispatch names, future efforts, tiers and preset dependencies separate from picker IDs', async (t) => {
+  const { available, peer, workingDirectory } = await controls(t);
+  const discovery = await available();
+  const { menu } = discovery;
+  assert.ok(Object.isFrozen(menu.models[0]?.supportedReasoningEfforts));
+  assert.equal(menu.models.length, 2);
+  const luna = menu.models.find((row) => row.id === model.id);
+  assert.equal(luna?.model, model.model);
+  assert.equal(luna?.defaultReasoningEffort, 'medium');
+  assert.ok(luna?.supportedReasoningEfforts.includes('future'));
+  assert.ok(luna.serviceTiers.includes('default'));
+  assert.ok(luna.serviceTiers.includes('priority'));
+  assert.equal(luna.defaultServiceTier, 'priority');
+  assert.equal(luna.multiAgentVersion, 'v2');
+  assert.equal(menu.collaborationModes.find((preset) => preset.mode === 'plan')?.reasoningEffort, 'medium');
+  assert.doesNotMatch(JSON.stringify(discovery), /user-one|workspace-one|private-fixture|private-revision|sha256:/u);
+
+  assert.ok(peer.writes('model/list').length >= 2);
+  for (const { params } of peer.writes('model/list')) {
+    assert.equal(params?.includeHidden, false);
+    assert.equal(params.modelProvider, 'openai');
+  }
+  // The credential read is separate from the two source checks surrounding the menu.
+  assert.ok(peer.writes('config/read').filter(({ params }) => params?.includeLayers === true).length >= 2);
+  for (const { params } of peer.writes('config/read')) assert.equal(params?.cwd, workingDirectory);
+  assert.equal(peer.writes('permissionProfile/list')[0]?.params?.cwd, workingDirectory);
+  assert.equal(peer.writes('experimentalFeature/list')[0]?.params?.compact, false);
+  for (const method of ['account/read', 'modelProvider/list', 'configRequirements/read', 'modelProvider/capabilities/read']) {
+    assert.ok(peer.writes(method).length, method);
+  }
+  for (const method of ['account/login/start', 'thread/start', 'turn/start', 'config/value/write', 'config/batchWrite']) {
+    assert.equal(peer.writes(method).length, 0, method);
+  }
+  peer.assertClosed();
+});
+
+test('missing optional reads remove only dependent choices', async (t) => {
+  const { choose, controller, peer } = await controls(t, { reads: {
+    'collaborationMode/list': absent, 'permissionProfile/list': absent,
+    'modelProvider/capabilities/read': absent, 'experimentalFeature/list': absent,
+  } });
+  const input = await choose();
+  const { menu } = input.discovery;
+  assert.deepEqual(menu.collaborationModes, []);
+  assert.deepEqual(menu.permissionProfiles, []);
+  assert.deepEqual(menu.webSearchModes, []);
+  assert.deepEqual(Object.keys(menu.features), []);
+  assert.equal(controller.prepare(input).kind, 'ready');
+  assert.equal(peer.writes('thread/start').length, 0);
+});
+
+for (const fault of ['missing policy', 'missing body', 'missing layer version', 'missing origins', 'wrong provider'] as const) {
+  test(`discovery refuses ${fault} without probing a thread`, async (t) => {
+    const { result } = configuration();
+    const { discover, peer } = await controls(t, { reads: {
+      'configRequirements/read': () => fault === 'missing policy' ? absent() : fault === 'missing body' ? { result: {} } : undefined,
+      'config/read': () => {
+        if (fault === 'missing layer version') return { result: { ...result, layers: result.layers.map(({ name, config }) => ({ name, config })) } };
+        if (fault === 'missing origins') return { result: { config: result.config, layers: result.layers } };
+        if (fault === 'wrong provider') return configuration({ values: { model_provider: 'foreign' } });
+        return { result };
+      },
+    } });
+    assert.equal((await discover()).kind, 'unavailable');
+    assert.equal(peer.writes('thread/start').length, 0);
+    peer.assertClosed();
+  });
+}
+
+for (const fault of ['hidden', 'duplicate default', 'alias collision', 'missing effort', 'loop', 'long cursor', 'second page error', 'changed'] as const) {
+  test(`an invalid second model page never publishes a partial menu (${fault})`, async (t) => {
+    const { discover, peer } = await controls(t, { reads: {
+      'model/list': ({ params }) => {
+        if (!params.cursor) return { result: { data: [model], nextCursor: 'next' } };
+        if (fault === 'second page error') return { error: { code: -32603, message: 'private backend detail' } };
+        const row = {
+          ...secondModel, hidden: fault === 'hidden', isDefault: fault === 'duplicate default',
+          ...(fault === 'alias collision' && { id: model.model }),
+          ...(fault === 'missing effort' && { defaultReasoningEffort: 'absent' }),
+        };
+        return {
+          before: fault === 'changed' ? [{ method: 'model/list/changed', params: {} }] : [],
+          result: { data: [row], nextCursor: fault === 'loop' ? 'next' : fault === 'long cursor' ? 'x'.repeat(4097) : null },
+        };
+      },
+    } });
+    const result = await discover();
+    assert.equal(result.kind, 'unavailable');
+    assert.doesNotMatch(JSON.stringify(result), /private backend detail/u);
+    assert.equal(peer.writes('model/list').length, 2);
+    peer.assertClosed();
+  });
+}
+
+test('null requirements, no constrained keys and an explicitly empty approval list are distinct', async (t) => {
+  const policies: CodexJsonValue[] = [null, {}, { allowedApprovalPolicies: [] }];
+  for (const requirements of policies) {
+    const { choose, controller, peer } = await controls(t, { reads: {
+      'configRequirements/read': () => ({ result: { requirements } }),
+    } });
+    const input = await choose();
+    const denied = requirements !== null && typeof requirements === 'object' && 'allowedApprovalPolicies' in requirements;
+    assert.deepEqual(input.discovery.menu.approvalPolicies, denied ? [] : ['on-request', 'never']);
+    assert.equal(controller.prepare(input).kind, denied ? 'rejected' : 'ready');
+    assert.equal(peer.writes('thread/start').length, 0);
+  }
+});
+
+test('a managed policy intersects native modes and profile eligibility before preparation', async (t) => {
+  const { choose, controller } = await controls(t, { reads: {
+    'configRequirements/read': () => ({ result: { requirements: {
+      allowedApprovalPolicies: ['on-request'], allowedApprovalsReviewers: ['user'],
+      allowedSandboxModes: ['read-only'], allowedPermissionProfiles: { ':workspace': false, ':read-only': true },
+    } } }),
+  } });
+  const input = await choose();
+  const { menu } = input.discovery;
+  assert.deepEqual(menu.approvalPolicies, ['on-request']);
+  assert.deepEqual(menu.approvalsReviewers, ['user']);
+  assert.deepEqual(menu.sandboxModes, ['read-only']);
+  assert.deepEqual(menu.permissionProfiles, [':read-only']);
+  assert.equal(controller.prepare({ ...input, selection: { ...pair, approvalPolicy: 'never' } }).kind, 'rejected');
+});
+
+test('canceling a pending discovery disposes the exact probe and never starts work', async (t) => {
+  const held = Promise.withResolvers<void>();
+  const abort = new AbortController();
+  const { discover, peer } = await controls(t, { reads: {
+    'model/list': () => ({ result: { data: [model], nextCursor: null }, after: held.promise }),
+  } });
+  try {
+    const pending = discover(abort.signal);
+    await waitUntil(() => !!peer.writes('model/list').length, 'model read');
+    abort.abort();
+    const result = await pending;
+    assert.equal(result.kind, 'unavailable');
+    assert.equal(result.reason.code, 'canceled');
+    assert.equal(peer.writes('thread/start').length, 0);
+    await waitUntil(() => peer.processes.every((child) => child.closed()), 'canceled probe disposal');
+    peer.assertClosed();
+  } finally {
+    held.resolve();
+  }
+});
+
+test('a credential policy read cannot replace the fresh managed-policy response', async (t) => {
+  const { discover, peer } = await controls(t, { reads: {
+    'configRequirements/read': ({ count }) => count === 1 ? { result: { requirements: null } } : absent(),
+  } });
+  assert.equal((await discover()).kind, 'unavailable');
+  assert.equal(peer.writes('configRequirements/read').length, 2);
+  assert.equal(peer.writes('thread/start').length, 0);
+});
+
+test('a local or provider restriction excludes the route even with a complete model menu', async (t) => {
+  const denied: CodexJsonValue[] = [
+    { allowLocal: false }, { allowedModelProviders: [] }, { allowedLoginMethods: ['api'] },
+  ];
+  for (const requirements of denied) {
+    const { discover, peer } = await controls(t, { reads: {
+      'configRequirements/read': () => ({ result: { requirements } }),
+    } });
+    assert.equal((await discover()).kind, 'unavailable');
+    assert.equal(peer.writes('thread/start').length, 0);
+  }
+});
+
+test('a masked native identifier cannot become a selectable value', async (t) => {
+  const { discover, peer } = await controls(t, { reads: {
+    'model/list': () => ({ result: { data: [{ ...model, id: '[REDACTED]' }], nextCursor: null } }),
+  } });
+  assert.equal((await discover()).kind, 'unavailable');
+  assert.equal(peer.writes('thread/start').length, 0);
+});
+
+test('a partial feature registry cannot establish even a listed tier', async (t) => {
+  const { discover, peer } = await controls(t, { reads: {
+    'experimentalFeature/list': ({ count }) => count === 1 ? { result: { data: [
+      { name: 'fast_mode', stage: 'stable', enabled: true, defaultEnabled: true },
+    ], nextCursor: 'more' } } : absent(),
+  } });
+  assert.equal((await discover()).kind, 'unavailable');
+  assert.equal(peer.writes('experimentalFeature/list').length, 2);
+  assert.equal(peer.writes('thread/start').length, 0);
+});
+
+const ultra = { ...pair, serviceTier: { kind: 'listed', id: 'ultrafast' } } as const;
+const tierModel = {
+  ...model, defaultServiceTier: 'ultrafast',
+  serviceTiers: ['priority', 'ultrafast', 'flex'].map(id => ({ id, name: id, description: id })),
+};
+
+function speedReads(
+  capability: () => CodexJsonValue | undefined, features: Record<string, boolean>, featureRequirements: Record<string, boolean>,
+) {
+  return {
+    'model/list': () => ({ result: { data: [tierModel], nextCursor: null } }),
+    'experimentalFeature/list': () => ({ result: {
+      data: Object.entries(features).map(([name, enabled]) => ({ name, stage: 'stable', enabled, defaultEnabled: true })),
+      nextCursor: null,
+    } }),
+    'configRequirements/read': () => {
+      const value = capability();
+      return { result: { requirements: { featureRequirements }, ...(value !== undefined && { supportsIndependentSpeedModes: value }) } };
+    },
+  };
+}
+
+const fast = { fast_mode: true };
+const speeds = { fast_mode: true, ultrafast_mode: true };
+const allTiers = ['priority', 'ultrafast', 'flex', 'default'];
+const withoutUltra = ['priority', 'flex', 'default'];
+for (const [scenario, capability, registry, policy, expected] of [
+  ['omitted with only Fast registered', undefined, fast, {}, allTiers],
+  ['omitted with Fast denied', undefined, speeds, { fast_mode: false }, ['flex']],
+  ['null with Fast disabled', null, { ...speeds, fast_mode: false }, {}, ['flex']],
+  ['false with only Fast registered', false, fast, {}, allTiers],
+  ['shared with Ultrafast denied', false, fast, { ultrafast_mode: false }, withoutUltra],
+  ['shared with Ultrafast disabled', false, { ...fast, ultrafast_mode: false }, {}, withoutUltra],
+  ['independent with Fast denied', true, speeds, { fast_mode: false }, ['ultrafast', 'flex']],
+  ['independent with Ultrafast denied', true, speeds, { ultrafast_mode: false }, withoutUltra],
+  ['independent with only Fast registered', true, fast, {}, withoutUltra],
+] as const) {
+  test(`speed mode policy (${scenario}) filters the menu and explicit selection`, async t => {
+    const run = await controls(t, { reads: speedReads(() => capability, registry, policy) });
+    const input = await run.choose(ultra);
+    const row = input.discovery.menu.models[0]!;
+    const eligible = expected.some(id => id === 'ultrafast');
+    assert.deepEqual(row.serviceTiers, expected);
+    assert.equal(row.defaultServiceTier, eligible ? 'ultrafast' : undefined);
+    assert.ok(input.discovery.menu.inherit.includes('serviceTier'));
+    assert.equal(run.controller.prepare(input).kind, eligible ? 'ready' : 'rejected');
+    assert.equal(run.peer.writes('thread/start').length, 0);
+  });
+}
+
+test('an invalid speed mode capability cannot establish independent policy', async t => {
+  const run = await controls(t, { reads: speedReads(() => 'true', speeds, { fast_mode: false }) });
+  const result = await run.discover();
+  assert.equal(result.kind, 'unavailable');
+  assert.equal(result.reason.code, 'incomplete');
+});
+
+test('a disabled Fast gate preserves inheritance and excludes the explicit standard reset', async t => {
+  const reads = speedReads(() => true, speeds, { fast_mode: false });
+  const { controller, choose } = await controls(t, { reads });
+  const result = controller.prepare(await choose({ ...pair, serviceTier: { kind: 'standard' } }));
+  assert.equal(result.kind, 'rejected');
+  assert.equal(result.reason.field, 'serviceTier');
+  const run = await controls(t, {
+    reads, opening: { serviceTier: null },
+    turn: ({ threadId }) => ({ afterReceipt: [settings(threadId, { serviceTier: null })] }),
+  });
+  const { receipt } = await run.execute(pair);
+  assert.equal(receipt.terminal, 'completed');
+  assert.equal(receipt.invalidation, undefined);
+  assert.equal(run.peer.writes('thread/start')[0]?.params?.serviceTier, undefined);
+  assert.equal(run.peer.writes('turn/start')[0]?.params?.serviceTier, undefined);
+});
+
+test('independent Ultrafast reaches the opening when Fast is denied', async t => {
+  const run = await controls(t, {
+    reads: speedReads(() => true, speeds, { fast_mode: false }),
+    opening: { serviceTier: 'ultrafast' },
+    turn: ({ threadId }) => ({ afterReceipt: [settings(threadId, { serviceTier: 'ultrafast' })] }),
+  });
+  const { receipt } = await run.execute(ultra, ['serviceTier']);
+  assert.equal(run.peer.writes('thread/start')[0]?.params?.serviceTier, 'ultrafast');
+  assert.equal(run.peer.writes('turn/start')[0]?.params?.serviceTier, undefined);
+  assert.equal(receipt.fields.find(row => row.field === 'serviceTier')?.outcome, 'matched');
+});
+
+test('a speed mode capability change invalidates an identical menu before input', async t => {
+  let independent = true;
+  const run = await controls(t, { reads: speedReads(() => independent, speeds, {}), opening: { serviceTier: 'ultrafast' } });
+  const { input, launch } = await run.approve(ultra);
+  const session = await run.adapter.createSession(input);
+  independent = false;
+  await assert.rejects(submit(session));
+  await session.close({ reason: 'other' });
+  assert.equal(launch.receipt().send, 'refused');
+  assert.equal(run.peer.writes('turn/start').length, 0);
+});
+
+test('an inherited writable sandbox with no established project trust cannot open a thread', async (t) => {
+  const { choose, controller, peer } = await controls(t, { reads: {
+    'config/read': () => configuration({ values: { sandbox_mode: 'workspace-write' } }),
+  } });
+  const input = await choose();
+  assert.ok(!input.discovery.menu.inherit.includes('access'));
+  assert.ok(!input.discovery.menu.permissionProfiles.includes(':workspace'));
+  assert.ok(input.discovery.menu.sandboxModes.includes('workspace-write'));
+  assert.equal(controller.prepare(input).kind, 'rejected');
+  assert.equal(peer.writes('thread/start').length, 0);
+});

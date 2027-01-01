@@ -1,8 +1,12 @@
 import assert from 'node:assert/strict';
 import test, { type TestContext } from 'node:test';
 
+import { controlReason } from '@agen-ai/provider-kit';
+
+import { parseCodexControlReceipt } from '../src/index.js';
 import { CODEX_FILE_CHANGE_TURN } from '../src/testing/fixtures/fileChangeTurn.js';
 import { CODEX_RECORDED_RELEASES, type CodexRecordedRelease } from './support/codexReleases.js';
+import { controls, pair, settings } from './support/controlledPeer.js';
 import { providerOutputIterator, readEventsUntil, readProviderOutputs, settleWithin, waitUntil } from './support/providerExecutionReader.js';
 import { acknowledgeTurn, completeTurn, ENTRY_POINTS, lifecyclePeer, methodOf, PUBLIC_WAIT_MS, startTurn } from './support/publicLifecycleHarness.js';
 import { report } from './support/selectionTurn.js';
@@ -133,5 +137,54 @@ for (const change of ['unchanged', 'withdrawn', 'restored', 'withdrawn during di
     if (change === 'withdrawn during display') assert.equal(run.approvals.size, 0);
     assert.equal(selection.kind, 'reported');
     assert.equal(selection.admission, change === 'unchanged' ? 'checked_before_send' : 'invalidated');
+  });
+}
+
+for (const change of [
+  'unchanged', 'withdrawn', 'expired', 'queued by close', 'withdrawn after tier mismatch',
+  'masked', 'masked and withdrawn', 'masked and withdrawn on final pull',
+]) {
+  test(`a controlled receipt reflects admission at terminal delivery (${change})`, async t => {
+    if (change === 'expired') t.mock.timers.enable({ apis: ['Date'], now: Date.now() });
+    let onDisplay = () => false;
+    const mismatch = change === 'withdrawn after tier mismatch';
+    const run = await controls(t, {
+      displayPolicy(value, { field }) {
+        if (field === 'threadId' && onDisplay()) return '[redacted]';
+        return value;
+      },
+      turn: ({ threadId }) => ({ afterReceipt: [settings(threadId, mismatch ? { serviceTier: null } : {})] }),
+    });
+    const { input, launch } = await run.approve({ ...pair, serviceTier: { kind: 'listed', id: 'priority' } });
+    const session = await run.adapter.createSession(input);
+    const { outputs } = session.startTurn({ ...task, interactionMode: launch.interactionMode });
+    await readEventsUntil(outputs, event => event.type === 'turn.started', 'the controlled start');
+    if (change === 'queued by close') await session.close(CLOSE);
+    let displays = 0;
+    onDisplay = () => {
+      if (!launch.receipt().ids.turnId) return false;
+      if (++displays === 1 && change === 'masked and withdrawn on final pull') return false;
+      if (change.includes('withdrawn')) run.approvals.clear();
+      if (change === 'expired') t.mock.timers.setTime(launch.proposal.expiresAtMs + 1);
+      return change.startsWith('masked');
+    };
+    const selection = report(await Array.fromAsync(readProviderOutputs(outputs)));
+    assert.ok(displays > 0);
+    if (change.includes('withdrawn')) assert.equal(run.approvals.size, 0);
+    if (change.startsWith('masked')) assert.deepEqual(selection, { kind: 'unavailable', reason: 'protected' });
+    else {
+      assert.equal(selection.kind, 'reported');
+      assert.equal(selection.admission, change === 'unchanged' ? 'checked_before_send' : 'invalidated');
+    }
+    const delivered = launch.receipt();
+    assert.deepEqual(delivered.invalidation, change === 'unchanged' || change === 'masked' ? undefined
+      : mismatch ? controlReason('mismatch', 'observe', 'serviceTier') : controlReason('stale', 'observe'));
+    if (change !== 'queued by close') await session.close(CLOSE);
+    await run.instance.dispose();
+    const receipt = parseCodexControlReceipt(launch.receipt());
+    assert.equal(receipt.send, 'settled');
+    assert.equal(receipt.terminal, 'completed');
+    assert.equal(receipt.cleanup, 'confirmed');
+    assert.deepEqual(receipt.invalidation, delivered.invalidation);
   });
 }

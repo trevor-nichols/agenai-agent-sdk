@@ -27,6 +27,7 @@ export function createClaudeCodePromptCallbacks(input: {
   const canUseTool: ClaudeCodeCanUseTool = (toolName, toolInput, options) => input.run(() => {
     const { signal, ...visible } = options;
     return input.bridge.enter<ClaudeCodePermissionResult>({
+      primaryActivity: !options.agentID,
       nativeRequestId: options.requestId ?? options.toolUseID,
       toolUseId: options.toolUseID,
       ...(options.agentID ? { agentId: options.agentID } : {}),
@@ -38,6 +39,7 @@ export function createClaudeCodePromptCallbacks(input: {
     });
   });
   const onElicitation: ClaudeCodeOnElicitation = (request, options) => input.run(() => input.bridge.enter({
+    primaryActivity: false,
     nativeRequestId: options.requestId,
     signal: options.signal,
     builder: claudeCodeElicitationBuilder(request),
@@ -49,6 +51,7 @@ export function createClaudeCodePromptCallbacks(input: {
     dialogs += 1;
     const requestId: string | undefined = options.requestId;
     return input.bridge.enter<ClaudeCodeDialogReply>({
+      primaryActivity: request.dialogKind === 'refusal_fallback_prompt',
       nativeRequestId: requestId ?? `user-dialog:${dialogs}`,
       ...(typeof request.toolUseID === 'string' ? { toolUseId: request.toolUseID } : {}),
       signal: options.signal,

@@ -7,6 +7,8 @@ import type { AgentProviderSessionContext } from '@agen-ai/agent-runtime';
 import { CodexAppServerRequestError } from '../client.js';
 import { createCodexCallWaiters, waitForCodexCaller } from '../client/joinedCall.js';
 import { codexMethodUnoffered, CodexUnsupportedError } from '../client/unoffered.js';
+import { verifyControlOpening } from '../controls/opening.js';
+import { controlOpeningSettings } from '../controls/wire.js';
 import type { CodexAuthMode } from '../homeLayout.js';
 import type { CodexSessionObservations } from '../mapperTypes.js';
 import { codexRecord, codexString, type CodexJsonValue } from '../protocol.js';
@@ -50,6 +52,7 @@ export function createCodexSessionMaterializer(options: CodexTurnDependencies & 
     }
 
     const { owner, verification } = observations;
+    const controls = verification?.controls;
     verification?.assertCurrent();
     const { client, skillLoading, source } = await createSessionClient(input);
     client.admitThrough(owner);
@@ -81,8 +84,8 @@ export function createCodexSessionMaterializer(options: CodexTurnDependencies & 
         : await work((signal) => waitForCodexCaller(client.startThread(
             {
               ...permissions,
+              ...(controls ? controlOpeningSettings(controls) : { cwd: input.workingDirectory }),
               serviceName: options.serviceName,
-              cwd: input.workingDirectory,
               // Native copied history keeps forks independent of the source session's CODEX_HOME.
               ...(authMode === 'api_key' ? { historyMode: 'legacy' } : {}),
             },
@@ -93,6 +96,11 @@ export function createCodexSessionMaterializer(options: CodexTurnDependencies & 
       if (verification) {
         assertVerifiedCodexThread(verification, threadResult, input.workingDirectory, providerConversationId === null
           ? { method: 'thread/start' } : { method: 'thread/resume', threadId: providerConversationId });
+        if (controls) {
+          // Codex may reload project settings at open. Recheck the executing process before exposing a binding.
+          await work((signal) => verification.verify(client, signal));
+          verifyControlOpening(controls, threadResult, verification.protects, observations.display);
+        }
       }
     } catch (error) {
       observations.settings.settleOpening(error instanceof CodexAppServerRequestError ? 'refused' : admitted ? 'lost' : 'unsent');

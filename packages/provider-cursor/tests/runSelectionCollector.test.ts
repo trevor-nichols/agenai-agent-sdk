@@ -6,6 +6,11 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { AGENT_PROVIDER_EVIDENCE_BYTES_LIMIT, createAgentProviderEvidence } from '@agen-ai/agent-runtime';
 import { CURSOR_RUN_SELECTION_SOURCE, parseCursorRunSelection, type CursorRunSelection } from '@agen-ai/provider-cursor';
+import { createControlReceipt } from '@agen-ai/provider-kit';
+import { cursorControlSchema, parseCursorControlReceipt } from '../src/controlReceipt.js';
+import type { CursorControlModel } from '../src/controlTypes.js';
+import { createCursorControlObservation } from '../src/node/controlObservation.js';
+import { projectCursorNativeShape } from '../src/node/nativeShape.js';
 import type { CursorRun } from '../src/node/options.js';
 import { createCursorRunSelectionCollector } from '../src/node/runSelection.js';
 
@@ -155,6 +160,24 @@ test('ignore child, queued, uncorrelated and unrelated messages before reading t
   ].map((fields) => ({ ...init, ...fields, get model() { reads++; return unexpected(); } }));
   assert.deepEqual(collect(handle, selected, messages), reported('result', full));
   assert.equal(reads, 0);
+});
+
+test('a controlled init can stop approvals without filling a missing handle agent ID in v1', () => {
+  const missing = { id: runId, requestId };
+  const unavailable = { kind: 'unavailable', reason: 'missing_identity' };
+  let reads = 0;
+  const message = { ...init, get model() { reads++; return { ...full, maxMode: true }; } };
+  assert.deepEqual(collect(missing, result, [message]), unavailable);
+  assert.equal(reads, 0);
+  const collector = createCursorRunSelectionCollector(agentId);
+  collector.observeHandle(missing);
+  let blocked = false;
+  const fields = collector.observeInit(message, { variant: full, closeMcpApprovals() { blocked = true; } });
+  projectCursorNativeShape('stream', message, () => {}, fields);
+  assert.equal(blocked, true);
+  assert.equal(reads, 1);
+  collector.observeResult(result);
+  assert.deepEqual(collector.report(() => true), unavailable);
 });
 
 test('the SDK Run can expose prototype getters and unrelated outer fields must stay unread', () => {
@@ -320,4 +343,117 @@ test('all four compatible init shapes fit, repeated reordered pairs cost no addi
   const different = { ...init, model: { id: 'other-model' } };
   assert.deepEqual(collect(handle, selected, [...messages, different]), limited);
   assert.deepEqual(collect(handle, selected, [different, ...messages]), limited);
+});
+
+// ------------------------------------------------------------------------------------------------
+//                Independent controlled evidence from the same captured Local stream
+// ------------------------------------------------------------------------------------------------
+
+function controlled(model: CursorControlModel) {
+  const observer = createControlReceipt(cursorControlSchema, {
+    proposalRevision: 'rev', launchId: 'launch', runtime: { version: '1.7.0', route: 'harness_login' },
+    selection: { model, settingSources: [] },
+  });
+  observer.sent('model', 'AgentOptions.model', model);
+  observer.sent('settingSources', 'AgentOptions.local.settingSources', []);
+  observer.bind({ sessionId: agentId });
+  observer.dispatch([{ field: 'mode', destination: 'agent.send.mode', value: 'agent' }]);
+  const collector = createCursorRunSelectionCollector(agentId);
+  let closed = false;
+  const variant = { id: model.id, params: model.params ?? [], maxMode: model.maxMode === true };
+  const evidence = createCursorControlObservation(observer, collector.primary, variant, () => { closed = true; });
+  return {
+    grantsClosed: () => closed,
+    start(runModel?: CursorControlModel) {
+      collector.observeHandle({ ...handle, model: runModel });
+      evidence.observeHandle();
+    },
+    message(value: unknown) {
+      const fields = collector.observeInit(value);
+      evidence.observeInit(projectCursorNativeShape('stream', value, () => {}, fields));
+    },
+    finish(resultModel?: CursorControlModel, guard: (text: string) => boolean = () => true) {
+      collector.observeResult({ ...result, model: resultModel });
+      const report = collector.report(guard);
+      evidence.publish(report, guard, false);
+      observer.settle('completed');
+      observer.cleanup('confirmed');
+      const receipt = parseCursorControlReceipt(JSON.parse(JSON.stringify(observer.receipt())));
+      return { receipt, report, outcome: receipt.fields.find(entry => entry.field === 'model')?.outcome };
+    },
+  };
+}
+
+const approved = { id: 'tern' };
+
+for (const source of ['missing run models', 'explicit Max'] as const) {
+  test(`controlled init disproves the approved model independently of v1 reporting (${source})`, () => {
+    const run = controlled(approved);
+    const repeated = source === 'explicit Max' ? approved : undefined;
+    run.start(repeated);
+    assert.equal(run.grantsClosed(), false);
+    let reads = 0;
+    run.message({ ...init, get model() { reads++; return repeated ? { ...approved, maxMode: true } : { id: 'unapproved-model' }; } });
+    assert.equal(run.grantsClosed(), true);
+    run.message({ ...init, model: approved });
+    const { receipt, report, outcome } = run.finish(repeated);
+    assert.equal(reads, 1);
+    assert.deepEqual(report, repeated ? reported('handle_and_result', approved) : { kind: 'unavailable', reason: 'missing_model' });
+    assert.equal(outcome, 'mismatch');
+    assert.equal(receipt.invalidation?.code, 'mismatch');
+    assert.deepEqual(receipt.observations.filter(fact => 'source' in fact && fact.source === 'system/init.model'),
+      [{ kind: 'conflict', field: 'model', source: 'system/init.model', timing: 'during_run' }]);
+    assert.doesNotMatch(JSON.stringify(receipt), /unapproved-model/u);
+  });
+}
+
+test('controlled init cannot fill gaps or attribute another run, and partial claims respect omissions', () => {
+  const run = controlled(full);
+  run.start();
+  run.message({ ...init, agent_id: 'child', model: approved });
+  run.message({ ...init, run_id: 'queued', model: approved });
+  run.message(init);
+  run.message({ ...init, model: minimal });
+  run.message({ ...init, model: { ...full, params: [context, fast] } });
+  assert.equal(run.grantsClosed(), false);
+  const { receipt, outcome } = run.finish();
+  assert.equal(receipt.invalidation?.code, 'incomplete');
+  assert.equal(outcome, 'unavailable');
+  assert.equal(receipt.observations.some(fact => 'source' in fact && fact.source === 'system/init.model'), false);
+
+  const simple = controlled(approved);
+  simple.start(approved);
+  simple.message({ ...init, model: { ...approved, maxMode: false } });
+  assert.equal(simple.grantsClosed(), false);
+  assert.equal(simple.finish(approved).receipt.invalidation, undefined);
+});
+
+test('a captured primary contradiction ends grants but final protection can still withhold the claim', () => {
+  const changed = { ...full, params: [context, { ...fast, value: 'true' }] };
+  for (const source of ['handle', 'init']) {
+    const run = controlled(full);
+    run.start(source === 'handle' ? changed : full);
+    assert.equal(run.grantsClosed(), source === 'handle');
+    if (source === 'init') run.message({ ...init, model: changed });
+    assert.equal(run.grantsClosed(), true);
+    const { report, receipt } = run.finish(full, text => text !== 'true');
+    assert.deepEqual(report, protectedReport);
+    assert.equal(receipt.invalidation?.code, 'incomplete');
+    assert.deepEqual(receipt.ids, { sessionId: agentId });
+    assert.equal(receipt.observations.some(fact => fact.kind === 'conflict'), false);
+  }
+});
+
+test('replay accepts only a single negative init claim and requires invalidation before settlement', () => {
+  const run = controlled(approved);
+  run.start(approved);
+  run.message({ ...init, model: { ...approved, maxMode: true } });
+  const { receipt } = run.finish(approved);
+  const observations = receipt.observations.flatMap(fact => [fact, ...(fact.kind === 'conflict' ? [fact] : [])]);
+  assert.throws(() => parseCursorControlReceipt({ ...receipt, observations, revision: receipt.revision + 1 }));
+  const { invalidation, ...rest } = receipt;
+  assert.ok(invalidation);
+  assert.throws(() => parseCursorControlReceipt({
+    ...rest, observations: receipt.observations.filter(fact => fact.kind !== 'invalidate'), revision: receipt.revision - 1,
+  }));
 });

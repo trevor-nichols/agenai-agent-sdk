@@ -7,7 +7,10 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
+import { ClaudeCodeSecureStores } from '../src/node/configurationReads.js';
+import { claudeCodeReportedCredentials } from '../src/node/configuredCredentials.js';
 import { CLAUDE_CODE_SUBSTITUTION_ORIGINS } from '../src/node/credentialSources.js';
+import { claudeCodeLearnedText } from '../src/node/credentialVariables.js';
 import { expectedCredentialDerivations, expectedCredentialReaders, expectedSubstitutionOrigins } from './support/credentialSourceContract.js';
 import { censusReaders, readerProgram } from './support/readerCensus.js';
 
@@ -18,6 +21,33 @@ test('census: production credential readers supply the expected source key, sele
   assert.deepEqual(failures, []);
   assert.deepEqual(actualReaders, expectedCredentialReaders);
   assert.deepEqual(derivations, expectedCredentialDerivations);
+});
+
+test('census: the report-only path cannot claim a file source or omit its own JSON derivation', () => {
+  const { root, program } = readerProgram({
+    'configuredCredentials.ts': (source) => source
+      .replace("readEnvironment('settings.report.env', settings)", "readEnvironment('settings.env', settings)")
+      .replace('const forms = claudeCodeJsonCredentialForms(values);', 'const forms = values;'),
+  });
+  const { actualReaders, derivations, failures } = censusReaders(program, root);
+  assert.deepEqual(failures, []);
+  assert.notDeepEqual(actualReaders['configuredCredentials.ts'], expectedCredentialReaders['configuredCredentials.ts']);
+  assert.deepEqual(derivations['configuredCredentials.ts'], ['claudeCodeJsonCredentialForms(values)']);
+  assert.notDeepEqual(derivations['configuredCredentials.ts'], expectedCredentialDerivations['configuredCredentials.ts']);
+});
+
+test('the report-only reader learns the reported value and its JSON spelling independently of the launch environment', async () => {
+  const reported = 'test-reported-"quoted"-0000';
+  const launch = 'test-launch-0000';
+  const context = { env: { API_TOKEN: launch }, stores: new ClaudeCodeSecureStores(true) };
+  const published: string[] = [];
+  const learned = await claudeCodeReportedCredentials({ settingsEnv: { API_TOKEN: reported } }, context,
+    values => published.push(...values.map(claudeCodeLearnedText)));
+  assert.deepEqual(published, learned.map(claudeCodeLearnedText));
+  assert.ok(published.includes(reported));
+  assert.ok(published.includes(JSON.stringify(reported).slice(1, -1)));
+  assert.ok(!published.includes(launch));
+  assert.deepEqual(await claudeCodeReportedCredentials({}, context), []);
 });
 
 test('census: swapping the raw report and configured connection keys changes the reader contract', () => {

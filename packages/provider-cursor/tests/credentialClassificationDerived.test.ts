@@ -8,7 +8,7 @@ import { dirname, join } from 'node:path';
 import test from 'node:test';
 import { logCell } from './support/caseLog.js';
 import { base, checks, clientInfo, commands, configuredAuth, env, fixture, header, headerReading, headerSetCases,
-  paddedHeader, sources, unicodeWritten, unlockedPem, version } from './support/credentialMatrix.js';
+  paddedHeader, readsPrefixedKey, sources, unicodeWritten, unlockedPem } from './support/credentialMatrix.js';
 import { item6Json as encodeJson, item6WrittenJson as exactJson, item6WriteFile as jsonFile, item6FormEncode as encodeForm,
   item6Readings as readings, item6OpaqueClaims as opaqueClaims, referenceItem6Field as expected } from './support/item6Oracle.js';
 import { authDataDir, authStore } from './support/mcpAuthStore.js';
@@ -63,7 +63,7 @@ test('generated derived spellings follow their exact consumers', async (t) => {
     await rm(fx.authPath);
     for (const route of ['api-key', 'environment', 'prefixed-environment', 'login', 'sdk-store', 'inference-jwt', 'declared'] as const) {
       const mode = route === 'inference-jwt' ? 'inference' : route === 'declared' ? 'native' : 'bearer';
-      const claims = route === 'prefixed-environment' && version !== '1.5.2'
+      const claims = route === 'prefixed-environment' && !readsPrefixedKey
         ? [] : opaqueClaims(value, 1, mode, route === 'sdk-store' ? [exactJson] : []);
       await check(route, sample, claims, await fx.raw(route, value, jsonFile), candidates, route === 'login' ? value : undefined);
       if (route === 'sdk-store') await rm(fx.authPath);

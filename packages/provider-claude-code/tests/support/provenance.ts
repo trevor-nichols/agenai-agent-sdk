@@ -78,7 +78,18 @@ export function createProvenance(program: ts.Program, root: string) {
       }
     }
   }
-  const memberInitializers = (name: ts.Node) => [...new Set(roots(symbolOf(name)).flatMap((symbol) => initializers.get(symbol) ?? []))];
+  const memberInitializers = (name: ts.Node) => {
+    const symbols = roots(symbolOf(name));
+    // A destructured method call names a local binding. Follow the original member on the typed receiver, too.
+    for (const declaration of declarationsOf(name)) {
+      if (!ts.isBindingElement(declaration) || !ts.isObjectBindingPattern(declaration.parent)) continue;
+      const holder = declaration.parent.parent;
+      if (!ts.isVariableDeclaration(holder) || !holder.initializer) continue;
+      const key = declaration.propertyName ?? declaration.name;
+      if (ts.isIdentifier(key)) symbols.push(...roots(checker.getTypeAtLocation(holder.initializer).getProperty(key.text)));
+    }
+    return [...new Set(symbols.flatMap((symbol) => initializers.get(symbol) ?? []))];
+  };
   /**
    * A public method's parameter, or a parameter of a public input type on a function the provider never calls itself (one it hands
    * the runtime): its value is the caller's. A function the provider calls is judged at its call sites instead.

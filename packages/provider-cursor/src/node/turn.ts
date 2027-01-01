@@ -11,11 +11,13 @@ import type { CursorCollaboration } from './collaboration.js';
 import { cursorCredentialDiscoveryCode, type CursorCredentialWarning } from './credentials.js';
 import type { CursorDisplay } from './display.js';
 import type { CursorIngress, CursorObservation } from './ingress.js';
-import { CursorFailure, cursorDeltaUpdate, cursorError, record, type CursorNative } from './native.js';
+import { CursorFailure, cursorDeltaUpdate, cursorError, isCursorTransportFailure, record, type CursorNative } from './native.js';
 import { projectCursorNativeShape } from './nativeShape.js';
 import { createCursorPublication } from './publication.js';
 import { createCursorRouter } from './router.js';
 import { createCursorRunSelectionCollector } from './runSelection.js';
+import type { CursorControlRuntime } from './controls.js';
+import { createCursorControlObservation } from './controlObservation.js';
 import type { CursorRun } from './options.js';
 import { cursorCompactionUsage, cursorUsage } from './usage.js';
 import { createCursorSteering } from './turnSteering.js';
@@ -25,6 +27,9 @@ import { createUnlockPublication } from './unlockPublication.js';
 
 type Outcome = 'completed' | 'canceled' | 'failed';
 type RunIngress = CursorRun;
+type RunControl = Pick<CursorControlRuntime, 'observer' | 'variant' | 'runChecked' | 'closeMcpApprovals'> & {
+  readonly confirmInitialRun?: () => void;
+};
 
 const defaultBuffer = { bytes: 8 * 1024 * 1024, items: 4_096 };
 export function startCursorRun(input: {
@@ -38,12 +43,15 @@ export function startCursorRun(input: {
   unlocking?: (signal: AbortSignal) => Promise<readonly CursorCredentialWarning[]> | undefined;
   onUnheldAttempts?: (listener: () => void) => () => void;
   start: (delta: (value: unknown) => void | Promise<void>, signal: AbortSignal, connection: (value: unknown) => void, write: CursorJoinedWrite) => Promise<RunIngress>;
-} & ({ manual: false; expectedAgentId: string } | { manual: true })) {
+} & ({ manual: false; expectedAgentId: string; control?: RunControl } | { manual: true })) {
   const { native, display, collaboration, turnId, ingress: observations } = input;
   const controller = new AbortController();
   const write = createCursorJoinedWrite();
   const promptWait = input.manual ? undefined : write.enter();
   const selection = input.manual ? undefined : createCursorRunSelectionCollector(input.expectedAgentId);
+  const control = input.manual ? undefined : input.control;
+  const evidence = control && selection
+    ? createCursorControlObservation(control.observer, selection.primary, control.variant, control.closeMcpApprovals) : undefined;
   const limits = {
     bytes: input.limits?.maximumQueuedBytes ?? defaultBuffer.bytes,
     items: input.limits?.maximumQueuedItems ?? defaultBuffer.items,
@@ -53,6 +61,7 @@ export function startCursorRun(input: {
   const router = createCursorRouter(pub, display, collaboration, native, input.manual, input.cwd);
   let run: RunIngress | undefined;
   const steering = createCursorSteering(native, controller.signal);
+  // The returned handle still owns stream and wait. Only a verified controlled handle can accept mutations.
   let currentRun: RunIngress | undefined;
   const settledRuns = new Set<RunIngress>();
   const cancellations = new Map<RunIngress, Promise<void>>();
@@ -83,13 +92,21 @@ export function startCursorRun(input: {
     ?? marketplace?.retain(observation, bytes) ?? mcpAuth?.retain(observation, bytes);
   let primaryFields: ReadonlyMap<string, unknown> | undefined;
   const waitForRun = (owned: RunIngress) => native.invoke(() => {
-    const pending = owned.wait();
-    // Capture at native settlement, even if the stream is still draining or fails.
-    // Return the original promise so cancellation and recovery retain the same owner.
-    if (owned === run && selection) void pending.then((value) => {
-      primaryFields = selection.observeResult(value);
-    }, () => undefined);
-    return pending;
+    if (owned !== run || !selection) return owned.wait();
+    try {
+      const pending = owned.wait();
+      // Capture at native settlement, even if the stream is still draining or fails.
+      // Return the original promise so cancellation and recovery retain the same owner.
+      void pending.then((value) => {
+        control?.closeMcpApprovals();
+        primaryFields = selection.observeResult(value);
+      }, () => control?.closeMcpApprovals());
+      return pending;
+    } catch (cause) {
+      // A synchronous failure leaves no promise to observe while the stream drains.
+      control?.closeMcpApprovals();
+      throw cause;
+    }
   }).finally(() => { settledRuns.add(owned); });
   const reportField = marketplace
     ? (value: string) => { void observations.post({ kind: 'diagnostic', value }); }
@@ -101,11 +118,12 @@ export function startCursorRun(input: {
   };
 
   function post(kind: 'delta' | 'late' | 'connection' | 'message' | 'follow-up', value: unknown) {
-    const fields = kind === 'message' ? selection?.observeInit(value) : undefined;
+    const fields = kind === 'message' ? selection?.observeInit(value, control) : undefined;
     const root = kind === 'delta' || kind === 'late' ? 'delta' : kind === 'connection' ? 'connection' : 'stream';
     if (root !== 'stream') marketplace?.observe(kind, value);
     const diagnostics: string[] = [];
     const projected = projectCursorNativeShape(root, value, (path) => diagnostics.push(path), fields);
+    if (kind === 'message') evidence?.observeInit(projected);
     if (root === 'stream') marketplace?.observe(kind, projected);
     if (kind === 'delta') steering.observe(cursorDeltaUpdate(projected).type);
     return observations.post({ kind, value: projected }, diagnostics);
@@ -172,6 +190,7 @@ export function startCursorRun(input: {
   function requestCancel() {
     if (cancelRequested || outcome !== undefined) return;
     cancelRequested = true;
+    control?.closeMcpApprovals();
     controller.abort();
     pub.beginTeardown();
     if (marketplace?.pending) dispatchCancel();
@@ -261,11 +280,20 @@ export function startCursorRun(input: {
       run = await input.start(delta, controller.signal, (value) => {
         if (ingress) void post('connection', value);
       }, write);
-      currentRun = run;
-      selection?.observeHandle(run);
       const entered = run;
+      if (!control) currentRun = entered;
+      selection?.observeHandle(entered, {
+        onMatch() {
+          currentRun = entered;
+          control?.confirmInitialRun?.();
+        },
+        onConflict: control?.closeMcpApprovals,
+      });
+      evidence?.observeHandle();
+      control?.runChecked();
       if (cancelRequested) dispatchCancel();
-      steering.ready(entered);
+      if (currentRun) steering.ready(currentRun);
+      else steering.retire();
       wait = waitForRun(entered);
       void wait.catch(() => undefined);
       entered.supports?.('stream');
@@ -280,6 +308,12 @@ export function startCursorRun(input: {
       marketplace?.begin();
       result = resultShape(settled);
     } catch (cause) {
+      control?.closeMcpApprovals();
+      // Losing the response to agent.send leaves delivery unknown. A later stream or
+      // wait failure already has a Run and must not rewrite primary delivery.
+      if (!run && write.dispatched && control?.observer.receipt().send === 'dispatched' && isCursorTransportFailure(cause)) {
+        control.observer.uncertain();
+      }
       if (!cancelRequested || (!run && cause !== controller.signal.reason)) {
         nativeError = { cause, operation: 'run' };
         if (!mappingFailure && !cancelRequested) marketplace?.begin();
@@ -361,7 +395,9 @@ export function startCursorRun(input: {
           settlementError = error;
           if (error) pub.event('runtime.error', { error });
           if (selection) {
-            const report = selection.report((value) => !display.isProtectedIdentifier(value) && !!display.unchangedNativeValue(value));
+            const canPublish = (value: string) => !display.isProtectedIdentifier(value) && !!display.unchangedNativeValue(value);
+            const report = selection.report(canPublish);
+            evidence?.publish(report, canPublish, cancelRequested);
             pub.terminal({ outcome, structuredOutput: { kind: 'not_requested' }, ...(error ? { error } : {}) }, report);
           }
         });
@@ -432,7 +468,15 @@ export function startCursorRun(input: {
     async interrupt(signal?: AbortSignal): Promise<AgentProviderTurnInterruptionResult> {
       if (signal?.aborted) return { status: 'canceled' };
       if (outcome !== undefined) return outcome === 'failed' ? { status: outcome, ...(settlementError ? { error: settlementError } : {}) } : { status: outcome };
-      return requestStop(attempt => attempt.write.wait(attempt.settlement, { signal }));
+      return requestStop(attempt => {
+        // A refused interrupt can return as soon as identity is known. Close still joins native settlement.
+        const response = control ? steering.startup.then<AgentProviderTurnInterruptionResult>(() => {
+          if (run && !currentRun) return { status: 'failed', error: cursorError('cursor_interrupt_unconfirmed',
+            'Cursor did not confirm the run belongs to this agent. No cancellation was sent to the run.') };
+          return attempt.settlement;
+        }) : attempt.settlement;
+        return attempt.write.wait(response, { signal });
+      });
     },
     steer: steering.steer,
   };

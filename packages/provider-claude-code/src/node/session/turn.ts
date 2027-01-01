@@ -44,8 +44,8 @@ export interface ClaudeCodeTurnState {
   compactionItemId?: string;
   /** The prompt was pushed to Claude: frames held between turns were released before it. */
   dispatched: boolean;
-  /** Claude began this turn: an init after the prompt, its lifecycle `started`, or a frame naming its uuid. */
-  nativeStarted: boolean;
+  /** A post-dispatch initialization is provisional until a frame or lifecycle start names the prompt. */
+  nativeStart: 'unmarked' | 'initialization' | 'prompt';
   interrupted: boolean;
   /** Warned once that Claude Code's configuration was not read in full (learning.ts). */
   unsettled?: boolean;
@@ -59,7 +59,7 @@ export interface ClaudeCodeTurnState {
 
 export type ClaudeCodeTurnExit =
   | Readonly<{ kind: 'result'; result: NativeRecord }>
-  | Readonly<{ kind: 'failed'; error: AgentError }>
+  | Readonly<{ kind: 'failed'; error: AgentError; queryResult?: NativeRecord }>
   | Readonly<{ kind: 'closed' }>;
 
 const FAILURES: Readonly<Record<string, Readonly<[AgentError['category'], string]>>> = Object.freeze({
@@ -80,7 +80,7 @@ const ABORTED_REASONS = new Set(['aborted_streaming', 'aborted_tools']);
 const FAILED_REASONS: Readonly<Record<string, AgentError['category']>> = Object.freeze({
   max_turns: 'execution_limit', budget_exhausted: 'budget_exhausted', prompt_too_long: 'context_limit',
   blocking_limit: 'rate_limited', rapid_refill_breaker: 'rate_limited', five_hour_line_reached: 'rate_limited',
-  image_error: 'invalid_request', model_error: 'provider',
+  image_error: 'invalid_request', model_error: 'provider', conversation_ended: 'provider',
   api_error: 'provider', malformed_tool_use_exhausted: 'provider', structured_output_retry_exhausted: 'provider',
   tool_deferred: 'provider', tool_deferred_unavailable: 'provider', turn_setup_failed: 'provider',
 });

@@ -1,24 +1,33 @@
 # Releasing
 
-## Coordinated 0.5.4 candidate
+## Coordinated 0.5.5 candidate
 
 **Pending publication.** The private standalone root and all seventeen package manifests
-declare `0.5.4`. The package set, publication order and Agent Protocol V14 are unchanged.
-Review the [changelog](CHANGELOG.md#054---pending) and [upgrade guide](UPGRADING-TO-0.5.4.md).
+declare `0.5.5`. The package set, publication order and Agent Protocol V14 are unchanged.
+Review the [changelog](CHANGELOG.md#055---pending) and [upgrade guide](UPGRADING-TO-0.5.5.md).
 
 For [source preparation](#source-preparation), use the same reviewed lockfile in clean
 Node.js 22 and 24 checkouts. Run `pnpm install --frozen-lockfile`, `node scripts/ci/check-shards.mjs`,
 `pnpm check` and `node scripts/release/verify-release-set.mjs` in each. Expect
-`Coordinated 0.5.4 release set admitted (17 packages).` Retain the archives from
+`Coordinated 0.5.5 release set admitted (17 packages).` Retain the archives from
 `pnpm test:external-consumer --output <fresh-directory>` and their SHA-256 digests. Run
-the [Codex checks](UPGRADING-TO-0.5.4.md#verify-the-candidate) against those same bytes.
+the [native controls checks](UPGRADING-TO-0.5.5.md#verify-the-candidate) in a second fresh directory.
+Both commands pack independently. Compare the names and SHA-256 digests of all seventeen
+`packs/*.tgz` files before attributing results to the same archives. Even dependency key
+order can change the digest. Keep differing builds separate and do not transfer a check
+from one to another. Qualify the actual release archives using the full procedure below.
 Record each platform and route separately. Scripted peers establish local behavior only.
+
+The `native-controls` profile exercises all four controlled providers with Cursor SDK
+1.7.0 and Claude Agent SDK 0.3.358. A second install checks imports and ordinary defaults
+with the minimum peers, 1.4.2 and 0.3.328. Keep the full external consumer and both Node
+versions' release checks.
 
 Stop here for candidate preparation. Only after separate authorization, follow the
 [routine release](#routine-release). Recheck ownership, empty stage queues and the existing
 GitHub publisher for all seventeen packages. Read the versions and tags for those names
-and the three removed names below. Stop on a failed or empty lookup or an existing `0.5.4`.
-Use `v0.5.4` for the approved tag and verify the full set on `beta` before any separately
+and the three removed names below. Stop on a failed or empty lookup or an existing `0.5.5`.
+Use `v0.5.5` for the approved tag and verify the full set on `beta` before any separately
 approved promotion.
 
 ## Coordinated 0.5.3 baseline

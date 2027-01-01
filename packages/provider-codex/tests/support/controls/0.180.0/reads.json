@@ -1,0 +1,134 @@
+{
+  "model/list": [
+    {
+      "id": "gpt-6.3-astra",
+      "model": "gpt-6.3-astra",
+      "hidden": false,
+      "isDefault": true,
+      "supportedReasoningEfforts": [
+        {
+          "reasoningEffort": "low"
+        },
+        {
+          "reasoningEffort": "medium"
+        },
+        {
+          "reasoningEffort": "high"
+        },
+        {
+          "reasoningEffort": "xhigh"
+        },
+        {
+          "reasoningEffort": "max"
+        },
+        {
+          "reasoningEffort": "ultra"
+        },
+        {
+          "reasoningEffort": "persistent"
+        }
+      ],
+      "defaultReasoningEffort": "low",
+      "serviceTiers": [
+        {
+          "id": "priority",
+          "name": "Fast"
+        }
+      ],
+      "defaultServiceTier": null,
+      "multiAgentVersion": "v2"
+    },
+    {
+      "id": "gpt-6.2-sol",
+      "model": "gpt-6.2-sol",
+      "hidden": false,
+      "isDefault": false,
+      "supportedReasoningEfforts": [
+        {
+          "reasoningEffort": "low"
+        },
+        {
+          "reasoningEffort": "medium"
+        },
+        {
+          "reasoningEffort": "high"
+        },
+        {
+          "reasoningEffort": "xhigh"
+        },
+        {
+          "reasoningEffort": "max"
+        },
+        {
+          "reasoningEffort": "ultra"
+        }
+      ],
+      "defaultReasoningEffort": "low",
+      "serviceTiers": [
+        {
+          "id": "priority",
+          "name": "Fast"
+        }
+      ],
+      "defaultServiceTier": null,
+      "multiAgentVersion": "v2"
+    }
+  ],
+  "permissionProfile/list": [
+    {
+      "id": ":read-only",
+      "allowed": true
+    },
+    {
+      "id": ":workspace",
+      "allowed": true
+    },
+    {
+      "id": ":danger-full-access",
+      "allowed": true
+    }
+  ],
+  "collaborationMode/list": [
+    {
+      "mode": "plan",
+      "model": null,
+      "reasoning_effort": "medium"
+    },
+    {
+      "mode": "default",
+      "model": null,
+      "reasoning_effort": null
+    }
+  ],
+  "configRequirements/read": {
+    "requirements": null
+  },
+  "config/read": {
+    "config": {
+      "model_provider": null,
+      "sandbox_mode": null,
+      "approval_policy": null,
+      "approvals_reviewer": null,
+      "web_search": null,
+      "service_tier": null
+    },
+    "layers": [
+      {
+        "type": "user",
+        "keys": [
+          "config",
+          "name",
+          "version"
+        ]
+      },
+      {
+        "type": "system",
+        "keys": [
+          "config",
+          "name",
+          "version"
+        ]
+      }
+    ]
+  }
+}

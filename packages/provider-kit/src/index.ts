@@ -29,3 +29,5 @@ export * from './display/policy.js';
 export * from './diagnostics.js';
 export * from './limits.js';
 export * from './description.js';
+export * from './controls/types.js';
+export * from './controls/receipt.js';

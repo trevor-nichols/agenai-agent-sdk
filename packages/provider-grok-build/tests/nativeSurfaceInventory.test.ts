@@ -23,6 +23,7 @@ type Inventory = {
     readonly requests: readonly string[];
     readonly reverse: readonly string[];
     readonly notifications: readonly string[];
+    readonly controlledNotifications: readonly string[];
   };
 };
 const inventory = readGrokBuildFixture<Inventory>('v1.0.89/native-surface.json');
@@ -136,6 +137,11 @@ test('every implemented vendor method in the inventory is registered in its nati
   for (const [group, direction] of [['requests', 'outbound_request'], ['reverse', 'inbound_request'],
     ['notifications', 'inbound_notification']] as const) {
     for (const name of inventory.groups[group]) assert.ok(registry.get(direction, `_${name}`), name);
+  }
+  const controlled = createGrokBuildAcpExtensionRegistry({ observeQueue: true });
+  for (const name of inventory.groups.controlledNotifications) {
+    assert.ok(controlled.get('inbound_notification', `_${name}`), name);
+    assert.ok(!registry.get('inbound_notification', `_${name}`), name);
   }
 });
 

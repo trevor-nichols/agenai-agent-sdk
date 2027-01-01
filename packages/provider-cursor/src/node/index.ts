@@ -2,6 +2,7 @@
 //                index.ts - Node entry for the Cursor SDK provider
 // ------------------------------------------------------------------------------------------------
 
+export { createCursorControlledProvider, type CursorControlledProvider, type CursorControlledProviderOptions } from './controls.js';
 export { createCursorProviderDriver, type CursorProviderDriver } from './driver.js';
 export type {
   CursorAgent, CursorLocalAgentStore, CursorMcpServerConfig, CursorProviderDiagnostic, CursorProviderOptions, CursorRun, CursorSdkModule, CursorSettingSource,

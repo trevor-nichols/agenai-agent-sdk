@@ -5,6 +5,7 @@
 import { z } from 'zod/v4';
 import type { AgentOptions, LocalAgentOptions, LocalAgentStore, McpServerConfig, ModelSelection, Run, SDKAgent, SDKUserMessage, SendOptions, SettingSource } from '@cursor/sdk';
 import type { ProviderDiagnostic, ProviderDisplayPolicy, ProviderLimits } from '@agen-ai/provider-kit';
+import type { CursorControlModel, CursorControlSelection } from '../controlTypes.js';
 import { cursorKeyEnvironment, type CursorKeyEnvironment } from './apiKeys.js';
 import { awaitCursorApplication } from './rejections.js';
 import { CURSOR_CONFIGURATION_FIELDS, CURSOR_DEFAULT_OPTION, CURSOR_DEFAULT_SETTING_SOURCES } from '../index.js';
@@ -96,7 +97,13 @@ export function credentialOptions(route: CursorCredentialRoute): { apiKey?: stri
   return route.kind === 'api_key_option' ? { apiKey: route.apiKey } : {};
 }
 
-export function cursorModel(selections: ReadonlyMap<string, string>): ModelSelection {
+export function cursorModel(selections: ReadonlyMap<string, string>, approved?: CursorControlModel): ModelSelection {
+  // The host sorts selectors by key. Keep the approved native order and the distinction between [] and omission.
+  if (approved) return {
+    id: approved.id,
+    ...(approved.params !== undefined && { params: approved.params.map(({ id, value }) => ({ id, value })) }),
+    ...(approved.maxMode !== undefined && { maxMode: approved.maxMode }),
+  };
   const model = selections.get(CURSOR_CONFIGURATION_FIELDS.model) ?? CURSOR_DEFAULT_OPTION;
   const prefix = CURSOR_CONFIGURATION_FIELDS.parameterPrefix;
   const params = [...selections].flatMap(([key, value]) => key.startsWith(prefix) && value !== CURSOR_DEFAULT_OPTION
@@ -111,25 +118,43 @@ export function cursorAgentOptions(input: {
   options: CursorProviderOptions;
   cwd: string;
   selections: ReadonlyMap<string, string>;
+  controls?: {
+    readonly selection: CursorControlSelection;
+    readonly cursorTeamId?: number;
+    readonly mcpApprovalGuard: () => (() => boolean) | undefined;
+  };
   onConnectionStateChange: (value: unknown) => void;
   onMcpAuthFailure: () => void;
 }): AgentOptions {
   const { route, options, cwd, selections } = input;
+  const selection = input.controls?.selection;
   const mcpAuth = options.onMcpAuthRequest;
   const review = selections.get(CURSOR_CONFIGURATION_FIELDS.autoReview);
   return {
     ...credentialOptions(route),
-    model: cursorModel(selections),
+    model: cursorModel(selections, selection?.model),
+    ...(input.controls?.cursorTeamId !== undefined && { teamId: input.controls.cursorTeamId }),
+    ...(selection?.tools !== undefined && { tools: [...selection.tools] }),
+    ...(selection?.disallowedTools !== undefined && { disallowedTools: [...selection.disallowedTools] }),
     ...(options.mcpServers && Object.keys(options.mcpServers).length ? { mcpServers: { ...options.mcpServers } } : {}),
     local: {
       cwd,
-      settingSources: [...(options.settingSources ?? CURSOR_DEFAULT_SETTING_SOURCES)],
+      settingSources: [...(selection?.settingSources ?? options.settingSources ?? CURSOR_DEFAULT_SETTING_SOURCES)],
+      ...(selection?.sandboxEnabled !== undefined && { sandboxOptions: { enabled: selection.sandboxEnabled } }),
+      ...(selection?.enableAgentRetries !== undefined && { enableAgentRetries: selection.enableAgentRetries }),
       onConnectionStateChange: input.onConnectionStateChange,
       ...(review === 'enabled' || review === 'disabled' ? { autoReview: review === 'enabled' } : {}),
       ...(options.agentStore ? { store: options.agentStore } : {}),
       ...(mcpAuth ? { async onMcpAuthRequest({ serverName, toolCallId }) {
+        const approve = input.controls?.mcpApprovalGuard();
         const result = await awaitCursorApplication(() => mcpAuth({ serverName, toolCallId }), input.onMcpAuthFailure);
-        return result.kind === 'returned' ? result.value : undefined;
+        const decision = result.kind === 'returned' ? result.value : undefined;
+        const { controls } = input;
+        if (!controls || !decision) return decision;
+        // A pending host callback may outlive consent. Cursor rejects an unanswered request.
+        // Return a detached decision so later caller mutation cannot turn a rejection into approval.
+        if (decision.kind === 'rejected') return { kind: 'rejected', reason: decision.reason };
+        return decision.kind === 'approved' && approve?.() ? { kind: 'approved' } : undefined;
       } } : {}),
     },
   };

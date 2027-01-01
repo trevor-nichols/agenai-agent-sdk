@@ -5,10 +5,11 @@
 import type { Writable } from 'node:stream';
 
 import { AcpClientError } from './errors.js';
-import type { AcpMessage } from './protocol.js';
+import type { AcpMessage, AcpResponseMessage } from './protocol.js';
 
 export interface AcpMessageWriter {
-  readonly write: (message: AcpMessage, observeSettlement?: (settled: Promise<void>) => void, onWritten?: () => void, beforeWrite?: () => boolean) => Promise<void>;
+  readonly write: (message: AcpMessage, observeSettlement?: (settled: Promise<void>) => void, onWritten?: () => void,
+    beforeWrite?: () => boolean, fallback?: AcpResponseMessage) => Promise<void>;
   readonly dispose: (drainMs: number) => Promise<void>;
 }
 
@@ -22,13 +23,14 @@ export function createAcpMessageWriter(input: {
   let queue: Promise<void> = Promise.resolve();
   const activeRejectors = new Set<(error: Error) => void>();
 
-  const writeNow = (frame: Buffer, settled?: () => void, onWritten?: () => void, beforeWrite?: () => boolean): Promise<void> => new Promise((resolve, reject) => {
+  const writeNow = (frame: Buffer, settled?: () => void, onWritten?: () => void,
+    beforeWrite?: () => boolean, fallback?: Buffer): Promise<void> => new Promise((resolve, reject) => {
     if (disposed) {
       settled?.();
       reject(new AcpClientError('acp_client_disposed', 'The ACP client is disposed.'));
       return;
     }
-    if (beforeWrite?.() === false) {
+    if (!fallback && beforeWrite?.() === false) {
       settled?.();
       resolve();
       return;
@@ -87,10 +89,13 @@ export function createAcpMessageWriter(input: {
     input.writable.once('close', onClose);
 
     try {
-      const admitted = input.writable.write(frame, (error) => {
+      // A refused reverse result keeps its position, ID and actual write settlement.
+      const selected = fallback && beforeWrite?.() !== true ? fallback : frame;
+      if (disposed || observed) { complete(); return; }
+      const admitted = input.writable.write(selected, (error) => {
         if (error) return;
         writeCompleted = true;
-        if (!disposed && !observed) onWritten?.();
+        if (selected === frame && !disposed && !observed) onWritten?.();
         if (disposed) { cleanupListeners(); settled?.(); }
         else completeSuccessfulWrite();
       });
@@ -107,7 +112,7 @@ export function createAcpMessageWriter(input: {
   });
 
   const writer: AcpMessageWriter = {
-    write: (message, observeSettlement, onWritten, beforeWrite) => {
+    write: (message, observeSettlement, onWritten, beforeWrite, fallback) => {
       if (disposed) {
         return Promise.reject(new AcpClientError(
           'acp_client_disposed',
@@ -115,26 +120,28 @@ export function createAcpMessageWriter(input: {
         ));
       }
       const frame = Buffer.from(`${JSON.stringify(message)}\n`, 'utf8');
-      if (frame.byteLength - 1 > input.maxFrameBytes) {
+      const alternative = fallback && Buffer.from(`${JSON.stringify(fallback)}\n`, 'utf8');
+      const buffered = frame.byteLength + (alternative?.byteLength ?? 0);
+      if (Math.max(frame.byteLength, alternative?.byteLength ?? 0) - 1 > input.maxFrameBytes) {
         throw new AcpClientError(
           'acp_outbound_frame_too_large',
           'The ACP outbound frame exceeds the configured limit.',
         );
       }
-      if (queuedBytes + frame.byteLength > input.maxBufferedBytes) {
+      if (queuedBytes + buffered > input.maxBufferedBytes) {
         throw new AcpClientError(
           'acp_outbound_buffer_limit_exceeded',
           'The ACP outbound buffer is full.',
         );
       }
 
-      queuedBytes += frame.byteLength;
+      queuedBytes += buffered;
       const actual = observeSettlement ? Promise.withResolvers<void>() : undefined;
       if (actual) observeSettlement?.(actual.promise);
-      const operation = queue.then(() => writeNow(frame, actual?.resolve, onWritten, beforeWrite));
+      const operation = queue.then(() => writeNow(frame, actual?.resolve, onWritten, beforeWrite, alternative));
       queue = operation.then(
-        () => { queuedBytes -= frame.byteLength; },
-        () => { queuedBytes -= frame.byteLength; },
+        () => { queuedBytes -= buffered; },
+        () => { queuedBytes -= buffered; },
       );
       return operation;
     },

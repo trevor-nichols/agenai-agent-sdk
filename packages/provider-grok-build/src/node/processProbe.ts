@@ -2,7 +2,7 @@
 //                processProbe.ts - Bounded CLI and sessionless ACP discovery
 // ------------------------------------------------------------------------------------------------
 
-import { createAbortScope, ProviderStartupCleanupError, type ProviderStartupCleanupOwner } from '@agen-ai/provider-kit';
+import { ControlError, createAbortScope, ProviderStartupCleanupError, type ProviderStartupCleanupOwner } from '@agen-ai/provider-kit';
 import { startAuthenticationCommand, type GrokBuildAuthenticationOptions } from './authentication/command.js';
 import { GrokBuildAuthenticationProbeError, type GrokBuildAcpAttestation } from './acpLifecycle.js';
 import { openGrokBuildConnection } from './connection.js';
@@ -47,6 +47,32 @@ export async function runGrokBuildBoundedCommand(input: {
   } finally {
     scope.dispose();
   }
+}
+
+/** Read installed syntax without starting an agent or sending sign-in material. */
+export async function readGrokBuildControlProbe(input: {
+  readonly native: GrokBuildNativeRuntimeOptions;
+  readonly command: string;
+  readonly cwd: string;
+  readonly probeEnv: Readonly<Record<string, string>>;
+  readonly signal: AbortSignal;
+  readonly check: () => void;
+}, args: readonly ['--version'] | readonly ['--help'] | readonly ['agent', '--help']) {
+  const { native, command, cwd, probeEnv, signal, check } = input;
+  check();
+  signal.throwIfAborted();
+  const output = await runGrokBuildBoundedCommand({
+    command, args, cwd, env: probeEnv, signal,
+    maxBytes: args[0] === '--version' ? 1_024 : 256 * 1_024,
+    timeoutMs: native.limits?.processStartTimeoutMs,
+    acquireCapacity: native.acquireCapacity,
+    diagnostics: { onDiagnostic: native.onDiagnostic, harnessLogs: grokBuildLogPaths(probeEnv), credentialGuard: native.credentialGuard },
+    diagnosticCode: args[0] === '--version' ? 'grok_build_version_probe_failed' : 'grok_build_help_probe_failed',
+  });
+  signal.throwIfAborted();
+  check();
+  if (!output) throw new ControlError('unavailable', 'discover');
+  return output;
 }
 
 export async function readGrokBuildSettings(input: {

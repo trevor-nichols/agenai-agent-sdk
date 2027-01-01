@@ -4,6 +4,7 @@
 
 import { agentProtocolSerializedJsonBytes } from '@agen-ai/agent-protocol';
 import { AGENT_PROVIDER_EVIDENCE_BYTES_LIMIT } from '@agen-ai/agent-runtime';
+import { equalCursorParameters } from '../controlReceipt.js';
 import type { CursorRunSelection } from '../runSelection.js';
 import { selectionLimit, selectionProtected, selectionReader, type CursorSelectionModel } from '../runSelectionFields.js';
 
@@ -29,13 +30,27 @@ function field(value: object, name: string, observations?: Observations): unknow
   return data;
 }
 
-function snapshot(value: unknown, handle: boolean, observations?: Observations): Surface {
+function conflictsWithAgent(id: unknown, expected: string) {
+  return id !== undefined && id !== expected;
+}
+
+type AgentObservation = { onMatch?: () => void; onConflict?: () => void };
+type HandleIdentity = AgentObservation & { expectedAgentId: string };
+type ApprovalGuard = { readonly variant: Required<CursorSelectionModel>; readonly closeMcpApprovals: () => void };
+function snapshot(value: unknown, handle: HandleIdentity | undefined, observations?: Observations): Surface {
   if (!value || typeof value !== 'object' || Array.isArray(value)) throw new TypeError('Invalid Cursor run.');
   // Native Run is a class with getters. Read each allowed property once and never
   // enumerate the handle, result, or their unrelated SDK fields.
   const read = selectionReader();
   const optional = (input: unknown) => input === undefined ? undefined : read.text(input);
-  const agentId = handle && 'agentId' in value ? optional(value.agentId) : undefined;
+  const observedId = handle && 'agentId' in value ? value.agentId : undefined;
+  // A later getter can fail and invalidate this snapshot. Stop grants on the first contradiction
+  // without publishing any native identity before the final credential check.
+  if (handle) {
+    if (observedId === handle.expectedAgentId) handle.onMatch?.();
+    else if (conflictsWithAgent(observedId, handle.expectedAgentId)) handle.onConflict?.();
+  }
+  const agentId = optional(observedId);
   const runId = optional(field(value, 'id', observations));
   const requestId = optional(field(value, 'requestId', observations));
   const model = field(value, 'model', observations);
@@ -44,15 +59,8 @@ function snapshot(value: unknown, handle: boolean, observations?: Observations):
   return surface;
 }
 
-function equalParameters(left: Parameters, right: Parameters): boolean {
-  if (!left || !right) return left === right;
-  if (left.length !== right.length) return false;
-  const values = new Map(left.map(({ id, value }) => [id, value]));
-  return right.every(({ id, value }) => values.get(id) === value);
-}
-
 function equalModels(left: CursorSelectionModel, right: CursorSelectionModel) {
-  return left.id === right.id && left.maxMode === right.maxMode && equalParameters(left.params, right.params);
+  return left.id === right.id && left.maxMode === right.maxMode && equalCursorParameters(left.params, right.params);
 }
 
 // Two optional fields give four compatible presence combinations. Retain distinct
@@ -62,7 +70,7 @@ const initLimit = 4;
 function contradicts(left: CursorSelectionModel, right: CursorSelectionModel) {
   return left.id !== right.id
     || (left.maxMode !== undefined && right.maxMode !== undefined && left.maxMode !== right.maxMode)
-    || (left.params !== undefined && right.params !== undefined && !equalParameters(left.params, right.params));
+    || (left.params !== undefined && right.params !== undefined && !equalCursorParameters(left.params, right.params));
 }
 
 /** One collector per original send. A rejected send or wait contributes no observation. */
@@ -71,6 +79,11 @@ export function createCursorRunSelectionCollector(expectedAgentId: string) {
   let result: Surface | undefined;
   let issue: Unavailable | undefined;
   const initializations: CursorSelectionModel[] = [];
+
+  function initContradicts(...models: (CursorSelectionModel | undefined)[]) {
+    return initializations.some(init => models.some(model => model && contradicts(init, model))
+      || initializations.some(other => contradicts(init, other)));
+  }
 
   function observe(copy: () => void) {
     if (issue) return;
@@ -100,7 +113,7 @@ export function createCursorRunSelectionCollector(expectedAgentId: string) {
     } catch { return unavailable('protected'); }
 
     const { agentId, runId } = handle;
-    if (agentId !== undefined && agentId !== expectedAgentId) return conflict('agent_id');
+    if (conflictsWithAgent(agentId, expectedAgentId)) return conflict('agent_id');
     if (runId !== undefined && result.runId !== undefined && runId !== result.runId) return conflict('run_id');
     if (handle.requestId !== undefined && result.requestId !== undefined && handle.requestId !== result.requestId) return conflict('request_id');
     const requestId = result.requestId ?? handle.requestId;
@@ -109,39 +122,61 @@ export function createCursorRunSelectionCollector(expectedAgentId: string) {
     const model = result.model ?? handle.model;
     if (!model) return unavailable('missing_model');
     if (handle.model && result.model && !equalModels(handle.model, result.model)) return conflict('model');
-    for (const init of initializations) {
-      if (contradicts(init, model) || initializations.some((other) => contradicts(init, other))) return conflict('model');
-    }
+    if (initContradicts(model)) return conflict('model');
     const source = result.model ? handle.model ? 'handle_and_result' : 'result' : 'handle';
     const selection = Object.freeze({ kind: 'reported', agentId, runId, requestId, source, model } as const);
     return agentProtocolSerializedJsonBytes(selection) > AGENT_PROVIDER_EVIDENCE_BYTES_LIMIT ? unavailable('limit') : selection;
   }
 
   return {
-    observeHandle(value: unknown) {
+    // Compare only detached claims. The receipt can stop grants on a contradiction at ingress,
+    // but the legacy report and its final publication guard still own identity and disclosure.
+    primary: (approved: CursorSelectionModel) => ({
+      handle, result, unreadable: issue !== undefined,
+      // Even without agentId the original send's handle can disprove the approved variant.
+      handleConflict: handle?.model !== undefined && contradicts(handle.model, approved),
+      initConflict: initContradicts(approved, handle?.model, result?.model),
+    }),
+    observeHandle(value: unknown, identity?: AgentObservation) {
       observe(() => {
         if (handle) issue = unavailable('invalid');
-        else handle = snapshot(value, true);
+        else handle = snapshot(value, { ...identity, expectedAgentId });
       });
     },
     observeResult(value: unknown) {
       const fields: Observations = new Map();
       observe(() => {
         if (result) issue = unavailable('invalid');
-        else result = snapshot(value, false, fields);
+        else result = snapshot(value, undefined, fields);
       });
       return fields;
     },
-    observeInit(value: unknown) {
-      if (!handle?.runId || handle.agentId !== expectedAgentId || !value || typeof value !== 'object') return;
+    observeInit(value: unknown, approvals?: ApprovalGuard) {
+      if (!handle?.runId || !value || typeof value !== 'object') return;
+      const checkOnly = handle.agentId === undefined ? approvals : undefined;
+      if (!checkOnly && handle.agentId !== expectedAgentId) return;
       const runId = handle.runId;
       const fields: Observations = new Map();
-      observe(() => {
+      const readClaim = () => {
         if (field(value, 'type', fields) !== 'system' || field(value, 'subtype', fields) !== 'init'
           || field(value, 'agent_id', fields) !== expectedAgentId || field(value, 'run_id', fields) !== runId) return;
         const model = field(value, 'model', fields);
-        if (model === undefined) return;
-        const claim = selectionReader().model(model, 'native');
+        if (model !== undefined) return selectionReader().model(model, 'native');
+      };
+      if (checkOnly) {
+        // A correlated init can disprove approval without establishing ownership of the handle.
+        // Keep its claim and any read failure out of the v1 report and the ambiguous receipt.
+        let blocked: boolean;
+        try {
+          const claim = readClaim();
+          blocked = claim !== undefined && contradicts(claim, checkOnly.variant);
+        } catch { blocked = true; }
+        if (blocked) checkOnly.closeMcpApprovals();
+        return fields;
+      }
+      observe(() => {
+        const claim = readClaim();
+        if (!claim) return;
         if (initializations.some((previous) => equalModels(previous, claim))) return;
         if (initializations.length === initLimit) throw selectionLimit;
         initializations.push(claim);

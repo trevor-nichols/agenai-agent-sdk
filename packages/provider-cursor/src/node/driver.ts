@@ -7,12 +7,14 @@ import {
   type AgentProviderDriver, type AgentProviderInstanceDefinition, type AgentProviderSession, type AgentProviderSessionContext,
   type MaterializedAgentProviderInstance,
 } from '@agen-ai/agent-runtime';
-import { awaitSignal, createAbortScope, createProviderSessionBinding, harnessCompatibilityAdvisory, parseHarnessVersion } from '@agen-ai/provider-kit';
+import { awaitSignal, ControlError, createAbortScope, createProviderSessionBinding, harnessCompatibilityAdvisory, parseHarnessVersion } from '@agen-ai/provider-kit';
 import { buildCursorCapabilities } from '../capabilities.js';
 import { CURSOR_PROVIDER_KEY, CURSOR_RECORDED_SDK_RELEASE } from '../harness.js';
 import { cursorKeyEnvironment, cursorKeyReport, cursorKeyRule } from './apiKeys.js';
 import { createCursorAuthentication } from './authentication.js';
 import { createCursorConfiguration, cursorModelRequired, readSelections } from './configuration.js';
+import type { CursorControlBinding } from './controls.js';
+import { admitCursorCreate, bindCursorAgent, cursorLocalAgentId } from './controlWire.js';
 import { createCursorCredentialGuard, cursorStartupCredentials } from './credentials.js';
 import { createCursorDisplay } from './display.js';
 import { ownCursorInitialRun } from './initialRun.js';
@@ -40,11 +42,24 @@ function nativeVersionRange(raw: string) {
   return undefined;
 }
 
-function cursorAgentDisposal(agent: CursorAgent, native: CursorNative) {
+// A Local SDK can clear its executor reference before release settles. After rejection, a
+// second disposal can resolve without releasing anything. Keep the first result for controls.
+function cursorAgentDisposal(agent: CursorAgent, native: CursorNative, controlled?: { canRelease: boolean }) {
   let disposal: Promise<void> | undefined;
+  try {
+    const dispose = agent[Symbol.asyncDispose];
+    if (typeof dispose === 'function') {
+      if (controlled) controlled.canRelease = true;
+      return (write = createCursorJoinedWrite()) => {
+        disposal ??= native.dispatch('close agent', 'agent.[Symbol.asyncDispose]', () => dispose.call(agent), write)
+          .catch((cause: unknown) => { if (!controlled) disposal = undefined; throw cause; });
+        return disposal;
+      };
+    }
+  } catch { /* A broken handle still owes a stop attempt. */ }
   return (write = createCursorJoinedWrite()) => {
-    disposal ??= native.dispatch('close agent', typeof agent[Symbol.asyncDispose] === 'function' ? 'agent.[Symbol.asyncDispose]' : 'agent.close',
-      () => typeof agent[Symbol.asyncDispose] === 'function' ? agent[Symbol.asyncDispose]() : agent.close(), write).catch((cause: unknown) => { disposal = undefined; throw cause; });
+    disposal ??= native.dispatch('close agent', 'agent.close', () => agent.close(), write)
+      .catch((cause: unknown) => { if (!controlled) disposal = undefined; throw cause; });
     return disposal;
   };
 }
@@ -54,7 +69,14 @@ export interface CursorProviderDriver extends AgentProviderDriver {
     MaterializedAgentProviderInstance | Promise<MaterializedAgentProviderInstance>;
 }
 
-export function createCursorProviderDriver(options: CursorProviderOptions = {}): CursorProviderDriver {
+// Keep the private control binding out of the ordinary public factory, including calls from JavaScript.
+export { ordinaryCursorDriver as createCursorProviderDriver, createCursorProviderDriver as buildCursorProviderDriver };
+
+function ordinaryCursorDriver(options: CursorProviderOptions = {}): CursorProviderDriver {
+  return createCursorProviderDriver(options);
+}
+
+function createCursorProviderDriver(options: CursorProviderOptions, bindingControls?: CursorControlBinding): CursorProviderDriver {
   const { credentialDiscovery = 'ambient' } = options;
   if (credentialDiscovery !== 'ambient' && credentialDiscovery !== 'declared-only') {
     throw new TypeError('Invalid Cursor credential discovery mode.');
@@ -118,8 +140,13 @@ export function createCursorProviderDriver(options: CursorProviderOptions = {}):
           return display.nativeField(reportedVersion, { limit: 160, trim: true }, range)?.text || undefined;
         }
         const configuration = createCursorConfiguration({ route, native, display, auth, ...(sdk ? { sdk } : {}) });
+        bindingControls?.bind({
+          route, native, display, auth, sdk, version: visibleVersion(),
+          async refresh(cwd, signal) { await credentialGuard.refreshMcpCredentials([cwd], signal); },
+        });
         const sessions = new Map<() => Promise<void>, string>();
         const openings = new Map<Promise<AgentProviderSession>, string>();
+        const unclaimedCreations = new Set<symbol>();
         const orphaned = new Set<() => Promise<void>>();
         const settleClose = async (close: () => Promise<void>) => { try { await close(); } catch { orphaned.add(close); } };
         const reconfiguring = new Set<Promise<unknown>>();
@@ -129,7 +156,7 @@ export function createCursorProviderDriver(options: CursorProviderOptions = {}):
         const lifetime = new AbortController();
         const closeTimeoutMs = cursorCleanupLimit(options.limits?.closeTimeoutMs);
         const dispose = createCursorDisposal({ deadlineMs: cursorCleanupLimit(options.limits?.disposeTimeoutMs),
-          abort: () => lifetime.abort(), auth, sessions, orphaned, native, credentialGuard,
+          abort: () => lifetime.abort(), auth, sessions, orphaned, unclaimedCreations, native, credentialGuard,
           pending: () => [...openings.keys(), ...reconfiguring, ...closing] });
 
         async function withInstance<T>(callerSignal: AbortSignal | undefined, run: (signal: AbortSignal) => Promise<T>): Promise<T> {
@@ -168,38 +195,60 @@ export function createCursorProviderDriver(options: CursorProviderOptions = {}):
               credentialGuard.refreshMcpCredentials([context.workingDirectory], signal, report);
             await refreshCredentials(signal);
             const selections = readSelections(context.configuration);
-            await configuration.validateSelection(selections, signal);
+            const controls = bindingControls?.current();
+            if (controls) {
+              if (nativeId !== undefined || controls.sessionId !== context.sessionId) throw new ControlError('denied', 'open');
+              await controls.verify(signal);
+            } else await configuration.validateSelection(selections, signal);
             const manualConnection: { observe?: (value: unknown) => void } = {};
             const onConnectionStateChange = (value: unknown) => manualConnection.observe?.(value);
-            const args = cursorAgentOptions({ route, options, cwd: context.workingDirectory, selections, onConnectionStateChange,
+            const args = cursorAgentOptions({ route, options, cwd: context.workingDirectory, selections, controls, onConnectionStateChange,
               onMcpAuthFailure: () => native.applicationFailure('onMcpAuthRequest') });
             if (nativeId?.startsWith('bc-')) {
               throw new CursorFailure(cursorError('cursor_binding_invalid', 'The Cursor binding does not identify a local conversation.'));
             }
             if (nativeId && !resume) throw new CursorFailure(cursorError('cursor_resume_unavailable', 'The installed Cursor SDK cannot resume agents.'));
+            if (controls) admitCursorCreate(controls, args, route, options, signal);
             signal.throwIfAborted();
-            const agent = await native.dispatch(nativeId ? 'resume agent' : 'create agent', nativeId ? 'Agent.resume' : 'Agent.create', () =>
-              nativeId && resume ? resume.call(sdk!.Agent, nativeId, args) : sdk!.Agent.create(args), write);
+            // Local can persist the first run before the create promise rejects. No handle means
+            // no trustworthy identity for a cleanup attempt, even for an apparent setup error.
+            const creation = controls ? Symbol() : undefined;
+            const agent = await native.dispatch(nativeId ? 'resume agent' : 'create agent', nativeId ? 'Agent.resume' : 'Agent.create', () => {
+              if (creation) unclaimedCreations.add(creation);
+              return nativeId && resume ? resume.call(sdk!.Agent, nativeId, args) : sdk!.Agent.create(args);
+            }, write);
             const store = options.agentStore, cwd = context.workingDirectory;
             const local = { cwd, ...(store ? { store } : {}) };
-            const initialRun = nativeId === undefined ? ownCursorInitialRun({ agent, sdk, native, ...local }) : undefined;
-            const disposeAgent = cursorAgentDisposal(agent, native);
+            let initialRun: ReturnType<typeof ownCursorInitialRun> | undefined;
+            const release = controls ? { canRelease: false } : undefined;
+            const disposeAgent = cursorAgentDisposal(agent, native, release);
             const closeAgent = async (write?: CursorJoinedWrite) => {
-              await disposeAgent(write);
-              await initialRun?.release(write);
+              // The executor lease and the reserved first run are independent cleanup obligations.
+              try {
+                await disposeAgent(write);
+              } finally {
+                await initialRun?.release(write);
+              }
+              if (release && (!release.canRelease || !initialRun)) throw new ControlError('incomplete', 'cleanup');
             };
             try {
+              // This opening now owns closeAgent until it closes or transfers to sessions or orphaned.
+              if (creation) unclaimedCreations.delete(creation);
+              const createdAgentId = controls ? cursorLocalAgentId(agent) : undefined;
+              if (nativeId === undefined) initialRun = ownCursorInitialRun({ agent, sdk, native, ...local, createdAgentId });
+              if (release && !release.canRelease) throw new ControlError('unsupported', 'open');
               if (nativeId && nativeId !== agent.agentId) {
                 throw new CursorFailure(cursorError('cursor_binding_invalid', 'Cursor did not return the same conversation after resume.'));
               }
               if (signal.aborted) {
                 throw new CursorFailure(cursorError('cursor_open_aborted', 'The Cursor session opening was aborted.'));
               }
-              const binding = createProviderSessionBinding({ conversationId: agent.agentId });
+              const binding = createProviderSessionBinding({ conversationId: createdAgentId ?? agent.agentId });
+              if (controls) bindCursorAgent(controls, agent, binding.conversationId, display);
               native.acknowledge('onBindingCreated', () => onBindingCreated?.(binding));
               signal.throwIfAborted();
               const { session, disposeSession } = createCursorSession({
-                agent, binding, sessionId: context.sessionId, cwd, selections, auth,
+                agent, binding, sessionId: context.sessionId, cwd, selections, auth, controls,
                 catalog: async (signal, selections) => {
                   await refreshCredentials(signal);
                   return configuration.listConfiguration(signal, selections);
@@ -243,7 +292,7 @@ export function createCursorProviderDriver(options: CursorProviderOptions = {}):
               disposeOpening = disposeSession;
               return session;
             } catch (cause) {
-              const failure = native.failure(cause, 'open agent');
+              const failure = controls && cause instanceof ControlError ? cause : native.failure(cause, 'open agent');
               try { await closeAgent(); }
               catch (cleanup) {
                 orphaned.add(closeAgent);
@@ -325,5 +374,5 @@ export function createCursorProviderDriver(options: CursorProviderOptions = {}):
         onLateResolution(instance) { void Promise.resolve().then(() => instance.dispose()).catch(() => undefined); },
       }) : operation;
     },
-  });
+  } satisfies CursorProviderDriver);
 }

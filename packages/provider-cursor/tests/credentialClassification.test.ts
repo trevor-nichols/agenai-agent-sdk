@@ -9,7 +9,7 @@ import { join } from 'node:path';
 import test from 'node:test';
 import { labelCaseText, logCell } from './support/caseLog.js';
 import { base, checks, clientInfo, commands, configuredAuth, env, fixture, header, headerReading, headerSetCases, installedText,
-  paddedHeader, rawRoutes, sources, unicodeWritten, unlockedPem, version } from './support/credentialMatrix.js';
+  paddedHeader, rawRoutes, readsPrefixedKey, sources, unicodeWritten, unlockedPem } from './support/credentialMatrix.js';
 import { item6Json as encodeJson, item6FormEncode as encodeForm, item6OpaqueClaims as opaqueClaims } from './support/item6Oracle.js';
 import { holdReads } from './support/mcpFixtures.js';
 import { authDataDir, authStore } from './support/mcpAuthStore.js';
@@ -198,7 +198,7 @@ test('a retained final line terminator and its omitted spelling are both protect
     }
   });
   for (const route of rawRoutes) {
-    if (route === 'declared' || route === 'inference-jwt' || (route === 'prefixed-environment' && version !== '1.5.2')) {
+    if (route === 'declared' || route === 'inference-jwt' || (route === 'prefixed-environment' && !readsPrefixedKey)) {
       logCell(t, { kind: 'subtest', name: route }, true);
       continue;
     }

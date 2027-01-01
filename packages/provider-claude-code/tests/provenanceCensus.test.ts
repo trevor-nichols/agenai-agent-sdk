@@ -26,6 +26,8 @@ test('the census reaches every caller wait and every write the sender makes', ()
   for (const join of ['authentication/signOut.ts run: existing.receipt', 'authentication/index.ts readStatus: receipt',
     'session/runtime.ts interrupt: wait', 'session/subagentStop.ts stopClaudeCodeSubagent: wait', 'session/cleanup.ts call: work',
     'driver.ts probe: pending.promise']) assert.ok(callers.includes(join), join);
+  for (const wait of ['ports/nativeQuery.ts run: input.loadSdk', 'ports/nativeQuery.ts run: read', 'session/native.ts abortable: promise',
+    'session/runtime.ts selectMode: applied', 'session/runtime.ts enter: withinClose']) assert.ok(callers.includes(wait), wait);
   assert.equal(callers.length + CLAUDE_CODE_SIGNAL_LESS_WAITS.length, waits.size);
   assert.ok(callers.length >= 30, `${callers.length} caller waits`);
   assert.equal(writes.size, 14);

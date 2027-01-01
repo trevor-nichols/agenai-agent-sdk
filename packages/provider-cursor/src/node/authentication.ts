@@ -260,6 +260,31 @@ export function createCursorAuthentication(input: {
 
   return {
     authentication, assertRoute, status, withReadSignal,
+    // Controlled launches require the SDK's own store path and no concurrent login or logout.
+    // The canonical home identifies the owner. Cursor also checks the final path itself with lstat.
+    controlLoginPath() {
+      if (route.kind !== 'stored_login' || !auth || owners.has(home)) return undefined;
+      const path = sdk?.getDefaultSdkAuthPath?.();
+      if (!path || canonicalPath(resolve(path)) !== home) return undefined;
+      return resolve(path);
+    },
+    /** A verified launch compares private identity around each catalog read. Never publish it. */
+    async loginIdentity(signal: AbortSignal) {
+      assertRoute();
+      if (route.kind !== 'stored_login' || !auth) return undefined;
+      const operation = native.call('authentication status', () => auth.status(), signal);
+      const result = await awaitSignal({ operation, signal });
+      signal.throwIfAborted();
+      // Read each field once. SDK email and expiry are optional and supplement the host's account revision.
+      const { status, backendUrl, email, apiKeyExpiresAtMs } = record(result);
+      if (status !== 'logged-in' || typeof backendUrl !== 'string'
+        || validatedStatus({ status, backendUrl, apiKeyExpiresAtMs }) !== 'authenticated') return undefined;
+      if (email !== undefined && (typeof email !== 'string' || !email || email.length > 1024
+        || email.trim() !== email || /[\u0000-\u001F\u007F-\u009F]/u.test(email))) return undefined;
+      if (apiKeyExpiresAtMs !== undefined && (typeof apiKeyExpiresAtMs !== 'number'
+        || !Number.isSafeInteger(apiKeyExpiresAtMs))) return undefined;
+      return { backendUrl, email, apiKeyExpiresAtMs };
+    },
     read: (signal?: AbortSignal): Promise<AgentAuthenticationState> => withReadSignal(signal, async (currentSignal) => {
       currentSignal.throwIfAborted();
       let checked: State;

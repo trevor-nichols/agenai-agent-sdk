@@ -45,12 +45,16 @@ export function createGrokBuildOpeningTrust(context: AgentProviderSessionContext
       async respond({ signal, ...value }): Promise<AgentRequestResolutionResult> {
         signal?.throwIfAborted();
         const response = parseAgentSessionDecisionResponseFor(request, value);
-        if (native.signal.aborted || !native.enterAnswer({ outcome: response.choiceId })) {
+        if (native.signal.aborted || !native.enterAnswer({ outcome: response.choiceId }, signal)) {
           return { status: 'rejected', requestState: 'unavailable', error: grokBuildTurnFailure('grok_build_trust_unavailable') };
         }
         if (await native.delivery) {
           terminal.resolve({ kind: 'answered', response });
           return { status: 'delivered' };
+        }
+        if (native.refused?.()) {
+          terminal.resolve({ kind: 'withdrawn' });
+          return { status: 'rejected', requestState: 'unavailable', error: grokBuildTurnFailure('grok_build_trust_unavailable') };
         }
         const error = grokBuildTurnFailure('grok_build_trust_delivery_uncertain');
         terminal.resolve({ kind: 'delivery_uncertain', error });

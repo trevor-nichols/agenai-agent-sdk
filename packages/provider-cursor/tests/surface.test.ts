@@ -35,3 +35,11 @@ test('native ingress shape graph matches the installed SDK’s nested declaratio
   }
   assert.equal(recordings.length, 10);
 });
+
+test('the merged result shape preserves nested structured output and still detects unrelated fields', () => {
+  const paths: string[] = [];
+  const structuredOutput = { items: [null, { value: 'fixture' }] };
+  const result = projectCursorNativeShape('runResult', { structuredOutput, extra: 'unrecognized' }, path => paths.push(path));
+  assert.deepEqual(result, { structuredOutput });
+  assert.deepEqual(paths, ['runResult.extra']);
+});

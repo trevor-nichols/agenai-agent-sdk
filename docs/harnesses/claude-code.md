@@ -3,7 +3,8 @@
 `@agen-ai/provider-claude-code` runs Claude Code through Anthropic's Claude Agent SDK. It starts one SDK query per
 session in that session's working directory and turns Claude Code's native tools, prompts and events into Agent
 Protocol events. Claude Code owns its tools, subagents, skills, hooks, plugins, MCP servers, settings files, memory,
-web tools, account state and self-updates; the provider passes no option that disables any of them.
+web tools, account state and self-updates. The ordinary driver preserves those defaults.
+SDK 0.5.5 adds [one controlled Local session](#one-controlled-local-session) with explicitly approved settings.
 
 The [package README](../../packages/provider-claude-code/README.md) is the full reference. The
 [capability matrix](../provider-capabilities.md) compares Claude Code with the other harnesses.
@@ -11,13 +12,13 @@ The [package README](../../packages/provider-claude-code/README.md) is the full 
 ## Install
 
 Install `@anthropic-ai/claude-agent-sdk >=0.3.328` beside the provider. While the
-[0.5.4 candidate](../../UPGRADING-TO-0.5.4.md) is pending, use a built checkout or
+0.5.5 candidate is pending, use a built checkout or
 matching local archives for all AgenAI dependencies as described in
 [getting started](../getting-started.md#2-install-a-harness-and-its-provider).
 After publication, install the packages together.
 
 ```sh
-npm install @agen-ai/agent-host@0.5.4 @agen-ai/agent-protocol@0.5.4 @agen-ai/provider-claude-code@0.5.4 @anthropic-ai/claude-agent-sdk
+npm install @agen-ai/agent-host@0.5.5 @agen-ai/agent-protocol@0.5.5 @agen-ai/provider-claude-code@0.5.5 @anthropic-ai/claude-agent-sdk
 ```
 
 An absolute `pathToClaudeCodeExecutable` selects that file. Set `'bundled'` to select the
@@ -117,6 +118,52 @@ neither its support nor its levels, which is how Claude Code 2.1.328 reports a m
 nor does the `claude-default` model; offer the `effort` field's own options for them. A model switch writes only the
 model, and the chosen effort stays even when the new model lacks it, so propose a level from the new model's menu
 with the switch. [Getting started](../getting-started.md#choose-a-model-and-its-effort) shows the code.
+
+## One controlled Local session
+
+The Node export `createClaudeCodeControlledProvider` requires `version: 1`, `readAuthority`,
+`readApproval`, a credential route, a path to the executable or `bundled`, a private
+`configDir`, `env` with an absolute `HOME` and the policy below. Create the directories
+first. Supply only the process variables needed to run Claude, such as `HOME`, `PATH`,
+`LANG` and `TMPDIR`. Never spread `process.env`. Leave the CLI's private login store in
+the approved location for that account. Give each concurrent Trial its own working and
+state directories. Rotate the authority revision if a credential, store, seed or policy changes.
+
+```ts
+const sourcePolicy = { settingSources: [], strictMcpConfig: true, mcpServers: 'empty' } as const
+// Supply sourcePolicy to the provider factory before discovery, then include it in the proposal.
+const selection = {
+  ...sourcePolicy,
+  model: selectedRow.value,
+  permissionMode: 'default',
+  disallowedTools: ['WebSearch', 'WebFetch'],
+  persistSession: false,
+  autoMemoryEnabled: false,
+} as const
+```
+
+Materialize the driver once. Use `discover({ instanceId, workingDirectory })` with the
+canonical Trial path. Discovery uses a separate nonpersistent query without a prompt.
+Choose one concrete menu row. For an explicit effort use only that row's offered levels.
+The host grants consent by returning the original `launch.approval` from `readApproval`
+for the exact session. Use `launch.configuration` with Agent Host and
+`launch.sessionConfiguration` plus `onBindingCreated` with the driver. Send one text Task
+with `launch.interactionMode`. Keep handling native approvals and questions normally.
+A failed discovery, stale selection or missing required report calls for a new decision.
+
+Use `requireBeforeInput` for `permissionMode`, `effort`, `hooksApplied`, `hooks`,
+`permissionRules`, `autoCompactEnabled`, `autoCompactThreshold` or `fastModeState` when a
+reported value is essential. The startup mode must match any explicit mode. A catalog row
+cannot prove the active model, tool inventory or connected servers before the Task. Review
+the [evidence table](../native-controls.md#claude-code) before requiring a control.
+An explicit empty tool inventory differs from omission and `'preset'`. `allowedTools` grants
+approvals. Excluding web tools provides no network containment. Empty settings sources still
+allow managed policy. Tool limits, native sandboxing and workspace isolation are distinct.
+
+Close the session and dispose the host before saving `launch.receipt()`. Use the root
+`parseClaudeCodeControlReceipt` export to check its structure. Preserve conflicting readback
+and uncertain delivery. A receipt cannot authorize a replay. The ordinary factory retains
+its existing sign-in, layered settings, default tools preset and session operations.
 
 ## Permission modes and approvals
 

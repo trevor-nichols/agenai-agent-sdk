@@ -34,6 +34,10 @@ function interactionKey(...parts: readonly string[]): string {
   return createHash('sha256').update(JSON.stringify(parts)).digest('base64url');
 }
 
+export function grokBuildInteractionToolKey(sessionId: string, toolCallId: string): string {
+  return interactionKey('tool', sessionId, toolCallId);
+}
+
 function announcedKind(value: unknown): string | undefined {
   if (typeof value !== 'string') return undefined;
   return Object.hasOwn(GROK_BUILD_NATIVE_REQUEST_METHODS, value) ? value : OTHER_KIND;
@@ -44,7 +48,6 @@ export function createGrokBuildNativeInteractions(): GrokBuildNativeInteractions
   const announcements = new Map<string, string | undefined>();
   const finished = new Set<string>();
   const live = new Map<string, Set<GrokBuildNativeRequest>>();
-  const toolKey = (sessionId: string, toolCallId: string) => interactionKey('tool', sessionId, toolCallId);
   const sessionKey = (sessionId: string) => interactionKey('session', sessionId);
   const remember = (set: Set<string>, value: string) => {
     set.delete(value);
@@ -78,7 +81,7 @@ export function createGrokBuildNativeInteractions(): GrokBuildNativeInteractions
       switch (update.sessionUpdate) {
         case 'pending_interaction':
           if (toolCallId !== undefined) {
-            const key = toolKey(sessionId, toolCallId);
+            const key = grokBuildInteractionToolKey(sessionId, toolCallId);
             withdraw(key);
             resolved.delete(key);
             recordKind(announcements, key, announcedKind(update.kind));
@@ -87,7 +90,7 @@ export function createGrokBuildNativeInteractions(): GrokBuildNativeInteractions
         case 'interaction_resolved':
           if (toolCallId === undefined) return;
           {
-            const key = toolKey(sessionId, toolCallId);
+            const key = grokBuildInteractionToolKey(sessionId, toolCallId);
             recordKind(resolved, key, announcements.get(key));
             announcements.delete(key);
             withdraw(key);
@@ -108,7 +111,7 @@ export function createGrokBuildNativeInteractions(): GrokBuildNativeInteractions
     },
     admit(request) {
       const sessionId = request.requestingSessionId;
-      const key = request.toolCallId === undefined ? undefined : toolKey(sessionId, request.toolCallId);
+      const key = request.toolCallId === undefined ? undefined : grokBuildInteractionToolKey(sessionId, request.toolCallId);
       if (finished.has(sessionKey(sessionId))) return false;
       if (key !== undefined && resolved.has(key)) {
         const kind = resolved.get(key);

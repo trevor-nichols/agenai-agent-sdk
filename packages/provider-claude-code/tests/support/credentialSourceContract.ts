@@ -162,7 +162,9 @@ export const expectedCredentialReaders: Readonly<Record<string, readonly string[
   ],
   'configurationFiles.ts': ['claudeCodeCredentialSyntax: CLAUDE_CODE_SUBSTITUTION_ORIGINS.plugin'],
   'configuredCredentials.ts': [
-    'claudeCodeUrlSecrets: `${source}.url`', 'claudeCodeCredentialEntry: source', "readEnvironment: 'global.env'",
+    'claudeCodeUrlSecrets: `${source}.url`', 'claudeCodeCredentialEntry: source',
+    // A controlled query reads only the effective report. Ordinary queries retain their separate file layers.
+    "readEnvironment: 'settings.report.env'", "readEnvironment: 'global.env'",
     "readEnvironment: report.settingsEnv ? 'settings.report.env' : 'settings.env'",
   ],
   'credentialUrls.ts': [
@@ -216,7 +218,8 @@ export const expectedCredentialDerivations: Readonly<Record<string, readonly str
     'claudeCodeFormCredentialForms(refreshToken)', 'claudeCodeFormCredentialForms(clientSecret)',
   ],
   'ambientReader.ts': ['claudeCodeJsonCredentialForms(claudeCodeOpaqueSecrets(source, convert(value)), credentialFieldSpelling(owner, key))', "claudeCodeLearnedForms([claudeCodeDeclaredValue('option.extraSecretValues', value)], () => [ ...[...value.matchAll(ANY_BLOCK)].map((match) => match[0]), ...ambientPrivateKeys(value).flatMap((block) => forms(block, passphrases, locked))])"],
-  'configuredCredentials.ts': ['claudeCodeJsonCredentialForms(values)'],
+  // Both the report-only and file-backed paths retain the canonical JSON spelling.
+  'configuredCredentials.ts': ['claudeCodeJsonCredentialForms(values)', 'claudeCodeJsonCredentialForms(values)'],
   'credentialUrls.ts': ['claudeCodeLearnedForms([entry], () => forms)'],
   'credentialVariables.ts': [
     "claudeCodeJsonCredentialForms(forms.filter((form) => form.endsWith('\\n')) .map((form) => claudeCodeDeclaredValue('key.unlocked', form)))",

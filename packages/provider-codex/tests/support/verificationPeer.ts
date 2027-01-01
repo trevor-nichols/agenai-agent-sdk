@@ -30,13 +30,18 @@ interface Turn {
   readonly status?: 'completed' | 'interrupted' | 'failed';
 }
 
-type Read = (call: Call & { params: CodexJsonObject }) => Answer | undefined;
-type Answer = CodexRecordedAnswer & { readonly after?: Promise<void> };
+type Read = (call: Call & { params: CodexJsonObject; codexHome?: string }) => Answer | undefined;
+type Answer = CodexRecordedAnswer & {
+  readonly before?: readonly CodexAppServerInboundMessage[];
+  readonly after?: Promise<void>;
+};
 
 interface Schedule {
   /** History reads always go to the shared recording, even when active reads are held. */
   readonly reads?: Readonly<Record<string, Read | undefined>>;
   readonly opening?: CodexJsonObject;
+  readonly openingAfter?: Promise<void>;
+  readonly startedThread?: CodexJsonObject;
   readonly resumedThread?: CodexJsonObject;
   readonly beforeOpening?: (method: string, threadId: string) => readonly CodexAppServerInboundMessage[];
   /** Intentionally no access to the requested pair. */
@@ -118,9 +123,10 @@ export function createVerificationPeer(schedule: Schedule = {}) {
       const call = { purpose, index, count };
       const history = method === 'thread/read' && params.includeTurns === true;
       const read = !history && schedule.reads && Object.hasOwn(schedule.reads, method) ? schedule.reads[method] : undefined;
-      const override = read?.({ ...call, params });
+      const override = read?.({ ...call, params, codexHome });
       if (override) {
-        const { after, ...answer } = override;
+        const { before, after, ...answer } = override;
+        for (const frame of before ?? []) send(frame);
         deliver(after, () => send({ id, ...answer }));
         return;
       }
@@ -136,12 +142,14 @@ export function createVerificationPeer(schedule: Schedule = {}) {
           const result = codexRecord(first.result);
           const metadata: CodexJsonObject = cwd ? { modelProvider: 'openai', cwd } : {};
           const thread = { ...codexRecord(result.thread), ...metadata,
+            ...(method === 'thread/start' && schedule.startedThread),
             ...(method === 'thread/resume' && schedule.resumedThread) };
           const opening = method === 'thread/read' ? {} : { ...metadata, ...schedule.opening };
           if (method !== 'thread/read' && typeof thread.id === 'string') {
             for (const frame of schedule.beforeOpening?.(method, thread.id) ?? []) send(frame);
           }
-          send({ id, result: { ...result, thread, ...opening } });
+          deliver(method === 'thread/start' ? schedule.openingAfter : undefined,
+            () => send({ id, result: { ...result, thread, ...opening } }));
           return;
         }
         if (method === 'turn/start') {

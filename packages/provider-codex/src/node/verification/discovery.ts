@@ -6,6 +6,11 @@ import { parseAgentConfigurationCatalog, type AgentConfigurationCatalog, type Ag
 
 import type { AgentProviderSessionContext } from '@agen-ai/agent-runtime';
 
+import { ControlError } from '@agen-ai/provider-kit';
+
+import { readControlSnapshot } from '../controls/discovery.js';
+import { codexExecutableRevision } from '../controls/executable.js';
+import type { CodexControlBinding } from '../controls/runtime.js';
 import { claimCodexApproval, type CodexApprovalSnapshot, type CodexSessionVerification } from './admission.js';
 import { readCodexCallback } from '../applicationCallbacks.js';
 import { waitForCodexCaller } from '../client/joinedCall.js';
@@ -47,8 +52,8 @@ export interface CodexVerificationRegistration {
 }
 
 /** A revision belongs to the key and launch configuration at materialization. A rotation needs a new instance. */
-function register(instanceId: AgentInstanceId, readAuthority: VerifiedCodexProviderOptions['readAuthority'],
-  readApproval: VerifiedCodexProviderOptions['readApproval'], unregister: () => void) {
+export function registerCodexVerification(instanceId: AgentInstanceId, readAuthority: VerifiedCodexProviderOptions['readAuthority'],
+  readApproval: VerifiedCodexProviderOptions['readApproval'], unregister: () => void, controls?: CodexControlBinding) {
   const stopped = new AbortController();
   const bindings = new WeakMap<CodexAccountBinding, CodexApprovalSnapshot>();
   const revision = () => readCodexCallback(() => readAuthority(instanceId),
@@ -71,10 +76,16 @@ function register(instanceId: AgentInstanceId, readAuthority: VerifiedCodexProvi
       const signal = AbortSignal.any([stopped.signal, timeout.signal, ...(caller ? [caller] : [])]);
       const generation = active.generation();
       if (!generation) throw new Error('account_changed');
-      const verify = () => {
+      const executable = controls && codexExecutableRevision(active.probe(), workingDirectory);
+      const checkGeneration = () => {
         verifyAuthority();
+        if (active.generation() !== generation || (controls && executable !== codexExecutableRevision(active.probe(), workingDirectory))) {
+          throw new Error('account_changed');
+        }
+      };
+      const verify = () => {
         signal.throwIfAborted();
-        if (active.generation() !== generation) throw new Error('account_changed');
+        checkGeneration();
         if (performance.now() >= expires) timeout.abort();
         signal.throwIfAborted();
       };
@@ -87,7 +98,11 @@ function register(instanceId: AgentInstanceId, readAuthority: VerifiedCodexProvi
       const observation = await withProbeClient({ ...active.probe(), workingDirectory, signal, verifyAuthority: verify },
         (client, _work, cwd) => {
           if (cwd !== workingDirectory) throw new Error('instance_unavailable');
-          return observeVerifiedCodex(active, client, cwd, signal, verify);
+          if (!controls) return observeVerifiedCodex(active, client, cwd, signal, verify);
+          return readControlSnapshot(active, client, cwd, signal, verify).then((snapshot) => {
+            controls.observed(snapshot, checkGeneration);
+            return snapshot;
+          });
         });
       // The caller owns its catalog. Never retain its object as authority or attach the token to a public tree.
       const { identity, signature, catalog, effective, privacy } = observation;
@@ -97,6 +112,7 @@ function register(instanceId: AgentInstanceId, readAuthority: VerifiedCodexProvi
       bindings.set(binding, Object.freeze({ workingDirectory, generation, identity, signature, effective, privacy, catalog: snapshot }));
       return Object.freeze({ kind: 'verified', route: active.route, binding, catalog });
     } catch (error) {
+      if (controls && error instanceof ControlError) throw error;
       if (stopped.signal.aborted) return unavailable('instance_unavailable');
       if (caller?.aborted) return unavailable('canceled');
       if (timeout.signal.aborted || performance.now() >= expires) return unavailable('timed_out');
@@ -126,7 +142,7 @@ function register(instanceId: AgentInstanceId, readAuthority: VerifiedCodexProvi
           // owns its routing-only reopen, subject to the same approval and generation.
           if ((stopped.signal.aborted && !restoring()) || generation !== active.generation()) throw new Error('account_changed');
         },
-      }, configuration);
+      }, configuration, controls);
     },
     async list(cwd: string, signal?: AbortSignal) {
       const result = await discover(cwd, signal);
@@ -142,13 +158,13 @@ function register(instanceId: AgentInstanceId, readAuthority: VerifiedCodexProvi
 export function createVerifiedCodexProvider(options: VerifiedCodexProviderOptions): VerifiedCodexProvider {
   const { readAuthority, readApproval } = options;
   if (typeof readAuthority !== 'function' || typeof readApproval !== 'function') throw new TypeError('Verified Codex requires synchronous host callbacks.');
-  const instances = new Map<AgentInstanceId, ReturnType<typeof register> | null>();
+  const instances = new Map<AgentInstanceId, ReturnType<typeof registerCodexVerification> | null>();
   const driver = buildCodexProviderDriver(options, (instanceId) => {
     if (instances.has(instanceId)) throw new Error('Duplicate verified Codex instance.');
     instances.set(instanceId, null);
     const release = () => instances.delete(instanceId);
     try {
-      const instance = register(instanceId, readAuthority, readApproval, release);
+      const instance = registerCodexVerification(instanceId, readAuthority, readApproval, release);
       instances.set(instanceId, instance);
       return instance;
     } catch (error) {

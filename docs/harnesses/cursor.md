@@ -12,10 +12,10 @@ The [package README](../../packages/provider-cursor/README.md) is the full refer
 
 Install Cursor's SDK beside the provider. Use the same version of every AgenAI package.
 
-Use matching local archives for the 0.5.4 candidate. Once published, install the packages together.
+Use matching local archives for the 0.5.5 candidate. Once published, install the packages together.
 
 ```sh
-npm install @agen-ai/agent-host@0.5.4 @agen-ai/agent-protocol@0.5.4 @agen-ai/provider-cursor@0.5.4 @cursor/sdk
+npm install @agen-ai/agent-host@0.5.5 @agen-ai/agent-protocol@0.5.5 @agen-ai/provider-cursor@0.5.5 @cursor/sdk
 ```
 
 Version `0.5.1` adds the `credentialDiscovery` option and `cursor.run_selection.v1` attachment.
@@ -113,11 +113,34 @@ You can add native MCP servers (`mcpServers`), supply Cursor's native MCP author
 (`onMcpAuthRequest`) and a native local agent store (`agentStore`). These add to Cursor's own setting sources, which
 load by default.
 
+## Approve one Local run
+
+Use [the controlled driver](../../packages/provider-cursor/README.md#approve-one-local-run)
+when you need to approve one complete variant and inspect the native send. Give
+`createCursorControlledProvider` a dedicated SDK login or an explicit key and a
+host-controlled authority revision. An optional positive safe integer `cursorTeamId` applies
+to both discovery and creation.
+Choose one complete advertised variant, including explicit Max when required.
+Auto and routing aliases are unavailable for this flow. Repeated descriptive aliases are
+never launch choices. An alias that collides with a canonical ID blocks discovery.
+
+For example, if the catalog offers standard/slow, standard/fast and extended/slow,
+a request for extended/fast fails before Cursor creates an agent. To require a
+pre-input model report, pass `requireBeforeInput: ['model']`. Missing proof stops
+the Task. Tool filters, source lists, shell sandbox, retries, Auto-review and Plan
+are native options. The [evidence table](../native-controls.md#cursor-local)
+explains what their receipts can establish.
+
+Keep `launch.approval` private. Use `launch.configuration` with the host and
+`launch.interactionMode` on the Task. After closing and disposing, check
+`launch.receipt()` and use `parseCursorControlReceipt` for offline replay.
+A cleanup failure can outlive a successful run.
+
 ## Permission modes and approvals
 
-Approvals are **unsupported**. Headless Cursor has no port through which a person could answer an approval, so
-Cursor decides on its own, using its own settings, hooks, sandbox defaults and Auto-review. The provider reports the
-tool, shell and MCP activity Cursor performs, and never opens a request.
+The provider does not expose interactive tool approvals. Cursor uses its native settings,
+hooks, sandbox defaults and Auto-review. The provider reports the tool, shell and MCP activity.
+Newer SDK callback options require separate handling for private decisions and cancellation.
 
 ## Questions
 

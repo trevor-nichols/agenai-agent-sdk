@@ -1,8 +1,8 @@
 # Upgrading to 0.5.4
 
-**Pending candidate.** Use a [built checkout](README.md#work-from-source) or matching local
-archives for every direct and transitive `@agen-ai` dependency. After publication, upgrade the
-installed family together and check the resolved versions. All seventeen packages keep Agent
+Use the `v0.5.4` [checkout](README.md#work-from-source) or matching archives for every
+direct and transitive `@agen-ai` dependency. Upgrade the installed family together and
+check the resolved versions. All seventeen packages keep Agent
 Protocol V14, sandbox recovery v3 and the existing native SDK peer ranges.
 
 Existing Codex hosts can keep their 0.5.3 configuration and native completion attachment.

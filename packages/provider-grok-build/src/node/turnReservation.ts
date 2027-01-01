@@ -21,6 +21,7 @@ export function accessFrom(
   observations: Omit<GrokBuildSessionObservations, 'sessionState'>,
 ): GrokBuildSessionRuntimeAccess {
   return Object.freeze({
+    ...(session.control && { control: session.control }),
     providerThreadId: session.providerThreadId,
     materializationRevision,
     resumed: session.resumed,
@@ -64,6 +65,12 @@ export function createGrokBuildTurnReservation(input: {
   let cancellation: Promise<void> | null = null;
   let activationPending = false;
   let failureObserver: ((error: Error) => void) | null = null;
+  // The session may be stopped between the asynchronous idle check and the queued stdin write.
+  owned.control?.guard(() => {
+    if (!owned.control?.sent() && (completion || cancellation || owner.materializedFailure || !ownsTurn() || !owned.isIdle())) {
+      throw new GrokBuildSessionRuntimeError('grok_build_turn_admission_invalid');
+    }
+  });
   const releaseFailureObserver = () => {
     if (owner.failureObserver === failureObserver)
       owner.failureObserver = null;

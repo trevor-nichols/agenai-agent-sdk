@@ -1,8 +1,18 @@
 // ------------------------------------------------------------------------------------------------
-//                index.ts - Node entry of the Claude Code provider - Dependencies: runtime, kit, SDK types
+//                index.ts - Node entry of the Claude Code provider - Dependencies: runtime, kit
 // ------------------------------------------------------------------------------------------------
 
-export { createClaudeCodeProviderDriver } from './driver.js';
+import type { AgentProviderDriver } from '@agen-ai/agent-runtime';
+
+import { buildClaudeCodeProviderDriver } from './driver.js';
+import type { ClaudeCodeProviderOptions } from './options.js';
+
+// Keep the driver's private discovery ports and their SDK types outside the public declaration graph.
+export function createClaudeCodeProviderDriver(options: ClaudeCodeProviderOptions = {}): AgentProviderDriver {
+  return buildClaudeCodeProviderDriver(options);
+}
+
+export { createClaudeCodeControlledProvider, type ClaudeCodeControlledProvider, type ClaudeCodeControlledProviderOptions } from './controls/index.js';
 export type { ClaudeAgentSdkModule, ClaudeCodeExecutionLimits, ClaudeCodeMcpServerConfig, ClaudeCodeProviderOptions } from './options.js';
 export type { ClaudeCodeDiagnostic } from './diagnostics.js';
 export type { ClaudeCodeCredentials } from './environment.js';

@@ -14,6 +14,21 @@ export function grokBuildVersionFromVersionOutput(output: string | null): string
   return output?.trim().match(/^grok\s+v?(\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.-]+)?)(?:\s|$)/u)?.[1];
 }
 
+/** Preserve the complete native build claim. Only the executable version is compared to ACP. */
+export function grokBuildControlVersion(output: string) {
+  const version = grokBuildVersionFromVersionOutput(output);
+  if (!version || version.length > 64) return undefined;
+  const prefix = output.startsWith('grok v') ? 'grok v' : 'grok ';
+  if (!output.startsWith(prefix + version)) return undefined;
+  const details = /^ \(([a-fA-F0-9]{7,64})(?:, public (\d+\.\d+\.\d+))?\) \[([a-zA-Z0-9._-]{1,32})\]$/u
+    .exec(output.slice(prefix.length + version.length));
+  if (!details || (details[2]?.length ?? 0) > 64) return undefined;
+  return Object.freeze({
+    version, build: details[1]!, ...(details[2] ? { publicVersion: details[2] } : {}),
+    channel: details[3]!, platform: `${process.platform}-${process.arch}`,
+  });
+}
+
 function releaseParts(version: string): readonly [number, number, number] | undefined {
   const match = /^v?(\d+)\.(\d+)\.(\d+)(?:[-+][0-9A-Za-z.-]+)?$/u.exec(version.trim());
   return match ? [Number(match[1]), Number(match[2]), Number(match[3])] : undefined;

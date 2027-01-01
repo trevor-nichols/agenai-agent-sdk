@@ -29,7 +29,7 @@ const sites: Readonly<Record<string, readonly string[]>> = {
   'agent.send': ['src/node/session.ts createCursorSession.startTurn.execution.start.send'],
   'agent.reload': [operation],
   'agent.summarize': [`${operation}.execution.start`],
-  'run.cancel': ['src/node/initialRun.ts ownCursorInitialRun.release', 'src/node/turn.ts startCursorRun.dispatchCancel.sent'],
+  'run.cancel': ['src/node/initialRun.ts ownCursorInitialRun.releaseReservation', 'src/node/turn.ts startCursorRun.dispatchCancel.sent'],
   'run.steer': ['src/node/turnSteering.ts createCursorSteering.steer.sent'],
   'auth.login': ['src/node/authentication.ts createCursorAuthentication.start.run.result'],
   'auth.logout': ['src/node/authentication.ts createCursorAuthentication.startSignOut.settled'],
@@ -164,10 +164,13 @@ test('a joined write is frozen, so a hand-off cannot be rebound in place', () =>
 
 // Review 44 C's bypasses a static census resolves, compiled beside the source: each is flagged.
 test('the static census flags every bypass shape it can resolve', () => {
-  const flagged = cursorSdkCensus(['tests/support/censusBypasses.ts']).filter(({ site }) => site.startsWith('tests/'))
+  const references = cursorSdkCensus(['tests/support/censusBypasses.ts']).filter(({ site }) => site.startsWith('tests/'));
+  const comparison = references.filter(({ site }) => site.endsWith(' comparedCall'));
+  assert.deepEqual(comparison.map(({ use }) => use).sort(), ['call', 'inspect', 'inspect']);
+  const flagged = references
     .filter((entry) => (entry.use === 'call' && !entry.dispatched) || entry.use === 'escapes')
     .map(({ member, site }) => `${site.split(' ')[1]} ${member}`);
-  assert.deepEqual([...new Set(flagged)].sort(), ['fireAndForget run.cancel', 'genericKey run.cancel', 'genericKey run.steer',
+  assert.deepEqual([...new Set(flagged)].sort(), ['comparedCall run.cancel', 'fireAndForget run.cancel', 'genericKey run.cancel', 'genericKey run.steer',
     'heldThroughAnd run.cancel', 'ownerMissing run.cancel', 'realModule Agent.create', 'sdkAgent agent.reload', 'stashed run.cancel']);
 });
 

@@ -22,3 +22,6 @@ export * from './harness/environment.js';
 export { HarnessProcessError, startHarnessProcess } from './processes/harnessProcess.js';
 export type { HarnessProcess, HarnessProcessExit, StartHarnessProcessInput } from './processes/harnessProcess.js';
 export * from './display/redactingPolicy.js';
+export * from './controls/driver.js';
+export { buildControlConfiguration } from '../controls/projection.js';
+export { snapshotControlData } from '../controls/data.js';

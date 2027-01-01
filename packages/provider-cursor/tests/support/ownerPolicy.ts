@@ -51,7 +51,9 @@ export const pinnedOwners: Readonly<Record<string, string>> = {
   [`${open}.openAgent.retryCleanup widened closeAgent`]: 'no owner',
   [`${open}.operation openAgent#1`]: owner(`${open}.write`),
   'src/node/driver.ts cursorAgentDisposal native.dispatch#3': forwards(cleanupOwners[0]!, cleanupOwners[0]),
-  'src/node/initialRun.ts ownCursorInitialRun.release native.dispatch#3': forwards(cleanupOwners[1]!, cleanupOwners[1]),
+  'src/node/initialRun.ts ownCursorInitialRun.release releaseReservation#0': forwards(cleanupOwners[1]!, cleanupOwners[1]),
+  'src/node/initialRun.ts ownCursorInitialRun.releaseReservation native.dispatch#3':
+    forwards('src/node/initialRun.ts ownCursorInitialRun.releaseReservation.write'),
   'src/node/native.ts createCursorNative.dispatch write.register': forwards('src/node/native.ts createCursorNative.dispatch.write'),
   [`${session}.close.cleanup native.trackClose#1`]: owner(`${session}.close.cleanup.write`),
   [`${session}.close.cleanup.result.disposeOwned dispose#0`]: owner(`${session}.close.cleanup.write`),

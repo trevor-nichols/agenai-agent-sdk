@@ -7,7 +7,8 @@ import type { AgentTurnId } from '@agen-ai/agent-protocol';
 
 import type { ProviderRunTurnContext } from "@agen-ai/provider-kit";
 
-import { createBoundedAsyncQueue } from "@agen-ai/provider-kit";
+import { ControlError, createBoundedAsyncQueue } from "@agen-ai/provider-kit";
+import { createGrokBuildPromptControl, failGrokBuildPrompt } from './controls/prompt.js';
 import { GROK_BUILD_TURN_QUEUE_LIMITS, GROK_BUILD_TURN_REQUEST_DEADLINE_MS } from "./constants.js";
 import { isGrokBuildPromptEnd } from './mapper.js';
 import { createGrokBuildTurnMappingState } from "./mapperTypes.js";
@@ -17,6 +18,7 @@ import {
   GrokBuildInitialTurnError,
   GrokBuildTurnExecutionError,
   grokBuildRemoteFailure,
+  grokBuildTurnFailure,
 } from "./turnErrors.js";
 import {
   closeGrokBuildTurnRequests,
@@ -193,32 +195,49 @@ export async function createInitialGrokBuildTurn(input: {
       return retained;
     }
     input.command.signal?.throwIfAborted();
+    if (lease.control && input.command.interactionMode !== 'default') throw new ControlError('unsupported', 'send');
     if (input.command.interactionMode === 'plan') await enterGrokBuildTurnPlanMode(retained, input.command.signal);
     cancelController.signal.throwIfAborted();
     await lease.activate(createTurnRoute(retained));
     await mapped.revalidate();
-    retained.branchBefore = await lease.readBranchPosition?.(
+    if (!lease.control) retained.branchBefore = await lease.readBranchPosition?.(
       input.command.signal ? AbortSignal.any([input.command.signal, cancelController.signal]) : cancelController.signal,
     );
     input.command.signal?.throwIfAborted();
     cancelController.signal.throwIfAborted();
     lease.environment.assertCurrent(input.command.signal);
+    const params = {
+      sessionId: lease.providerThreadId,
+      prompt: [...mapped.prompt],
+      _meta: { promptId: turnIdentity, requestId: turnIdentity },
+    };
+    const controlled = lease.control && createGrokBuildPromptControl(lease.control, input.command, lease, params,
+      input.command.signal ? AbortSignal.any([input.command.signal, cancelController.signal]) : cancelController.signal);
+    if (controlled) {
+      Object.freeze(params._meta);
+      Object.freeze(params.prompt);
+      Object.freeze(params);
+      await controlled.prepare();
+    }
     promptRequest = lease.prompt(
-      {
-        sessionId: lease.providerThreadId,
-        prompt: [...mapped.prompt],
-        _meta: { promptId: turnIdentity, requestId: turnIdentity },
-      },
+      params,
       {
         timeoutMs: GROK_BUILD_TURN_REQUEST_DEADLINE_MS,
-        onBeforeWrite: () => {
+        ...(controlled && { onRequestDispatch: controlled.onRequestDispatch }),
+        onBeforeWrite: (context) => {
           input.command.signal?.throwIfAborted();
           cancelController.signal.throwIfAborted();
           assertGrokBuildTurnMode(retained);
-          input.command.onProviderExecutionStarted?.();
+          if (controlled) controlled.beforeWrite(context);
+          else input.command.onProviderExecutionStarted?.();
           retained.promptSubmitted = true;
         },
         onResponseReceived: (response) => {
+          if (controlled && !controlled.received(response)) {
+            const failure = grokBuildTurnFailure('grok_build_prompt_response_mismatch');
+            settlePrompt({ kind: 'rejected', failure }, { kind: 'prompt_rejected', failure });
+            return;
+          }
           if (response.kind === 'error') {
             const failure = grokBuildRemoteFailure(response.error);
             settlePrompt({ kind: 'rejected', failure }, { kind: 'prompt_rejected', failure });
@@ -234,6 +253,7 @@ export async function createInitialGrokBuildTurn(input: {
       },
     );
   } catch (error) {
+    failGrokBuildPrompt(lease.control, error);
     if (retained.promptSubmitted) {
       const failure = error instanceof Error ? error : new GrokBuildTurnExecutionError('grok_build_prompt_failed');
       settlePrompt({ kind: 'failed', error: failure }, { kind: 'prompt_failed', error: failure });
@@ -280,6 +300,7 @@ export async function createInitialGrokBuildTurn(input: {
           response,
         }),
       (value) => {
+        if (!promptSettled) failGrokBuildPrompt(lease.control, value);
         const error =
           value instanceof Error
             ? value

@@ -4,7 +4,9 @@ Run Claude Code from a Node.js application through Anthropic's Claude Agent SDK.
 starts one SDK query per session in that session's working directory, maps Claude Code's native
 tools, prompts and events into Agent Protocol V14, and resumes and forks Claude Code sessions.
 Claude Code owns its tools, subagents, skills, hooks, plugins, MCP servers, settings files, memory,
-web tools, account state and self-updates. The provider passes no option that disables any of them.
+web tools, account state and self-updates. The ordinary driver preserves those defaults.
+SDK 0.5.5 adds a [controlled provider](#one-approved-local-prompt) that forwards approved
+native settings for one new session.
 
 | Entry | Use |
 | --- | --- |
@@ -15,13 +17,13 @@ web tools, account state and self-updates. The provider passes no option that di
 ## Run a session
 
 The provider supports macOS and Linux with Node.js 22 or newer. Install
-`@anthropic-ai/claude-agent-sdk >=0.3.328` beside this package. While **0.5.4 is pending**,
+`@anthropic-ai/claude-agent-sdk >=0.3.328` beside this package. While **0.5.5 is pending**,
 use a built SDK checkout (`pnpm install`, then `pnpm --filter '@agen-ai/*' build`) or a
 complete set of matching local archives. After publication, install the coordinated
 AgenAI packages together.
 
 ```sh
-pnpm add @agen-ai/agent-host@0.5.4 @agen-ai/agent-protocol@0.5.4 @agen-ai/provider-claude-code@0.5.4 @anthropic-ai/claude-agent-sdk
+pnpm add @agen-ai/agent-host@0.5.5 @agen-ai/agent-protocol@0.5.5 @agen-ai/provider-claude-code@0.5.5 @anthropic-ai/claude-agent-sdk
 ```
 
 With a Claude Code sign-in or an exported `ANTHROPIC_API_KEY`, create a host and open a session.
@@ -122,6 +124,136 @@ logout owns a config home at a time, symlinked homes included. When Claude Code 
 credential, readiness reports `claude_code_login_required`. A sign-in Claude reports by a method it
 does not name (`oauth_token`, which covers `ANTHROPIC_AUTH_TOKEN` and `CLAUDE_CODE_OAUTH_TOKEN`) is
 ready, with Claude's method in the readiness diagnostics.
+
+## One approved Local prompt
+
+Use `createClaudeCodeControlledProvider` from `@agen-ai/provider-claude-code/node` for one
+fresh, authorized text prompt. Supply an explicit executable (or `bundled`), credential
+route, existing private `configDir` and a minimal environment with an absolute `HOME`.
+Use a dedicated directory per Trial. The host owns isolation, state and changes to credentials.
+Declare `sourcePolicy: { settingSources: [], strictMcpConfig: true, mcpServers: 'empty' }`
+and include the same fields in the selection. Managed policy and native services may still apply.
+
+Materialize the driver, call `discover` on the actual working directory, then `prepare` with
+a concrete selector, optional advertised effort and startup settings. Return the one-use
+approval handle only for the reviewed proposal. Use the approved session ID, configuration
+and interaction mode. Discovery owns the no-input readiness check. The controlled route
+does not enroll, resume, branch, steer or accept a second Task.
+
+The driver refuses the launch if Claude Code reports prior primary activity before the
+first prompt. Examples include a tool waiting on a foreground task, a session model
+fallback or a hook that reports prompt submission, tool use, a response or compaction.
+A foreground subagent at spawn depth 1 identifies a main-thread tool call even
+when Claude omits the tool ID. A missing parent task ID alone cannot establish this.
+The driver checks hook starts, progress and completion even without a prompt ID.
+It also checks for a model request or retry (`requesting` or `system/api_retry`),
+active compaction and compaction outcomes, including failures reported with a
+null status. Idle or consistent mode-only reports, retries of separate control
+requests and startup hooks such as `Setup` and `SessionStart` leave the prompt available.
+
+A post-turn summary, a nonempty mid-turn progress summary or a goal with completed
+iterations also indicates earlier work. A new or cleared goal can arrive at startup.
+The startup context check rejects positive output tokens from the latest API
+response. System instructions and tool definitions can occupy context before the first prompt.
+
+A fallback with no scope changes the session model even if Claude Code omits the refused
+prompt ID. After dispatch the receipt records a reported session reroute separately
+from the turn outcome. Local fallbacks, startup notices, child turns and independent
+task notifications can still arrive.
+
+The driver checks SDK callbacks as they arrive, independently of streamed events.
+A primary tool request or model refusal dialog before dispatch blocks the prompt.
+Before dispatch, the driver denies tool requests, declines MCP elicitations and
+leaves dialogs unanswered. None carry over to the new Task. Child requests and
+startup elicitations alone do not disqualify the session.
+
+Omit `permissionMode` to inherit Claude Code's mode. If the handshake leaves it
+unspecified, the first primary `system/init` or `system/status` mode before input
+becomes the baseline. The driver sends no mode setting. A conflicting report
+before the prompt refuses the launch, even if Claude later restores that mode.
+
+A primary assistant response or stream start that names a different model invalidates
+the evidence immediately, even before Claude echoes the prompt ID. A stream start alone
+cannot confirm model use. The receipt records assistant model use once Claude links the
+turn to the prompt. A later matching initialization cannot clear a conflict.
+Once the primary result arrives, another initialization can still contradict
+the selected model. It cannot confirm which model ran, even while the terminal
+event waits for the consumer.
+If a conflicting reply echoes the prompt ID but omits the session ID, the receipt
+marks the evidence incomplete without attributing model use to that reply.
+If Claude names a conflicting model in a refusal for the approved prompt and
+reports no fallback, the receipt records the conflict without a retry or reroute.
+Stream starts and targeted refusals can also name gateway or dated model IDs.
+The driver checks those IDs privately and records a conflict without copying
+the reported ID into the receipt.
+
+When you select an effort, a conflicting `system/init.effort` before the write blocks
+the prompt, even if settings matched. `null` means Claude will send no effort parameter.
+An omitted field adds no evidence. After dispatch, `nextMessageEffort` records what
+Claude reports for its next message. It cannot establish what the submitted prompt used.
+
+Claude Code can consume a queued prompt as part of a batch or an autonomous turn.
+If the result names the approved prompt, the driver fails the controlled turn with
+`claude_code_ambiguous_result`. A primary reply or result marked with `resume_reason`
+also identifies prior work. The driver treats it as ambiguous even if it omits
+the prompt ID or names only the approved prompt. It never retries the prompt.
+A merged assistant, non-ping stream or thinking-token reply in the same session
+can acknowledge the prompt before its result arrives. The driver also checks
+prompt IDs on `system/init` and `system/status`. When those frames list consumed
+prompts, the list determines whether the approved prompt was among them.
+An ambiguous result cannot create a history anchor, even if the first assistant
+message looked like the Task's own reply.
+The driver withholds the rest of the merged reply, including
+blocks without prompt IDs. The result remains ambiguous even if it later names
+only one member of the batch, including its last prompt, or omits the IDs.
+When the result identifies the reserved session, the driver retains its cumulative
+query usage and marks the Task's own usage unavailable. It never assigns the
+entire batch to the Task.
+Child results and independent autonomous results cannot finish the controlled turn.
+An independent result in the same session contributes only to cumulative query usage.
+An incomplete result keeps later query snapshots partial. A result naming other
+prompts without an autonomous origin also invalidates the control evidence.
+When a reply identifies another prompt, the driver keeps later blocks from that
+message out of the Task even if Claude omits the prompt ID on those blocks.
+A first block without a session ID can exclude another prompt's output, but it
+cannot establish the session or confirm delivery of a shared prompt.
+Interleaved blocks with a known approved message ID still reach the Task.
+A primary command for another UUID counts as outstanding from `started`
+until its matching result. A queued command alone does not count. The driver
+withholds new grants and affirmative answers to pending requests while the
+command is outstanding. Denial and cancellation remain available.
+While another prompt is awaiting its result, an anonymous primary result fails
+as ambiguous even after initialization or an approved prompt echo. A result
+naming the approved prompt alone can still finish its separate reply.
+At that boundary the driver clears any provisional start, assistant error and
+history anchor still unassigned to the approved prompt. A prompt ID echo or
+matching lifecycle start preserves the prompt's own state. A tool result advances
+the controlled history anchor only when its tool calls belong to this turn.
+A primary result without a prompt ID also fails as ambiguous unless Claude already
+marked the turn after dispatch. An ordered result following only a post-dispatch
+initialization can settle the turn, but the receipt records incomplete evidence.
+The first accepted result settles the turn. A later result cannot fill in missing
+details or change that outcome. If credential masking withholds a result subtype
+or reason, you still receive the native turn outcome. The receipt records a
+conflict and invalidates the evidence without exposing the protected value.
+
+For eligible models, `fastMode` sets a preference. Claude Code reports `fastModeState`
+separately and may be off or in cooldown even when requested. With `fastMode: false`,
+an active Fast report before input blocks the prompt. A later active report invalidates the
+evidence while preserving the turn outcome. Require `fastModeState` before input if the
+native report is essential.
+
+Keep consent current through the turn. The driver rechecks it before handing Claude Code
+an approval, answer or confirmation. It rejects affirmative replies when consent expires or
+is revoked, or once it reads the primary result, even if your application still has buffered
+output to read. You can still deny or cancel a pending request, interrupt the turn and close
+the session.
+
+Read `launch.receipt()` after disposal. The root export `parseClaudeCodeControlReceipt`
+verifies portable evidence without loading the peer. A dispatched receipt must name
+the prompt. If the queue write failed before binding the prompt ID, delivery remains
+uncertain. Distinguish SDK options from startup
+reports, observed model use, terminal outcome and cleanup. See the standalone SDK’s Claude Code driver guide for source, mode and readback limits.
 
 ## Native capabilities
 

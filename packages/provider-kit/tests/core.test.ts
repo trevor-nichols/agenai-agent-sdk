@@ -21,3 +21,8 @@ import './lifecycle/startupCleanup.test.js';
 import './lifecycle/turnErrors.test.js';
 import './outputs/providerOutput.test.js';
 import './sessions/sessionContracts.test.js';
+import './controls/admission.test.js';
+import './controls/driver.test.js';
+import './controls/ports.test.js';
+import './controls/projection.test.js';
+import './controls/receipt.test.js';

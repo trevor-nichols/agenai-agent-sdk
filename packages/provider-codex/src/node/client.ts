@@ -9,6 +9,7 @@ import { initializeCodexApiKey } from './authentication/apiKey.js';
 import { codexAccountEvidence } from './verification/identity.js';
 import { readVerifiedCodexDestination, verifyCodexNativeHome } from './verification/destination.js';
 import { CodexAppServerConfigurationClient } from './client/configurationClient.js';
+import { codexVersionFromInitializeResult } from './version.js';
 import type {
   CodexAppServerRequestOptions,
   CodexAppsInstalledInput,
@@ -42,6 +43,12 @@ export type { CodexConfigurationReadInput } from './client/configurationClient.j
 // ------------------------------------------------------------------------------------------------
 
 export class CodexAppServerClient extends CodexAppServerConfigurationClient {
+  private initializedVersion?: string;
+
+  get observedVersion(): string | undefined {
+    return this.initializedVersion;
+  }
+
   guardVerifiedAccountReads(accept: (result: CodexJsonValue) => boolean): void {
     const guard = this.options.transport.guardAccountReads;
     if (!guard) throw new Error('route_unverified');
@@ -77,6 +84,7 @@ export class CodexAppServerClient extends CodexAppServerConfigurationClient {
         },
         { signal },
       );
+      this.initializedVersion = codexVersionFromInitializeResult(result);
       await this.notify("initialized", {});
     } catch (error) {
       abandon();

@@ -7,7 +7,25 @@ and a local Docker backend, for ten coordinated packages. Release `0.4.14` adds 
 packages, for fourteen. Release `0.5.0` replaces the controlled providers with `@agen-ai/provider-kit`,
 `@agen-ai/agent-host` and five native harness providers, for seventeen coordinated packages.
 
-## 0.5.4 - Pending
+## 0.5.5 - Pending
+
+The [0.5.5 upgrade guide](UPGRADING-TO-0.5.5.md) covers the new opt-in Local session
+factories. Upgrade the installed family together. The seventeen packages retain Agent
+Protocol V14, sandbox recovery v3 and the existing provider peer ranges.
+
+- Discover the native menu for a specific workspace, review one proposal and authorize
+  one text input. Require selected observations before input or reject the combination.
+- Choose an explicit native Codex sandbox for a fresh workspace. A clean new directory
+  can use workspace-write without adding a project trust entry.
+- Select a complete Cursor model variant, check Claude Code startup settings with
+  explicit sources, or verify a fresh Grok Build session. Keep caller reservations by
+  default or explicitly authorize Grok to assign an independently verified native ID.
+- Replay provider receipts offline. Delivery, native outcome, mismatches and cleanup
+  remain independent. Existing Codex and Cursor v1 selection readers keep their contracts.
+- A focused installed-consumer profile checks the four providers against the coordinated
+  archives. It runs local fixtures and makes no model requests.
+
+## 0.5.4
 
 The seventeen packages keep Agent Protocol V14, sandbox recovery v3 and the existing
 native SDK peer ranges. See [Upgrading to 0.5.4](UPGRADING-TO-0.5.4.md).

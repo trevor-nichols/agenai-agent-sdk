@@ -27,7 +27,7 @@ export async function resolveGrokBuildTurnRequest(
   } } as const satisfies AgentRequestResolutionResult;
   if (retained.status === 'terminal' || parsed.pending.status !== 'pending') return unavailableReceipt;
   const request = parsed.pending.native;
-  if (!request.enterAnswer(parsed.result)) return unavailableReceipt;
+  if (!request.enterAnswer(parsed.result, command.signal)) return unavailableReceipt;
   parsed.pending.status = parsed.result === null ? 'canceled' : 'resolved';
   const resume = () => {
     if (retained.status !== 'waiting_for_request' || dependencies.state.retainedTurn !== retained) return;
@@ -48,6 +48,7 @@ export async function resolveGrokBuildTurnRequest(
     resume();
     return { status: 'delivered' };
   }
+  if (request.refused?.()) return unavailableReceipt;
   // ACP retains the entered write even when native retirement has already made delivery uncertain.
   void request.written.then(resume).catch(() => undefined);
   return { status: 'delivery_uncertain', error: {

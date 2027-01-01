@@ -5,11 +5,14 @@
 import { createRedactingDisplayPolicy } from '@agen-ai/provider-kit/node';
 
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 
 import { parseAgentTurnId, type AgentConfigurationCatalog } from '@agen-ai/agent-protocol';
 import type { AgentProviderOutput, AgentProviderSession } from '@agen-ai/agent-runtime';
 
+import { matchesGrokModel, probeGrokBuildPairs } from '../src/node/controls/probePairs.js';
+import { grokBuildSettingReaders } from '../src/node/controls/settings.js';
 import { grokBuildModelState } from '../src/node/effectiveSettings.js';
 import { createGrokBuildAdapterHarness, GROK_BUILD_TEST_THREAD_ID, grokBuildTurnCommand } from './support/grokBuildAdapterTestHarness.js';
 import { GROK_BUILD_RECORDED_INITIALIZE, grokBuildConfigOption } from '@agen-ai/provider-grok-build/testing';
@@ -305,4 +308,35 @@ test('an unlisted choice stays offered so a resumed session keeps its setting', 
   } finally {
     await harness.cleanup();
   }
+});
+
+test('the recorded Grok session agrees with its full model menu and restores selectable effort IDs', async () => {
+  const recording = JSON.parse(await readFile(new URL('../fixtures/v1.0.88/initialize-and-session.json', import.meta.url), 'utf8'));
+  const read = grokBuildSettingReaders(() => true, 'discover');
+  const models = read.catalog(recording.sessionNew.models);
+  const current = models.models.find(entry => entry.id === models.current)!;
+  const start = read.opening(recording.sessionNew).current;
+  const changed = read.config(recording.setReasoningEffort.configOptions);
+  assert.ok(matchesGrokModel(start, current));
+  assert.ok(matchesGrokModel(changed, current));
+  assert.equal(start.effort?.current, current.defaultEffort);
+  assert.equal(changed.effort?.current, 'low');
+});
+
+test('a bounded discovery marks untested models incomplete and reserves its final write for restoration', async () => {
+  const models = Array.from({ length: 100 }, (_, i) => ({ id: 'model-' + i, label: 'Label ' + i, efforts: [] }));
+  const ids = models.map(row => row.id);
+  const writes: string[] = [];
+  let current = ids[0]!;
+  const menu = await probeGrokBuildPairs({
+    catalog: { current, models }, original: { model: current }, permissionModes: [],
+    state: () => ({ model: { current, ids } }),
+    async select(_key, value) { current = value; writes.push(value); },
+    async idle() { return { model: current }; },
+  });
+  assert.equal(writes.length, 65);
+  assert.equal(writes.at(-1), ids[0]);
+  assert.equal(menu.models.length, 64);
+  assert.equal(menu.exclusions.length, 36);
+  assert.ok(menu.exclusions.every(entry => entry.reason === 'incomplete'));
 });

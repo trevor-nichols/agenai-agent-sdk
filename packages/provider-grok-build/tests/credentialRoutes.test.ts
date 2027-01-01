@@ -4,8 +4,17 @@
 
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { parseAgentProviderKey } from '@agen-ai/agent-protocol';
+import {
+  AgentProviderSessionCleanupError, createAgentProviderSessionCleanupError, isAgentProviderSessionCleanupErrorFor,
+  type AgentProviderCreateSessionInput,
+} from '@agen-ai/agent-runtime';
 import { readGrokBuildFixture, replayGrokBuildTurn, type GrokBuildJson, type GrokBuildRecordedStep } from '@agen-ai/provider-grok-build/testing';
-import { createGrokBuildAdapterHarness, GROK_BUILD_TEST_THREAD_ID as sessionId, grokBuildTurnCommand } from './support/grokBuildAdapterTestHarness.js';
+import { GROK_BUILD_PROVIDER_KEY } from '../src/identity.js';
+import { createGrokBuildCredentialGuard } from '../src/node/credentials.js';
+import {
+  createGrokBuildAdapterHarness, GROK_BUILD_TEST_THREAD_ID as sessionId, grokBuildSessionContext, grokBuildTurnCommand,
+} from './support/grokBuildAdapterTestHarness.js';
 
 const key = 'test-value-0000';
 const ordinary = 'Tokens expire after 30 minutes. Use cache in /srv/app/service-account.json and password length 8.';
@@ -15,6 +24,58 @@ const configEnv = {
   GCM_CREDENTIAL_STORE: 'cache', ACCESS_TOKEN_EXPIRE_MINUTES: '30',
   GOOGLE_APPLICATION_CREDENTIALS: '/srv/app/service-account.json', PASSWORD_MIN_LENGTH: '8',
 };
+
+for (const masked of [false, true]) {
+  test(`Grok returns cleanup to the exact caller after a ${masked ? 'masked' : 'clean'} opening failure`, async () => {
+    const guard = createGrokBuildCredentialGuard({ XAI_API_KEY: key })!;
+    const caller = { ...grokBuildSessionContext(), onBindingCreated() {} };
+    let attempts = 0;
+    const ports = guard.protectPorts({ adapter: {
+      createSession(input: AgentProviderCreateSessionInput) {
+        assert.notEqual(input.onBindingCreated, caller.onBindingCreated);
+        const failure = createAgentProviderSessionCleanupError({
+          providerKey: GROK_BUILD_PROVIDER_KEY, openingInput: input,
+          errors: [new Error('opening failed'), new Error(masked ? key : 'cleanup failed')],
+          retryCleanup() { if (++attempts === 1) throw new Error(key); },
+        });
+        if (masked) throw failure;
+        return Promise.reject(failure);
+      },
+    } });
+    const failure = await Promise.resolve().then(() => ports.adapter.createSession(caller)).catch((error: unknown) => error);
+    assert.ok(isAgentProviderSessionCleanupErrorFor(failure, caller));
+    assert.equal(isAgentProviderSessionCleanupErrorFor(failure, { ...caller }), false);
+    assert.equal(failure.providerKey, GROK_BUILD_PROVIDER_KEY);
+    assert.equal(failure.errors[0].message, 'opening failed');
+    guard.verify(failure);
+    assert.equal(attempts, 0);
+    await assert.rejects(failure.retryCleanup(), { name: 'GrokBuildPrivateCredentialError' });
+    await Promise.all([failure.retryCleanup(), failure.retryCleanup()]);
+    await failure.retryCleanup();
+    assert.equal(attempts, 2);
+  });
+}
+
+test('Grok never adopts cleanup from a different opening, provider or port', async () => {
+  const caller = { ...grokBuildSessionContext(), onBindingCreated() {} };
+  for (const source of ['other input', 'other provider', 'other port']) {
+    const guard = createGrokBuildCredentialGuard({ XAI_API_KEY: key })!;
+    async function fail(input: AgentProviderCreateSessionInput): Promise<never> {
+      throw createAgentProviderSessionCleanupError({
+        providerKey: source === 'other provider' ? parseAgentProviderKey('other') : GROK_BUILD_PROVIDER_KEY,
+        openingInput: source === 'other input' ? { ...input } : input,
+        errors: [new Error('original failure')], retryCleanup() { assert.fail('foreign cleanup'); },
+      });
+    }
+    const { adapter, other } = guard.protectPorts({ adapter: { createSession: fail }, other: { createSession: fail } });
+    const port = source === 'other port' ? other : adapter;
+    await assert.rejects(port.createSession(caller), error => {
+      assert.ok(error instanceof AgentProviderSessionCleanupError);
+      assert.equal(isAgentProviderSessionCleanupErrorFor(error, caller), false);
+      return true;
+    });
+  }
+});
 
 for (const [name, value] of Object.entries(configEnv).slice(2)) {
   test(`Grok preserves ordinary text, IDs and menus with ${name} configured`, async (t) => {

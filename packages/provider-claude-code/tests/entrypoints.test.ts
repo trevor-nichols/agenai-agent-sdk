@@ -79,8 +79,12 @@ test('the built entrypoints load without process, environment or file effects', 
       ['CLAUDE_CODE_PROVIDER_DESCRIPTION', 'object'],
       ['CLAUDE_CODE_PROVIDER_KEY', 'claude_code'],
       ['createClaudeCodeCapabilities', null],
+      ['parseClaudeCodeControlReceipt', null],
     ],
-    node: ['CLAUDE_AGENT_SDK_RECORDED_RELEASE', 'CLAUDE_CODE_RECORDED_RELEASE', 'createClaudeCodeProviderDriver'],
+    node: [
+      'CLAUDE_AGENT_SDK_RECORDED_RELEASE', 'CLAUDE_CODE_RECORDED_RELEASE',
+      'createClaudeCodeControlledProvider', 'createClaudeCodeProviderDriver',
+    ],
     testing: [
       'CLAUDE_CODE_FIXTURE_RELEASE', 'SCRIPTED_CLAUDE_STATE_FILE', 'createScriptedClaudeSdk', 'listClaudeCodeFixtures',
       'loadClaudeCodeCliProbes', 'loadClaudeCodeFixture', 'readScriptedClaudeDescendants', 'readScriptedClaudeLog',

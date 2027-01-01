@@ -61,11 +61,6 @@ function assertSessionBinding(
   }
 }
 
-const NO_OBSERVATIONS: Omit<GrokBuildSessionObservations, 'sessionState'> = Object.freeze({
-  collaboration: createGrokBuildCollaborationGraph(),
-  settings: () => undefined,
-});
-
 // ------------------------------------------------------------------------------------------------
 //                Runtime
 // ------------------------------------------------------------------------------------------------
@@ -77,8 +72,13 @@ export function createGrokBuildSessionMaterializationRuntime(
     turnOwner: null, waitingForUser: false, materializedFailure: null, failureObserver: null,
   };
   let materializationRevision = 0;
+  // Controlled sessions are bound to the first process, even after its failure watcher removes it.
+  let controlled = false;
   let selectionOmissions: GrokBuildEffortOmission[] | undefined;
-  const observations = input.observations ?? NO_OBSERVATIONS;
+  // Even an unobserved runtime owns a graph bound to exactly one native session.
+  const observations = input.observations ?? Object.freeze({
+    collaboration: createGrokBuildCollaborationGraph(), settings: () => undefined,
+  });
   let lifecycle: SessionMaterializationLifecycle<GrokBuildMaterializedSession>;
   const failureStops = new WeakMap<GrokBuildMaterializedSession, Promise<void>>();
   const stopFailedMaterialization = (owned: GrokBuildMaterializedSession): Promise<void> => {
@@ -106,8 +106,9 @@ export function createGrokBuildSessionMaterializationRuntime(
         onProviderConversationCreated,
         signal,
       }) => {
+        if (controlled) throw new GrokBuildSessionRuntimeError('grok_build_controlled_session_ended');
         try {
-          return await input.materialize({
+          const opened = await input.materialize({
             sessionId: input.context.sessionId,
             workingDirectory: input.workingDirectory,
             providerThreadId: providerConversationId,
@@ -119,6 +120,8 @@ export function createGrokBuildSessionMaterializationRuntime(
             ...(selectionOmissions === undefined ? {} : { effortOmissions: selectionOmissions }),
             signal,
           });
+          controlled = !!opened.control;
+          return opened;
         } catch (error) {
           // A session that never started has no failure watcher, so its Grok failure is reported here, once per start.
           const processFailure = startupProcessFailure(error);
@@ -204,9 +207,13 @@ export function createGrokBuildSessionMaterializationRuntime(
     expectedEnvironment?: GrokBuildMaterializedSession['environment'],
   ): Promise<GrokBuildSessionTurnReservation> => {
     assertSessionBinding(input.context, command);
-    const owned = expectedEnvironment ? lifecycle.current() : await ensureMaterialized(command, providerThreadId);
+    const owned = controlled || expectedEnvironment ? lifecycle.current() : await ensureMaterialized(command, providerThreadId);
     if (!owned || (expectedEnvironment && owned.environment !== expectedEnvironment)) {
       throw new GrokBuildSessionRuntimeError('grok_build_environment_materialization_changed');
+    }
+    if (controlled && (!owned.control || owned.resumed || providerThreadId !== owned.control.nativeSessionId
+      || owned.providerThreadId !== providerThreadId || command.workingDirectory !== owned.control.workingDirectory)) {
+      throw new GrokBuildSessionRuntimeError('grok_build_session_context_mismatch');
     }
     if (owner.turnOwner) {
       throw new GrokBuildSessionRuntimeError('grok_build_turn_already_active');
@@ -277,6 +284,7 @@ export function createGrokBuildSessionMaterializationRuntime(
     },
     async applySettings(command, providerThreadId, onProviderExecutionStarted, selection) {
       assertSessionBinding(input.context, command);
+      if (controlled) throw new GrokBuildSessionRuntimeError('grok_build_controlled_session_fixed');
       command.signal?.throwIfAborted();
       if (owner.turnOwner) throw new GrokBuildSessionRuntimeError('grok_build_turn_already_active');
       const settings = input.settings?.() ?? {};

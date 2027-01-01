@@ -84,6 +84,24 @@ export function createSignalJudge(p: Provenance, log?: (line: string) => void) {
     return supplied.length > 0 && supplied.every((source) => source === 'public' || (source !== 'undefined' && caller(source, seen)));
   }
 
+  /** Only the kit's abort scope joins the supplied caller to its own deadline. An optional scope requires proof on both paths. */
+  function scopeSignal(expression: ts.Expression, seen: Set<ts.Node>, fallback?: ts.Expression): boolean | undefined {
+    const access = strip(expression);
+    if (!ts.isPropertyAccessExpression(access) || access.name.text !== 'signal' || !ts.isIdentifier(access.expression)) return;
+    const declaration = declarationsOf(access.expression)[0];
+    if (!declaration || !ts.isVariableDeclaration(declaration) || !declaration.initializer
+      || !ts.isVariableDeclarationList(declaration.parent) || !(declaration.parent.flags & ts.NodeFlags.Const)) return;
+    const init = strip(declaration.initializer);
+    const conditional = ts.isBinaryExpression(init) && init.operatorToken.kind === ts.SyntaxKind.AmpersandAmpersandToken;
+    const call = conditional ? strip(init.right) : init;
+    if (!ts.isCallExpression(call)) return;
+    const factory = p.symbolOf(call.expression);
+    if (factory?.name !== 'createAbortScope' || !factory.declarations?.some(d =>
+      d.getSourceFile().fileName.endsWith('/provider-kit/dist/lifecycle/abortScope.d.ts'))) return;
+    if (conditional && (!access.questionDotToken || !fallback || !caller(fallback, seen))) return false;
+    return !!call.arguments[0] && fromSources(members(call.arguments[0], 'callerSignal'), seen);
+  }
+
   function caller(expression: ts.Expression, seen = new Set<ts.Node>()): boolean {
     const verdict = judgeCaller(expression, seen);
     log?.(`${' '.repeat(seen.size)}${verdict ? 'yes' : 'NO '} ${expression.getSourceFile().fileName.split('/').slice(-2).join('/')}:${expression.getText().slice(0, 90).replace(/\s+/gu, ' ')}`);
@@ -99,13 +117,17 @@ export function createSignalJudge(p: Provenance, log?: (line: string) => void) {
       const unsupplied = isSignal(value.condition);
       return [value.whenTrue, ...(unsupplied ? [] : [value.whenFalse])].every((branch) => absent(branch) || caller(branch, next));
     }
-    if (ts.isBinaryExpression(value) && value.operatorToken.kind === ts.SyntaxKind.QuestionQuestionToken) return caller(value.left, next);
+    if (ts.isBinaryExpression(value) && value.operatorToken.kind === ts.SyntaxKind.QuestionQuestionToken) {
+      return scopeSignal(value.left, next, value.right) ?? caller(value.left, next);
+    }
     if (ts.isCallExpression(value) && value.expression.getText() === 'AbortSignal.any' && value.arguments[0]
       && ts.isArrayLiteralExpression(value.arguments[0])) {
       return value.arguments[0].elements.some((element) => ts.isSpreadElement(element)
         ? spreadElements(element.expression).some((inner) => caller(inner, next)) : caller(element, next));
     }
     if (ts.isPropertyAccessExpression(value)) {
+      const scope = scopeSignal(value, next);
+      if (scope !== undefined) return scope;
       const controller = value.name.text === 'signal' ? controllerOf(value.expression) : undefined;
       if (controller) return callerController(controller, next);
       return fromSources(members(value.expression, value.name.text), next);

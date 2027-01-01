@@ -3,8 +3,11 @@
 // ------------------------------------------------------------------------------------------------
 
 import { isAgentRuntimeSessionCloseReason } from '@agen-ai/agent-runtime';
+import { ControlError } from '@agen-ai/provider-kit';
 
 import { callCodexApplication } from '../applicationCallbacks.js';
+import type { CodexControlRuntime } from '../controls/runtime.js';
+import { admitControlWrite, assertControlFrame, immutableControlFrame } from '../controls/wire.js';
 import {
   isCodexAppServerResponse, type CodexAppServerInboundMessage, type CodexAppServerResponse, type CodexJsonObject,
   type CodexJsonRpcId, type CodexJsonValue,
@@ -41,22 +44,27 @@ export class CodexAppServerConnection {
   }
 
   private sessionGuard?: (method: string, params?: CodexJsonObject) => void;
+  private controls?: CodexControlRuntime;
+  private reservingTurn?: { id: CodexJsonRpcId; signal?: AbortSignal };
 
   private protectsDiagnostic?: (value: string) => boolean;
 
   guardVerifiedSession(
     cwd: string, home: string, protects: (value: string) => boolean, check: (method: string, params?: CodexJsonObject) => void,
+    controls?: CodexControlRuntime,
   ): void {
     const actual = this.options.transport.configuration;
     if (!actual || actual.cwd !== cwd || actual.codexHome !== home) throw new Error('codex_verification_refused');
     this.sessionGuard = check;
+    this.controls = controls;
     this.protectsDiagnostic = protects;
   }
 
   private checkVerifiedSession(method: string, params?: CodexJsonObject): void {
-    if (!this.options.transport.verifyAuthority || !VERIFIED_SESSION_METHODS.has(method)) return;
+    if (!VERIFIED_SESSION_METHODS.has(method) || (!this.controls && !this.options.transport.verifyAuthority)) return;
     if (!this.sessionGuard) throw new Error('codex_verification_refused');
     this.sessionGuard(method, params);
+    if (this.controls) assertControlFrame(this.controls, method, params);
   }
 
   private nextRequestId = 1;
@@ -432,16 +440,30 @@ export class CodexAppServerConnection {
     try {
       if (options.onProviderExecutionStarted) this.checkVerifiedSession(method, params);
       callCodexApplication(() => options.onProviderExecutionStarted?.());
-      this.checkVerifiedSession(method, params);
+      const controls = this.controls;
+      const controlled = controls && (method === 'thread/start' || method === 'turn/start');
+      const request = { id, method, ...(params === undefined ? {} : { params }) };
+      const frame = controlled ? immutableControlFrame(request) : request;
+      this.checkVerifiedSession(method, frame.params);
       if (method === 'account/login/start' && params?.type === 'apiKey') {
         this.options.transport.verifyAuthority?.();
         this.options.transport.assertAccountCurrent?.();
       }
       this.assertWritable(method, options);
-      this.admission?.admit(method, params, options);
+      this.admission?.admit(method, frame.params, options);
+      if (controlled) {
+        if (this.reservingTurn) throw new ControlError('reused', 'send');
+        if (method === 'turn/start') this.reservingTurn = { id, signal: options.signal };
+        try {
+          this.assertControlAdmissionCurrent();
+          admitControlWrite(controls, method);
+        } finally {
+          this.reservingTurn = undefined;
+        }
+      }
       options.onAdmitted?.(id);
       onWire = true;
-      sent = this.options.transport.send({ id, method, ...(params === undefined ? {} : { params }) });
+      sent = this.options.transport.send(frame);
     } catch (error) {
       // Before anything can be read: no answer to an id this call never sent may settle it.
       onWire = false;
@@ -566,6 +588,23 @@ export class CodexAppServerConnection {
 
   protected stopReceiveLoopIfIdle(): void {
     if (!this.shouldReceive()) this.receiveAbort?.abort("codex_client_idle");
+  }
+
+  /** A paginated read on this connection can no longer prove the original approval. */
+  assertControlCatalogCurrent(): void {
+    const assertCurrent = this.options.transport.assertAccountCurrent;
+    if (!assertCurrent) throw new Error('route_unverified');
+    assertCurrent('controls');
+  }
+
+  /** The host can interrupt preparation during the kit's final consent read.
+   * That withdraws this RPC before the turn has a start receipt to interrupt. */
+  assertControlAdmissionCurrent(): void {
+    this.assertControlCatalogCurrent();
+    const turn = this.reservingTurn;
+    if (turn && (turn.signal?.aborted || !this.pendingRequests.has(turn.id) || this.closingBegun())) {
+      throw new ControlError('canceled', 'send');
+    }
   }
 
   private routeMessage(message: CodexAppServerInboundMessage): void {

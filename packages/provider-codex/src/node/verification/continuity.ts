@@ -14,6 +14,7 @@ const AUTHENTICATION_CHANGES = new Set([
 /** Once lost, continuity cannot be restored by a later matching account on the same connection. */
 export function watchCodexAccount(route: CodexAuthMode) {
   let changed = false;
+  let catalogChanged = false;
   let firstRead: CodexJsonRpcId | undefined;
   const reads = new Set<CodexJsonRpcId>();
   let acceptsAccount: ((result: CodexJsonValue) => boolean) | undefined;
@@ -48,6 +49,8 @@ export function watchCodexAccount(route: CodexAuthMode) {
         if (firstRead !== undefined && frame.id === firstRead) statusPending = false;
         return;
       }
+      // Latch at ingress, even when a pending callback has left notifications in the receive queue.
+      if (frame.method === 'model/list/changed') catalogChanged = true;
       if (!AUTHENTICATION_CHANGES.has(frame.method)) return;
       // The API key login has one native completion followed by its matching status. The login reader
       // separately checks success and the account. A ChatGPT startup can announce its initial status too.
@@ -63,8 +66,9 @@ export function watchCodexAccount(route: CodexAuthMode) {
       }
       changed = true;
     },
-    assertCurrent() {
+    assertCurrent(scope?: 'controls') {
       if (changed) throw new Error('account_changed');
+      if (scope === 'controls' && catalogChanged) throw new Error('codex_control_catalog_changed');
     },
   };
 }

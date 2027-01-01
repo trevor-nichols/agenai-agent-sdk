@@ -8,6 +8,35 @@ self-updates.
 The [package README](../../packages/provider-grok-build/README.md) is the full reference. The
 [capability matrix](../provider-capabilities.md) compares Grok Build with the other harnesses.
 
+## Approve one reserved session
+
+For an application-owned workspace, use the [controlled factory](../../packages/provider-grok-build/README.md#reserve-a-single-controlled-session)
+with either an explicit key or an existing cached login. Require a stable account and approved
+source revision on each callback. Discovery creates and closes one empty native session.
+After approval, the Trial uses a separate UUID and its own process.
+
+By default, pass a fresh `reservationId` in the selection. If the installed daemon assigns
+its own ID, use an isolated home and workspace and set `sessionIdentity: 'provider-assigned'`
+when constructing the provider. Repeat that choice in the selection, omit `reservationId`
+and require `sessionIdentity` before input. The [example](../../examples/native-controls/grok-build.ts)
+shows both policies. The SDK verifies an empty roster before creation and one new local idle
+resident in the approved directory afterward. Record its verified binding before input.
+Only pre-reserved direct Trials can answer a native trust request during opening.
+
+```ts
+const discovery = await provider.discover({ instanceId, workingDirectory });
+if (discovery.kind === 'unavailable') throw new Error(discovery.reason.code);
+const row = discovery.menu.models.find(item => item.id === model);
+const choice = row?.efforts.find(item => item.id === effortId);
+if (!row || !choice) throw new Error('This pair was not verified.');
+```
+
+Use the returned option ID, even if the wire value differs. Check
+[GB01–GB17](../native-controls.md#grok-build) for the evidence behind each control.
+A successful initialization leaves live session ownership and settings unverified. If the
+session ID changes or Grok drops a setting, retain the refusal and cleanup status.
+A retry requires a fresh driver instance, discovery, identity and approval. Never switch policies automatically.
+
 ## Install
 
 Install Grok Build with xAI's installer and check it runs in your application's environment:
@@ -17,10 +46,10 @@ curl -fsSL https://x.ai/cli/install.sh | bash
 grok --version
 ```
 
-Use matching local archives for the 0.5.4 candidate. Once published, install the packages together.
+Use matching local archives for the 0.5.5 candidate. Once published, install the packages together.
 
 ```sh
-npm install @agen-ai/agent-host@0.5.4 @agen-ai/agent-protocol@0.5.4 @agen-ai/provider-grok-build@0.5.4
+npm install @agen-ai/agent-host@0.5.5 @agen-ai/agent-protocol@0.5.5 @agen-ai/provider-grok-build@0.5.5
 ```
 
 To work from source, use a built checkout of this repository or its matching local archives, as
