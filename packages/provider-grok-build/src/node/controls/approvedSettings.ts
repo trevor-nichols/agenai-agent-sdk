@@ -244,8 +244,11 @@ function checkIsolation(cwd: string, home: string, grokHome: string) {
 }
 
 export function bindApprovedGrokBuildSettings(
-  cwd: string, home: string, grokHome: string, grant: GrokBuildApprovedSettings, isolated = false,
+  cwd: string, home: string, grokHome: string, grant: GrokBuildApprovedSettings, isolatedLaunch = false,
 ) {
+  // Only the read-only empty plugin list can use the ordinary source checks.
+  // A threshold grant can create a profile, even at zero and with updates enabled.
+  const isolated = isolatedLaunch || Object.keys(grant.profile ?? {}).some(key => key !== 'disabledPlugins');
   const { profile, policy, projects } = grokBuildSettingsPaths(cwd, home, grokHome);
   const project = projects[0]!;
   const fallback = join(home, '.grok', 'config.toml');
@@ -294,7 +297,7 @@ export function bindApprovedGrokBuildSettings(
   /** Keep the existing grant and every other identity fixed while binding this single owned file. */
   function activate(threshold: number) {
     requireSource(isGrokBuildAutoCompactThreshold(threshold) && threshold === grant.profile?.autoCompactThresholdPercent);
-    if (isolated) check();
+    check();
     if (baseline.profile) return;
     const bytes = Buffer.from(`[session]\nauto_compact_threshold_percent = ${threshold}\n`);
     const fd = openSync(profile, constants.O_WRONLY | constants.O_CREAT | constants.O_EXCL | constants.O_NOFOLLOW, 0o600);

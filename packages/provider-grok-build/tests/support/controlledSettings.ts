@@ -57,6 +57,21 @@ export function setupTrialProfile(homePath: string, cwd: string, trial: LaunchTr
   return { profile, checkProfile, missing: original === undefined };
 }
 
+export function usePersonalHome(t: TestContext, home: string) {
+  const personal = home + '-personal';
+  mkdirSync(personal, { mode: 0o700 });
+  for (const name of ['HOME', 'GROK_HOME'] as const) {
+    const saved = process.env[name];
+    t.after(() => {
+      if (saved === undefined) delete process.env[name];
+      else process.env[name] = saved;
+    });
+  }
+  process.env.HOME = personal;
+  delete process.env.GROK_HOME;
+  return { personal, standard: join(personal, '.grok') };
+}
+
 export function testApprovedGrokSettings(fixture: (t: TestContext) => Fixture) {
   function setup(t: TestContext) {
     const { input, grokHome, binaryPath } = fixture(t);
@@ -166,6 +181,32 @@ export function testApprovedGrokSettings(fixture: (t: TestContext) => Fixture) {
     appendFileSync(project, '# still parses identically\n');
     assert.throws(launch.check, stale);
   });
+
+  for (const location of ['configured', 'symlinked default']) {
+    function pointAtTrial(standard: string, grokHome: string) {
+      if (location === 'configured') process.env.GROK_HOME = grokHome;
+      else symlinkSync(grokHome, standard);
+    }
+
+    test(`threshold-only discovery rejects the ${location} personal profile before probing`, async t => {
+      const { input, grokHome, read, profile } = setup(t);
+      const home = input.probeEnv.HOME!;
+      const { standard } = usePersonalHome(t, home);
+      pointAtTrial(standard, grokHome);
+      await assert.rejects(read({ profile: { autoCompactThresholdPercent: 0 } }), ControlError);
+      assert.equal(existsSync(join(home, 'calls')), false);
+      assert.equal(existsSync(profile), false);
+    });
+
+    test(`threshold-only activation refuses drift of the ${location} personal profile before writing`, async t => {
+      const { input, grokHome, read, profile } = setup(t);
+      const { standard } = usePersonalHome(t, input.probeEnv.HOME!);
+      const launch = await read({ profile: { autoCompactThresholdPercent: 65 } });
+      pointAtTrial(standard, grokHome);
+      assert.throws(() => launch.activateThreshold(65), stale);
+      assert.equal(existsSync(profile), false);
+    });
+  }
 
   test('only a selected authorized threshold creates one private profile, including zero', async t => {
     for (const value of [0, 1, 65, 100]) {

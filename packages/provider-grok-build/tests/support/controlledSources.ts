@@ -93,6 +93,20 @@ function fixture(fault?: Fault, apiKey = false) {
   return trial;
 }
 
+function inventory(domain: 'plugins' | 'skills' | 'hooks' | 'mcp', phase: 'discover' | 'open' | 'send', claims: Record<string, Json>) {
+  const trial = fixture();
+  const sources = trial.sources!;
+  const list = sources.list;
+  sources.list = (method, probe, final): Json => {
+    const reply = list(method, probe, final);
+    if (method !== '_x.ai/' + domain + '/list' || phase !== (probe ? 'discover' : final ? 'send' : 'open')) return reply;
+    assert.ok(reply && typeof reply === 'object' && !Array.isArray(reply));
+    assert.ok(reply.result && typeof reply.result === 'object' && !Array.isArray(reply.result));
+    return { result: { ...reply.result, ...claims } };
+  };
+  return trial;
+}
+
 export function testControlledSources(discover: Run<Discover>, prepare: Run<Prepare>, dispatch: Run<Dispatch>) {
   test('private native sources require explicit discovery consent and closed, unambiguous identities', () => {
     for (const value of [{}, { ...nativeSources, allowDiscoveryAndTrial: false }, { ...nativeSources, path: 'unsafe' },
@@ -131,5 +145,37 @@ export function testControlledSources(discover: Run<Discover>, prepare: Run<Prep
       assert.equal(peer.received.some(row => row.method === 'session/prompt'), false);
     }
     for (const fault of ['changed', 'extra server'] as const) await dispatch(t, fixture(fault), false);
+  });
+
+  test('private native sources reject a truncated discovery and conflicting Trial workspace before input', async t => {
+    const probe = await discover(t, inventory('plugins', 'discover', { truncated: true }));
+    await probe.instance.dispose();
+    assert.equal(probe.discovery.kind, 'unavailable');
+    const trial = await prepare(t, inventory('skills', 'open', { _meta: { header: { workspaceRoot: '/elsewhere' } } }));
+    await assert.rejects(trial.open);
+    await trial.instance.dispose();
+    assert.equal(trial.receipt().refusal?.field, 'nativeSources');
+    assert.equal(trial.peer.received.some(frame => frame.method === 'session/prompt'), false);
+  });
+
+  for (const [domain, claims, reason] of [
+    ['plugins', { truncated: true }, 'incomplete'], ['skills', { nextCursor: 'more' }, 'incomplete'],
+    ['hooks', { _meta: { sessionId: 'foreign' } }, 'mismatch'], ['mcp', { _meta: { hasMore: true } }, 'incomplete'],
+    ['plugins', { withheld: true }, 'incomplete'], ['skills', { incomplete: true }, 'incomplete'],
+    ['hooks', { complete: false }, 'incomplete'], ['hooks', { partial: true }, 'incomplete'],
+    ['mcp', { 'x.ai/sessionDetail': { currentWorkingDirectory: '/other' } }, 'mismatch'],
+  ] as const) {
+    test('private native sources refuse a bad final ' + domain + ' list with ' + Object.keys(claims)[0], async t => {
+      const { result, peer } = await dispatch(t, inventory(domain, 'send', claims), false);
+      assert.equal(result.refusal?.code, reason);
+      assert.equal(peer.received.filter(frame => frame.method === '_x.ai/' + domain + '/list').length, 3);
+      assert.equal(peer.received.some(frame => frame.method === 'session/prompt'), false);
+    });
+  }
+
+  test('private native sources accept a final page with unrelated additive metadata', async t => {
+    await dispatch(t, inventory('skills', 'send', {
+      complete: true, truncated: false, hasMore: false, nextCursor: null, _meta: { vendor: { cwd: '/unrelated' } },
+    }), true);
   });
 }

@@ -6,7 +6,7 @@ import { ControlError } from '@agen-ai/provider-kit';
 
 import { isGrokBuildAutoCompactThreshold, isGrokBuildControlIdentifier, isGrokBuildControlModel } from '../../controlTypes.js';
 import { GROK_BUILD_SESSION_HEADER_KEYS, recordGrokBuildValue as record } from '../nativeShape.js';
-import { matchesGrokBuildThreshold } from './sessionClaims.js';
+import { completeInventory, matchesGrokBuildThreshold } from './sessionClaims.js';
 
 const SELECTION_HEADERS = [...GROK_BUILD_SESSION_HEADER_KEYS, 'models', 'modelState'];
 
@@ -65,7 +65,7 @@ export function grokBuildSettingReaders(safe: (value: string) => boolean, phase:
   }
 
   function complete(value: Readonly<Record<string, unknown>>) {
-    if (value.truncated || value.hasMore || value.nextCursor || value.incomplete || value.withheld || value.complete === false) incomplete();
+    if (!completeInventory(value)) incomplete();
   }
 
   function select(input: Readonly<Record<string, unknown>>, cap: number): Select {

@@ -158,7 +158,7 @@ export async function readGrokBuildControlLaunch(input: {
   const web = approved?.profile?.webSettings;
   const registrations = approved?.profile?.nativeSources;
   const instructionFiles = approved?.profile?.instructionFiles;
-  const bound = bindLaunch(native, cwd, approved, !!(noAutoUpdate || web || instructionFiles || registrations || sandbox));
+  const bound = bindLaunch(native, cwd, approved, !!(noAutoUpdate || sandbox));
   const { command, clean, activateThreshold } = bound;
   const rules = instructionFiles && bindInstructions(instructionFiles, cwd, native.env.HOME!, native.env.GROK_HOME!);
   const check: typeof bound.check = (...args) => {

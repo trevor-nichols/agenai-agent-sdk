@@ -100,6 +100,12 @@ const prepared = provider.prepare({
 if (prepared.kind === 'rejected') throw new Error(prepared.reason.code);
 ```
 
+For any explicit threshold, including zero, follow the
+[private directory rules](#control-updates-during-an-isolated-trial) even when updates
+remain enabled. Keep all three directories separate from your personal `~/.grok` and
+configured `GROK_HOME`, including their symlink targets. The SDK checks these paths
+before discovery and rechecks them before writing the profile.
+
 The profile is `config.toml` under the private Grok home. You can supply the matching
 `[session]` value `auto_compact_threshold_percent = 65` in advance. For a missing profile
 and an explicitly approved threshold, the SDK creates a new file exclusively at Trial
@@ -208,8 +214,10 @@ command = "/trial/isolated-home/approved-sources/local-server"
 
 Require `menu.nativeSources === 'registered'` and select `nativeSources: 'registered'`.
 Discovery, Trial opening and final admission compare the plugin, hook and MCP lists
-by session ID and the skills list by workspace. Missing or extra entries, disabled
-sources, unresolved servers and changes to the approved files prevent dispatch.
+by session ID and the skills list by workspace. Each reply must contain the complete
+list in one page. A conflicting session or workspace in a response header, a partial
+list, missing or extra entries, disabled sources, unresolved servers or changes to
+the approved files prevent dispatch.
 The agent names come from the plugin inventory. Receipt evidence records delivery
 only. It cannot prove the agent loaded, a hook ran or a child inherited a tool.
 The SDK does not supply a client MCP transport. These cases use scripted ACP peers.

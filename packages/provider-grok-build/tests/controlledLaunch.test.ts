@@ -17,7 +17,7 @@ import { createGrokBuildLaunch } from '../src/node/launch.js';
 import type { GrokBuildNativeRuntimeOptions } from '../src/node/nativeContracts.js';
 import { grokBuildControlVersion, grokBuildVersionFromVersionOutput } from '../src/node/version.js';
 import { launchHelp, launchOptions, permissionModes } from './support/controlledLaunchOptions.js';
-import { testApprovedGrokSettings } from './support/controlledSettings.js';
+import { testApprovedGrokSettings, usePersonalHome } from './support/controlledSettings.js';
 
 const version = 'grok 2.0.31 (6601fc1d2a9d, public 1.0.122) [unified]';
 
@@ -197,18 +197,7 @@ test('isolated launch rejects symlinks and rechecks all private directory modes'
 
 function personalProfile(t: TestContext) {
   const sample = isolated(t);
-  const personal = sample.home + '-personal';
-  mkdirSync(personal, { mode: 0o700 });
-  for (const name of ['HOME', 'GROK_HOME'] as const) {
-    const saved = process.env[name];
-    t.after(() => {
-      if (saved === undefined) delete process.env[name];
-      else process.env[name] = saved;
-    });
-  }
-  process.env.HOME = personal;
-  delete process.env.GROK_HOME;
-  return { ...sample, personal, standard: join(personal, '.grok') };
+  return { ...sample, ...usePersonalHome(t, sample.home) };
 }
 
 test('a global Grok profile cannot contain or lie within an isolated root', async t => {

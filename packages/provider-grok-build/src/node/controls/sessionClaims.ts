@@ -28,6 +28,12 @@ function reportsActivity(claims: Readonly<Record<string, unknown>>): boolean {
     || (Object.hasOwn(context, 'toolCallCount') && context.toolCallCount !== 0);
 }
 
+// A matching page cannot establish the absence of further options or sources.
+export function completeInventory(header: Readonly<Record<string, unknown>>) {
+  return !header.truncated && !header.hasMore && !header.nextCursor && !header.incomplete
+    && !header.withheld && !header.partial && header.complete !== false;
+}
+
 // Inspect only identity-bearing headers. Commands and other opaque payloads can
 // legitimately describe different directories or activity in another session.
 export function everySessionHeader(

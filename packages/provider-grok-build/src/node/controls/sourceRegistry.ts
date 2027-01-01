@@ -11,6 +11,7 @@ import { serializeBoundedCanonicalJson } from '@agen-ai/provider-kit/node';
 import { parseGrokBuildNativePlugins, parseGrokBuildNativeSkills } from '../environment/native.js';
 import { recordGrokBuildValue as record } from '../nativeShape.js';
 import { sourceRoot, type GrokBuildSources } from './nativeSources.js';
+import { completeInventory, everySessionHeader, matchesSessionClaims } from './sessionClaims.js';
 
 function matches(ok: unknown): asserts ok {
   if (!ok) throw new Error();
@@ -85,8 +86,10 @@ export function bindSourceRegistry(sources: GrokBuildSources, home: string, cwd:
       const value = await client.request('_x.ai/' + domain + '/list', params, options);
       serializeBoundedCanonicalJson(value, { maximumBytes: 2 * 1024 * 1024, maximumDepth: 32 });
       matches(isDeepStrictEqual(Object.keys(record(value)), ['result']));
-      const result = record(record(value).result);
-      matches((result.sessionId === undefined || result.sessionId === sessionId) && (result.cwd === undefined || result.cwd === cwd));
+      const result = record(value).result;
+      matches(matchesSessionClaims(result, { sessionId, cwd }));
+      // Entries may describe other workspaces. Check only the list headers.
+      if (!everySessionHeader(result, completeInventory)) throw new ControlError('incomplete', phase, 'nativeSources');
       return value;
     }
     try {

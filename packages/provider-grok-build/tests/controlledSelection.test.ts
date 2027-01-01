@@ -500,7 +500,9 @@ test('reject duplicates, missing defaults, unsafe labels and truncated choices b
   assert.throws(() => read.catalog(list([first, first])), ControlError);
   assert.throws(() => read.catalog(list([{ ...first, name: 'secret' }])), ControlError);
   assert.throws(() => read.catalog(list([{ ...first, _meta: { ...first._meta, reasoningEfforts: [{ value: 'low' }] } }])), ControlError);
-  assert.throws(() => read.catalog({ ...list(modelRows), nextCursor: 'pending' }), ControlError);
+  for (const claims of [{ nextCursor: 'pending' }, { partial: true }]) {
+    assert.throws(() => read.catalog({ ...list(modelRows), ...claims }), ControlError);
+  }
   for (const efforts of [[low, low], [low, { ...low, id: 'other' }], [{ ...low, value: 'other' }]]) {
     assert.throws(() => read.catalog(list([{ ...first, _meta: { ...first._meta, reasoningEfforts: efforts } }])), ControlError);
   }

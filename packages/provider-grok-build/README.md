@@ -112,7 +112,8 @@ An isolated application may declare `approvedSettings` at construction. An exact
 To request compaction at an integer percentage from 0 through 100, approve
 `profile: { autoCompactThresholdPercent: n }`, check the model row offers that exact
 number and include `autoCompactThresholdPercent: n` in the selection. Zero is a value.
-Omission inherits existing settings. Use only an application-owned disposable home.
+Omission inherits existing settings. An explicit threshold requires private directories
+(0700) separate from personal Grok profiles, even when updates remain enabled.
 The driver can create a missing private profile at approved opening and never overwrites
 an existing file. Delete the home after disposal. Both idle reads must agree before input.
 
@@ -129,8 +130,9 @@ A separate `profile.nativeSources` grant with `allowDiscoveryAndTrial: true` acc
 private plugin containing approved skills and agent files, a PostToolUse command and
 a stdio server. Discovery may start the server. Pin the files under the disposable
 `$HOME/approved-sources` by name and SHA-256 digest. Select `nativeSources: 'registered'`
-only when offered. The SDK compares the native lists again before dispatch. The
-receipt records delivery only. No hook, agent or server invocation is inferred.
+only when offered. The SDK rechecks all four lists before dispatch and rejects partial
+replies or conflicting session and workspace claims. The receipt records delivery
+only. No hook, agent or server invocation is inferred.
 
 ```ts
 const prepared = provider.prepare({
