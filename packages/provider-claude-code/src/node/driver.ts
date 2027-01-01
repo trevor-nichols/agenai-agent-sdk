@@ -3,7 +3,7 @@
 // ------------------------------------------------------------------------------------------------
 
 import {
-  defineAgentProviderDriver, type AgentProviderDriver, type AgentProviderSessionContext, type MaterializedAgentProviderInstance,
+  defineAgentProviderDriver, type AgentProviderDriver, type MaterializedAgentProviderInstance,
 } from '@agen-ai/agent-runtime';
 
 import { claudeCodeRouteCapabilities } from '../capabilities.js';
@@ -13,6 +13,7 @@ import { createClaudeCodeAuthentication } from './authentication/index.js';
 import { claudeCodeConfigurationCatalog, claudeCodeNativeConfiguration, claudeCodeNativeOptions } from './configuration.js';
 import type { ClaudeCodeConfigurationQuery } from './configurationReport.js';
 import { claudeCodeReportedCredentials } from './configuredCredentials.js';
+import type { ClaudeCodeDriverControl } from './controls/discovery.js';
 import { protectClaudeCodePorts } from './credentialPorts.js';
 import { createClaudeCodeCredentialGuard } from './credentials.js';
 import { claudeCodeCallbackFailure, emitClaudeCodeDiagnostic, invokeClaudeCodeCallback } from './diagnostics.js';
@@ -48,19 +49,19 @@ import { CLAUDE_CODE_INTERRUPT_GRACE_MS } from './session/teardown.js';
 /** Beyond a session close's deadline and one Claude Code's whole end: the close's own slack and the steps around them. */
 const DISPOSE_SLACK_MS = 1_000;
 
-function parseConfiguration(input: unknown): Readonly<Record<string, never>> {
+export function parseClaudeCodeConfiguration(input: unknown): Readonly<Record<string, never>> {
   if (input !== undefined && input !== null && (typeof input !== 'object' || Array.isArray(input) || Object.keys(input).length > 0)) {
     throw new TypeError('Claude Code instances take their settings from the driver options.');
   }
   return {};
 }
 
-export function createClaudeCodeProviderDriver(options: ClaudeCodeProviderOptions = {}): AgentProviderDriver {
+export function buildClaudeCodeProviderDriver(options: ClaudeCodeProviderOptions, control?: ClaudeCodeDriverControl): AgentProviderDriver {
   validateClaudeCodeProviderOptions(options);
   return defineAgentProviderDriver({
     providerKey: CLAUDE_CODE_PROVIDER_KEY,
     supportsMultipleInstances: true,
-    parseConfiguration,
+    parseConfiguration: parseClaudeCodeConfiguration,
     createInstance({ instanceId }): MaterializedAgentProviderInstance {
       const credentials = options.credentials ?? 'harness-login';
       const environments = createClaudeCodeEnvironments({
@@ -112,7 +113,7 @@ export function createClaudeCodeProviderDriver(options: ClaudeCodeProviderOption
       const traceLost = () => protectionLost('claude_code_configuration_untraced');
       const fieldsHidden = () => protectionLost(CLAUDE_CODE_MCP_FIELDS_UNREPORTED);
       // Claude's secure storage as the latest read found it: a status reply's client IDs pair with it at once (reportLearning.ts).
-      const stores = new ClaudeCodeSecureStores();
+      const stores = new ClaudeCodeSecureStores(control !== undefined);
       // Every read of the instance parses a JSON text once, whichever process or replay reads it (parsedJson.ts).
       const parsed = new ClaudeCodeParsedJson();
       /** The configuration files Claude Code will read when it starts in `directory` (learning.ts), kept in its process's `record`. */
@@ -142,13 +143,15 @@ export function createClaudeCodeProviderDriver(options: ClaudeCodeProviderOption
       const resolveExecutable = () => executable ??= resolveClaudeCodeExecutable({
         option: options.pathToClaudeCodeExecutable, env: environments.harness, sdkEntry: sdk.entry(),
       });
-      const cwd = environments.harness.HOME ?? process.cwd();
+      const sessionExecutable = () => control ? resolveExecutable().commandPath : resolveExecutable().sessionPath;
+      const cwd = control?.workingDirectory ?? environments.harness.HOME ?? process.cwd();
       const root = typeof process.getuid === 'function' && process.getuid() === 0;
       const probeTimeoutMs = options.limits?.probeTimeoutMs;
       // Disposal joins probes, openings, reads, and every process the instance still owns.
       const processes = createClaudeCodeProcessRegistry();
       const ledger = createClaudeCodeLedger(processes);
       const probeInput = (signal: AbortSignal) => ({
+        ...(control && { checkDiscovery: control.checkDiscovery }),
         commandPath: resolveExecutable().commandPath, env: environments.probe, cwd, signal, registry: processes, ...(probeTimeoutMs ? { timeoutMs: probeTimeoutMs } : {}),
         onFailure: (reasonCode: string) => emitClaudeCodeDiagnostic(diagnostics, { reasonCode, exitCode: null, signal: null, stderrBytes: 0, harnessLogs }),
       });
@@ -185,7 +188,7 @@ export function createClaudeCodeProviderDriver(options: ClaudeCodeProviderOption
       const disposeMs = options.limits?.disposeTimeoutMs
         ?? (options.limits?.interruptGraceMs ?? CLAUDE_CODE_INTERRUPT_GRACE_MS) + CLAUDE_CODE_SHUTDOWN_MS + DISPOSE_SLACK_MS;
       const queries = createClaudeCodeNativeQueries({
-        loadSdk: sdk.load, env: environments.harness, diagnostics, pathToClaudeCodeExecutable: () => resolveExecutable().sessionPath, beforeStart, afterStart, processInputs,
+        loadSdk: sdk.load, env: environments.harness, diagnostics, pathToClaudeCodeExecutable: sessionExecutable, beforeStart, afterStart, processInputs,
         onHoldExceeded: () => processProtectionLost(CLAUDE_CODE_STDERR_HOLD_EXCEEDED),
         onReportMissing: (why: string) => processProtectionLost(CLAUDE_CODE_MCP_STATUS_UNREPORTED, why),
         onValuesPending: () => processProtectionLost(CLAUDE_CODE_MCP_VALUES_PENDING), onFieldsPending: fieldsHidden,
@@ -221,19 +224,31 @@ export function createClaudeCodeProviderDriver(options: ClaudeCodeProviderOption
           ...(options.limits?.outputCapacity ? { outputCapacity: options.limits.outputCapacity } : {}),
           ...(options.limits?.idleCapacity ? { idleCapacity: options.limits.idleCapacity } : {}),
         },
-        get pathToClaudeCodeExecutable() { return resolveExecutable().sessionPath; },
+        get pathToClaudeCodeExecutable() { return sessionExecutable(); },
         permissionModes: () => cachedModes,
         models: models.models,
         onModels: models.observe,
         processes, sessions, exits, owe: ledger.owe, ...(options.processHost ? { processHost: options.processHost } : {}),
       };
       let modesKnown = false;
-      void probe().then((result) => { cachedModes = result.permissionModes; modesKnown = result.version !== undefined; }, () => undefined);
+      if (control) {
+        control.bind({
+          queries, sdk, executable: resolveExecutable, redact: (text) => guard?.redact(text) ?? text,
+          async probe(signal) {
+            const result = await probe(signal);
+            cachedModes = result.permissionModes;
+            return result;
+          },
+        });
+      } else {
+        void probe().then((result) => { cachedModes = result.permissionModes; modesKnown = result.version !== undefined; }, () => undefined);
+      }
       /**
        * Option ids the application hands back name the raw native values Claude Code receives. On a cold instance the opening runs its
        * own probe, never joining the instance's: its read is under the opening's own budget, and the opening's abort ends it.
        */
-      async function native<Context extends AgentProviderSessionContext>(context: Context, budget: ClaudeCodeLearningBudget): Promise<Context> {
+      async function native<Request extends Parameters<typeof openClaudeCodeSession>[1]>(request: Request, budget: ClaudeCodeLearningBudget): Promise<Request> {
+        const { context } = request;
         context.signal?.throwIfAborted();
         if (!modesKnown) {
           const signal = context.signal ? AbortSignal.any([owner.signal, context.signal]) : owner.signal;
@@ -244,16 +259,21 @@ export function createClaudeCodeProviderDriver(options: ClaudeCodeProviderOption
           modesKnown ||= result.version !== undefined;
         }
         const natives = claudeCodeNativeOptions({ models: models.models(), permissionModes: cachedModes, root, selections: {}, effective: {} });
-        return { ...context, configuration: claudeCodeNativeConfiguration(context.configuration, natives) };
+        return { ...request, context: { ...context, configuration: claudeCodeNativeConfiguration(context.configuration, natives) } };
       }
       /** Set at disposal's seal, which ends admission: an opening after it starts nothing. */
       let sealed = false;
       // Every opening is registered in the ledger before its first await, so dispose joins it as it does every other piece of owed work.
-      const open = (kind: 'create' | 'resume' | 'branch', context: AgentProviderSessionContext) => {
+      const open = (request: Parameters<typeof openClaudeCodeSession>[1]) => {
         if (sealed) return Promise.reject(new ClaudeCodeProviderError('claude_code_instance_disposed', 'The Claude Code instance was disposed.'));
         const opened = (async () => {
           const budget = learning.budget();
-          return openClaudeCodeSession(opening, { kind, context: await native(context, budget), budget } as never);
+          if (control) {
+            const runtime = control.current();
+            runtime.check();
+            return openClaudeCodeSession({ ...opening, control: runtime }, { ...request, budget });
+          }
+          return openClaudeCodeSession(opening, { ...await native(request, budget), budget });
         })();
         void ledger.owe('opening', opened.catch(() => undefined));
         return waitForClaudeCodeCaller(opened);
@@ -277,9 +297,9 @@ export function createClaudeCodeProviderDriver(options: ClaudeCodeProviderOption
         capabilities: claudeCodeRouteCapabilities(route),
         reportApplicationCallbackFailure: callbackFailed,
         adapter: {
-          createSession: (context) => open('create', context),
-          resumption: { kind: 'supported', resumeSession: (context) => open('resume', context) },
-          branching: { kind: 'through_turn', branchSession: (context) => open('branch', context) },
+          createSession: (context) => open({ kind: 'create', context }),
+          resumption: { kind: 'supported', resumeSession: (context) => open({ kind: 'resume', context }) },
+          branching: { kind: 'through_turn', branchSession: (context) => open({ kind: 'branch', context }) },
           authentication: route === 'harness_login' ? auth.authentication : { kind: 'unsupported' },
         },
         accountQuota: quota.port,

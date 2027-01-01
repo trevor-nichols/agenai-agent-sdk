@@ -5,7 +5,7 @@ This optional AgenAI Agent SDK package connects a host to streams supplied by th
 host. It validates messages against packaged, hash-pinned ACP schemas and owns
 framing, correlation, reverse requests, deadlines and connection cleanup.
 
-The coordinated candidate is `0.5.4`. Earlier published releases, including `0.4.1`, keep their original
+The coordinated candidate is `0.5.5`. Earlier published releases, including `0.4.1`, keep their original
 archives and qualification. The package is ESM, MIT
 licensed and side-effect-free on import, with exact Ajv `8.17.1` as its sole runtime
 dependency. It is independent of the provider-neutral `@agen-ai/agent-protocol`
@@ -95,6 +95,12 @@ of a reverse response. A provider's canonical answer receipt must state its own 
 `context.onResponseWritten` registers an observer for the successful stream write callback of the
 handler's validated result or explicit `AcpRpcHandlerError` response. Failed writes, transport
 fallback errors, and writes completed after connection disposal do not invoke that observer.
+
+Register `context.onBeforeResponseWrite(guard)` before returning a result to recheck authority
+at the head of the write queue. The synchronous guard must return `true` and the request must
+remain active. Otherwise, including when the guard throws, the transport substitutes a single
+correlated `-32800` cancellation in that queue position and skips `onResponseWritten`.
+The guard applies only to normal results. Explicit handler errors keep their existing behavior.
 
 Each reverse handler receives `context.settled`, a nonrejecting promise that fulfills after that
 handler and its actual response-write obligation settle. Register reservation release against it

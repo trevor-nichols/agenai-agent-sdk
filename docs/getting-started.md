@@ -85,11 +85,11 @@ the provider was recorded against runs with a compatibility advisory in readines
 | Cursor | `npm install @cursor/sdk` (Cursor's agent runs inside your process) | `@agen-ai/provider-cursor` |
 | Claude Code | `npm install @anthropic-ai/claude-agent-sdk`, which brings Claude Code. An absolute `pathToClaudeCodeExecutable` wins; otherwise the provider runs the first `claude` on the `PATH`, then the SDK's bundled binary | `@agen-ai/provider-claude-code` |
 
-For the pending 0.5.4 candidate, use a built checkout or matching archives. After publication,
+For the pending 0.5.5 candidate, use a built checkout or matching archives. After publication,
 install the packages together with npm.
 
 ```sh
-npm install @agen-ai/agent-host@0.5.4 @agen-ai/agent-protocol@0.5.4 @agen-ai/provider-codex@0.5.4
+npm install @agen-ai/agent-host@0.5.5 @agen-ai/agent-protocol@0.5.5 @agen-ai/provider-codex@0.5.5
 ```
 
 To work from a clone of this repository instead, run `pnpm install` and `pnpm build`. Packed tarballs work only as
@@ -99,8 +99,9 @@ a complete matching set:
 - point every `@agen-ai/*` dependency, transitive ones included, at its tarball, as
   `pnpm test:external-consumer` does.
 
-Keep the 0.5.3 set separate from the candidate. It predates
-[Codex verification](../UPGRADING-TO-0.5.4.md). The earlier controlled `@agen-ai/provider-opencode@0.4.14` is deprecated.
+Keep earlier releases separate from the candidate. SDK 0.5.4 introduced
+[Codex verification](../UPGRADING-TO-0.5.4.md). The [opt-in session controls](native-controls.md)
+require 0.5.5. The earlier controlled `@agen-ai/provider-opencode@0.4.14` is deprecated.
 
 Check the harness works in the same environment your application runs in, for example `codex --version`.
 

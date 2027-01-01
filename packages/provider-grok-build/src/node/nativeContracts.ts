@@ -5,6 +5,7 @@
 import type { AcpClient } from '@agen-ai/acp-transport';
 import type { CapacityLease, ProviderDiagnostic, ProviderStderrOption } from '@agen-ai/provider-kit';
 import type { ProviderEnvironmentSourceLease } from '@agen-ai/provider-kit/node';
+import type { GrokBuildControlRuntime } from './controls/runtime.js';
 import type { GrokBuildProviderLimits } from '../options.js';
 import type { createGrokBuildAcpBoundary, GrokBuildModeObservation, GrokBuildSessionState } from './acpBoundary.js';
 import type { GrokBuildAcpAttestation } from './acpLifecycle.js';
@@ -21,6 +22,7 @@ import type { GrokBuildTokenUsage } from './usage.js';
 type GrokBuildPrompt = ReturnType<typeof import('@agen-ai/acp-transport/client').createAcpStandardSessionOperations>['prompt'];
 
 export interface GrokBuildMaterializedSession {
+  readonly control?: GrokBuildControlRuntime;
   readonly prompt: GrokBuildPrompt;
   readonly drainOnExit: () => Promise<void>;
   readonly reportFailure: (reasonCode: string) => Promise<void>;
@@ -56,6 +58,7 @@ export interface GrokBuildMaterializedSession {
 }
 
 export interface GrokBuildNativeRuntimeInput {
+  readonly control?: GrokBuildControlRuntime;
   readonly source: ProviderEnvironmentSourceLease;
   readonly revalidateSource: () => Promise<void>;
   readonly pluginDirs: readonly string[];

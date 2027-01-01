@@ -130,6 +130,7 @@ export function createClaudeCodeSessionPorts(input: ClaudeCodeSessionPortsInput)
       },
       async applyConfigurationSelection(request) {
         request.signal?.throwIfAborted();
+        if (runtime.controlled) return failed('claude_code_configuration_fixed', 'The approved settings apply to one fresh session.');
         const optionId = claudeCodeSelectedOption(request.selection);
         if (optionId === undefined) return failed('claude_code_configuration_value_invalid', 'Claude Code settings are single choices.');
         const key = request.selection.key;

@@ -37,3 +37,20 @@ export function nativeConversation(
 ): string {
   return context.providerConversationId;
 }
+
+// ------------------------------------------------------------------------------------------------
+//                One-use controls
+// ------------------------------------------------------------------------------------------------
+
+import type { ControlApproval, ControlOptions, ControlResult } from '../src/index.js';
+
+export function acceptControlledLaunch(result: ControlResult<'example', { readonly mode: 'plan' }, 'mode'>,
+  host: ControlOptions<'example'>): ControlApproval<'example'> | null {
+  if (result.kind === 'rejected') return null;
+  const { launch } = result;
+  const approved = host.readApproval(launch.proposal.scope);
+  return approved === launch.approval ? approved : null;
+}
+
+// @ts-expect-error A plain object cannot approve a launch.
+export const inventedApproval: ControlApproval<'example'> = {};

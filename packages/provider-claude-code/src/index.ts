@@ -6,3 +6,8 @@
 export { CLAUDE_CODE_CONFIGURATION_FIELDS, CLAUDE_CODE_DEFAULT_OPTION_ID, CLAUDE_CODE_PROVIDER_KEY } from './identity.js';
 export { createClaudeCodeCapabilities, type CreateClaudeCodeCapabilitiesInput } from './capabilities.js';
 export { CLAUDE_CODE_PROVIDER_DESCRIPTION, type ClaudeCodeProviderDescription } from './description.js';
+export type {
+  ClaudeCodeControlField, ClaudeCodeControlMenu, ClaudeCodeControlModel, ClaudeCodeControlReceipt,
+  ClaudeCodeControlSandbox, ClaudeCodeControlSelection, ClaudeCodeControlSourcePolicy, ClaudeCodeControlThinking, ClaudeCodeSettingSource,
+} from './controlTypes.js';
+export { parseClaudeCodeControlReceipt } from './controlReceipt.js';

@@ -21,6 +21,9 @@ async function installed() {
   return { version: installedCursorRelease(), files };
 }
 
+// In 1.7.0 the same action constructor also handles resume.
+const summarizeAction = /new (\w+\.\w+)\(\{action:(?:"resume"in \w+\?\{case:"resumeAction",value:new \w+\.\w+\}:)?\{case:"summarizeAction",value:new \w+\.\w+\}\}\)/u;
+
 function assertShellSources(files: readonly string[], identifiedRelease: boolean) {
   const code = files.join('\n');
   // The callback's updates are built in one function, and only for a run whose action is a shell command.
@@ -29,8 +32,11 @@ function assertShellSources(files: readonly string[], identifiedRelease: boolean
   const pattern = /"shellCommandAction"===(\w+)\.action\.case&&\1\.action\.value\.execId\)\{[^]{0,400}?\.execute\(\w+,\w+,\{execId:\w+\.execId\}\)[^]{0,400}?track\("handleShellStream",(\w+)\(/u;
   const chunk = files.filter((file) => pattern.test(file));
   assert.equal(chunk.length, 1, 'the callback stream starts only in the shell command action branch');
-  // Minified names repeat across the bundle's chunks, so the forwarder is read in its own chunk.
-  const own = chunk[0]!;
+  assert.equal(code.split('track("handleShellStream",').length - 1, 1, 'only one module starts a shell stream');
+  // The minifier reuses names across webpack modules, including shell-exec in the 1.7.0 executor chunk.
+  const modules = chunk[0]!.split(/(?="\.\.?\/[^"]+"\(\w+,\w+,\w+\)\{)/u);
+  const own = modules.find(source => source.startsWith('"./src/agent/local-executor.ts"'));
+  assert(own && pattern.test(own), 'the shell stream forwarder belongs to the local executor');
   const producer = pattern.exec(own)![2]!;
   const start = own.search(new RegExp(`async function ${producer}\\(\\w+,\\w+,\\w+\\)\\{for await\\(const \\w+ of \\w+\\)switch\\(\\w+\\.event\\.case\\)\\{`, 'u'));
   assert(start >= 0, 'the callback producer is the shell stream forwarder');
@@ -53,13 +59,14 @@ function assertShellSources(files: readonly string[], identifiedRelease: boolean
   assert.doesNotMatch(code, actionSelector, 'an action selector resolves the shell field by number');
   let builders = 0;
   for (const file of files) {
-    for (const builder of file.matchAll(/new (\w+\.\w+)\(\{action:\{case:"summarizeAction"/gu)) {
+    for (const builder of file.matchAll(new RegExp(summarizeAction.source, 'gu'))) {
       builders++;
       assert(!file.includes(`${builder[1]}.fields.find(${number})`), 'the action builder resolves the shell field by number');
     }
   }
 
   assert(builders > 0, 'the installed SDK constructs the summarize action');
+  assert.equal(builders, code.split('"summarizeAction"').length - 1, 'every summarize action constructor is checked');
 
   // Chunks by call ID: mapped from 1.5.0, for stdout and stderr only; dropped before it.
   const mapper = /case"toolCallDelta":\{const (\w+)=\w+\.message\.value,(\w+)=\1\.toolCallDelta;(.{0,400})/u.exec(code);
@@ -88,8 +95,13 @@ test('the drift check rejects changes to shell action construction and call attr
   const { version, files } = await installed();
   const identifiedRelease = compareHarnessVersions(version, '1.5.0') !== -1;
   const cases = [{
+    name: 'second call to the shell stream forwarder',
+    pattern: /track\("handleShellStream",(\w+)\((\w+,\w+,\w+)\)\)/u,
+    replacement: 'track("handleShellStream",$1($2),$1($2))',
+    expected: /the forwarder is defined once and called once/u,
+  }, {
     name: 'aliased shell descriptor',
-    pattern: /new (\w+\.\w+)\(\{action:\{case:"summarizeAction",value:new \w+\.\w+\}\}\)/u,
+    pattern: summarizeAction,
     replacement: '0?(T=>new T({action:{case:T.fields.find(5).localName,value:{}}}))($1):$&',
     expected: /an action selector resolves the shell field by number/u,
   }];

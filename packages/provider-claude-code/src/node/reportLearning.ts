@@ -36,6 +36,7 @@ export const CLAUDE_CODE_MCP_VALUES_PENDING = 'claude_code_mcp_values_pending';
 
 /** What a report read tells the process it runs for: how its status reply settled, what still waits, and its end. */
 export interface ClaudeCodeReportHooks {
+  readonly onRawSettings?: (value: unknown) => void;
   readonly status: (outcome: ClaudeCodeReplyOutcome) => void;
   readonly waiting: (state: ClaudeCodeReplyState) => void;
   readonly read: () => void;
@@ -105,6 +106,7 @@ export function claudeCodeReportRead(query: () => ClaudeCodeConfigurationQuery |
     };
     pass();
     await readClaudeCodeConfigurationReport(running, {
+      ...(hooks.onRawSettings && { onRawSettings: hooks.onRawSettings }),
       onStatus: (outcome, reported) => {
         servers = reported;
         statusSettled = true;

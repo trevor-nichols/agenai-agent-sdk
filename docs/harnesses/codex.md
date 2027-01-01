@@ -17,10 +17,10 @@ curl -fsSL https://chatgpt.com/codex/install.sh | sh
 codex --version
 ```
 
-Use matching local archives for the 0.5.4 candidate. Once published, install the packages together.
+Use matching local archives for the 0.5.5 candidate. Once published, install the packages together.
 
 ```sh
-npm install @agen-ai/agent-host@0.5.4 @agen-ai/agent-protocol@0.5.4 @agen-ai/provider-codex@0.5.4
+npm install @agen-ai/agent-host@0.5.5 @agen-ai/agent-protocol@0.5.5 @agen-ai/provider-codex@0.5.5
 ```
 
 To work from source, use a built checkout of this repository or its matching local archives, as
@@ -116,7 +116,7 @@ The ordinary driver lets you select `credentialDiscovery: 'declared-only'`,
 credential-store searches and reduces masking. Use a minimal environment and declare additional
 secrets in `extraSecretValues`. Codex still reads its login and settings.
 
-Only `createVerifiedCodexProvider` checks admission. It enforces all three options. Trust
+Both `createVerifiedCodexProvider` and `createCodexControlledProvider` check admission and enforce all three options. Trust
 the executable, spawner, home and synchronous host callbacks. Verified ChatGPT requires both
 user and workspace evidence. A matching plan alone is insufficient. Verified keys require the
 built-in provider at exactly `https://api.openai.com/v1` before key delivery. Profiles, custom
@@ -131,6 +131,99 @@ Selection evidence replaces the ordinary `turn/completed` attachment. Retain the
 `turn.completed` output through `onOutput` and [parse it offline](../../UPGRADING-TO-0.5.4.md#read-a-saved-terminal).
 A successful turn can still have a mismatch, reroute, conflict or missing observation.
 The report describes the primary turn's native settings. Backend routing and billing remain unknown.
+
+## Approve a single Local Task
+
+Use `createCodexControlledProvider` from `@agen-ai/provider-codex/node` when a
+caller needs to choose permissions, tier or collaboration alongside a model and
+effort. The [one-launch walkthrough](../../packages/provider-codex/README.md#approve-one-codex-launch)
+covers preparation, scoped consent and cleanup. Check the [evidence table](../native-controls.md#codex)
+before requiring a value. A confirmed model at opening says nothing about an effort
+that takes effect only on the turn. A missing explicit tier stops input.
+
+For a new read-only session, choose an offered dispatch model and effort,
+`access: { kind: 'sandbox', mode: 'read-only' }` and `approvalPolicy: 'on-request'`.
+Keep native approval handling active. To select a named tier, use
+`serviceTier: { kind: 'listed', id }` from that model's list. Choose
+`{ kind: 'standard' }` only when the list includes `default`. Omit the field to
+inherit. Discovery checks the server's speed settings. Older servers can use
+`fast_mode` for both Fast and Ultrafast. A Plan preset can constrain the effort.
+Refused launches require a new discovery and approval.
+
+After disposal, read `launch.receipt()` and use `parseCodexControlReceipt`
+from the package root for offline replay. Keep the host's consent record separate
+from the receipt. The existing `codex.turn_selection.v1` reader is unchanged.
+
+### Choose a named permission profile
+
+For a built-in profile, select an offered `:read-only` or `:workspace` ID with
+`access: { kind: 'profile', id }`. For a custom name, choose the exact row from
+`menu.permissionProfileAliases` and use `access: { kind: 'profile', ...row }`.
+The row includes the ID and its direct built-in parent. Only an optional description
+can accompany `extends`. One enabled user or system layer must own the declaration
+and every origin. Project layers disqualify it. Workspace profiles also require
+existing trust for the exact directory. The driver never inherits a custom name.
+
+The driver sends only the ID in `permissions` at opening and on the first turn.
+It checks the returned name, parent, roots and network scope before input.
+Codex control receipt revision 3 records the parent. Revision 2 and untagged records
+remain readable with their original restrictions.
+
+### Choose preferences for one Task
+
+Select from the dispatch model's `preferences`, `menu.webSearchModes` and the
+active mode's `menu.tools.default` or `menu.tools.plan`. The
+[example](../../examples/native-controls/codex.ts) checks each choice and
+requires the selected thread flags before sending input. A disabled flag still
+requires an explicit `false`. Leave a setting out to preserve the native default.
+
+The picker lacks some [model metadata](https://github.com/openai/codex/blob/cc8ab2ea5654c15673ca3095fee461c88429a0c3/codex-rs/protocol/src/openai_models.rs#L447-L516).
+For positive shell selection, verbosity or a summary other than `none`, give the
+factory a synchronous `readModelCatalog({ instanceId, workingDirectory, route, version })`.
+Return the private JSON string from an approved [debug models invocation](https://github.com/openai/codex/blob/cc8ab2ea5654c15673ca3095fee461c88429a0c3/codex-rs/cli/src/main.rs#L2331-L2372)
+on that exact binary, home, account, route and configuration. Bind the source and
+revision to `readAuthority`. Keep the snapshot private and stable through dispatch.
+Acquiring it can contact the service or fall back to cached or bundled data.
+Omit the reader if you cannot establish the origin or keep credentials isolated.
+Do not copy an API key into a new environment to populate this menu.
+
+The SDK compares the dispatch slug, effort list, default and input modalities.
+Only a matching eligible row can add choices. It checks selected shell, viewer
+and image generation flags on the [opened thread](https://github.com/openai/codex/blob/cc8ab2ea5654c15673ca3095fee461c88429a0c3/codex-rs/app-server/src/request_processors/catalog_processor.rs#L376-L449)
+and again before input. This verifies configuration. Keep tool availability,
+actual use and billing separate. The primary turn may report its own summary.
+A silent turn leaves it unconfirmed. Revision 2 receipts preserve these distinctions.
+The reader still accepts earlier untagged records.
+
+### Open a fresh writable workspace
+
+For either ChatGPT or an API key, create and isolate the directory before discovery.
+Keep the home, executable, credentials, sources and canonical directory stable through cleanup.
+Use a new discovery and approval for each workspace, even if a preview offered the same values.
+For a writable run with human review, require the following selection alongside an offered
+model and effort. If any choice is unavailable, stop the run.
+
+```ts
+const permissions = {
+  access: { kind: 'sandbox', mode: 'workspace-write' },
+  approvalPolicy: 'on-request',
+  approvalsReviewer: 'user',
+} as const;
+```
+
+When there is no exact trust grant, this choice needs a base-only configuration. An unrelated
+trust entry grants nothing. An explicit untrusted decision stays in force. A project layer
+(including a disabled one), unknown source, policy denial, extra writable root or network
+access disqualifies this path. Keep any required additional filesystem isolation outside
+the adapter. The native sandbox includes its usual temporary directories.
+
+The local app-server uses its [process directory by default](https://github.com/openai/codex/blob/cc8ab2ea5654c15673ca3095fee461c88429a0c3/codex-rs/core/src/config/mod.rs#L1729-L1745).
+Sending that same directory in [thread/start](https://github.com/openai/codex/blob/cc8ab2ea5654c15673ca3095fee461c88429a0c3/codex-rs/app-server/src/request_processors/thread_processor.rs#L1654-L1729)
+can persist trust and reload project settings. The controlled driver omits that override for
+the explicit writable sandbox. It verifies both opening directories, reported runtime roots,
+permissions and sources before sending input. The turn keeps the approved directory.
+No trust override or private-home edit is necessary. A replacement spawner must honor the
+approved process directory. Codex [resolves an explicit sandbox independently of trust](https://github.com/openai/codex/blob/cc8ab2ea5654c15673ca3095fee461c88429a0c3/codex-rs/config/src/config_toml.rs#L932-L955).
 
 ## Configuration
 

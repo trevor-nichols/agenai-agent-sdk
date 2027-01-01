@@ -170,7 +170,8 @@ ends `expired`.
 When `onRequest` returns `null` or does not answer within `limits.requestTimeoutMs`, the host sends the harness's
 own cancel for that request. That is a normal outcome, not an error. When `onRequest` throws, the host cancels the
 same way, and `run` rejects with that error after the turn ends. If the harness refuses or cannot confirm a cancel, the host ends the turn natively and `run` rejects with `agent_host_request_unsettled`. Cursor
-never opens an approval: headless Cursor has no approval port, so it decides with its own settings.
+uses its own settings or explicitly selected [private handlers](harnesses/cursor.md#permission-modes-and-approvals).
+Its Local callbacks do not route through Agent Host's public `onRequest`.
 
 ### A request or call timed out
 

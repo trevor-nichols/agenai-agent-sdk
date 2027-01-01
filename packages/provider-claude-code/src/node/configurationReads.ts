@@ -57,6 +57,9 @@ export const claudeCodeParseJson = (text: string, place: Pick<ClaudeCodeConfigur
 export class ClaudeCodeSecureStores extends Map<string, unknown> {
   #revision = 0;
 
+  /** Empty-source controlled queries learn from the process report only, including on replay. */
+  constructor(readonly reportOnly = false) { super(); }
+
   get revision(): number {
     return this.#revision;
   }

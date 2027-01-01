@@ -12,7 +12,7 @@ import {
 import type { AgentProviderOutput } from '@agen-ai/agent-runtime';
 
 import { CODEX_VERIFICATION_VERSION, createCodexProviderDriver, createVerifiedCodexProvider } from '../src/node/index.js';
-import { ordinary, report, unavailable } from './support/selectionTurn.js';
+import { ordinary, report, turnActivity, unavailable } from './support/selectionTurn.js';
 import { providerOutputIterator, readEventsUntil, readProviderOutputs, settleWithin, waitUntil } from './support/providerExecutionReader.js';
 import { createSeamsInstance } from './support/seamsInstance.js';
 import { turnCompleted, turnStarted } from './support/subagentTurn.js';
@@ -130,6 +130,9 @@ test('the primary turn excludes child updates and keeps only its own ordered rer
       { method: 'model/rerouted', params: { threadId, turnId, ...first } },
     ],
     afterReceipt: [
+      turnActivity('item/started', threadId, 'previous'),
+      turnActivity('thread/prediction/updated', threadId, 'previous'),
+      turnActivity('thread/readState/changed', threadId, 'previous'),
       { method: 'model/rerouted', params: { threadId: 'child', turnId, ...last } },
       { method: 'model/rerouted', params: { threadId, turnId: 'previous', ...first } },
       { method: 'model/rerouted', params: { threadId, turnId, ...last } },

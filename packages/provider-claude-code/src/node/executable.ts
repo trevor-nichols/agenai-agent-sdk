@@ -57,6 +57,7 @@ export interface ClaudeCodeProbeResult {
   readonly version?: string;
   /** `--permission-mode` choices from the installed `--help`, in Claude's order. */
   readonly permissionModes: readonly string[];
+  readonly launchOptions?: Readonly<{ restricted: boolean; permissionPrompts: boolean; structuredOutput: boolean }>;
   /** Login methods from `claude auth help login`, such as `--claudeai` and `--console`. */
   readonly loginMethods: readonly string[];
 }
@@ -79,6 +80,8 @@ interface ClaudeCodeProbeInput {
   readonly signal?: AbortSignal;
   readonly timeoutMs?: number;
   readonly registry?: ClaudeCodeProcessRegistry;
+  /** A controlled discovery needs only the executable version and permission choices. */
+  readonly checkDiscovery?: () => void;
   readonly onFailure: (reasonCode: string) => void;
 }
 
@@ -86,6 +89,7 @@ async function runProbeCommand(input: ClaudeCodeProbeInput, args: readonly strin
   const command = input.commandPath;
   if (!command) return undefined;
   const result = await runClaudeCodeAuthCommand({
+    ...(input.checkDiscovery && { beforeSpawn: input.checkDiscovery }),
     command, args, cwd: input.cwd, env: input.env,
     maxBytes: PROBE_MAX_BYTES, timeoutMs: input.timeoutMs ?? PROBE_TIMEOUT_MS,
     ...(input.signal ? { signal: input.signal } : {}), ...(input.registry ? { registry: input.registry } : {}),
@@ -105,15 +109,23 @@ export async function probeClaudeCode(input: ClaudeCodeProbeInput): Promise<Clau
     input.onFailure('claude_code_executable_not_found');
     return { permissionModes: [], loginMethods: [] };
   }
+  const readingVersion = runProbeCommand(input, ['--version'], 'claude_code_version_probe_failed');
+  const readHelp = () => runProbeCommand(input, ['--help'], 'claude_code_help_probe_failed');
+  // A declined controlled launch must leave no sibling probe in flight.
   const [version, help, loginMethods] = await Promise.all([
-    runProbeCommand(input, ['--version'], 'claude_code_version_probe_failed'),
-    runProbeCommand(input, ['--help'], 'claude_code_help_probe_failed'),
-    probeClaudeCodeLoginMethods(input),
+    readingVersion,
+    input.checkDiscovery ? readingVersion.then(value => value ? readHelp() : undefined) : readHelp(),
+    input.checkDiscovery ? undefined : probeClaudeCodeLoginMethods(input),
   ]);
   const parsed = parseHarnessVersion(version?.trim() ?? '');
   return Object.freeze({
     ...(parsed ? { version: parsed } : {}),
     permissionModes: Object.freeze(parseClaudeCodePermissionModes(help ?? '')),
+    ...(input.checkDiscovery && { launchOptions: Object.freeze({
+      restricted: /^[ \t]+--restricted(?=\s|$)/mu.test(help ?? ''),
+      permissionPrompts: /^[ \t]+--permission-prompts(?=\s|$)/mu.test(help ?? ''),
+      structuredOutput: /^[ \t]+--json-schema(?=\s|$)/mu.test(help ?? ''),
+    }) }),
     loginMethods: loginMethods ?? [],
   });
 }

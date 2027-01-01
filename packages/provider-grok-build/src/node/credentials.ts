@@ -4,11 +4,16 @@
 
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { createHmac, randomBytes } from 'node:crypto';
-import { AgentProviderSessionCleanupError } from '@agen-ai/agent-runtime';
+import {
+  AgentProviderSessionCleanupError, createAgentProviderSessionCleanupError, isAgentProviderSessionCleanupErrorFor,
+  type AgentProviderAdapter, type AgentProviderCreateSessionInput,
+} from '@agen-ai/agent-runtime';
+import { GROK_BUILD_PROVIDER_KEY } from '../identity.js';
 
 const storage = new AsyncLocalStorage<GrokBuildCredentialGuard | undefined>();
 const REDACTED = '[REDACTED]';
 export const GROK_BUILD_SIGN_IN_ENV_KEYS = ['XAI_API_KEY', 'GROK_AUTH_PROVIDER_COMMAND'] as const;
+type GrokBuildPorts = { readonly adapter: Pick<AgentProviderAdapter, 'createSession'> };
 
 export interface GrokBuildCredentialGuard {
   readonly register: (credential: string) => void;
@@ -18,7 +23,7 @@ export interface GrokBuildCredentialGuard {
   readonly split: (text: string) => readonly [ready: string, retained: string];
   readonly verify: <Value>(value: Value) => Value;
   readonly protectError: (error: unknown) => unknown;
-  readonly protectPorts: <Value>(value: Value) => Value;
+  readonly protectPorts: <Value extends GrokBuildPorts>(value: Value) => Value;
   readonly protectStderr: (callback: (chunk: Uint8Array) => void) => Readonly<{
     write: (chunk: Uint8Array) => void;
     finish: () => void;
@@ -137,21 +142,26 @@ export function createGrokBuildCredentialGuard(env: Readonly<Record<string, stri
     return value;
   }
 
+  function protectedCleanup(error: AgentProviderSessionCleanupError) {
+    return {
+      providerKey: error.providerKey,
+      errors: error.errors.map(protectError),
+      retryCleanup: () => error.retryCleanup().catch((failure: unknown) => { throw protectError(failure); }),
+    };
+  }
+
   function protectError(error: unknown): unknown {
     try { return verify(error); } catch {
       if (error instanceof AgentProviderSessionCleanupError) {
-        return new AgentProviderSessionCleanupError({
-          providerKey: error.providerKey,
-          errors: error.errors.map(protectError),
-          retryCleanup: () => error.retryCleanup().catch((failure: unknown) => { throw protectError(failure); }),
-        });
+        return new AgentProviderSessionCleanupError(protectedCleanup(error));
       }
       return refusal();
     }
   }
 
   /** Cover all instance and session ports, including methods added later. Native transport hooks retain wire authority. */
-  function protectPorts<Value>(value: Value): Value {
+  function protectPorts<Value extends GrokBuildPorts>(value: Value): Value {
+    const { adapter } = value;
     const record = (candidate: object) => [Object.prototype, null].includes(Object.getPrototypeOf(candidate));
     const protectFailure = (error: unknown): never => { throw protectError(error); };
     function wrapCallback(callback: (...args: unknown[]) => unknown) {
@@ -166,6 +176,20 @@ export function createGrokBuildCredentialGuard(env: Readonly<Record<string, stri
       if (!entries.some(([, entry]) => typeof entry === 'function')) return input;
       return Object.fromEntries(entries.map(([key, entry]) =>
         [key, typeof entry === 'function' ? wrapCallback(entry as (...args: unknown[]) => unknown) : entry]));
+    }
+    // Wrapping onBindingCreated copies the opening context. Only the exact delegated
+    // opening can return cleanup to its caller, even when the error needs no masking.
+    async function createSession(openingInput: AgentProviderCreateSessionInput) {
+      let delegated: AgentProviderCreateSessionInput | undefined;
+      try {
+        delegated = protectInput(openingInput) as AgentProviderCreateSessionInput;
+        return expose(await adapter.createSession(delegated));
+      } catch (error) {
+        if (delegated && isAgentProviderSessionCleanupErrorFor(error, delegated) && error.providerKey === GROK_BUILD_PROVIDER_KEY) {
+          throw createAgentProviderSessionCleanupError({ openingInput, ...protectedCleanup(error) });
+        }
+        return protectFailure(error);
+      }
     }
     function expose(output: unknown): unknown {
       if (typeof output === 'function') {
@@ -190,7 +214,7 @@ export function createGrokBuildCredentialGuard(env: Readonly<Record<string, stri
       if (!record(output)) return verify(output);
       let changed = false;
       const entries = Object.entries(output).map(([key, entry]) => {
-        const next = expose(entry);
+        const next = output === adapter && key === 'createSession' ? createSession : expose(entry);
         changed ||= next !== entry;
         return [verify(key), next];
       });

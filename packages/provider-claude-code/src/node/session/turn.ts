@@ -8,8 +8,9 @@
 
 import type { AgentError, AgentStructuredOutputResult, AgentTurnId } from '@agen-ai/agent-protocol';
 
+import type { ClaudeCodeControlRuntime } from '../controls/runtime.js';
 import { claudeCodeCredentialText } from '../credentials.js';
-import { claudeCodeStructuredOutput } from '../mapping/structuredOutput.js';
+import { claudeCodeStructuredOutput, controlledClaudeCodeStructuredOutput } from '../mapping/structuredOutput.js';
 import { claudeCodeError } from '../errors.js';
 import type { ClaudeCodeFitted } from '../fit.js';
 import type { ClaudeCodeContentMapper } from '../mapping/content.js';
@@ -41,11 +42,13 @@ export interface ClaudeCodeTurnState {
   readonly structuredOutput: boolean;
   /** The application's output schema: the fields structured output may carry. */
   readonly outputSchema?: unknown;
+  /** Only an unattributed refusal can be retired by an independent query result. */
+  refusedOutput?: 'prompt' | 'unassigned';
   compactionItemId?: string;
   /** The prompt was pushed to Claude: frames held between turns were released before it. */
   dispatched: boolean;
-  /** Claude began this turn: an init after the prompt, its lifecycle `started`, or a frame naming its uuid. */
-  nativeStarted: boolean;
+  /** A post-dispatch initialization is provisional until a frame or lifecycle start names the prompt. */
+  nativeStart: 'unmarked' | 'initialization' | 'prompt';
   interrupted: boolean;
   /** Warned once that Claude Code's configuration was not read in full (learning.ts). */
   unsettled?: boolean;
@@ -59,7 +62,7 @@ export interface ClaudeCodeTurnState {
 
 export type ClaudeCodeTurnExit =
   | Readonly<{ kind: 'result'; result: NativeRecord }>
-  | Readonly<{ kind: 'failed'; error: AgentError }>
+  | Readonly<{ kind: 'failed'; error: AgentError; queryResult?: NativeRecord }>
   | Readonly<{ kind: 'closed' }>;
 
 const FAILURES: Readonly<Record<string, Readonly<[AgentError['category'], string]>>> = Object.freeze({
@@ -80,15 +83,40 @@ const ABORTED_REASONS = new Set(['aborted_streaming', 'aborted_tools']);
 const FAILED_REASONS: Readonly<Record<string, AgentError['category']>> = Object.freeze({
   max_turns: 'execution_limit', budget_exhausted: 'budget_exhausted', prompt_too_long: 'context_limit',
   blocking_limit: 'rate_limited', rapid_refill_breaker: 'rate_limited', five_hour_line_reached: 'rate_limited',
-  image_error: 'invalid_request', model_error: 'provider',
+  image_error: 'invalid_request', model_error: 'provider', conversation_ended: 'provider',
   api_error: 'provider', malformed_tool_use_exhausted: 'provider', structured_output_retry_exhausted: 'provider',
   tool_deferred: 'provider', tool_deferred_unavailable: 'provider', turn_setup_failed: 'provider',
 });
 
+export function claudeCodeOutputRefused(stop: unknown): boolean {
+  return stop === 'refusal' || stop === 'content_filter' || stop === 'content_filtered';
+}
+
+/** Only accept a complete native result attributed to this approved prompt and session. */
+function controlledOutput(control: ClaudeCodeControlRuntime, result: NativeRecord, refused: boolean): AgentStructuredOutputResult {
+  const receipt = control.observer.receipt();
+  if (!control.output || receipt.invalidation || !receipt.ids.requestId || receipt.ids.sessionId !== control.nativeSessionId
+    || result.session_id !== control.nativeSessionId || result.is_error !== false) {
+    return { kind: 'unavailable', reason: 'provider_error' };
+  }
+  const stop = result.stop_reason;
+  if (refused || claudeCodeOutputRefused(stop)) {
+    return { kind: 'unavailable', reason: 'refused' };
+  }
+  if (receipt.canceled || (result.terminal_reason !== undefined && result.terminal_reason !== 'completed')
+    || (stop != null && stop !== 'end_turn' && stop !== 'stop_sequence' && stop !== 'tool_use')) {
+    return { kind: 'unavailable', reason: 'incomplete' };
+  }
+  return controlledClaudeCodeStructuredOutput(result, control.output.schema);
+}
+
 /** The turn's terminal payload from Claude's own result; unknown terminals are failures, never success. */
 /** `onAdditive` names each structured-output field the application's schema does not declare (left out). */
-export function claudeCodeTurnOutcome(result: NativeRecord, turn: Pick<ClaudeCodeTurnState, 'interrupted' | 'structuredOutput' | 'outputSchema'>,
-  assistantError: string | undefined, onAdditive: (path: ClaudeCodeFitted) => void = () => undefined): Readonly<{ outcome: 'completed' | 'failed' | 'canceled'; error?: AgentError; structuredOutput: AgentStructuredOutputResult }> {
+export function claudeCodeTurnOutcome(result: NativeRecord,
+  turn: Pick<ClaudeCodeTurnState, 'interrupted' | 'structuredOutput' | 'outputSchema' | 'refusedOutput'>,
+  assistantError: string | undefined, onAdditive: (path: ClaudeCodeFitted) => void = () => undefined,
+  control?: ClaudeCodeControlRuntime,
+): Readonly<{ outcome: 'completed' | 'failed' | 'canceled'; error?: AgentError; structuredOutput: AgentStructuredOutputResult }> {
   const subtype = nativeString(result.subtype) ?? 'unknown';
   const reason = nativeString(result.terminal_reason);
   const unavailable = (why: 'missing_output' | 'native_retries_exhausted' | 'provider_error' | 'incomplete'): AgentStructuredOutputResult =>
@@ -97,6 +125,10 @@ export function claudeCodeTurnOutcome(result: NativeRecord, turn: Pick<ClaudeCod
     return { outcome: 'canceled', structuredOutput: unavailable('incomplete') };
   }
   if (subtype === 'success' && result.is_error !== true && assistantError === undefined && (reason === undefined || COMPLETED_REASONS.has(reason))) {
+    if (control?.output) {
+      if (turn.interrupted) return { outcome: 'canceled', structuredOutput: unavailable('incomplete') };
+      return { outcome: 'completed', structuredOutput: controlledOutput(control, result, turn.refusedOutput !== undefined) };
+    }
     const value = result.structured_output;
     const structuredOutput: AgentStructuredOutputResult = !turn.structuredOutput ? { kind: 'not_requested' }
       : value !== null && typeof value === 'object' && !Array.isArray(value) ? { kind: 'json', value: claudeCodeStructuredOutput(value, turn.outputSchema, onAdditive) as never }

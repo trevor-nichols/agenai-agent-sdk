@@ -98,6 +98,7 @@ function settingsReport(settings: NativeRecord): ClaudeCodeSettingsReport {
 
 /** Each reply of the report as soon as it settles, apart from the other: what it reports, or how it failed. */
 export interface ClaudeCodeReplyObservers {
+  readonly onRawSettings?: (value: unknown) => void;
   readonly onStatus?: (outcome: ClaudeCodeReplyOutcome, servers: readonly ClaudeCodeReportedServer[] | undefined) => void;
   readonly onSettings?: (outcome: ClaudeCodeReplyOutcome, settings: ClaudeCodeSettingsReport | undefined) => void;
 }
@@ -110,6 +111,7 @@ export async function readClaudeCodeConfigurationReport(query: ClaudeCodeConfigu
     return servers;
   });
   const settings = ask(query, 'getSettings').then((reply) => {
+    observers.onRawSettings?.(reply.value);
     const reported = isNativeRecord(reply.value) ? settingsReport(reply.value) : undefined;
     observers.onSettings?.(reported ? 'reported' : reply.outcome === 'absent' ? 'absent' : 'failed', reported);
     return reported;

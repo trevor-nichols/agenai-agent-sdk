@@ -66,6 +66,9 @@
     "notifications": [
       "x.ai/models/update", "x.ai/session/prompt_complete", "x.ai/session/update", "x.ai/session_notification"
     ],
+    "controlledNotifications": [
+      "x.ai/queue/changed"
+    ],
     "clientCapabilities": [
       "x.ai/folderTrust"
     ],
@@ -136,7 +139,7 @@
       "x.ai/mcp/servers_updated", "x.ai/mcp/setup", "x.ai/mcp/toggle", "x.ai/mcp/toggle_tool",
       "x.ai/mcp/tools_changed", "x.ai/mcp/upsert", "x.ai/mcp_initialized", "x.ai/memory/dream",
       "x.ai/memory/flush", "x.ai/memory/forget", "x.ai/memory/list", "x.ai/memory/rewrite",
-      "x.ai/memory/toggle", "x.ai/monitor_event", "x.ai/permissions/reset", "x.ai/queue/changed",
+      "x.ai/memory/toggle", "x.ai/monitor_event", "x.ai/permissions/reset",
       "x.ai/queue/clear", "x.ai/queue/edit", "x.ai/queue/hold_edit", "x.ai/queue/interject",
       "x.ai/queue/release_edit", "x.ai/queue/remove", "x.ai/queue/reorder", "x.ai/restore_code",
       "x.ai/rewind", "x.ai/rewind/execute", "x.ai/rewind/points", "x.ai/scheduled_task_created",

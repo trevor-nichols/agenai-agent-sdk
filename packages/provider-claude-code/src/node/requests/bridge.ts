@@ -72,6 +72,8 @@ interface Entry {
 }
 
 export interface ClaudeCodePromptInput<Reply> {
+  /** Only a primary turn can have generated this callback. */
+  readonly primaryActivity: boolean;
   readonly nativeRequestId: string;
   readonly toolUseId?: string;
   readonly agentId?: string;
@@ -84,6 +86,15 @@ export interface ClaudeCodePromptInput<Reply> {
 const unavailable = (code: string, message: string): AgentRequestResolutionResult => ({
   status: 'rejected', requestState: 'unavailable', error: claudeCodeError(code, message, 'invalid_request'),
 });
+
+// Classify the translated native reply. In particular, a dismissed auto-mode dialog is a
+// completed interrupt, while an answered question can carry an updated tool input.
+function negativeReply(reply: unknown): boolean {
+  if (!reply || typeof reply !== 'object') return false;
+  if ('behavior' in reply) return reply.behavior === 'deny' || reply.behavior === 'cancelled'
+    || (reply.behavior === 'completed' && 'result' in reply && reply.result === 'interrupt');
+  return 'action' in reply && (reply.action === 'cancel' || reply.action === 'decline');
+}
 
 /** The settings a permission reply changes (`updatedPermissions`: a mode, rules, directories), as the SDK's callback carries them. */
 const settingUpdates = (reply: unknown): readonly Readonly<{ type?: unknown; mode?: unknown }>[] => {
@@ -131,6 +142,10 @@ export function createClaudeCodeRequestBridge(input: {
   readonly planGates?: () => ClaudeCodePlanGates;
   /** Close has begun: a reply that changes Claude's settings is no longer delivered (the session owner's gate). */
   readonly closing?: () => boolean;
+  /** A controlled session cannot transfer an earlier callback into its only turn. */
+  readonly admit?: (primaryActivity: boolean) => boolean;
+  /** A controlled launch rechecks consent before the SDK receives an affirmative reply. */
+  readonly checkReply?: () => void;
   /** A delivered reply sets Claude's permission mode: the session's mode controller accounts for it (no setter is sent). */
   readonly delivered?: (mode: string) => void;
   readonly handoff?: (owner: ClaudeCodeWriteOwner | undefined, send: () => void) => void;
@@ -262,10 +277,11 @@ export function createClaudeCodeRequestBridge(input: {
   return Object.freeze({
     /** Called from the SDK prompt callbacks; resolves with the reply the SDK callback returns. */
     enter<Reply>(prompt: ClaudeCodePromptInput<Reply>): Promise<Reply | null> {
+      const admitted = !closed && (input.admit?.(prompt.primaryActivity) ?? true);
       if (prompt.signal.aborted) return Promise.resolve(null);
       const existing = entries.find((entry) => entry.nativeRequestId === prompt.nativeRequestId);
       if (existing) return existing.answer as Promise<Reply | null>;
-      if (closed) {
+      if (!admitted) {
         const reply = prompt.cancelReply(false);
         if (reply !== null && input.handoff) return new Promise((resolve) => input.handoff!(undefined, () => resolve(reply)));
         return Promise.resolve(reply);
@@ -298,7 +314,7 @@ export function createClaudeCodeRequestBridge(input: {
       endAnswered(interrupt ? 'canceled' : 'completed');
       turn = undefined;
     },
-    resolve(resolution: AgentRequestResolution, owner?: ClaudeCodeWriteOwner): AgentRequestResolutionResult {
+    resolve(resolution: AgentRequestResolution, owner?: ClaudeCodeWriteOwner, signal?: AbortSignal): AgentRequestResolutionResult {
       const entry = entries.find((candidate) => candidate.requestId === resolution.requestId && candidate.state === 'open');
       if (!entry || !entry.built) {
         return unavailable('claude_code_request_unavailable', settled.has(resolution.requestId)
@@ -315,6 +331,20 @@ export function createClaudeCodeRequestBridge(input: {
       }
       // Decided in the step that hands the reply to Claude's callback: once close began, no reply changes Claude's settings.
       const updates = settingUpdates(reply);
+      if (input.checkReply && !negativeReply(reply)) {
+        let authorized = false;
+        try { input.checkReply(); authorized = true; } catch { /* Keep the host's failure private. */ }
+        // Consent callbacks may synchronously withdraw, close or answer the request.
+        if (entry.state !== 'open' || entry.signal.aborted) {
+          return unavailable('claude_code_request_unavailable', 'This Claude Code request is no longer open.');
+        }
+        // A different prompt can begin while the host is deciding. Recheck
+        // admission without treating this answer as a new primary callback.
+        if (!authorized || input.admit?.(false) === false || signal?.aborted || input.closing?.()) {
+          return { status: 'rejected', requestState: 'pending', error: claudeCodeError('claude_code_reply_not_authorized',
+            'This Claude Code reply was not authorized. Deny or cancel the request.', 'invalid_request') };
+        }
+      }
       if (updates.length > 0 && input.closing?.()) {
         return { status: 'rejected', requestState: 'pending', error: claudeCodeError('claude_code_session_closing',
           'The Claude Code session is closing, so a reply that changes its settings is not sent; the request is withdrawn as it closes.', 'invalid_request') };

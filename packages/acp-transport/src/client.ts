@@ -147,9 +147,10 @@ export function createAcpClient(options: CreateAcpClientOptions): AcpClient {
     observeSettlement?: (settled: Promise<void>) => void,
     onWritten?: () => void,
     beforeWrite?: () => boolean,
+    fallback?: AcpResponseMessage,
   ): Promise<void> => {
     try {
-      await writer.write(message, observeSettlement, onWritten, beforeWrite);
+      await writer.write(message, observeSettlement, onWritten, beforeWrite, fallback);
     } catch (error) {
       const normalized = error instanceof Error
         ? error
@@ -365,6 +366,7 @@ export function createAcpClient(options: CreateAcpClientOptions): AcpClient {
     let actualWrite: Promise<void> | undefined;
     const observeWrite = (settlement: Promise<void>) => { actualWrite = settlement; };
     let observer: (() => void) | undefined;
+    let responseGuard: (() => boolean) | undefined;
     let returnedResult = false;
     const observeExactWrite = () => {
       if (state !== 'open') return;
@@ -377,13 +379,24 @@ export function createAcpClient(options: CreateAcpClientOptions): AcpClient {
         params: message.params,
         signal: controller.signal,
         settled,
+        onBeforeResponseWrite: (guard) => { responseGuard = guard; },
         onResponseWritten: (callback) => { observer = callback; },
       });
       returnedResult = true;
       assertBoundedAcpJson(result, limits);
       if (extension) extensions.validateResult('inbound_request', message.method, result);
       else schema.validate('client', message.method, 'response', result);
-      if (state === 'open') await writeOrFail({ jsonrpc: '2.0', id: message.id, result }, observeWrite, observeExactWrite);
+      if (state !== 'open') return;
+      const guard = responseGuard;
+      const beforeWrite = guard === undefined ? undefined : () => {
+        try {
+          return !controller.signal.aborted && guard() === true && !controller.signal.aborted;
+        } catch {
+          return false;
+        }
+      };
+      await writeOrFail({ jsonrpc: '2.0', id: message.id, result }, observeWrite, observeExactWrite, beforeWrite,
+        beforeWrite && { jsonrpc: '2.0', id: message.id, error: { code: -32800, message: 'Request cancelled' } });
     } catch (error) {
       if (state !== 'open') return;
       const rpcError = error instanceof AcpRpcHandlerError

@@ -45,7 +45,9 @@ export interface GrokBuildNativeRequest {
   readonly withdraw: () => boolean;
   /** True only when ACP completed the exact reply write while this request was still pending. */
   readonly delivery: Promise<boolean>;
-  readonly enterAnswer: (result: AcpJsonValue | null) => boolean;
+  /** A queued answer was suppressed before entering stdin. Its native cancellation is separate. */
+  readonly refused?: () => boolean;
+  readonly enterAnswer: (result: AcpJsonValue | null, signal?: AbortSignal) => boolean;
   readonly settled: () => boolean;
   /** ACP has settled the reverse response write or abandoned it on teardown. */
   readonly written: Promise<void>;
@@ -80,6 +82,18 @@ function nativeCancel(kind: GrokBuildNativeRequestKind): AcpJsonValue | AcpRpcHa
   }
 }
 
+/** Identify one-shot declines from native semantics. A remembered rejection also changes settings. */
+function decline(kind: GrokBuildNativeRequestKind, params: Readonly<Record<string, unknown>>, result: AcpJsonValue) {
+  const { outcome } = record(result);
+  if (kind === 'trust') return outcome === 'reject';
+  if (kind === 'plan') return outcome === 'abandoned' || outcome === 'request_changes';
+  if (kind !== 'permission' || !Array.isArray(params.options)) return false;
+  const selected = record(outcome);
+  const options = params.options.map(record).filter(option => option.optionId === selected.optionId);
+  return selected.outcome === 'selected' && typeof selected.optionId === 'string'
+    && options.length === 1 && options[0]?.kind === 'reject_once';
+}
+
 function requestingSession(kind: GrokBuildNativeRequestKind, params: Readonly<Record<string, unknown>>): string {
   const toolMeta = record(record(params.toolCall)._meta);
   const requesting = kind === 'permission' ? toolMeta['x.ai/requestingSessionId'] : undefined;
@@ -92,12 +106,15 @@ export function createGrokBuildNativeRequestHandler(
   kind: GrokBuildNativeRequestKind,
   sink: GrokBuildNativeRequestSink,
   nextOccurrence: () => number,
+  authorize?: () => boolean,
 ): AcpReverseRequestHandler {
-  return ({ id, params, signal, settled: written, onResponseWritten }) => new Promise<AcpJsonValue>((resolve, reject) => {
+  return ({ id, params, signal, settled: written, onResponseWritten, onBeforeResponseWrite }) => new Promise<AcpJsonValue>((resolve, reject) => {
     let values = record(params);
     const withdrawal = new AbortController();
     const requestSignal = AbortSignal.any([signal, withdrawal.signal]);
     let answered = false;
+    let refused = false;
+    let retired = false;
     const delivery = Promise.withResolvers<boolean>();
     onResponseWritten?.(() => delivery.resolve(true));
     void written.then(() => delivery.resolve(false));
@@ -113,6 +130,11 @@ export function createGrokBuildNativeRequestHandler(
       delivery.resolve(false);
       settle(nativeCancel(kind));
     }, { once: true });
+    const refuse = () => {
+      refused = true;
+      withdrawal.abort();
+      return false;
+    };
     const nativeToolCallId = kind === 'permission' ? record(values.toolCall).toolCallId : values.toolCallId;
     const toolCallId = typeof nativeToolCallId === 'string' ? nativeToolCallId : undefined;
     const request: GrokBuildNativeRequest = Object.freeze({
@@ -125,15 +147,30 @@ export function createGrokBuildNativeRequestHandler(
       retainedBytes: grokBuildRetainedBytes(params),
       signal: requestSignal,
       cancel: () => {
+        retired = true;
         delivery.resolve(false);
         return settle(nativeCancel(kind));
       },
-      enterAnswer(result: AcpJsonValue | null) {
+      enterAnswer(result: AcpJsonValue | null, answerSignal?: AbortSignal) {
         if (answered) return false;
+        if (authorize && result !== null && !decline(kind, values, result)) {
+          if (!onBeforeResponseWrite) return refuse();
+          const current = () => !retired && !requestSignal.aborted && !answerSignal?.aborted;
+          const check = () => {
+            try {
+              if (current() && authorize() && current()) return true;
+            } catch { /* Never answer on an unavailable authority. */ }
+            return refuse();
+          };
+          if (!check() || answered) return false;
+          onBeforeResponseWrite(check);
+        }
         return settle(result === null ? nativeCancel(kind) : result);
       },
+      refused: () => refused,
       delivery: delivery.promise,
       withdraw() {
+        retired = true;
         if (answered) { delivery.resolve(false); return false; }
         withdrawal.abort();
         return true;

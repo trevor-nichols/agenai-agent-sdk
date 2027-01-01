@@ -4,17 +4,20 @@
 
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { copyFile, mkdir, writeFile } from 'node:fs/promises';
+import { copyFile, mkdir, readFile, realpath, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 import { createAgentHost } from '@agen-ai/agent-host';
 import { parseAgentInstanceId, parseAgentSessionId, type AgentSessionId } from '@agen-ai/agent-protocol';
 import type { AgentProviderEventOutput } from '@agen-ai/agent-runtime';
-import { CODEX_PROVIDER_KEY } from '@agen-ai/provider-codex';
-import { createCodexProviderDriver, createVerifiedCodexProvider, type CodexApproval } from '@agen-ai/provider-codex/node';
+import { CODEX_PROVIDER_KEY, parseCodexControlReceipt } from '@agen-ai/provider-codex';
+import {
+  createCodexControlledProvider, createCodexProviderDriver, createVerifiedCodexProvider, type CodexApproval,
+} from '@agen-ai/provider-codex/node';
+import type { ControlApproval } from '@agen-ai/provider-kit';
 
-import { createWorkspacePeer } from './peer.js';
+import { createWorkspacePeer, freshHomeConfig } from './peer.js';
 import type { JournalRecord } from './replay.js';
 import { ordinary } from './version.js';
 
@@ -35,7 +38,7 @@ const instanceId = parseAgentInstanceId('codex-verified');
 const model = 'gpt-5.6-luna';
 const reasoningEffort = 'low';
 
-async function collectTerminal(root: string, cwd: string): Promise<JournalRecord> {
+export async function collectTerminal(root: string, cwd: string): Promise<JournalRecord> {
   const homePath = join(root, 'verified-home');
   await mkdir(homePath);
   const { peer, sessionReads, spawn, tasks, closed } = createWorkspacePeer();
@@ -108,6 +111,128 @@ async function collectTerminal(root: string, cwd: string): Promise<JournalRecord
   }
 }
 
+// A new materialization owns each proposal. The caller decides whether to consent after inspecting it.
+export async function verifyControls(root: string, cwd: string, scenario: 'matched' | 'dropped' | 'fresh' | 'alias') {
+  const homePath = join(root, `controls-${scenario}`);
+  await mkdir(homePath, { mode: 0o700 });
+  const fresh = scenario === 'fresh';
+  const configPath = join(homePath, 'config.toml');
+  if (fresh) {
+    assert.equal(await realpath(cwd), cwd);
+    await writeFile(configPath, freshHomeConfig, { flag: 'wx', mode: 0o600 });
+  }
+  const sessionId = parseAgentSessionId(`codex-controls-${scenario}`);
+  const peer = createWorkspacePeer(scenario);
+  let consent: ControlApproval<'codex'> | null = null;
+  const controller = createCodexControlledProvider({
+    version: 1, binaryPath: join(root, 'synthetic-codex'), homePath, env: { HOME: root }, spawn: peer.spawn,
+    readAuthority: id => id === instanceId ? 'example-authority' : null,
+    readApproval: scope => scope.instanceId === instanceId && scope.workingDirectory === cwd
+      && scope.sessionId === sessionId ? consent : null,
+  });
+  const definition = { providerKey: CODEX_PROVIDER_KEY, instanceId, driverConfiguration: { catalogWorkingDirectory: cwd } };
+  const host = await createAgentHost({ drivers: [controller.driver], instances: [definition] });
+  async function prepare() {
+    const discovery = await controller.discover({ instanceId, workingDirectory: cwd });
+    assert.equal(discovery.kind, 'available');
+    assert.equal(peer.openings().length, 0);
+    const row = discovery.menu.models.find(item => item.model === model);
+    assert.ok(row && row.supportedReasoningEfforts.includes(reasoningEffort));
+    if (fresh) {
+      assert.ok(discovery.menu.sandboxModes.includes('workspace-write'));
+      assert.ok(!discovery.menu.inherit.includes('access'));
+    } else assert.ok(row.serviceTiers.includes('priority'));
+    const alias = discovery.menu.permissionProfileAliases?.find(profile => profile.id === 'review');
+    if (scenario === 'alias') assert.deepEqual(alias, { id: 'review', extends: ':read-only' });
+    const selection = fresh ? {
+      model, reasoningEffort, access: { kind: 'sandbox', mode: 'workspace-write' },
+      approvalPolicy: 'on-request', approvalsReviewer: 'user',
+    } as const : {
+      model, reasoningEffort, access: alias ? { kind: 'profile', ...alias } as const : { kind: 'sandbox', mode: 'read-only' } as const,
+      serviceTier: { kind: 'listed', id: 'priority' },
+    } as const;
+    const result = controller.prepare({
+      discovery, sessionId, selection, expiresAtMs: Date.now() + 60_000,
+      requireBeforeInput: fresh ? ['model', 'access', 'approvalPolicy', 'approvalsReviewer'] : ['model', 'access', 'serviceTier'],
+    });
+    assert.equal(result.kind, 'ready');
+    const { launch } = result;
+    assert.deepEqual(launch.proposal.scope, { instanceId, sessionId, workingDirectory: cwd });
+    assert.deepEqual(launch.proposal.selection, selection);
+    assert.equal(launch.proposal.runtime.route, 'chatgpt');
+    consent = launch.approval;
+    return launch;
+  }
+
+  let launch: Awaited<ReturnType<typeof prepare>>;
+  try {
+    launch = await prepare();
+    const input = { instanceId, sessionId, cwd, configuration: launch.configuration };
+    if (scenario === 'dropped') {
+      await assert.rejects(host.openSession(input));
+      assert.equal(peer.tasks().length, 0);
+    } else {
+      const session = await host.openSession(input);
+      try {
+        const parts = [{ type: 'text', text: 'Write parser tests.' }] as const;
+        await session.run({ parts, interactionMode: launch.interactionMode }, { onRequest: async () => null });
+        assert.deepEqual(peer.tasks().map(task => [task?.model, task?.effort, task?.input]), [[model, reasoningEffort, parts]]);
+      } finally {
+        await session.close();
+      }
+    }
+    if (fresh) {
+      assert.deepEqual(peer.sessionDirectories, [cwd]);
+      assert.equal(peer.openings().length, 1);
+      const { serviceName, historyMode, ...opening } = peer.openings()[0]!;
+      assert.equal(typeof serviceName, 'string');
+      assert.ok(historyMode === undefined || historyMode === 'legacy');
+      // The process owns cwd. An opening override could implicitly persist project trust.
+      assert.deepEqual(opening, { model, sandbox: 'workspace-write', approvalPolicy: 'on-request', approvalsReviewer: 'user' });
+      const { input: task, ...turn } = peer.tasks()[0]!;
+      assert.ok(Array.isArray(task));
+      assert.deepEqual(turn, {
+        cwd, model, effort: reasoningEffort, threadId: launch.receipt().ids.sessionId,
+        approvalPolicy: 'on-request', approvalsReviewer: 'user',
+      });
+    } else if (scenario === 'alias') {
+      for (const frame of [...peer.openings(), ...peer.tasks()]) {
+        assert.equal(frame?.permissions, 'review');
+        assert.equal(frame?.sandbox, undefined);
+        assert.equal(frame?.sandboxPolicy, undefined);
+      }
+    } else {
+      assert.deepEqual(peer.openings().map(frame => [frame?.model, frame?.sandbox, frame?.serviceTier]),
+        [[model, 'read-only', 'priority']]);
+    }
+  } finally {
+    consent = null;
+    await host.dispose();
+    assert.ok(peer.closed());
+  }
+  const receipt = parseCodexControlReceipt(JSON.parse(JSON.stringify(launch.receipt())));
+  assert.equal(receipt.proposalRevision, launch.proposal.revision);
+  assert.equal(receipt.cleanup, 'confirmed');
+  assert.equal(receipt.send, scenario === 'dropped' ? 'refused' : 'settled');
+  if (scenario !== 'dropped') {
+    assert.equal(receipt.terminal, 'completed');
+    for (const field of launch.proposal.requireBeforeInput) {
+      assert.equal(receipt.fields.find(entry => entry.field === field)?.outcome, 'matched');
+    }
+    assert.equal(receipt.fields.find(entry => entry.field === 'reasoningEffort')?.outcome, 'matched');
+    if (fresh) {
+      assert.equal(receipt.invalidation, undefined);
+      assert.equal(receipt.ids.turnId, 'native-turn');
+      assert.deepEqual(peer.configWrites(), []);
+      assert.equal(await readFile(configPath, 'utf8'), freshHomeConfig);
+    }
+  } else {
+    assert.deepEqual(receipt.refusal, { code: 'incomplete', phase: 'open', action: 'stop', field: 'serviceTier' });
+    assert.equal(receipt.ids.turnId, undefined);
+  }
+  return receipt;
+}
+
 export async function verifyCodex(root: string, cwd: string) {
   assert.equal(ordinary.providerKey, CODEX_PROVIDER_KEY);
   await rejectLegacyModule(root);
@@ -121,6 +246,9 @@ export async function verifyCodex(root: string, cwd: string) {
   assert.throws(() => createVerifiedCodexProvider({ ...callbacks, turnSelectionEvidence: false }), TypeError);
 
   const journal = await collectTerminal(root, cwd);
+  await verifyControls(root, cwd, 'matched');
+  await verifyControls(root, cwd, 'dropped');
+  await verifyControls(root, cwd, 'fresh');
   const permission = process.allowedNodeEnvironmentFlags.has('--permission') ? '--permission' : '--experimental-permission';
   const replay = execFileSync(process.execPath, [
     permission, `--allow-fs-read=${process.cwd()}`, '--import', './offline-guard.mjs', fileURLToPath(new URL('./replay.js', import.meta.url)),

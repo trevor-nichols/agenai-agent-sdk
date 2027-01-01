@@ -3,6 +3,8 @@
 // ------------------------------------------------------------------------------------------------
 
 export { createGrokBuildProviderDriver } from './driver.js';
+
+export { createGrokBuildControlledProvider, type GrokBuildControlledProvider, type GrokBuildControlledProviderOptions } from './controls/index.js';
 export type {
   GrokBuildProcess,
   GrokBuildProcessExit,

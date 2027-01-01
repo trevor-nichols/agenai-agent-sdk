@@ -17,7 +17,9 @@ import { sumDisjointTokenCounts, throwAgentProviderContractError } from '@agen-a
 
 import { CLAUDE_CODE_QUERY_VIEW, CLAUDE_CODE_REPORTED_COUNTERS as REPORTED, CLAUDE_CODE_TURN_VIEW } from '../capabilityValues.js';
 import { CLAUDE_CODE_PROVIDER_KEY } from '../index.js';
+import { claudeCodeProviderFitted } from './fit.js';
 import { nativeCount, nativeRecord, type NativeRecord } from './sdk/contracts.js';
+import type { ClaudeCodeOutputSink } from './turn/publication.js';
 
 const UNREPORTED = ['reasoningOutputTokens', 'modelCalls', 'turns'] as const;
 const UNSUPPORTED = Object.freeze({ kind: 'unavailable', reasons: ['unsupported'] } as const);
@@ -53,6 +55,16 @@ function turnValues(usage: NativeRecord): Values {
 }
 
 export type ClaudeCodeUsageOrigin = 'fresh_zero' | 'historical' | 'unknown';
+
+/** An unrepresentable usage report must not interrupt the query or change a turn's outcome. */
+export function publishClaudeCodeUsage(outputs: ClaudeCodeOutputSink, collect: () => readonly AgentTokenUsageObservation[]): void {
+  try {
+    for (const observation of collect()) outputs.event({ type: 'usage.observed', payload: observation });
+  } catch {
+    outputs.event({ type: 'runtime.warning', payload: { code: 'claude_code_usage_not_reported',
+      message: claudeCodeProviderFitted('Claude Code reported usage the Agent Protocol cannot carry.') } });
+  }
+}
 
 export function createClaudeCodeUsage(origin: ClaudeCodeUsageOrigin) {
   const nonce = randomBytes(8).toString('hex');
@@ -120,15 +132,20 @@ export function createClaudeCodeUsage(origin: ClaudeCodeUsageOrigin) {
     };
   }
 
+  function observeQuery(result: NativeRecord, interrupted = false) {
+    const gaps = new Set<Gap>();
+    if (interrupted) gaps.add('observation_interrupted');
+    if (result.is_error === true && !SETTLED_ERRORS.has(String(result.subtype))) gaps.add('native_result_incomplete');
+    // The query remains incomplete even when this particular snapshot cannot be published.
+    for (const gap of gaps) lost.add(gap);
+    const query = parse(CLAUDE_CODE_QUERY_VIEW, scope, snapshot(result, lost), 'open');
+    return { query, gaps };
+  }
+
   return Object.freeze({
     /** The query snapshot for any result; plus this turn's main-loop detail when the result is the turn's own. */
     observe(result: NativeRecord, turn: Readonly<{ turnId: AgentTurnId; interrupted: boolean }> | undefined): readonly AgentTokenUsageObservation[] {
-      const gaps = new Set<Gap>();
-      if (turn?.interrupted) gaps.add('observation_interrupted');
-      const subtype = String(result.subtype);
-      if (result.is_error === true && !SETTLED_ERRORS.has(subtype)) gaps.add('native_result_incomplete');
-      const query = parse(CLAUDE_CODE_QUERY_VIEW, scope, snapshot(result, new Set([...lost, ...gaps])), 'open');
-      for (const gap of gaps) lost.add(gap);
+      const { query, gaps } = observeQuery(result, turn?.interrupted);
       if (!turn) return [query];
       turns += 1;
       const turnScope = { scopeId: `claude-code-turn:${nonce}:${turns}`, kind: 'turn', turnId: turn.turnId, containedIn: scope.scopeId };
@@ -138,13 +155,14 @@ export function createClaudeCodeUsage(origin: ClaudeCodeUsageOrigin) {
         : { kind: 'delta', coverage: coverage(gaps), counters: counters(values, gaps), attribution: { kind: 'unknown' } };
       return [query, parse(CLAUDE_CODE_TURN_VIEW, turnScope, detail, 'final')];
     },
-    /** A turn that ended without a result: its usage is unavailable and later snapshots may miss it. */
-    interrupted(turnId: AgentTurnId): readonly AgentTokenUsageObservation[] {
-      lost.add('observation_interrupted');
-      turns += 1;
+    /** A shared result can account for the query even when this turn has no attributable delta. */
+    interrupted(turnId: AgentTurnId, queryResult?: NativeRecord): readonly AgentTokenUsageObservation[] {
       const missing = unavailable(new Set<Gap>(['observation_interrupted']));
+      const query = queryResult ? observeQuery(queryResult).query : parse(CLAUDE_CODE_QUERY_VIEW, scope, missing, 'open');
+      if (!queryResult) lost.add('observation_interrupted');
+      turns += 1;
       const turnScope = { scopeId: `claude-code-turn:${nonce}:${turns}`, kind: 'turn', turnId, containedIn: scope.scopeId };
-      return [parse(CLAUDE_CODE_QUERY_VIEW, scope, missing, 'open'), parse(CLAUDE_CODE_TURN_VIEW, turnScope, missing, 'final')];
+      return [query, parse(CLAUDE_CODE_TURN_VIEW, turnScope, missing, 'final')];
     },
     /** conversation_reset: Claude started a new conversation in the same process. */
     reset(): void {

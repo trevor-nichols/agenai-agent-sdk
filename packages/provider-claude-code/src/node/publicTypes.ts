@@ -21,9 +21,4 @@ export interface ClaudeAgentSdkModule {
 /** One entry of the SDK's `mcpServers` option (stdio, SSE, HTTP or SDK server), passed through unchanged. */
 export type ClaudeCodeMcpServerConfig = Readonly<Record<string, unknown>>;
 
-/** Claude Code's native execution limits, passed only when the application sets them. */
-export interface ClaudeCodeExecutionLimits {
-  readonly maxTurns?: number;
-  readonly maxBudgetUsd?: number;
-  readonly taskBudget?: Readonly<{ total: number }>;
-}
+export type { ClaudeCodeExecutionLimits } from '../controlTypes.js';

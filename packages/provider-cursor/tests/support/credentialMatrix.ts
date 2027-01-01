@@ -8,6 +8,7 @@ import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import type { TestContext } from 'node:test';
+import { compareHarnessVersions } from '@agen-ai/provider-kit';
 import type { CursorProviderDiagnostic, CursorProviderOptions, CursorSdkModule } from '../../src/node/index.js';
 import { createScriptedCursorSdk, type CursorSdkFixtureRow } from '../../src/testing/index.js';
 import { collect, events, open, sessionInput, turn } from '../support.js';
@@ -25,7 +26,9 @@ export type Source = typeof sources[number];
 export const rawRoutes = ['api-key', 'environment', 'prefixed-environment', 'login', 'sdk-store', 'oauth-store', 'inline-oauth-store',
   'inference-jwt', 'declared'] as const;
 type RawRoute = typeof rawRoutes[number];
-export const version = installedCursorRelease();
+const version = installedCursorRelease();
+// Keep the test expectation independent of the adapter. Cursor added GROK_BUILD_API_KEY in 1.5.1.
+export const readsPrefixedKey = compareHarnessVersions(version, '1.5.1') !== -1;
 export const header = (name: string, value: string): Server => ({ url: base, headers: { [name]: value } });
 export const env = (name: string, value: string): Server => ({ command: 'fixture-only', env: { [name]: value } });
 

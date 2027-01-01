@@ -10,8 +10,9 @@
 
 import { randomUUID } from 'node:crypto';
 
-import type { ProviderStderrOption } from '@agen-ai/provider-kit';
+import { ControlError, type ProviderStderrOption } from '@agen-ai/provider-kit';
 
+import type { ClaudeCodeControlSourcePolicy } from '../../controlTypes.js';
 import type { ClaudeCodeConfigurationQuery } from '../configurationReport.js';
 import { createClaudeCodeProcessReporter, type ClaudeCodeDiagnosticsOptions, type ClaudeCodeReportMissing } from '../diagnostics.js';
 import { ClaudeCodeProviderError } from '../errors.js';
@@ -62,6 +63,7 @@ export interface ClaudeCodeNativeQueriesInput {
 export interface ClaudeCodeNativeReadRequest {
   /** Prefix of the diagnostic reason code, such as `claude_code_catalog_discovery`. */
   readonly purpose: string;
+  readonly control?: { readonly sourcePolicy: ClaudeCodeControlSourcePolicy; readonly check: () => void };
   readonly cwd: string;
   readonly signal?: AbortSignal;
 }
@@ -71,7 +73,7 @@ export type ClaudeCodeNativeQueries = ReturnType<typeof createClaudeCodeNativeQu
 export function createClaudeCodeNativeQueries(input: ClaudeCodeNativeQueriesInput) {
   const work = new Set<Promise<unknown>>();
 
-  async function run<Result>(request: ClaudeCodeNativeReadRequest, read: (connection: ClaudeCodeNativeConnection) => Promise<Result>,
+  async function run<Result>(request: ClaudeCodeNativeReadRequest, read: (connection: ClaudeCodeNativeConnection, settings?: unknown) => Promise<Result>,
     timeout: AbortSignal): Promise<Result> {
     const signal = AbortSignal.any([input.instance, timeout, ...(request.signal ? [request.signal] : [])]);
     // The servers this launch hands Claude Code, its own copy. The read's files, kept from the read before Claude starts for every run
@@ -95,26 +97,47 @@ export function createClaudeCodeNativeQueries(input: ClaudeCodeNativeQueriesInpu
         ...(mcpServers ? { mcpServers } : {}),
         stderr: reporter.onStderr, abortController: new AbortController(),
       });
-      const sdk = await input.loadSdk();
+      const { control } = request;
+      if (control) {
+        options.settingSources = [...control.sourcePolicy.settingSources];
+        options.strictMcpConfig = control.sourcePolicy.strictMcpConfig;
+        options.mcpServers = {};
+        options.mcpServersDelivery = 'argv';
+        options.pluginDelivery = 'argv';
+        options.persistSession = false;
+        control.check();
+      }
+      const sdk = control ? await waitForClaudeCodeCaller(input.loadSdk(), signal) : await input.loadSdk();
       await input.beforeStart?.(request.cwd, signal, inputs, mcpServers);
       signal.throwIfAborted();
       connection = await openClaudeCodeConnection({ sdk, options, signal, stderr: reporter.onStderr, onSpawned: reporter.spawned,
+        ...(control ? { requireVerifiedSpawn: true, beforeSpawn: () => { signal.throwIfAborted(); control.check(); } } : {}),
         ...(input.processes ? { registry: input.processes } : {}), ...(input.processHost ? { host: input.processHost } : {}) });
-      await input.afterStart?.(connection.query, request.cwd, signal, { status: reporter.statusSettled, waiting: reporter.waiting, read: reporter.reportRead }, inputs);
+      control?.check();
+      // Share one native reply between masking and source verification. Never substitute
+      // an independent second settings read for an absent or malformed first reply.
+      let settings: unknown;
+      await input.afterStart?.(connection.query, request.cwd, signal, {
+        status: reporter.statusSettled, waiting: reporter.waiting, read: reporter.reportRead,
+        ...(control && { onRawSettings: (value: unknown) => { settings = value; } }),
+      }, inputs);
       void reporter.settle();
-      return await waitForClaudeCodeCaller(read(connection), signal);
+      control?.check();
+      return await waitForClaudeCodeCaller(read(connection, settings), signal);
     } catch (error) {
       fail((error as { exit?: unknown } | null | undefined)?.exit ?? error);
       if (request.signal?.aborted) throw request.signal.reason;
+      if (request.control && error instanceof ControlError) throw error;
       throw new ClaudeCodeProviderError(`${request.purpose}_failed`, 'Claude Code did not answer the read.');
     } finally {
-      await connection?.close();
+      const closed = await connection?.close();
       await reporter.finish();
+      if (request.control && closed === false) throw new ControlError('uncertain', 'discover');
     }
   }
 
   return Object.freeze({
-    read<Result>(request: ClaudeCodeNativeReadRequest, read: (connection: ClaudeCodeNativeConnection) => Promise<Result>): Promise<Result> {
+    read<Result>(request: ClaudeCodeNativeReadRequest, read: (connection: ClaudeCodeNativeConnection, settings?: unknown) => Promise<Result>): Promise<Result> {
       input.instance.throwIfAborted();
       request.signal?.throwIfAborted();
       const pending = run(request, read, AbortSignal.timeout(input.timeoutMs ?? CLAUDE_CODE_NATIVE_READ_TIMEOUT_MS));

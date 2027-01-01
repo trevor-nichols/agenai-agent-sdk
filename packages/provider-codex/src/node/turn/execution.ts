@@ -6,6 +6,7 @@ import type { ProviderRunTurnContext } from '@agen-ai/provider-kit';
 import { CodexAppServerRequestError } from '../client.js';
 import type { CodexCallWaiters } from '../client/joinedCall.js';
 import { codexImageInputUnoffered, CodexUnsupportedError } from '../client/unoffered.js';
+import { controlTurnSettings } from '../controls/wire.js';
 import { withCodexDeadline } from '../deadline.js';
 import { codexCompletedImageItem } from '../generatedImages.js';
 import { codexTurnStartedByReceipt } from '../mapperLifecycle.js';
@@ -28,6 +29,7 @@ import { createCodexRequestResolution } from './resolution.js';
 import { createCodexTurnStartOrdering } from './startDiagnostics.js';
 import { createCodexStartAbort } from './teardown.js';
 import { createCodexTurnSelection } from './selection.js';
+import { createCodexControlObservation } from '../controls/observation.js';
 import { guardCodexDiagnostic } from '../mapperDiagnostics.js';
 import { attachCodexTurnSelection } from './selectionPublication.js';
 import { createCodexTurnUsageDelivery } from './usageDelivery.js';
@@ -241,7 +243,8 @@ export function createCodexTurnExecution(options: CodexTurnDependencies & {
           if (!verification) await revalidateInput();
           const draft = await settings.turn(interactionMode, preparationSignal).catch(canceled);
           proposal = draft;
-          const params = turnParams(input, draft.params, materialization.threadId, mappedInput.input);
+          const proposed = verification?.controls ? controlTurnSettings(verification.controls.selection, draft.params) : draft.params;
+          const params = turnParams(input, proposed, materialization.threadId, mappedInput.input);
           if (verification) {
             verification.assertSelection(settings.configuration());
             await materialization.client.withinRequestTimeout(options.requestTimeoutMs, preparationSignal,
@@ -267,6 +270,10 @@ export function createCodexTurnExecution(options: CodexTurnDependencies & {
               providerThreadId,
               (signal) => client.withinRequestTimeout(options.requestTimeoutMs, signal, (deadline) =>
                 client.readThread({ threadId: providerThreadId, includeTurns: false, signal: deadline })),
+              verification?.controls && createCodexControlObservation(
+                verification.controls, materialization.observations.display, verification.protects,
+                materialization.observations.threads.isSubagent, verification.invalidate,
+              ),
             );
           }
           receipt = materialization.client.startTurn(params, {

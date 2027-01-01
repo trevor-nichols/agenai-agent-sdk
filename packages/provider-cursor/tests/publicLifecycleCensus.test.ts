@@ -1,14 +1,20 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
+import { compareHarnessVersions } from '@agen-ai/provider-kit';
+import { installedCursorRelease } from './support/releaseRecords.js';
 import { publicLifecycleCensus } from './support/publicLifecycleCensus.js';
 
 type Census = ReturnType<typeof publicLifecycleCensus>;
 const policy: {
-  methods: [string, boolean][];
+  methods: [string, boolean | 'sdk-send'][];
   ownedAwaits: [string, string, string][];
   callerWaits: [string, string][];
 } = JSON.parse(readFileSync(new URL('./support/publicLifecyclePolicy.json', import.meta.url), 'utf8'));
+// Only the scripted SDK handles expose the installed peer's SendOptions directly.
+const sendSignal = compareHarnessVersions(installedCursorRelease(), '1.7.0') !== -1;
+const expectedMethods = policy.methods.map(([path, signal]) =>
+  [path, signal === 'sdk-send' ? sendSignal : signal] as const);
 const ordered = <T>(rows: T[]) => rows.sort((a, b) => {
   const left = JSON.stringify(a);
   const right = JSON.stringify(b);
@@ -26,10 +32,10 @@ function requireCoverage(census: Census) {
     assert(guarded, `Direct application callback: ${owner}: ${expression}`);
   }
   for (const [path, signal] of methods) {
-    assert(policy.methods.some(([method, hasSignal]) => method === path && hasSignal === signal), `Uncovered public method: ${path}`);
+    assert(expectedMethods.some(([method, hasSignal]) => method === path && hasSignal === signal), `Uncovered public method: ${path}`);
   }
   assert.deepEqual(census.unreached, [], 'The declaration graph must account for each source await.');
-  assert.deepEqual(ordered(methods), ordered([...policy.methods]));
+  assert.deepEqual(ordered(methods), ordered([...expectedMethods]));
   assert.deepEqual(ordered(owed), ordered(policy.ownedAwaits.map(([site, expression]) => [site, expression])));
   assert.deepEqual(ordered(census.waits.filter(wait => wait.callerWait).map(({ owner, kind }) => [owner, kind])),
     ordered([...policy.callerWaits]));
@@ -39,7 +45,7 @@ test('public Cursor declarations lead to a classified await and callback census'
   const census = publicLifecycleCensus();
   requireCoverage(census);
   const awaits = census.waits.filter(({ kind }) => kind === 'await').length;
-  assert.equal(census.callbacks.length, 9);
+  assert.equal(census.callbacks.length, 11);
   t.diagnostic(`${census.methods.length} method paths, ${awaits} awaits, ${census.waits.length - awaits} caller-wait calls, ${census.callbacks.length} callbacks`);
 });
 
@@ -60,6 +66,12 @@ test('the census fails on a bypassed wait, a direct callback and an uncovered ne
     { label: 'direct start observer', patch: replace('src/node/session.ts',
       ["native.acknowledge('onProviderExecutionStarted', () => turn.onProviderExecutionStarted?.());", 'turn.onProviderExecutionStarted?.();']),
     failure: /Direct application callback: .*turn\.onProviderExecutionStarted/u },
+    { label: 'tool approval outside the callback guard', patch: replace('src/node/controlRequests.ts',
+      ['awaitCursorApplication(() => onToolApproval?.(request, scope), () => {})', 'onToolApproval?.(request, scope)']),
+    failure: /Direct application callback: .*onToolApproval/u },
+    { label: 'private request without cancellation', patch: replace('src/node/controlRequests.ts',
+      ['await Promise.race([ask(request, context), canceled.promise])', 'await ask(request, context)']),
+    failure: /Unclassified await: .*decide\.result: ask/u },
     { label: 'new returned method', patch: replace('src/node/driver.ts',
       ['export interface CursorProviderDriver extends AgentProviderDriver {',
         'export interface CursorProviderDriver extends AgentProviderDriver {\n  readonly extraRead: () => Promise<void>;'],

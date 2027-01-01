@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 import { mkdtemp, realpath, rm } from 'node:fs/promises';
 import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { isDeepStrictEqual } from 'node:util';
 import { createAgentHost } from '@agen-ai/agent-host';
 import { parseAgentInstanceId, type AgentEvent } from '@agen-ai/agent-protocol';
@@ -13,6 +14,7 @@ import type { AgentProviderEventOutput, AgentProviderOutput, MaterializedAgentPr
 import { CURSOR_PROVIDER_KEY, CURSOR_RUN_SELECTION_SOURCE, parseCursorRunSelection, type CursorRunSelection } from '@agen-ai/provider-cursor';
 import { createCursorProviderDriver, type CursorRun } from '@agen-ai/provider-cursor/node';
 import { createScriptedCursorSdk, loadCursorFixture, type CursorFixture } from '@agen-ai/provider-cursor/testing';
+import { verifyControls } from './controls.js';
 
 // The proof installs the coordinated archives together. An older JS provider can silently ignore
 // credentialDiscovery, so require both exports from that installation before invoking its factory.
@@ -138,6 +140,14 @@ async function run(cwd: string, fixture: CursorFixture, handle?: Pick<CursorRun,
   }
 }
 
+export async function collectCursorSelection(cwd: string, version: string) {
+  const positive = synthetic(version, 'match');
+  const { selection, terminal } = await run(cwd, positive.fixture, positive.handle);
+  assert(selection?.kind === 'reported' && selection.model.params && terminal.evidence);
+  assert(matches(selection, positive.identity));
+  return { positive, selection, terminal };
+}
+
 async function prove(cwd: string) {
   let legacyFactoryCalls = 0;
   for (const root of [{}, { CURSOR_RUN_SELECTION_SOURCE }, { parseCursorRunSelection }] as const) {
@@ -158,10 +168,8 @@ async function prove(cwd: string) {
       && event.providerRefs?.conversationId && event.providerRefs.itemId));
   }
 
-  const positive = synthetic(fixture.version, 'match');
-  const { selection, terminal } = await run(cwd, positive.fixture, positive.handle);
-  assert(selection?.kind === 'reported' && selection.model.params && terminal.evidence);
-  assert(matches(selection, positive.identity));
+  const { positive, selection, terminal } = await collectCursorSelection(cwd, fixture.version);
+  assert(selection.model.params && terminal.evidence);
   const contradictory = synthetic(fixture.version, 'conflict');
   const conflict = await run(cwd, contradictory.fixture, contradictory.handle);
   assert.deepEqual(conflict.selection, { kind: 'conflict', reason: 'model' });
@@ -203,6 +211,7 @@ async function prove(cwd: string) {
     commandMatched: command === 'cursor-smoke\n', subagentsMatched: isDeepStrictEqual(subagents, ['Confirm fixture color']),
     usageMatched: isDeepStrictEqual(recorded.inputTokens, { kind: 'at_least', value: 35365, reasons: ['coverage_unknown'] }),
     requests: observed.filter((event) => event.type === 'request.opened').length,
+    controls: (await verifyControls(cwd, fixture.version)).report,
     legacyFactoryCalls,
     matches: {
       recorded: matches(recorded.selection, recordedIdentity), synthetic: matches(selection, positive.identity),
@@ -212,26 +221,28 @@ async function prove(cwd: string) {
   };
 }
 
-const cwd = await realpath(await mkdtemp(join(tmpdir(), 'agenai-cursor-consumer-')));
-try {
-  for (const name of Object.keys(process.env)) {
-    if (/^(?:CURSOR_|XDG_|GROK_BUILD_API_KEY$)/iu.test(name)) delete process.env[name];
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  const cwd = await realpath(await mkdtemp(join(tmpdir(), 'agenai-cursor-consumer-')));
+  try {
+    for (const name of Object.keys(process.env)) {
+      if (/^(?:CURSOR_|XDG_|GROK_BUILD_API_KEY$)/iu.test(name)) delete process.env[name];
+    }
+    Object.assign(process.env, {
+      HOME: cwd,
+      USERPROFILE: cwd,
+      XDG_CACHE_HOME: join(cwd, '.cache'),
+      XDG_CONFIG_HOME: join(cwd, '.config'),
+      XDG_DATA_HOME: join(cwd, '.local', 'share'),
+      XDG_STATE_HOME: join(cwd, '.local', 'state'),
+      XDG_RUNTIME_DIR: join(cwd, 'runtime'),
+      XDG_CONFIG_DIRS: join(cwd, '.config'),
+      XDG_DATA_DIRS: join(cwd, '.local', 'share'),
+      CURSOR_DATA_DIR: join(cwd, '.cursor'),
+      CURSOR_SANDBOX_POLICY_DIR: join(cwd, '.cursor', 'sandbox-policies'),
+    });
+    assert.equal(homedir(), cwd);
+    console.log(JSON.stringify(await prove(cwd)));
+  } finally {
+    await rm(cwd, { recursive: true, force: true });
   }
-  Object.assign(process.env, {
-    HOME: cwd,
-    USERPROFILE: cwd,
-    XDG_CACHE_HOME: join(cwd, '.cache'),
-    XDG_CONFIG_HOME: join(cwd, '.config'),
-    XDG_DATA_HOME: join(cwd, '.local', 'share'),
-    XDG_STATE_HOME: join(cwd, '.local', 'state'),
-    XDG_RUNTIME_DIR: join(cwd, 'runtime'),
-    XDG_CONFIG_DIRS: join(cwd, '.config'),
-    XDG_DATA_DIRS: join(cwd, '.local', 'share'),
-    CURSOR_DATA_DIR: join(cwd, '.cursor'),
-    CURSOR_SANDBOX_POLICY_DIR: join(cwd, '.cursor', 'sandbox-policies'),
-  });
-  assert.equal(homedir(), cwd);
-  console.log(JSON.stringify(await prove(cwd)));
-} finally {
-  await rm(cwd, { recursive: true, force: true });
 }

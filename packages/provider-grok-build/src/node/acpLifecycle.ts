@@ -11,6 +11,8 @@ import {
 } from "@agen-ai/acp-transport";
 import { createAcpStandardSessionOperations } from "@agen-ai/acp-transport/client";
 
+import { controlledGrokBuildAttestation, openControlledGrokBuildSession, verifyGrokBuildAuth } from './controls/ownership.js';
+import type { GrokBuildControlRuntime } from './controls/runtime.js';
 import { GROK_BUILD_REQUEST_TIMEOUT_MS } from "./constants.js";
 import {
   grokBuildModelList,
@@ -33,6 +35,7 @@ import { forkGrokBuildSession, GROK_BUILD_SESSION_ID_PATTERN } from './sessionBr
 export interface GrokBuildAcpAttestation {
   readonly protocolVersion: typeof ACP_PROTOCOL_VERSION;
   readonly agentVersion?: string;
+  readonly agentInfoVersion?: string;
   readonly loadSession: boolean;
   readonly closeSession: boolean;
   readonly imageInput: boolean;
@@ -56,6 +59,8 @@ export interface GrokBuildAcpSession {
 export interface InitializeGrokBuildAcpSessionInput {
   readonly client: AcpClient;
   readonly boundary: GrokBuildAcpBoundary;
+  readonly control?: GrokBuildControlRuntime;
+  readonly onInitialized?: () => void;
   readonly clientInfo: Readonly<{ name: string; version: string }>;
   readonly authMode: GrokBuildAuthMode;
   readonly workspaceRoot: string;
@@ -118,7 +123,7 @@ function authMethodFor(authMode: GrokBuildAuthMode, response: Readonly<Record<st
   return methods.some((method) => method.id === "cached_token") ? { id: "cached_token", method: "harness_login" } : undefined;
 }
 
-function readInitialize(value: AcpJsonValue, authMode: GrokBuildAuthMode): GrokBuildAcpAttestation {
+function readInitialize(value: AcpJsonValue, authMode: GrokBuildAuthMode, control?: GrokBuildControlRuntime): GrokBuildAcpAttestation {
   const observationSequence = nextGrokBuildObservationSequence();
   const response = record(value);
   if (response.protocolVersion !== ACP_PROTOCOL_VERSION) {
@@ -129,10 +134,12 @@ function readInitialize(value: AcpJsonValue, authMode: GrokBuildAuthMode): GrokB
   const meta = record(response._meta);
   const rawVersion = grokBuildOptionId(meta.agentVersion);
   const agentVersion = rawVersion && grokBuildCredentialText(rawVersion) === rawVersion ? rawVersion : undefined;
-  const authentication = authMethodFor(authMode, response);
+  const strict = control && controlledGrokBuildAttestation(control, response, authMode);
+  const authentication = strict?.authentication ?? authMethodFor(authMode, response);
   const imageInput = record(capabilities.promptCapabilities).image === true;
   return Object.freeze({
     protocolVersion: ACP_PROTOCOL_VERSION,
+    ...(strict?.agentInfoVersion && { agentInfoVersion: strict.agentInfoVersion }),
     ...(agentVersion === undefined ? {} : { agentVersion }),
     loadSession: capabilities.loadSession === true,
     closeSession: closeCapability !== null && typeof closeCapability === "object" && !Array.isArray(closeCapability),
@@ -160,11 +167,13 @@ function recordSessionResponse(boundary: GrokBuildAcpBoundary, value: AcpJsonVal
 
 /** the provider advertises no client `fs` or `terminal`, so Grok runs its own tools. */
 export async function initializeGrokBuildAcpConnection(
-  input: Pick<InitializeGrokBuildAcpSessionInput, "client" | "clientInfo" | "authMode" | "requestTimeoutMs" | "signal">
+  input: Pick<InitializeGrokBuildAcpSessionInput, "client" | "clientInfo" | "authMode" | "requestTimeoutMs" | "signal" | "control" | "onInitialized">
     & { readonly authenticate: boolean | "if_available"; readonly interactiveTrust?: boolean;
       readonly recordModels?: (models: readonly GrokBuildModel[] | undefined) => void },
 ): Promise<GrokBuildAcpAttestation> {
-  const requestOptions = { timeoutMs: input.requestTimeoutMs ?? GROK_BUILD_REQUEST_TIMEOUT_MS, signal: input.signal };
+  const { control } = input;
+  const requestOptions = { timeoutMs: input.requestTimeoutMs ?? GROK_BUILD_REQUEST_TIMEOUT_MS, signal: input.signal,
+    ...(control && { onBeforeWrite: () => control.check() }) };
   const standardOperations = createAcpStandardSessionOperations(input.client);
   const initialize = await standardOperations.initialize(
     {
@@ -178,7 +187,8 @@ export async function initializeGrokBuildAcpConnection(
       if (response.kind === 'result') input.recordModels?.(grokBuildModelList(record(record(response.result)._meta).modelState));
     } },
   );
-  const attestation = readInitialize(initialize, input.authMode);
+  const attestation = readInitialize(initialize, input.authMode, control);
+  input.onInitialized?.();
   const authentication = attestation.authentication;
   if (input.authenticate) {
     if (authentication === undefined && input.authenticate === true) {
@@ -187,7 +197,18 @@ export async function initializeGrokBuildAcpConnection(
     }
     if (authentication !== undefined) {
       try {
-        await input.client.request("authenticate", { methodId: verifyGrokBuildCredentialPublication(authentication.id) }, requestOptions);
+        const reply = await input.client.request("authenticate", { methodId: verifyGrokBuildCredentialPublication(authentication.id),
+          ...(control && { _meta: { headless: true } }) }, requestOptions);
+        if (control) {
+          const result = record(reply);
+          if (!reply || typeof reply !== 'object' || Array.isArray(reply)
+            || (result.methodId !== undefined && result.methodId !== authentication.id)
+            || (result.authenticated !== undefined && result.authenticated !== true)
+            || (result.success !== undefined && result.success !== true) || 'error' in result) {
+            throw new GrokBuildAcpLifecycleError("grok_build_auth_method_unavailable");
+          }
+          await verifyGrokBuildAuth(input.client, control, input.signal, input.requestTimeoutMs);
+        }
       } catch (error) {
         if (input.authenticate === "if_available") {
           const rejected = error instanceof AcpRemoteError && error.code === -32000; // ACP Authentication required.
@@ -211,8 +232,13 @@ export async function initializeGrokBuildAcpSession(
     },
   };
   const standardOperations = createAcpStandardSessionOperations(input.client);
-  const attestation = await initializeGrokBuildAcpConnection({ ...input, authenticate: true, interactiveTrust: true,
+  const attestation = await initializeGrokBuildAcpConnection({ ...input, authenticate: true,
+    interactiveTrust: input.control ? input.boundary.interactiveTrust === true : true,
     recordModels: input.boundary.recordModels });
+  if (input.control) {
+    const providerThreadId = await openControlledGrokBuildSession(input, input.control, value => recordSessionResponse(input.boundary, value));
+    return Object.freeze({ providerThreadId, resumed: false, attestation });
+  }
   const meta: Readonly<Record<string, AcpJsonValue>> = input.pluginDirs && input.pluginDirs.length > 0
     ? { _meta: { pluginDirs: [...input.pluginDirs] } }
     : {};
@@ -256,9 +282,17 @@ export async function initializeGrokBuildAcpSession(
 }
 
 
-export async function closeGrokBuildAcpSession(client: AcpClient, sessionId: string, options: AcpRequestOptions): Promise<void> {
+export async function closeGrokBuildAcpSession(client: AcpClient, sessionId: string, options: AcpRequestOptions, strict = false): Promise<void> {
   const response = await client.request('session/close', { sessionId }, options);
-  const outcome = record(record(response)._meta)['x.ai/closeOutcome'];
+  const { sessionId: returnedId, _meta } = record(response);
+  if (strict && (!response || typeof response !== 'object' || Array.isArray(response)
+    || (returnedId !== undefined && returnedId !== sessionId)
+    || Object.keys(response).some(key => key !== 'sessionId' && key !== '_meta')
+    || (record(_meta).sessionId !== undefined && record(_meta).sessionId !== sessionId)
+    || (_meta !== undefined && (!_meta || typeof _meta !== 'object' || Array.isArray(_meta))))) {
+    throw new GrokBuildAcpLifecycleError('grok_build_session_close_unconfirmed');
+  }
+  const outcome = record(_meta)['x.ai/closeOutcome'];
   // Standard ACP permits an empty acknowledgement. Grok reports why a resident session did or did not close.
   if (outcome !== undefined && outcome !== 'closed' && outcome !== 'notResident') {
     throw new GrokBuildAcpLifecycleError('grok_build_session_close_unconfirmed');

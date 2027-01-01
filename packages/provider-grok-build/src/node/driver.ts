@@ -2,6 +2,7 @@
 //                driver.ts - Native Grok instance and lifetime composition
 // ------------------------------------------------------------------------------------------------
 
+import type { AgentInstanceId } from '@agen-ai/agent-protocol';
 import { createHash } from 'node:crypto';
 import { createAgentAuthenticationState, defineAgentProviderDriver, type AgentProviderDriver } from '@agen-ai/agent-runtime';
 import { createCapacityLimiter, createCleanupScope, createProviderStartupCleanupOwner } from '@agen-ai/provider-kit';
@@ -40,26 +41,10 @@ export function createGrokBuildProviderDriver(options: GrokBuildProviderOptions 
     parseConfiguration: parseGrokBuildInstanceConfiguration,
     createInstance({ instanceId, configuration: config }) {
       const resolved = materializeOptions(config);
-      const cwd = resolved.catalogWorkingDirectory;
-      const env = createGrokBuildChildEnvironment(resolved);
-      const credentials = createGrokBuildCredentialGuard(env, resolved.credentialEnvKeys, resolved.accountQuotaToken !== undefined);
-      const displayPolicy = createGrokBuildDisplayPolicy(resolved.displayPolicy, credentials);
-      const authMode = grokBuildAuthMode(resolved.credentials, env);
-      const probeEnv = createGrokBuildChildEnvironment(resolved, true);
-      const maximum = resolved.limits?.maxLiveProcesses ?? Number.MAX_SAFE_INTEGER;
-      const capacity = createCapacityLimiter<symbol>(maximum);
-      const acquireCapacity = () => capacity.acquire(Symbol());
-      const startup = createProviderStartupCleanupOwner(maximum);
-      const source = createGrokBuildEnvironmentRuntime(instanceId, resolved.environmentAuthority);
+      const { cwd, env, credentials, displayPolicy, authMode, probeEnv, acquireCapacity, startup, source, native: base } =
+        createGrokBuildInstanceRuntime(instanceId, resolved);
       const native: GrokBuildNativeRuntimeOptions = {
-        authMode, env, acquireCapacity, onDiagnostic: resolved.onDiagnostic, credentialGuard: credentials,
-        inheritedAuth: authMode !== 'harness_login' && resolved.credentials === 'harness-login',
-        binaryPath: resolved.binaryPath,
-        clientInfo: resolved.clientInfo,
-        limits: resolved.limits,
-        stderr: resolved.stderr,
-        processFactory: resolved.processFactory,
-        onModels: (models, sequence) => configuration.onModels(models, sequence),
+        ...base, onModels: (models, sequence) => configuration.onModels(models, sequence),
       };
       const configuration = createGrokBuildInstanceConfiguration({
         native, startup, cwd, probeEnv, displayPolicy,
@@ -172,4 +157,30 @@ export function createGrokBuildProviderDriver(options: GrokBuildProviderOptions 
       return { ...published, adapter: withGrokBuildWarningHandoff(published.adapter) };
     },
   });
+}
+
+export function createGrokBuildInstanceRuntime(
+  instanceId: AgentInstanceId, resolved: ReturnType<ReturnType<typeof grokBuildInstanceOptions>>,
+) {
+  const cwd = resolved.catalogWorkingDirectory;
+  const env = createGrokBuildChildEnvironment(resolved);
+  const credentials = createGrokBuildCredentialGuard(env, resolved.credentialEnvKeys, resolved.accountQuotaToken !== undefined);
+  const displayPolicy = createGrokBuildDisplayPolicy(resolved.displayPolicy, credentials);
+  const authMode = grokBuildAuthMode(resolved.credentials, env);
+  const probeEnv = createGrokBuildChildEnvironment(resolved, true);
+  const maximum = resolved.limits?.maxLiveProcesses ?? Number.MAX_SAFE_INTEGER;
+  const capacity = createCapacityLimiter<symbol>(maximum);
+  const acquireCapacity = () => capacity.acquire(Symbol());
+  const startup = createProviderStartupCleanupOwner(maximum);
+  const source = createGrokBuildEnvironmentRuntime(instanceId, resolved.environmentAuthority);
+  const native: GrokBuildNativeRuntimeOptions = {
+    authMode, env, acquireCapacity, onDiagnostic: resolved.onDiagnostic, credentialGuard: credentials,
+    inheritedAuth: authMode !== 'harness_login' && resolved.credentials === 'harness-login',
+    binaryPath: resolved.binaryPath,
+    clientInfo: resolved.clientInfo,
+    limits: resolved.limits,
+    stderr: resolved.stderr,
+    processFactory: resolved.processFactory,
+  };
+  return { cwd, env, credentials, displayPolicy, authMode, probeEnv, acquireCapacity, startup, source, native };
 }

@@ -20,6 +20,7 @@ export type GrokBuildSessionRuntimeState =
   SessionMaterializationLifecycleState;
 
 export interface GrokBuildSessionRuntimeAccess {
+  readonly control?: GrokBuildMaterializedSession['control'];
   readonly providerThreadId: string;
   readonly materializationRevision: number;
   readonly resumed: boolean;

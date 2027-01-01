@@ -16,6 +16,7 @@ import {
 
 import { type ProviderDisplayPolicy } from '@agen-ai/provider-kit';
 import { withGrokBuildDisplayPolicy } from './displayText.js';
+import { captureGrokBuildTurn } from './controls/prompt.js';
 import type { GrokBuildSessionMaterializationRuntime } from './sessionContracts.js';
 import {
   runGrokBuildTurn,
@@ -139,6 +140,7 @@ export function createGrokBuildProviderSession(
       assertOpen();
       assertNotConfiguring();
       if (startingTurn || turnState.retainedTurn) throw new GrokBuildSessionRuntimeError('grok_build_retained_turn_conflict');
+      if (input.runtime.current()?.control) turnInput = captureGrokBuildTurn(turnInput);
       const preparation = Promise.withResolvers<void>();
       void preparation.promise.catch(() => undefined);
       const starting: GrokBuildStartingTurn = {
@@ -183,6 +185,7 @@ export function createGrokBuildProviderSession(
       kind: 'supported',
       steerTurn(command) {
         assertOpen();
+        if (input.runtime.current()?.control) throw new GrokBuildSessionRuntimeError('grok_build_controlled_session_fixed');
         return scoped(() => steerGrokBuildTurn(turnState.retainedTurn, command));
       },
     },
@@ -195,6 +198,7 @@ export function createGrokBuildProviderSession(
       /** Completed only once Grok applied the value: on the running session, or after a permission-mode restart and load. */
       applyConfigurationSelection: (configurationInput: AgentProviderApplyConfigurationSelectionInput) => scoped(async () => {
         assertOpen();
+        if (input.runtime.current()?.control) throw new GrokBuildSessionRuntimeError('grok_build_controlled_session_fixed');
         if (startingTurn || turnState.retainedTurn || configuring) {
           throw new GrokBuildSessionRuntimeError('grok_build_configuration_requires_idle_session');
         }
@@ -262,6 +266,7 @@ export function createGrokBuildProviderSession(
       },
       invokeOperation(operationInput: AgentProviderInvokeOperationInput) {
         assertOpen();
+        if (input.runtime.current()?.control) throw new GrokBuildSessionRuntimeError('grok_build_controlled_session_fixed');
         assertNotConfiguring();
         if (startingTurn || turnState.retainedTurn !== null) {
           throw new GrokBuildSessionRuntimeError(
@@ -295,7 +300,7 @@ export function createGrokBuildProviderSession(
     managedContent: input.managedContent && input.managedContent.entries.length > 0
       ? { kind: 'supported', listManagedContent: () => { assertOpen(); return input.managedContent!; } }
       : { kind: 'unsupported' },
-    environment: {
+    environment: input.runtime.current()?.control ? { kind: 'unsupported' } : {
       kind: 'read', domains: ['content', 'commands', 'extensions', 'integrations'],
       readEnvironment(read) {
         assertOpen();

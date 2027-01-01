@@ -227,7 +227,7 @@ async function* runTurn(
           active = { pending: opened.pending };
           const pending = opened.pending;
           request.signal.addEventListener('abort', () => {
-            if (pending.status !== 'pending') return;
+            if (pending.status !== 'pending' && !request.refused?.()) return;
             pending.status = 'withdrawn';
             try { retained.queue.push({ kind: 'request_unavailable', pending }); } catch { /* the turn already ended */ }
           }, { once: true });

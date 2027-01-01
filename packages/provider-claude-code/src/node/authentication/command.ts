@@ -37,6 +37,8 @@ export interface ClaudeCodeAuthCommandInput {
   readonly signal?: AbortSignal;
   /** The instance's registry: the command's group stays registered, and owed, until it is confirmed ended. */
   readonly registry?: ClaudeCodeProcessRegistry;
+  /** Controlled discovery rechecks authority after all asynchronous work. */
+  readonly beforeSpawn?: () => void;
   /** Awaited before the command starts (learning.ts); its own deadline starts with the command. */
   readonly beforeStart?: (signal?: AbortSignal) => Promise<void>;
 }
@@ -52,6 +54,7 @@ function killGroup(child: ChildProcess): void {
 
 export async function runClaudeCodeAuthCommand(input: ClaudeCodeAuthCommandInput): Promise<ClaudeCodeAuthCommandResult> {
   await input.beforeStart?.(input.signal);
+  input.beforeSpawn?.();
   return start(input);
 }
 

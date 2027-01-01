@@ -7,7 +7,36 @@ and a local Docker backend, for ten coordinated packages. Release `0.4.14` adds 
 packages, for fourteen. Release `0.5.0` replaces the controlled providers with `@agen-ai/provider-kit`,
 `@agen-ai/agent-host` and five native harness providers, for seventeen coordinated packages.
 
-## 0.5.4 - Pending
+## 0.5.5 - Pending
+
+The [0.5.5 upgrade guide](UPGRADING-TO-0.5.5.md) covers the new opt-in Local session
+factories. Upgrade the installed family together. The seventeen packages retain Agent
+Protocol V14, sandbox recovery v3 and the existing provider peer ranges.
+
+- Discover the native menu for a specific workspace, review one proposal and authorize
+  one text input. Require selected observations before input or reject the combination.
+- Choose an explicit native Codex sandbox for a fresh workspace. A clean new directory
+  can use workspace-write without adding a project trust entry.
+  Check model and mode eligibility before selecting reasoning, verbosity and tool preferences.
+- Select a complete Cursor Local model variant. Where offered, set post-call limits,
+  route tool approvals and MCP challenges to the host, or opt into cancellation by signal.
+- Choose Claude Code settings sources and extensions for the funding route. Check
+  compaction settings, permission mode and sandbox readiness at startup.
+- Approve a separate output schema for a Claude Code session or an eligible Cursor turn.
+  Check the structured result independently of the native outcome.
+- Keep Grok Build reservations by default or authorize a verified provider-assigned ID.
+  Verify an explicit compaction threshold on the owned session. Suppress process updates
+  only for explicitly authorized isolated discovery and the matching Trial.
+- Select a listed Codex profile with a verified built-in parent. Choose Claude settings
+  and MCP transports separately, then check the requested rule and hook listings.
+- Use typed Grok inventory filters, register private native sources or require a
+  host-verified sandbox profile on the discovery and Trial processes.
+- Replay provider receipts offline. Delivery, native outcome, mismatches and cleanup
+  remain independent. Existing Codex and Cursor v1 selection readers keep their contracts.
+- A focused installed-consumer profile checks the four providers against the coordinated
+  archives. It runs local fixtures and makes no model requests.
+
+## 0.5.4
 
 The seventeen packages keep Agent Protocol V14, sandbox recovery v3 and the existing
 native SDK peer ranges. See [Upgrading to 0.5.4](UPGRADING-TO-0.5.4.md).

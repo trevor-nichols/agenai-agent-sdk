@@ -18,6 +18,8 @@ export interface AcpReverseRequestContext {
   readonly signal: AbortSignal;
   /** Fulfills after this handler and its actual response write settle. Observe without awaiting inside the handler. */
   readonly settled: Promise<void>;
+  /** Check a normal result synchronously at the writer. A false return, throw or canceled signal substitutes -32800. */
+  readonly onBeforeResponseWrite?: (guard: () => boolean) => void;
   /** Registers an observer for the successful write of this handler's exact reply. Transport fallback errors do not invoke it. */
   readonly onResponseWritten?: (observer: () => void) => void;
 }

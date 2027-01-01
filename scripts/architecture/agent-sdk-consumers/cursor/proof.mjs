@@ -30,6 +30,7 @@ export async function runCursorProviderConsumer({ repoRoot, providerRoot, tempRo
     expectedReport: {
       example: 'cursor-native', completed: true, approvalUnsupported: true, itemsMatched: true,
       commandMatched: true, subagentsMatched: true, usageMatched: true, requests: 0, legacyFactoryCalls: 0,
+      controls: { refused: true, creates: 1, sends: 1, replay: 'completed' },
       matches: { recorded: false, synthetic: true, conflict: false, different: false, absent: false, malformed: false },
     },
   });

@@ -122,6 +122,22 @@ function reportedEnvironment(reported: Readonly<Record<string, string>>, documen
  */
 export async function claudeCodeReportedCredentials(report: ClaudeCodeConfigurationReport, given: ClaudeCodeConfigurationContext,
   learn?: (values: readonly ClaudeCodeLearnedValue[]) => void): Promise<readonly ClaudeCodeLearnedValue[]> {
+  // With all settings sources and MCP definitions explicitly empty, neither startup nor
+  // an incomplete report authorizes a fallback scan of local settings, plugins or stores.
+  if (given.stores?.reportOnly) {
+    const settings = report.settingsEnv ?? {};
+    const env = claudeCodeConfiguredEnvironment(given.env, settings);
+    const values = readEnvironment('settings.report.env', settings);
+    if (report.hooks) {
+      for (const hooks of [report.hooks.hooks].flat()) {
+        values.push(...claudeCodeHookSecrets(hooks, env, report.hooks.allowed, true, () => given.onUntraced?.('hooks')));
+      }
+    }
+    values.push(...claudeCodeServersReported(report, given, [], env, new Map(), { lookupPending: false, spellingsPending: false }).values);
+    const forms = claudeCodeJsonCredentialForms(values);
+    learn?.(forms);
+    return forms;
+  }
   const context = await claudeCodeStartingPlace(given);
   const observed: ClaudeCodeSettingsObservation[] = [];
   const documentsMissing = claudeCodeFilesMissing();

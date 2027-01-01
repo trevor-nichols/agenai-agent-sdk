@@ -3,7 +3,7 @@
 // ------------------------------------------------------------------------------------------------
 
 import test from 'node:test';
-import { base, checks, fixture, header, rawRoutes, sources, version } from './support/credentialMatrix.js';
+import { base, checks, fixture, header, rawRoutes, readsPrefixedKey, sources } from './support/credentialMatrix.js';
 import { item6JavaScriptWhitespace as javaScriptWhitespace, item6HttpWhitespace as httpWhitespace, item6WrittenJson as exactJson,
   item6WriteFile as jsonFile, item6FormEncode as encodeForm, item6Samples as samples, item6ReadingSamples as readingSamples,
   item6OpaqueClaims as opaqueClaims, type Item6Claim as Claim, item6Body as body, item6Scalar as scalar,
@@ -20,7 +20,7 @@ for (const route of rawRoutes) test('generated item 6 and D56 at ' + route, asyn
     const options = await fx.raw(route, value, jsonFile);
     let claims: Claim[] = [];
     if (route === 'declared') claims = opaqueClaims(value, 1, 'native');
-    else if ((route !== 'prefixed-environment' || version === '1.5.2') && (!oauth || value.length >= 8)) {
+    else if ((route !== 'prefixed-environment' || readsPrefixedKey) && (!oauth || value.length >= 8)) {
       claims = forms(sample, trim, route === 'inference-jwt' ? 'inference' : oauth ? 'oauth' : 'raw', '', store, oauth ? encodeForm : undefined);
     }
     await check(route, sample, claims, options, oauth ? [encodeForm(value), exactJson(value)] : [], route === 'login' ? value : undefined);
@@ -29,7 +29,7 @@ for (const route of rawRoutes) test('generated item 6 and D56 at ' + route, asyn
     const value = scalar(sample);
     const mode = route === 'inference-jwt' ? 'inference' : route === 'declared' || oauth ? 'native' : 'bearer';
     const encoders = [...(store ? [exactJson] : []), ...(oauth ? [encodeForm] : [])];
-    const claims = route === 'prefixed-environment' && version !== '1.5.2' ? [] : opaqueClaims(value, oauth ? 8 : 1, mode, encoders);
+    const claims = route === 'prefixed-environment' && !readsPrefixedKey ? [] : opaqueClaims(value, oauth ? 8 : 1, mode, encoders);
     await check(route + ' readings', sample, claims, await fx.raw(route, value, jsonFile), [], route === 'login' ? value : undefined);
   }
   finish();

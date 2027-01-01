@@ -5,9 +5,8 @@
 // runs its listeners, so a disposal one of them asks for joins it. The attempt closes every session,
 // retries every orphaned close, disposes the authentication port, and waits for every opening,
 // configuration change, sent call and close attempt registered before or while it runs, a user's
-// close retry included. It seals only when one synchronous pass finds nothing pending and nothing
-// owed: then it releases the guards and ends. Otherwise it reports what is still owed, and the next
-// call starts another attempt. Each call returns by its own deadline (cleanup.ts).
+// close retry included. It seals only when one synchronous pass finds nothing pending or retryable.
+// A creation with no handle can still leave permanent debt. Each call has its own deadline (cleanup.ts).
 
 import { cursorCleanupCompleted, cursorCleanupOwed, cursorCleanupResult, withinCursorDeadline, type CursorCleanup } from './cleanup.js';
 import type { CursorNative } from './native.js';
@@ -18,6 +17,7 @@ export interface CursorDisposalInput {
   readonly auth: { dispose: () => unknown };
   readonly sessions: { keys: () => Iterable<() => Promise<void>>; readonly size: number };
   readonly orphaned: Set<() => Promise<void>>;
+  readonly unclaimedCreations: ReadonlySet<symbol>;
   // Work disposal waits for but does not judge: openings, configuration changes and close attempts.
   readonly pending: () => Iterable<Promise<unknown>>;
   readonly native: CursorNative;
@@ -27,7 +27,7 @@ export interface CursorDisposalInput {
 export function createCursorDisposal(input: CursorDisposalInput) {
   const { auth, sessions, orphaned, native, credentialGuard } = input;
   let attempt: Promise<CursorCleanup> | undefined;
-  let sealed = false;
+  let sealed: CursorCleanup | undefined;
 
   async function run(): Promise<CursorCleanup> {
     const attempted = new Set<object>();
@@ -53,10 +53,12 @@ export function createCursorDisposal(input: CursorDisposalInput) {
     credentialGuard.cancelDiscovery();
     for (; pending.length; pending = owed()) await Promise.all(pending);
     if (authOwed || sessions.size > 0 || orphaned.size > 0) return cursorCleanupOwed;
-    sealed = true;
+    // All openings have settled. Without a returned handle the driver cannot safely identify
+    // the reservation. Release process guards, but never confirm or retry that creation.
+    sealed = input.unclaimedCreations.size ? cursorCleanupOwed : cursorCleanupCompleted;
     credentialGuard.release();
     native.release();
-    return cursorCleanupCompleted;
+    return sealed;
   }
 
   return () => {
@@ -64,7 +66,7 @@ export function createCursorDisposal(input: CursorDisposalInput) {
     const receipt = withinCursorDeadline(input.deadlineMs, () => {
       leave = native.joinSentWrites();
       if (attempt) return attempt;
-      if (sealed) return Promise.resolve(cursorCleanupCompleted);
+      if (sealed) return Promise.resolve(sealed);
       const entered = Promise.withResolvers<void>();
       const current: Promise<CursorCleanup> = entered.promise.then(run).finally(() => { if (attempt === current) attempt = undefined; });
       attempt = current;

@@ -13,13 +13,16 @@
 import { randomUUID } from 'node:crypto';
 
 import type { AgentProviderBranchSessionInput, AgentProviderCreateSessionInput, AgentProviderResumeSessionInput, AgentProviderSession } from '@agen-ai/agent-runtime';
-import { compareHarnessVersions, createProviderSessionBinding, type ProviderDisplayPolicy } from '@agen-ai/provider-kit';
+import { ControlError, createAbortScope, compareHarnessVersions, createProviderSessionBinding, type ProviderDisplayPolicy } from '@agen-ai/provider-kit';
 
 import { claudeCodeOpeningSelections } from '../configuration.js';
 import { claudeCodeCallbackFailure, invokeClaudeCodeCallback, createClaudeCodeProcessReporter, emitClaudeCodeDiagnostic, type ClaudeCodeDiagnosticsOptions } from '../diagnostics.js';
 import { ClaudeCodeProviderError } from '../errors.js';
 import type { ClaudeCodeLearning, ClaudeCodeLearningBudget, ClaudeCodeLearningRead } from '../learning.js';
 import type { ClaudeCodeParsedJson } from '../parsedJson.js';
+import { applyClaudeCodeControls } from '../controls/options.js';
+import type { ClaudeCodeControlRuntime } from '../controls/runtime.js';
+import { verifyClaudeCodeStartup, verifyClaudeCodeSettingsAtInput } from '../controls/startup.js';
 import { claudeCodeAppliedMode } from '../permissionModes.js';
 import { createClaudeCodeProcessInputs, type ClaudeCodeProcessInputs, type ClaudeCodeSecureStores } from '../processInputs.js';
 import type { ClaudeCodeExecutionLimits, ClaudeCodeMcpServerConfig, ClaudeCodeProcessHost } from '../publicTypes.js';
@@ -42,6 +45,7 @@ const RESUME_TOTALS_RECORDED_RELEASE = '2.1.277';
 import type { ClaudeCodeWriteOwner } from './callerWait.js';
 
 export interface ClaudeCodeOpeningOptions {
+  readonly control?: ClaudeCodeControlRuntime;
   readonly disposalWrites: ClaudeCodeWriteOwner;
   readonly loadSdk: () => Promise<ClaudeAgentSdkModule>;
   readonly env: Readonly<Record<string, string>>;
@@ -105,9 +109,20 @@ function nativeOpening(opening: Opening): ClaudeCodeSessionOpening {
 
 export async function openClaudeCodeSession(options: ClaudeCodeOpeningOptions, opening: Opening): Promise<AgentProviderSession> {
   const context = opening.context;
-  const native = nativeOpening(opening);
-  const selections = claudeCodeOpeningSelections(context.configuration);
   const output = opening.kind === 'create' ? opening.context.output : undefined;
+  // The kit supplies its immutable approved request here. Keep that exact object
+  // through query construction, the last prompt check and native result validation.
+  const control = options.control && output ? Object.freeze({ ...options.control, output }) : options.control;
+  if (control) {
+    control.check();
+    if (opening.kind !== 'create' || control.sessionId !== context.sessionId || control.workingDirectory !== context.workingDirectory
+      || options.mcpServers || options.executionLimits) throw new ControlError('unsupported', 'open');
+    if (options.control?.output !== undefined || (output !== undefined) !== !!control.checkSessionOutput) {
+      throw new ControlError('mismatch', 'open');
+    }
+  }
+  const native = control ? { kind: 'create' as const, sessionId: control.nativeSessionId } : nativeOpening(opening);
+  const selections = claudeCodeOpeningSelections(context.configuration);
   const report = { exitCode: null, signal: null, stderrBytes: 0, harnessLogs: options.diagnostics.harnessLogs };
   // The servers this launch hands Claude Code, its own copy: what masks its output is what it was given.
   const mcpServers = options.mcpServers && claudeCodeLaunchServers(options.mcpServers);
@@ -125,18 +140,30 @@ export async function openClaudeCodeSession(options: ClaudeCodeOpeningOptions, o
     onReportMissing: (why) => options.onIncomplete(CLAUDE_CODE_MCP_STATUS_UNREPORTED, why),
     onValuesPending: () => options.onIncomplete(CLAUDE_CODE_MCP_VALUES_PENDING), onFieldsPending: () => options.onFieldsHidden?.() });
   // What Claude Code reports it loaded: awaited after the handshake and before each prompt, started as Claude reloads.
-  const readReport = claudeCodeReportRead(() => runtime.connection?.query, inputs,
-    { status: reporter.statusSettled, waiting: reporter.waiting, read: reporter.reportRead });
+  const reportRead = (onRawSettings?: (value: unknown) => void) => claudeCodeReportRead(() => runtime.connection?.query, inputs,
+    { status: reporter.statusSettled, waiting: reporter.waiting, read: reporter.reportRead, ...(onRawSettings && { onRawSettings }) });
+  const readReport = reportRead();
   const unsettled = <Outcome extends string>(outcome: Outcome): Outcome => {
     if (outcome === 'unfinished') emitClaudeCodeDiagnostic(options.diagnostics, { ...report, reasonCode: 'claude_code_credentials_unsettled' });
     return outcome;
   };
   const refreshCredentials = () => options.learning.refresh(readReport).then(unsettled);
   const runtime = createClaudeCodeRuntime({
+    ...(control && { control }),
     sessionId: context.sessionId, nativeSessionId: native.sessionId, cwd: context.workingDirectory, fresh: native.kind === 'create',
     structuredOutput: output !== undefined, outputSchema: output?.schema, displayPolicy: options.displayPolicy, diagnostics: options.diagnostics,
     reporter, now: options.now, interruptGraceMs: options.interruptGraceMs, flowLimits: options.flowLimits, refreshCredentials,
-    beforePrompt: (signal) => options.learning.budget().wait(readReport, signal).then(unsettled),
+    beforePrompt: async (signal) => {
+      let raw: unknown;
+      const read = control ? reportRead(value => { raw = value; }) : readReport;
+      const outcome = unsettled(await options.learning.budget().wait(read, signal));
+      if (control && outcome !== 'aborted' && !signal.aborted) {
+        const connection = runtime.connection;
+        if (!connection) throw new ControlError('incomplete', 'send');
+        await verifyClaudeCodeSettingsAtInput(control, raw, connection.query, signal);
+      }
+      return outcome;
+    },
     instance: options.instance, disposalWrites: options.disposalWrites, incomplete: options.incomplete, keysPending: options.learning.keysPending, keysStarted: options.learning.keysStarted,
     bypassPermissionsAvailable: selections.permissionMode === 'bypassPermissions', permissionModes: options.permissionModes(),
     usageOrigin: (version) => native.kind === 'create' ? 'fresh_zero'
@@ -144,15 +171,15 @@ export async function openClaudeCodeSession(options: ClaudeCodeOpeningOptions, o
     ...(options.sessions ? { admit: (closing: Promise<unknown>) => admitClaudeCodeClose(options.sessions!, closing) } : {}),
     ...(options.owe ? { owe: options.owe } : {}),
   });
-  const queryOptions = createClaudeCodeQueryOptions({
+  const base = createClaudeCodeQueryOptions({
     cwd: context.workingDirectory, opening: native, env: options.env,
     ...(options.pathToClaudeCodeExecutable ? { pathToClaudeCodeExecutable: options.pathToClaudeCodeExecutable } : {}),
-    ...(selections.permissionMode === 'bypassPermissions' ? { allowBypassPermissions: true } : {}),
-    ...(selections.model ? { model: selections.model } : {}),
-    ...(selections.effort ? { effort: selections.effort } : {}),
+    ...(!control && selections.permissionMode === 'bypassPermissions' ? { allowBypassPermissions: true } : {}),
+    ...(!control && selections.model ? { model: selections.model } : {}),
+    ...(!control && selections.effort ? { effort: selections.effort } : {}),
     ...(mcpServers ? { mcpServers } : {}),
     ...(options.executionLimits ? { executionLimits: options.executionLimits } : {}),
-    ...(output ? { outputSchema: output.schema as unknown as Record<string, unknown> } : {}),
+    ...(!control && output ? { outputSchema: output.schema as unknown as Record<string, unknown> } : {}),
     prompts: runtime.prompts,
     stderr: reporter.onStderr, abortController: new AbortController(),
   });
@@ -164,7 +191,11 @@ export async function openClaudeCodeSession(options: ClaudeCodeOpeningOptions, o
     throw new ClaudeCodeProviderError('claude_code_sdk_not_installed', 'The Claude Agent SDK is not installed.');
   }
   // The opening's own abort, or the instance's dispose, ends every wait in it, and nothing starts after either.
-  const stop = context.signal ? AbortSignal.any([context.signal, options.instance]) : options.instance;
+  const caller = context.signal ? AbortSignal.any([context.signal, options.instance]) : options.instance;
+  const deadline = control && createAbortScope({
+    callerSignal: caller, deadline: new Date(Math.min(Date.now() + 30_000, control.expiresAtMs)),
+  });
+  const stop = deadline?.signal ?? caller;
   // Every read of the opening (the files before Claude starts, Claude's report after its handshake) shares one budget and one warning.
   const budget = opening.budget ?? options.learning.budget();
   let connection;
@@ -174,10 +205,16 @@ export async function openClaudeCodeSession(options: ClaudeCodeOpeningOptions, o
     const reopened = options.exits?.get(native.kind === 'branch' ? native.sourceSessionId : native.sessionId);
     if (native.kind !== 'create' && reopened) await abortable(reopened, stop);
     stop.throwIfAborted();
-    connection = await openClaudeCodeConnection({ sdk, options: queryOptions, stderr: reporter.onStderr, signal: stop, onSpawned: reporter.spawned,
+    if (control?.checkSessionOutput) {
+      if (!control.output) throw new ControlError('mismatch', 'open');
+      control.checkSessionOutput(control.output);
+    }
+    const queryOptions = control ? applyClaudeCodeControls(base, control) : base;
+    connection = await openClaudeCodeConnection({ sdk, options: queryOptions, ...(control && { control }), stderr: reporter.onStderr, signal: stop, onSpawned: reporter.spawned,
       unconfirmed: () => emitClaudeCodeDiagnostic(options.diagnostics, { ...report, reasonCode: 'claude_code_process_group_termination_unconfirmed' }),
       ...(options.processes ? { registry: options.processes } : {}), ...(options.processHost ? { host: options.processHost } : {}) });
   } catch (error) {
+    deadline?.dispose();
     reporter.fail((error as ClaudeCodeProviderError).reasonCode ?? 'claude_code_session_start_failed',
       (error as { exit?: unknown }).exit ?? { exitCode: null, signal: null });
     await reporter.finish();
@@ -190,15 +227,30 @@ export async function openClaudeCodeSession(options: ClaudeCodeOpeningOptions, o
     await runtime.close(true);
     await connection.close();
   };
-  await budget.wait(readReport, stop);
+  let startupSettings: unknown;
+  await budget.wait(control ? reportRead(value => { startupSettings = value; }) : readReport, stop);
   // However that wait ended (read, failed, its budget spent, or the opening's abort), Claude's stderr goes on through the guard.
   await reporter.settle();
   if (budget.unfinished()) unsettled('unfinished');
+  if (control) {
+    try {
+      stop.throwIfAborted();
+      await verifyClaudeCodeStartup(control, connection, startupSettings, stop, options.contextUsageReadMs, options.permissionModes());
+      // The independent query reader can observe conflicting activity during startup.
+      const invalidation = control.observer.receipt().invalidation;
+      if (invalidation) throw new ControlError(invalidation.code, 'open', invalidation.field);
+    } catch (error) {
+      await abandon();
+      throw error;
+    } finally {
+      deadline?.dispose();
+    }
+  }
   if (stop.aborted) {
     await abandon();
     throw stop.reason;
   }
-  if (selections.permissionMode !== undefined && claudeCodeAppliedMode(selections.permissionMode) !== connection.initialization.permissionMode) {
+  if (!control && selections.permissionMode !== undefined && claudeCodeAppliedMode(selections.permissionMode) !== connection.initialization.permissionMode) {
     try {
       // The caller's abort and the instance's dispose both end this wait, whatever Claude withholds.
       if (await runtime.selectMode(selections.permissionMode, stop, true) !== 'accepted') throw new Error('not applied');

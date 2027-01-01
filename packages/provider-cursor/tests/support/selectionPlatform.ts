@@ -3,14 +3,14 @@
 // ------------------------------------------------------------------------------------------------
 
 import assert from 'node:assert/strict';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdtemp, realpath, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { TestContext } from 'node:test';
-import type { AgentProviderRegistry } from '@agen-ai/agent-runtime';
+import type { AgentProviderRegistry, MaterializedAgentProviderInstance } from '@agen-ai/agent-runtime';
 import './isolatedHome.mjs';
 import { createAgentPlatform, JsonlLocalAgentStore, RateLimitError,
-  type InteractionUpdate, type ModelSelection, type Run, type RunResult, type SDKModel } from '@cursor/sdk';
+  type InteractionUpdate, type LocalAgentOptions, type ModelSelection, type Run, type RunResult, type SDKModel } from '@cursor/sdk';
 import type { CursorSdkModule } from '../../src/node/index.js';
 import { fakeKey, open, sessionInput } from '../support.js';
 import { opening } from './parameterMenus.js';
@@ -40,19 +40,27 @@ function snapshot(model: ModelSelection | undefined) {
 }
 
 type Phase = 'create' | 'send';
+type McpAuthRequestHandler = NonNullable<LocalAgentOptions['onMcpAuthRequest']>;
+export type McpAuthDecision = NonNullable<Awaited<ReturnType<McpAuthRequestHandler>>>;
 
-export async function selectionPlatform(t: TestContext, choices: Record<string, string>, limited: readonly Phase[] = []) {
-  const workspace = await mkdtemp(join(tmpdir(), 'cursor-selection-'));
-  const resources: { registry?: AgentProviderRegistry } = {};
+/** Keep the installed Local platform and native model resolver on both ordinary and controlled paths. */
+export async function selectionPeer(t: TestContext, limited: readonly Phase[] = []) {
+  const workspace = await realpath(await mkdtemp(join(tmpdir(), 'cursor-selection-')));
+  const resources: { owner?: AgentProviderRegistry | MaterializedAgentProviderInstance } = {};
   t.after(async () => {
-    if (resources.registry) assert.equal(await resources.registry.dispose(), undefined);
-    await rm(workspace, { recursive: true, force: true });
+    try {
+      if (resources.owner) assert.equal(await resources.owner.dispose(), undefined);
+    } finally {
+      await rm(workspace, { recursive: true, force: true });
+    }
   });
   const store = new JsonlLocalAgentStore(join(workspace, '.sdk'));
   const platform = await createAgentPlatform({ localStore: store, stateRoot: join(workspace, 'state'), workspaceRef: workspace });
   const calls = { providerCatalog: 0, create: 0, send: 0, acquire: 0, execute: 0, stream: 0, wait: 0 };
   const lookups: Phase[] = [];
+  const catalog = structuredClone(models);
   const evidence: {
+    mcpAnswer?: McpAuthDecision | undefined;
     requested?: Readonly<ModelSelection> | undefined;
     executor?: Readonly<ModelSelection> | undefined;
     handle?: Pick<Run, 'agentId' | 'id' | 'requestId' | 'model'>;
@@ -69,7 +77,7 @@ export async function selectionPlatform(t: TestContext, choices: Record<string, 
     const phase = calls.send ? 'send' : 'create';
     lookups.push(phase);
     if (limited.includes(phase)) throw new RateLimitError('Offline model catalog rate limit');
-    return structuredClone(models);
+    return structuredClone(catalog);
   } });
   platform.acquireLocalExecutor = async () => {
     calls.acquire++;
@@ -77,9 +85,13 @@ export async function selectionPlatform(t: TestContext, choices: Record<string, 
       cacheMiss: false,
       async release() {},
       handle: {
-        async run(_input: unknown, options: { model?: ModelSelection }, listener: { sendUpdate(update: InteractionUpdate): Promise<void> }) {
+        async run(_input: unknown, options: { model?: ModelSelection; onMcpAuthRequest?: McpAuthRequestHandler },
+          listener: { sendUpdate(update: InteractionUpdate): Promise<void> }) {
           calls.execute++;
           evidence.executor = snapshot(options.model);
+          if (options.onMcpAuthRequest) {
+            evidence.mcpAnswer = await options.onMcpAuthRequest({ serverName: 'local-fixture', toolCallId: 'auth-1' });
+          }
           return { abort() {}, done: listener.sendUpdate({ type: 'text-delta', text: 'Offline execution.' }) };
         },
       },
@@ -88,7 +100,7 @@ export async function selectionPlatform(t: TestContext, choices: Record<string, 
 
   const sdk: CursorSdkModule = {
     version: installedCursorRelease(),
-    Cursor: { models: { async list() { calls.providerCatalog++; return structuredClone(models); } } },
+    Cursor: { models: { async list() { calls.providerCatalog++; return structuredClone(catalog); } } },
     Agent: {
       listRuns: (id, options) => platform.listRuns(id, options),
       async create(options) {
@@ -118,8 +130,13 @@ export async function selectionPlatform(t: TestContext, choices: Record<string, 
       },
     },
   };
+  return { sdk, workspace, store, catalog, resources, calls, lookups, evidence };
+}
+
+export async function selectionPlatform(t: TestContext, choices: Record<string, string>, limited: readonly Phase[] = []) {
+  const { sdk, workspace, resources, calls, lookups, evidence } = await selectionPeer(t, limited);
   const { instance, registry } = await open({ sdk: async () => sdk, settingSources: [] });
-  resources.registry = registry;
+  resources.owner = registry;
   const catalog = await instance.configuration!.listConfiguration();
   return {
     calls, lookups, evidence,

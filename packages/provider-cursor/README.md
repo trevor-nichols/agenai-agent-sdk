@@ -9,7 +9,7 @@ advisory.
 | Entry | Use |
 | --- | --- |
 | `@agen-ai/provider-cursor` | `CURSOR_PROVIDER_KEY`, `CURSOR_PROVIDER_DESCRIPTION`, `createCursorCapabilities`, configuration constants, `CURSOR_RUN_SELECTION_SOURCE`, `parseCursorRunSelection` and the `CursorRunSelection` type. Importing the root requires no Cursor SDK. |
-| `@agen-ai/provider-cursor/node` | `createCursorProviderDriver` and its options and diagnostics |
+| `@agen-ai/provider-cursor/node` | `createCursorProviderDriver`, `createCursorControlledProvider` and their options and diagnostics |
 | `@agen-ai/provider-cursor/testing` | Recorded Cursor SDK runs and a scripted SDK module for offline tests |
 
 ## Before creating a driver
@@ -27,6 +27,164 @@ and read files during materialization, before readiness can report a problem.
 If either export is missing, stop. Never retry with ambient discovery.
 To test this guard, load the example against a legacy root missing those
 exports and a factory spy. The named import must fail with zero factory calls.
+
+## Approve one Local run
+
+Import `createCursorControlledProvider` from `@agen-ai/provider-cursor/node` and
+`parseCursorControlReceipt` from the package root. Use one private materialized
+instance per proposal with `version: 1`, `readAuthority` and `readApproval`. The
+authority revision must cover the account, store, team policy, environment,
+backend, loader, shell helper and workspace. An optional positive integer
+`cursorTeamId` sets the native `teamId` for both the catalog and agent creation. Controlled `checkReadiness()`
+returns `cursor_control_discovery_required` without calling Cursor. Use `discover()`
+for the workspace and team. A generic sign-in query cannot establish this authority.
+
+1. Use an explicit `credentials: { apiKey }` or an existing SDK login in a dedicated
+   process. The controlled driver uses declared-only credential discovery. For login,
+   it checks authentication, stable file metadata and the absence of competing
+   environment keys, mounted credentials and agent sockets. It checks the presence
+   of the two default mount points without reading a key or connecting to a socket.
+   Isolate changes of account in new processes because the SDK can cache credentials.
+   Leave `CURSOR_SDK_LOCAL_MODEL_CATALOG_JSON` unset. Local can consult it again
+   independently of the approved model list.
+2. Call `discover({ instanceId, workingDirectory })`. Choose a concrete model by
+   canonical ID. Use the complete ordered `params` from one advertised variant.
+   Omit parameters on a parameterized model only for an unambiguous default.
+   If the row has `isMaxMode: true`, explicitly set `model.maxMode: true`.
+   Omission, Boolean `false` and string `"false"` are distinct. Routing aliases
+   and combinations assembled from separate variants cannot be approved.
+3. Call `prepare({ discovery, sessionId, selection, expiresAtMs, requireBeforeInput })`.
+   Only `model` has a possible pre-input report. Requiring it rejects a handle
+   that does not report the approved model. After reviewing a ready proposal,
+   keep `launch.approval` private and return it synchronously only for that
+   scope while consent remains active. Open with `launch.configuration` on
+   Agent Host or `launch.sessionConfiguration` with `onBindingCreated` on a
+   direct adapter. Use the same session ID and `launch.interactionMode`.
+4. Start one Task. The catalog and authority are checked again before creation
+   and the first send. A changed selection needs a new launch. Close and dispose
+   even on refusal. Check `launch.receipt()` for delivery, terminal result, field
+   outcomes and cleanup independently. A stop-only handle cannot start a
+   controlled run. A rejected executor release stays owed even if a later SDK
+   disposal would return immediately. Retain the owner and isolate unresolved
+   work. A matching `Run.agentId` confirms the first run claimed the reservation.
+   If that ID is different, missing or unreadable, the driver checks the reservation
+   on the agent it created. It cancels only a single verified running reservation.
+   An unidentified reservation, ambiguous page or absent list method leaves cleanup owed.
+   If a failed opening's cleanup retry overlaps instance disposal, both wait for
+   the same reservation check and cancellation. A failed check or cancellation
+   leaves the reservation available for a later cleanup attempt.
+   Local can store a queued run and then reject `Agent.create` before returning
+   a handle. In that case the Task was never sent, but disposal keeps reporting
+   `cleanup_owed`. The driver cannot identify the reservation safely. Isolate
+   the affected store and reconcile it with the store owner before reuse.
+   The driver never guesses an ID, deletes records or retries creation.
+   Never resend a Task to resolve a cleanup problem.
+
+Use `tools` for the native built-in allowlist and `disallowedTools` for exclusions.
+Omission inherits. An empty allowlist requests no built-ins. Cursor applies
+exclusions last and expands groups such as `shell` and `mcp`. These preferences
+apply to the primary agent. An observed initialization list can be partial and
+cannot establish filter enforcement or child tool access. Selecting
+`settingSources: []` leaves inline MCP and filesystem access independent.
+Omission uses project, user, team, mdm and plugins.
+
+Optional `sandboxEnabled`, `autoReview` and `enableAgentRetries` retain either
+Boolean value. Enabling the shell sandbox requires a supported platform and
+`sandboxReady: true` after the host has qualified its native helper and policy.
+An option sent to Cursor cannot prove enforcement. `mode: 'plan'` selects the
+native Plan send. The ordinary mode is `'agent'`. Check `menu.runOptions` before
+requesting any of the following features. An unknown SDK or an unavailable
+field keeps the original path available. Requesting an unavailable option
+fails preparation.
+
+### Approve run options
+
+- Set `selection.maxSteps` (1–4,294,967,295) and/or `selection.maxOutputTokens`
+  (1–9,007,199,254,740,991) to positive integers. The driver sends only those
+  keys under `agent.send`'s `limits`. Provider queue and cleanup limits are
+  separate. Cursor checks after main-loop model calls. The last call can
+  overshoot and still finish normally. Reconnects can miss calls and children
+  are outside the counters. Preserve partial output, usage, account refusals
+  and `run_limit_reached`. Apply a separate spending policy.
+- Set `selection.abortOnCancel: true` to pass the owner's run signal to
+  `agent.send`. Cancellation before handoff sends nothing. Losing the handle
+  after handoff leaves acceptance uncertain. A matching native `ABORT_ERR`
+  after startup preserves already published text and available usage. Drain
+  the reader and await disposal. If an aborted send lost its handle, an empty
+  list cannot rule out a late executor. Keep cleanup owed until the original
+  reservation reaches a terminal state and its executor is released. Retry
+  cleanup only. Never replay a Task to recover a missing result.
+- For a structured Task, choose an ID in `menu.runOptions.structuredOutputModels`
+  and pass `output: { kind: 'json_schema', schema }` beside `selection` in
+  `prepare`. Review `launch.readOutput?.()` privately and pass it as `output`
+  on the one turn. The approved schema goes to `agent.send` as `outputSchema`.
+  Only the original root `RunResult.structuredOutput` can supply a JSON result.
+  Check terminal outcome, run identity and structured availability. Keep
+  `structured_output_not_json` and `structured_output_schema_mismatch` errors.
+  Never repair the text or assume children inherit the schema.
+
+### Handle private requests
+
+Supply `onToolApproval` or `onMcpElicitation` to the controlled factory and
+select `toolApproval: 'host'` or `mcpElicitation: 'host'` respectively.
+Only the selected callbacks reach `AgentOptions.local`. Cursor decides which
+operations need approval. Omission preserves its ordinary behavior.
+
+Each callback receives `(request, { requestId, scope, signal })`. Return the
+same private `requestId` with `kind: 'approved'` or `kind: 'rejected'` for a
+tool. A rejection can set `interrupt: true`. For an HTTPS URL challenge,
+return the ID and `action: 'accept'`, `'decline'` or `'cancel'`. Accept only
+after completing the interaction. Cursor may retry the challenged call.
+MCP login and ordinary questions use different paths.
+
+A callback can arrive before `agent.send` returns. Use the request ID even
+when several requests share or omit a tool-call ID. Scope is `'unknown'`.
+Decline if your policy requires root or child attribution. Keep the full
+request private, including commands, paths, diffs and URLs. Honor the signal.
+Revocation retires pending requests. Late replies, exceptions, malformed
+decisions and unknown shapes cannot grant access. No raw request, response
+or schema goes into the revision 2 receipt. Untagged receipts remain readable.
+
+Without the send signal, an interrupt during `agent.send` waits for the returned handle's identity. If
+`Run.agentId` is missing, unreadable or different from the created agent, the
+driver returns `cursor_interrupt_unconfirmed` without calling that handle's
+`cancel()`. It still reads the stream and result. Close reconciles the original
+reservation on the creating agent.
+
+If you supply `onMcpAuthRequest`, the request and your approval must both occur
+during the original Task. The driver rechecks consent before forwarding approval.
+Cursor can ask during `agent.send` and wait for the answer before returning a
+`Run`. If your approval arrives before the driver checks the handle, Cursor
+receives its default rejection immediately. A request that remains pending
+until after the check can still be approved.
+
+The driver stops forwarding new and pending approvals if `Run.agentId` contradicts
+the bound agent, the Run or a primary initialization contradicts the approved
+variant, or the driver cannot safely read that evidence. When you omit parameters,
+the driver compares explicit claims with the advertised default without adding
+parameters to the native call.
+
+If the handle omits `Run.id`, the driver stops forwarding approvals immediately
+because it cannot identify which initialization belongs to the run. If only
+`Run.agentId` is absent, an initialization that names the created agent and the
+same run can still block approvals. In either case the driver drains the run
+and records the missing identity as ambiguous.
+
+Cancellation also ends the approval window. If `Run.wait()` resolves, rejects
+or throws, approvals stop immediately, even while the stream is still draining.
+Cursor uses its default rejection for blocked approvals and expired or changed
+consent. An explicit rejection still reaches Cursor.
+
+If a transport error interrupts `agent.send` before Cursor returns a `Run`, the
+receipt records an `uncertain` observation followed by a failed terminal outcome.
+The failure leaves prompt delivery unknown. Check the original session before
+considering another send.
+
+`parseCursorControlReceipt` checks a serialized receipt without importing the SDK.
+It preserves conflicts between the original handle, result and primary initialization
+events. A primary initialization can disprove the selected variant even when both run
+models are missing. It cannot confirm the variant by itself. Continue using
+`parseCursorRunSelection` for the original v1 attachment.
 
 ## Choose credential discovery
 
@@ -252,7 +410,7 @@ catalog.
   combinations of parameters within one model, for example `context=1m` with
   `fast=true`, max-mode variants, and parameters a variant sets without
   declaring them, such as `cyber`.
-- Headless Cursor has no human approval or elicitation response port. Cursor
+- This driver has no human approval or elicitation response port. Cursor
   handles its own hooks, tools, retries, sandbox defaults, and optional
   Auto-review classifier. The provider reports native MCP, tool and task
   activity. Applications can inspect observed subagent nodes.

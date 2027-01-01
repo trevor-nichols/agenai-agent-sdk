@@ -103,6 +103,7 @@ export const PUBLIC_PACKAGE_POLICIES = Object.freeze([
       "@agen-ai/agent-runtime": "workspace:^",
       "@agen-ai/provider-kit": "workspace:^",
       "@agen-ai/validation": "workspace:^",
+      "smol-toml": "catalog:",
       zod: "catalog:",
     },
   },

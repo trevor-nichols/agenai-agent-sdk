@@ -19,6 +19,7 @@ import {
   isAgentRuntimeSessionCloseReason, type AgentProviderStartTurnInput, type AgentProviderTurnExecution, type AgentTurnSteeringResult,
 } from '@agen-ai/agent-runtime';
 
+import { captureClaudeCodeTurn, reserveClaudeCodePrompt } from '../controls/prompt.js';
 import { invokeClaudeCodeCallback, emitClaudeCodeDiagnostic } from '../diagnostics.js';
 import { withClaudeCodeDisplayPolicy } from '../displayText.js';
 import { claudeCodeError, ClaudeCodeProviderError } from '../errors.js';
@@ -27,7 +28,7 @@ import { createClaudeCodeCollaborationGraph } from '../mapping/collaboration.js'
 import { createClaudeCodeContentMapper } from '../mapping/content.js';
 import { claudeCodeReadsMode, claudeCodeSetsMode } from '../permissionModes.js';
 import { createClaudeCodeRequestBridge } from '../requests/bridge.js';
-import { claudeCodeUserMessageIds, nativeRecord, type ClaudeCodeUserMessage } from '../sdk/contracts.js';
+import { nativeRecord, type ClaudeCodeUserMessage } from '../sdk/contracts.js';
 import { ClaudeCodeTurnOutputs } from '../turn/publication.js';
 import { createClaudeCodeUsage } from '../usage.js';
 import {
@@ -138,7 +139,7 @@ export function createClaudeCodeRuntime(input: ClaudeCodeRuntimeInput) {
           if (!core.modes.closed && claimReport?.()) closeOutcome.carry(() => settledLate(operation, outcome), outcome === 'answered' ? 0 : 2);
         } : undefined)),
       // Once the session's own close runs, its restore is written even after the instance's abort: disposal restores before it stops.
-      writable: () => core.connection !== undefined && (core.status === 'open' || core.status === 'closing') && !cycle.released
+      writable: () => !input.control && core.connection !== undefined && (core.status === 'open' || core.status === 'closing') && !cycle.released
         && (!input.instance?.aborted || core.status === 'closing'),
       closing: () => core.status !== 'open',
       graceMs: () => Math.min(graceMs, remaining()),
@@ -153,8 +154,13 @@ export function createClaudeCodeRuntime(input: ClaudeCodeRuntimeInput) {
       { operation: 'mode_restore', outcome: answer }), answer === 'accepted' ? 0 : 2),
     }),
     bridge: createClaudeCodeRequestBridge({ nonce: randomBytes(6).toString('hex'), capabilities: () => core.state.capabilities,
+      admit: primaryActivity => ingress.admitRequest?.(primaryActivity) ?? true,
+      checkReply: input.control?.check,
       planGates: () => ({ bypassPermissions: input.bypassPermissionsAvailable, autoMode: core.state.modeBeforePlan === 'auto' }),
-      closing: () => core.status !== 'open' || !!input.instance?.aborted, delivered: (mode) => core.modes.delivered(mode),
+      closing: () => core.status !== 'open' || !!input.instance?.aborted, delivered: (mode) => {
+        ingress.delivered(mode);
+        core.modes.delivered(mode);
+      },
       handoff(owner, send) {
         void sendClaudeCodeWrite('request_reply', ({ promise, resolve }) => {
           ownClaudeCodeReceipt([owner ?? claudeCodeBackgroundWrite], 'request_reply', promise, () => 'answered', settledLate);
@@ -177,7 +183,9 @@ export function createClaudeCodeRuntime(input: ClaudeCodeRuntimeInput) {
   let ordinal = 0;
   /** The turn between its start and its prompt's dispatch, and what ends its wait for the configuration read. */
   let entering: Readonly<{ turn: ClaudeCodeTurnState; cancel: () => void }> | undefined;
-  /** Claude's `result` frames read so far, and whether its output has ended (its process is gone): what settles an owed interrupt. */
+  // Count results at intake to stop interrupt retries even while publication is paused.
+  // A controlled session has one prompt. Its result (including a batch that consumed
+  // that prompt) also ends authority for affirmative replies before teardown.
   let resultsRead = 0;
   let readerEnded = false;
   /** Native setting writes in flight (model, effort): close joins them within its deadline. */
@@ -256,13 +264,23 @@ export function createClaudeCodeRuntime(input: ClaudeCodeRuntimeInput) {
   }
 
   /** The one place a user frame is written to Claude's stdin, checked immediately before the write. */
-  function write(owner: ClaudeCodeWriteOwner, operation: string, message: ClaudeCodeUserMessage, signal?: AbortSignal) {
+  function write(owner: ClaudeCodeWriteOwner, operation: string, message: ClaudeCodeUserMessage, signal?: AbortSignal,
+    turn?: ClaudeCodeTurnInput) {
     if (!writable(signal)) throw unavailable();
     const uuid = message.uuid!;
-    return sender.input([owner], operation, () => core.connection!.input.push(message), (frame) =>
-      claudeCodeUserMessageIds(frame).includes(uuid)
-        || (frame.type === 'command_lifecycle' && frame.command_uuid === uuid && (frame.state === 'started' || frame.state === 'cancelled')),
-      operation === 'steer' ? uuid : undefined, operation === 'prompt');
+    const { control } = input;
+    if (control && !turn) throw unavailable();
+    try {
+      const sent = sender.input([owner], operation, () => core.connection!.input.push(control
+        ? reserveClaudeCodePrompt(control, core, operation, turn!, message, () => writable(signal) && !readerEnded && resultsRead === 0)
+        : message), (frame) => ingress.consumed(frame, uuid),
+        operation === 'steer' ? uuid : undefined, operation === 'prompt');
+      control?.observer.bind({ requestId: uuid });
+      return sent;
+    } catch (error) {
+      if (control?.observer.receipt().send === 'dispatched') control.observer.uncertain();
+      throw error;
+    }
   }
 
   /** Whether `turn` holds plan mode as Claude reported it, within the grace and before `waiting` aborts. */
@@ -296,12 +314,17 @@ export function createClaudeCodeRuntime(input: ClaudeCodeRuntimeInput) {
     try {
       // The read starts with the turn; the prompt waits for it at most its budget, and never past a cancellation.
       const read = input.beforePrompt?.(waiting);
-      const message = await waitForClaudeCodeCaller(claudeCodeUserMessage(turnInput.parts, waiting, turnInput.composed ? {} : CLAUDE_CODE_MEMBER_INPUT), waiting);
+      // Prompt construction can lose the cancellation race before we join the concurrent settings read.
+      // Observe rejection immediately and still await the original result on the live path.
+      void read?.catch(() => undefined);
+      const extra = input.control ? { ...CLAUDE_CODE_MEMBER_INPUT, session_id: input.control.nativeSessionId }
+        : turnInput.composed ? {} : CLAUDE_CODE_MEMBER_INPUT;
+      const message = await waitForClaudeCodeCaller(claudeCodeUserMessage(turnInput.parts, waiting, extra), waiting);
       signal?.throwIfAborted();
       (turn as { promptUuid: string }).promptUuid = message.uuid!;
       if (!writable()) throw unavailable();
       // Canceled before Claude answered plan mode: the turn is released, and the controller ends the mode once Claude answers.
-      if (turnInput.interactionMode === 'plan' && !turn.interrupted) {
+      if (!input.control && turnInput.interactionMode === 'plan' && !turn.interrupted) {
         const planned = core.modes.plan(turn, () => !waiting.aborted && !turn.interrupted, turn.writeOwner);
         const answer = await waitForClaudeCodeCaller(planned, waiting, () => undefined);
         if (answer === 'refused') throw new ClaudeCodeProviderError('claude_code_plan_mode_not_applied', 'Claude Code did not enter plan mode.');
@@ -332,6 +355,10 @@ export function createClaudeCodeRuntime(input: ClaudeCodeRuntimeInput) {
       invokeClaudeCodeCallback(observerFailure, turnInput.onProviderExecutionStarted);
       turn.outputs.event({ type: 'turn.started', payload: {} });
       core.bridge.attach(turnPort(turn));
+      // Include mode changes already queued by Claude when the host released the turn.
+      if (input.control && !await waitForClaudeCodeCaller(withinClose(inbox.caughtUp().then(() => true)), waiting)) {
+        throw unavailable();
+      }
       // Interrupted before its prompt was written: nothing reached Claude, and the turn ends canceled.
       if (turn.interrupted || signal?.aborted) return await endTurn(turn, { kind: 'closed' });
       // The turn's own warnings come before any output held from between turns.
@@ -351,12 +378,12 @@ export function createClaudeCodeRuntime(input: ClaudeCodeRuntimeInput) {
       }
       // In the step that writes the prompt: a plan turn's prompt goes out only while it still holds plan mode as Claude showed it
       // (a later selection, or Claude's own change, may have ended it while the prompt waited).
-      if (turnInput.interactionMode === 'plan' && !core.modes.holds(turn)) {
+      if (!input.control && turnInput.interactionMode === 'plan' && !core.modes.holds(turn)) {
         return await endTurn(turn, { kind: 'failed', error: claudeCodeError('claude_code_plan_mode_not_applied',
           'Plan mode was no longer in effect when the plan turn\'s prompt was due, so it was not sent.', 'provider') });
       }
       ingress.release(turn);
-      write(turn.writeOwner, turnInput.composed ? 'compact' : 'prompt', message, signal);
+      write(turn.writeOwner, turnInput.composed ? 'compact' : 'prompt', message, signal, turnInput);
       turn.dispatched = true;
       turnInput.onDispatched?.();
       core.flow.changed();
@@ -494,7 +521,8 @@ export function createClaudeCodeRuntime(input: ClaudeCodeRuntimeInput) {
   });
 
   return Object.freeze({
-    prompts: createClaudeCodePromptCallbacks({ bridge: core.bridge, run, sessionId: () => core.state.sessionId }),
+    prompts: createClaudeCodePromptCallbacks({ bridge: core.bridge, control: input.control, run, sessionId: () => core.state.sessionId }),
+    controlled: !!input.control,
     get state() { return core.state; },
     get connection() { return core.connection; },
     get status() { return core.status; },
@@ -514,7 +542,7 @@ export function createClaudeCodeRuntime(input: ClaudeCodeRuntimeInput) {
     owned(operation: 'model' | 'effort', call: (control: ClaudeCodeControl) => Promise<void>, signal?: AbortSignal)
       : Promise<Readonly<{ value: void }> | 'closed' | 'unanswered'> {
       signal?.throwIfAborted();
-      if (!core.connection || core.status !== 'open' || input.instance?.aborted) return Promise.resolve('closed');
+      if (input.control || !core.connection || core.status !== 'open' || input.instance?.aborted) return Promise.resolve('closed');
       const owner = createClaudeCodeWriteOwner();
       const leave = owner.enter();
       const noAnswer = Promise.withResolvers<'unanswered'>();
@@ -567,8 +595,14 @@ export function createClaudeCodeRuntime(input: ClaudeCodeRuntimeInput) {
           for await (const message of opened.query) {
             const frame = nativeRecord(message);
             // Claude's word on its mode is taken as it is read: a turn's end waiting on a restore never holds up the report settling it.
-            run(() => { ingress.evidence(frame); sender.observe(frame); });
-            if (frame.type === 'result') resultsRead += 1;
+            if (!run(() => {
+              const route = ingress.evidence(frame);
+              if (route === 'discard') return false;
+              if (route === 'query') return true;
+              if (frame.type === 'result') resultsRead += 1;
+              sender.observe(frame);
+              return route !== 'delivery';
+            })) continue;
             inbox.push(frame);
           }
           inbox.end();
@@ -595,13 +629,17 @@ export function createClaudeCodeRuntime(input: ClaudeCodeRuntimeInput) {
       })();
     },
     startTurn(turnInput: ClaudeCodeTurnInput, operationOwner?: ClaudeCodeWriteOwner): AgentProviderTurnExecution {
+      if (input.control) {
+        if (ordinal || operationOwner) throw unavailable();
+        turnInput = captureClaudeCodeTurn(input.control, turnInput);
+      }
       const { promise: settled, resolve: settle } = Promise.withResolvers<ClaudeCodeTurnExit['kind']>();
       ordinal += 1;
       const outputs = new ClaudeCodeTurnOutputs(input.sessionId, turnInput.turnId, input.now, () => core.flow.changed());
       const turn: ClaudeCodeTurnState = {
         writeOwner: operationOwner ?? createClaudeCodeWriteOwner(),
         turnId: turnInput.turnId, ordinal, promptUuid: '', outputs, content: createClaudeCodeContentMapper(outputs),
-        tools: new Map(), children: new Map(), structuredOutput: input.structuredOutput, outputSchema: input.outputSchema, dispatched: false, nativeStarted: false,
+        tools: new Map(), children: new Map(), structuredOutput: input.structuredOutput, outputSchema: input.outputSchema, dispatched: false, nativeStart: 'unmarked',
         interrupted: false, ended: false, settled, settle,
       };
       let entered: Promise<void> | undefined;
@@ -671,7 +709,7 @@ export function createClaudeCodeRuntime(input: ClaudeCodeRuntimeInput) {
           const owner = createClaudeCodeWriteOwner();
           const leave = owner.enter();
           try {
-            const result = run(() => core.bridge.resolve(resolution.resolution, owner));
+            const result = run(() => core.bridge.resolve(resolution.resolution, owner, resolution.signal));
             // The SDK callback receives the reply synchronously. Its receipt is already available at this boundary.
             return await waitForClaudeCodeCaller(Promise.resolve(result), resolution.signal, () => result, () => leave(false));
           } finally {
@@ -691,6 +729,8 @@ export function createClaudeCodeRuntime(input: ClaudeCodeRuntimeInput) {
     offers: sender.offers,
     async steer(turnId: AgentTurnId, parts: Parameters<typeof claudeCodeUserMessage>[0], signal?: AbortSignal): Promise<AgentTurnSteeringResult> {
       signal?.throwIfAborted();
+      if (input.control) return { status: 'rejected', error: claudeCodeError('claude_code_steering_unavailable',
+        'This Claude Code session permits only its original prompt.', 'invalid_request') };
       const turn = core.active;
       const connection = core.connection;
       if (stopped()) {

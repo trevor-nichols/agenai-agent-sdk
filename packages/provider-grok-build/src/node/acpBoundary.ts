@@ -8,7 +8,9 @@ import type {
   AcpReverseRequestHandler,
 } from '@agen-ai/acp-transport';
 
-import { createGrokBuildAcpExtensionRegistry } from './acpExtensions.js';
+import { createGrokBuildOwnershipGate } from './controls/ownership.js';
+import type { GrokBuildControlRuntime } from './controls/runtime.js';
+import { createGrokBuildAcpExtensionRegistry, GROK_BUILD_QUEUE_CHANGED_METHOD } from './acpExtensions.js';
 import {
   GROK_BUILD_IDLE_NOTIFICATION_BYTES,
   GROK_BUILD_IDLE_NOTIFICATION_LIMIT,
@@ -47,6 +49,8 @@ import {
 type GrokBuildAcpBoundaryPhase = 'unbound' | 'new' | 'loading' | 'ready' | 'closed';
 
 export interface GrokBuildAcpBoundary {
+  readonly interactiveTrust?: boolean;
+  readonly acknowledgeNew?: () => void;
   readonly commands: () => readonly GrokBuildNativeCommand[] | null;
   readonly extensions: AcpExtensionRegistry;
   readonly reverseRequestHandlers: Readonly<Record<string, AcpReverseRequestHandler>>;
@@ -69,6 +73,7 @@ export interface GrokBuildAcpBoundary {
 }
 
 export interface CreateGrokBuildAcpBoundaryInput {
+  readonly control?: GrokBuildControlRuntime;
   readonly openingTrust?: import('./nativeRequests.js').GrokBuildNativeRequestSink;
   readonly onModels?: (settings: Pick<GrokBuildEffectiveSettings, 'currentModel' | 'models'>, observationSequence: number) => void;
 }
@@ -98,6 +103,7 @@ function isReplay(params: Readonly<Record<string, unknown>>, update: Readonly<Re
 
 export function createGrokBuildAcpBoundary(input: CreateGrokBuildAcpBoundaryInput = {}): GrokBuildAcpBoundary {
   const router = createGrokBuildTurnRouter();
+  const gate = input.control && createGrokBuildOwnershipGate(input.control);
   const interactions = createGrokBuildNativeInteractions();
   let phase: GrokBuildAcpBoundaryPhase = 'unbound';
   let sessionId: string | null = null;
@@ -116,7 +122,7 @@ export function createGrokBuildAcpBoundary(input: CreateGrokBuildAcpBoundaryInpu
   const dropped = { usage: false, updates: 0 };
 
   const ours = (candidate: unknown) => typeof candidate === 'string'
-    && (candidate === sessionId || (sessionId === null && phase === 'new'));
+    && (candidate === sessionId || (!gate && sessionId === null && phase === 'new'));
 
   /** Between turns only subagent status and usage of turns Grok runs itself are kept, within item and byte budgets. */
   const hold = (notification: GrokBuildTurnNotification, sessionUpdate: unknown) => {
@@ -141,8 +147,22 @@ export function createGrokBuildAcpBoundary(input: CreateGrokBuildAcpBoundaryInpu
   const notification: AcpNotificationHandler = ({ method, params }) => {
     if (phase === 'closed') return;
     const values = record(params);
+    // Queue broadcasts are ownership evidence only. Never route their display text or queued inputs.
+    if (method === GROK_BUILD_QUEUE_CHANGED_METHOD) {
+      if (input.control?.assignment && sessionId === null) {
+        gate?.reject();
+      } else if (values.sessionId === input.control?.nativeSessionId) {
+        if (sessionId === null || isReplay(values, {})) gate?.reject();
+        else gate?.notification(method, values, {});
+      }
+      return;
+    }
     const update = method === '_x.ai/session/prompt_complete' ? values : record(values.update);
-    if (isReplay(values, update)) return;
+    if (isReplay(values, update) || (gate && sessionId === null)) {
+      gate?.reject();
+      return;
+    }
+    if (gate && !gate.notification(method, values, update)) return;
     interactions.observe(values.sessionId, update);
     // A process serves one session tree; nested subagents report their children on their own session.
     const subagent = typeof update.sessionUpdate === 'string' && SUBAGENT_UPDATES.has(update.sessionUpdate);
@@ -183,6 +203,7 @@ export function createGrokBuildAcpBoundary(input: CreateGrokBuildAcpBoundaryInpu
   const models: AcpNotificationHandler = ({ params }) => {
     if (phase === 'closed') return;
     const values = record(params);
+    if (gate && !gate.notification('_x.ai/models/update', values, {})) return;
     const report = grokBuildModelState(params);
     recordModels(Array.isArray(values.availableModels) ? report.models : undefined);
     // A catalog refresh without a session does not identify that session's selected model.
@@ -202,8 +223,22 @@ export function createGrokBuildAcpBoundary(input: CreateGrokBuildAcpBoundaryInpu
   const intake = (request: GrokBuildNativeRequest) => {
     live.add(request);
     void request.written.finally(() => live.delete(request));
-    if (phase === 'closed' || !interactions.admit(request)) {
+    if (phase === 'closed' || (gate && (phase === 'unbound' || !gate.admit(request)))) {
+      if (phase === 'unbound') gate?.reject();
       request.cancel();
+      return;
+    }
+    if (!interactions.admit(request)) {
+      request.cancel();
+      return;
+    }
+    if (gate && !input.control!.sent()) {
+      if (phase !== 'new' || !input.openingTrust || request.kind !== 'trust' || !ours(request.requestingSessionId)) {
+        gate.reject();
+        request.cancel();
+      } else {
+        input.openingTrust(gate.openingTrust(request));
+      }
       return;
     }
     const route = router.active();
@@ -211,7 +246,7 @@ export function createGrokBuildAcpBoundary(input: CreateGrokBuildAcpBoundaryInpu
       route.onRequest(request);
       return;
     }
-    if (request.kind === 'trust' && input.openingTrust && ours(request.requestingSessionId)) {
+    if (!gate && request.kind === 'trust' && input.openingTrust && ours(request.requestingSessionId)) {
       input.openingTrust(request);
       return;
     }
@@ -225,9 +260,11 @@ export function createGrokBuildAcpBoundary(input: CreateGrokBuildAcpBoundaryInpu
     request.signal.addEventListener('abort', () => releaseHeld(request), { once: true });
   };
 
+  const acceptingReplies = () => phase !== 'closed';
+  const authorize = gate && (() => acceptingReplies() && gate.canAnswer() && acceptingReplies());
   const reverseRequestHandlers = Object.freeze(Object.fromEntries(
     (Object.entries(GROK_BUILD_NATIVE_REQUEST_METHODS) as [GrokBuildNativeRequestKind, string][])
-      .map(([kind, method]) => [method, createGrokBuildNativeRequestHandler(kind, intake, () => ++occurrences)]),
+      .map(([kind, method]) => [method, createGrokBuildNativeRequestHandler(kind, intake, () => ++occurrences, authorize)]),
   ));
 
   const takeHeldRequests = () => {
@@ -244,10 +281,12 @@ export function createGrokBuildAcpBoundary(input: CreateGrokBuildAcpBoundaryInpu
   };
 
   return Object.freeze<GrokBuildAcpBoundary>({
+    ...(gate && { interactiveTrust: !!input.control?.execution && !!input.openingTrust, acknowledgeNew: gate.acknowledged }),
     commands: () => (phase === 'closed' ? null : commands),
-    extensions: createGrokBuildAcpExtensionRegistry(),
+    extensions: createGrokBuildAcpExtensionRegistry({ observeQueue: !!gate, observeRoster: !!input.control?.assignment }),
     reverseRequestHandlers,
     notificationHandlers: Object.freeze({
+      ...(gate && { [GROK_BUILD_QUEUE_CHANGED_METHOD]: notification }),
       'session/update': notification,
       '_x.ai/session/update': notification,
       '_x.ai/session_notification': notification,
@@ -255,6 +294,9 @@ export function createGrokBuildAcpBoundary(input: CreateGrokBuildAcpBoundaryInpu
       '_x.ai/models/update': models,
     }),
     bindSession(nextSessionId, nextPhase) {
+      if (gate && (nextSessionId !== input.control?.nativeSessionId || nextPhase !== 'new')) {
+        throw new Error('grok_build_acp_session_binding_invalid');
+      }
       if (phase === 'unbound' || (phase === 'new' && sessionId === null && nextPhase === 'new')) {
         sessionId = nextSessionId;
         phase = nextPhase;
@@ -264,6 +306,7 @@ export function createGrokBuildAcpBoundary(input: CreateGrokBuildAcpBoundaryInpu
     },
     markReady() {
       if ((phase !== 'new' && phase !== 'loading') || sessionId === null) throw new Error('grok_build_acp_session_phase_invalid');
+      gate?.markReady();
       phase = 'ready';
     },
     bindTurnRoute(route) {

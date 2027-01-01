@@ -8,6 +8,7 @@ import { createAcpStandardSessionOperations } from '@agen-ai/acp-transport/clien
 import { AcpClientError } from '@agen-ai/acp-transport';
 import { createAbortScope, createCleanupScope, ProviderStartupCleanupError } from '@agen-ai/provider-kit';
 
+import { grokBuildLaunchOptions } from '../controlTypes.js';
 import { createGrokBuildAcpBoundary } from './acpBoundary.js';
 import { closeGrokBuildAcpSession, initializeGrokBuildAcpSession } from './acpLifecycle.js';
 import {
@@ -21,6 +22,7 @@ import { createGrokBuildEnvironmentTransport } from './environment/transport.js'
 import { createGrokBuildProcessReporter } from './diagnostics.js';
 import { grokBuildLogPaths } from './environmentVariables.js';
 import { createGrokBuildAcpClient } from './unknownMessages.js';
+import { bindSandboxProcess } from './controls/sandbox.js';
 import { createGrokBuildLaunch } from './launch.js';
 import { createGrokBuildContextUsageState } from './mapperTypes.js';
 import type { GrokBuildProcess } from './nativeProcess.js';
@@ -83,7 +85,10 @@ export function createGrokBuildNativeRuntimeFactory(
       return settledFailure instanceof GrokBuildNativeRuntimeError && settledFailure.processDiagnostics ? settledFailure : undefined;
     };
     let closed = false;
+    const { control } = input;
+    const requestOptions = { timeoutMs: options.limits?.requestTimeoutMs ?? 30_000 };
     let nativeClose: Promise<void> | undefined;
+    let closeOwned: (() => Promise<void> | undefined) | undefined;
     let environment: GrokBuildEnvironmentObservation | null = null;
     const dispose = async () => {
       closed = true;
@@ -99,8 +104,13 @@ export function createGrokBuildNativeRuntimeFactory(
       startup.signal.throwIfAborted();
       if (!input.source.isCurrent()) throw new GrokBuildNativeRuntimeError('grok_build_environment_source_changed');
       const workspaceRoot = await realpath(input.workingDirectory);
-      const launch = createGrokBuildLaunch(options, input.settings?.permissionMode, workspaceRoot);
-      const boundary = createGrokBuildAcpBoundary({ onModels: options.onModels, openingTrust: input.openingTrust });
+      const execution = control?.execution;
+      const permissionMode = control ? execution?.selection.permissionMode : input.settings?.permissionMode;
+      control?.check();
+      const launch = createGrokBuildLaunch(options, permissionMode, workspaceRoot, control?.launch, execution?.selection);
+      const boundary = createGrokBuildAcpBoundary({
+        onModels: options.onModels, openingTrust: input.openingTrust, ...(control && { control }),
+      });
       cleanup.defer(() => boundary.close());
       startup.signal.throwIfAborted();
       if (!input.source.isCurrent()) throw new GrokBuildNativeRuntimeError('grok_build_environment_source_changed');
@@ -108,6 +118,7 @@ export function createGrokBuildNativeRuntimeFactory(
       let child: GrokBuildProcess;
       try {
         input.onProviderExecutionStarted?.();
+        control?.check();
         child = process.start(launch, options.processFactory);
         startedProcess = true;
       } catch (error) {
@@ -120,6 +131,20 @@ export function createGrokBuildNativeRuntimeFactory(
         await process.terminate();
         capacity.release();
       });
+      if (execution) {
+        const { selection, observer } = execution;
+        if (selection.noAutoUpdate) observer.sent('noAutoUpdate', 'launch.noAutoUpdate', true);
+        if (selection.permissionMode) observer.sent('permissionMode', 'launch.permissionMode', selection.permissionMode);
+        for (const field of grokBuildLaunchOptions) {
+          if (Object.hasOwn(selection, field)) observer.sent(field, `launch.${field}`, selection[field]);
+        }
+        if (selection.sandboxProfile) observer.sent('sandboxProfile', 'launch.sandboxProfile', selection.sandboxProfile);
+        const threshold = selection.autoCompactThresholdPercent;
+        if (threshold !== undefined) observer.sent('autoCompactThresholdPercent', 'session.auto_compact_threshold_percent', threshold);
+        if (selection.webSettings) observer.sent('webSettings', 'profile.webSettings', selection.webSettings);
+        if (selection.instructionFiles) observer.sent('instructionFiles', 'paths.extra_rule_dirs', selection.instructionFiles);
+        if (selection.nativeSources) observer.sent('nativeSources', 'profile.nativeSources', selection.nativeSources);
+      }
       // The client never gets Grok's stderr, so its diagnostics hold only transport notes and no Grok stderr
       // line can pass for an ignored response.
       const client = createGrokBuildAcpClient(options, {
@@ -140,6 +165,16 @@ export function createGrokBuildNativeRuntimeFactory(
       cleanup.defer(() => client.dispose());
       // Runs before the client closes, which would stop writing answers: every open request gets Grok's cancel.
       cleanup.defer(() => boundary.drain(options.limits?.cancelGraceMs ?? GROK_BUILD_CANCEL_GRACE_MS));
+      if (control) {
+        closeOwned = () => {
+          if (!nativeClose && !closed && !settledFailure && control.canClose() && control.nativeSessionId) {
+            boundary.cancelHeldRequests();
+            nativeClose = reportDeadline(closeGrokBuildAcpSession(client, control.nativeSessionId, requestOptions, true),
+              'grok_build_session_close_timeout').then(() => control.closed());
+          }
+          return nativeClose;
+        };
+      }
       void client.closed.then((result) => {
         if (!closed && result.kind !== 'disposed') {
           fail(process.error('grok_build_acp_transport_failed', result.error));
@@ -161,6 +196,7 @@ export function createGrokBuildNativeRuntimeFactory(
       const session = await initializeGrokBuildAcpSession({
         client,
         boundary,
+        ...(control && { control, onInitialized: () => bindSandboxProcess(control, child, () => closed) }),
         clientInfo: options.clientInfo,
         authMode: options.authMode,
         workspaceRoot,
@@ -173,10 +209,10 @@ export function createGrokBuildNativeRuntimeFactory(
         requestTimeoutMs: options.limits?.requestTimeoutMs,
       });
       options.onModels?.(session.attestation.settings, session.attestation.observationSequence);
-      assertGrokBuildPermissionMode(input.settings?.permissionMode, boundary.sessionState().permissionMode);
+      if (!control) assertGrokBuildPermissionMode(input.settings?.permissionMode, boundary.sessionState().permissionMode);
       const settingsMemory = input.settingsMemory ?? createGrokBuildSessionSettingsMemory();
       const applySettings: GrokBuildMaterializedSession['applySettings'] = (settings, signal, onProviderExecutionStarted, selection) =>
-        applyGrokBuildSessionSettings({
+        control ? Promise.reject(new GrokBuildNativeRuntimeError('grok_build_control_frozen')) : applyGrokBuildSessionSettings({
           client: { request: (method, params, requestOptions) =>
             reportDeadline(client.request(method, params, requestOptions), 'grok_build_configuration_timeout') },
           providerThreadId: session.providerThreadId,
@@ -193,7 +229,7 @@ export function createGrokBuildNativeRuntimeFactory(
           ...(signal === undefined ? {} : { signal }),
           requestTimeoutMs: options.limits?.requestTimeoutMs,
         });
-      await applySettings(input.settings ?? {}, startup.signal, undefined,
+      if (!control) await applySettings(input.settings ?? {}, startup.signal, undefined,
         input.effortOmissions === undefined ? undefined : { omissions: input.effortOmissions });
 
       const transport = createGrokBuildEnvironmentTransport({
@@ -221,10 +257,10 @@ export function createGrokBuildNativeRuntimeFactory(
       cleanup.defer(() => input.source.signal.removeEventListener('abort', onSourceAbort));
       startup.signal.throwIfAborted();
 
-      const requestOptions = { timeoutMs: options.limits?.requestTimeoutMs ?? 30_000 };
       const standard = createAcpStandardSessionOperations(client);
       return Object.freeze<GrokBuildMaterializedSession>({
         ...session,
+        ...(control && { control }),
         drainOnExit,
         reportFailure: process.failure,
         readBranchPosition: createGrokBuildBranchPositionReader({
@@ -251,6 +287,7 @@ export function createGrokBuildNativeRuntimeFactory(
         sessionState: boundary.sessionState,
         modeObservation: boundary.modeObservation,
         async setMode(modeId, expected, signal) {
+          if (control) throw new GrokBuildNativeRuntimeError('grok_build_control_frozen');
           let acknowledged = expected;
           await reportDeadline(client.request('session/set_mode', { sessionId: session.providerThreadId, modeId }, {
             ...requestOptions, signal,
@@ -263,13 +300,14 @@ export function createGrokBuildNativeRuntimeFactory(
           }), 'grok_build_mode_set_timeout');
           return acknowledged;
         },
-        launchPermissionMode: input.settings?.permissionMode,
+        launchPermissionMode: permissionMode,
         applySettings,
         takeUnrestoredSettings: () => settingsMemory.unrestored.splice(0),
         takeIgnoredResponses: createGrokBuildIgnoredResponseCounter(client),
         bindTurnRoute: boundary.bindTurnRoute,
         async dispose() {
-          if (!nativeClose && !closed && session.attestation.closeSession && !settledFailure) {
+          if (closeOwned) closeOwned();
+          else if (!nativeClose && !closed && session.attestation.closeSession && !settledFailure) {
             boundary.cancelHeldRequests();
             nativeClose = reportDeadline(closeGrokBuildAcpSession(client, session.providerThreadId, requestOptions),
               'grok_build_session_close_timeout');
@@ -286,7 +324,7 @@ export function createGrokBuildNativeRuntimeFactory(
         void process.failure('grok_build_process_start_failed');
       }
       try {
-        await dispose();
+        try { await closeOwned?.(); } finally { await dispose(); }
       } catch (cleanupError) {
         throw new ProviderStartupCleanupError([startupError, cleanupError], dispose);
       }

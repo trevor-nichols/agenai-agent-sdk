@@ -76,7 +76,8 @@ function readModel(row: CodexJsonObject, display: CodexDisplay) {
   return { identity, row: { ...row, supportedReasoningEfforts: [...options.values()] } };
 }
 
-async function readModels(client: CodexAppServerClient, display: CodexDisplay, signal: AbortSignal) {
+async function readModels(client: CodexAppServerClient, display: CodexDisplay, signal: AbortSignal,
+  inspectModel?: (row: CodexJsonObject) => void) {
   const identities = new Map<string, NativeModel>();
   const models: NativeModel[] = [];
   const data: CodexJsonObject[] = [];
@@ -95,6 +96,8 @@ async function readModels(client: CodexAppServerClient, display: CodexDisplay, s
 
     for (const raw of rows) {
       const { identity, row } = readModel(codexRecord(raw), display);
+      // A controlled launch also needs the tier and runtime facts on duplicate rows.
+      inspectModel?.(row);
       // A picker ID cannot also name a different dispatch model, even on a later page.
       const previous = identities.get(identity.model) ?? identities.get(identity.picker);
       if (previous) {
@@ -182,9 +185,10 @@ export function verifiedCatalogOffers(catalog: AgentConfigurationCatalog, model:
 export async function readVerifiedCodexCatalog(
   client: CodexAppServerClient, cwd: string, config: CodexJsonValue, display: CodexDisplay, signal: AbortSignal,
   checkPrivate?: (value: unknown) => void,
+  inspectModel?: (row: CodexJsonObject) => void,
 ): Promise<{ catalog: AgentConfigurationCatalog; effective: CodexEffectiveSettings; signature: string }> {
   try {
-    const { models, data } = await readModels(client, display, signal);
+    const { models, data } = await readModels(client, display, signal, inspectModel);
     const profiles = await readCodexPermissionProfiles(client, cwd, signal, true);
     if (profiles === 'refused') incomplete();
     signal.throwIfAborted();

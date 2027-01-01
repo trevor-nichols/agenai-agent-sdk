@@ -1,6 +1,6 @@
 {
   "name": "@agen-ai/provider-grok-build",
-  "version": "0.5.4",
+  "version": "0.5.5",
   "private": false,
   "description": "Native Grok Build provider for the AgenAI coding-agent runtime.",
   "type": "module",
@@ -46,6 +46,7 @@
     "@agen-ai/agent-runtime": "workspace:^",
     "@agen-ai/provider-kit": "workspace:^",
     "@agen-ai/validation": "workspace:^",
+    "smol-toml": "catalog:",
     "zod": "catalog:"
   },
   "devDependencies": {

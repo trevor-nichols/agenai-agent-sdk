@@ -11,6 +11,8 @@ import type { CursorAuthentication } from './authentication.js';
 import { cursorCleanupCompleted, cursorCleanupOwed, cursorCleanupResult, withinCursorDeadline, type CursorCleanup } from './cleanup.js';
 import { createCursorCollaboration } from './collaboration.js';
 import type { CursorConfiguration, CursorSelections } from './configuration.js';
+import type { CursorControlRuntime } from './controls.js';
+import { admitCursorSend, verifyCursorSend } from './controlWire.js';
 import type { CursorCredentialWarning } from './credentials.js';
 import type { CursorDisplay } from './display.js';
 import { createCursorIngress } from './ingress.js';
@@ -20,6 +22,7 @@ import { createCursorCloseReport, createCursorJoinedWrite, type CursorCleanupWai
 import { CursorFailure, cursorError, isCursorTransportFailure, type CursorNative } from './native.js';
 import { CURSOR_CONFIGURATION_FIELDS, CURSOR_DEFAULT_OPTION, CURSOR_DEFAULT_SETTING_SOURCES } from '../index.js';
 import type { CursorAgent, CursorProviderOptions } from './options.js';
+import { isCursorAbort } from './turnOutcome.js';
 import { startCursorRun, type CursorExecution } from './turn.js';
 import { awaitCursorApplication } from './rejections.js';
 import { cursorTurnMessage } from './turnInput.js';
@@ -68,6 +71,7 @@ export function createCursorSession(input: {
   closeAgent: (write?: CursorJoinedWrite) => Promise<void>; onClosed: () => void; closeTimeoutMs: number;
   onCloseAttempt?: (attempt: Promise<CursorCleanup>) => void;
   initialRun?: CursorInitialRun;
+  controls?: CursorControlRuntime;
   // Each sends its call to Cursor through `native.dispatch` when invoked.
   management: Partial<Record<'archive' | 'unarchive' | 'delete', (write: CursorJoinedWrite) => Promise<unknown>>>;
   onReconfiguration: (work: Promise<unknown>) => void;
@@ -75,7 +79,8 @@ export function createCursorSession(input: {
     Promise<{ agent: CursorAgent; close: (write?: CursorJoinedWrite) => Promise<void>; abandon: () => Promise<void> }>;
 }): { session: AgentProviderSession; disposeSession: () => Promise<void> } {
   const { binding, sessionId, auth, catalog, options, display, native, onClosed, reconfigure, initialRun, management } = input;
-  const settings = options.settingSources ?? CURSOR_DEFAULT_SETTING_SOURCES;
+  const { controls } = input;
+  const settings = controls?.selection.settingSources ?? options.settingSources ?? CURSOR_DEFAULT_SETTING_SOURCES;
   const pluginsEnabled = settings.includes('plugins') || (settings.length === 1 && settings[0] === 'all');
   let agent = input.agent;
   let selections = input.selections;
@@ -152,19 +157,28 @@ export function createCursorSession(input: {
     const execution = own(startCursorRun({
       ...turn, sessionId, cwd: input.cwd, native, display, collaboration, ingress, manual: false,
       expectedAgentId: binding.conversationId,
+      control: controls && {
+        observer: controls.observer, variant: controls.variant,
+        runChecked: controls.runChecked, closeMcpApprovals: controls.closeMcpApprovals,
+        confirmInitialRun: initialRun?.confirmAgent,
+        ...(controls.selection.abortOnCancel && { abortOnCancel: true }),
+      },
       prepare: (signal) => input.refreshCredentials(signal, false), ...marketplace,
       ...(options.limits === undefined ? {} : { limits: options.limits }),
       start: async (delta, signal, connection, write) => {
         const message = await cursorTurnMessage(turn.parts, signal);
+        if (controls) await verifyCursorSend(controls, agent, display, signal);
         signal.throwIfAborted();
         native.acknowledge('onProviderExecutionStarted', () => turn.onProviderExecutionStarted?.());
         signal.throwIfAborted();
+        const mode = turn.interactionMode === 'plan' ? 'plan' : 'agent';
+        const selected = controls && admitCursorSend(controls, mode, signal, turn);
         const send = () => native.dispatch('send prompt', 'agent.send', () => agent.send(message, {
-          mode: turn.interactionMode === 'plan' ? 'plan' : 'agent',
+          mode, ...selected,
           onDelta: delta,
           local: { onConnectionStateChange: connection },
-        }), write);
-        return initialRun ? initialRun.claim(send) : send();
+        }), write, selected?.signal && { isCancellation: isCursorAbort });
+        return initialRun ? initialRun.claim(send, selected?.signal) : send();
       },
     }));
     latestTurn = execution;

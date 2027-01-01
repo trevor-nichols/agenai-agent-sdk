@@ -16,10 +16,10 @@ curl -fsSL https://opencode.ai/v2/install | bash
 opencode --version
 ```
 
-Use matching local archives for the 0.5.4 candidate. Once published, install the packages together.
+Use matching local archives for the 0.5.5 candidate. Once published, install the packages together.
 
 ```sh
-npm install @agen-ai/agent-host@0.5.4 @agen-ai/agent-protocol@0.5.4 @agen-ai/provider-opencode@0.5.4
+npm install @agen-ai/agent-host@0.5.5 @agen-ai/agent-protocol@0.5.5 @agen-ai/provider-opencode@0.5.5
 ```
 
 To work from source, use a built checkout of this repository or its matching local archives, as

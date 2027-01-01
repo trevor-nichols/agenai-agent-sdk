@@ -12,10 +12,10 @@ The [package README](../../packages/provider-cursor/README.md) is the full refer
 
 Install Cursor's SDK beside the provider. Use the same version of every AgenAI package.
 
-Use matching local archives for the 0.5.4 candidate. Once published, install the packages together.
+Use matching local archives for the 0.5.5 candidate. Once published, install the packages together.
 
 ```sh
-npm install @agen-ai/agent-host@0.5.4 @agen-ai/agent-protocol@0.5.4 @agen-ai/provider-cursor@0.5.4 @cursor/sdk
+npm install @agen-ai/agent-host@0.5.5 @agen-ai/agent-protocol@0.5.5 @agen-ai/provider-cursor@0.5.5 @cursor/sdk
 ```
 
 Version `0.5.1` adds the `credentialDiscovery` option and `cursor.run_selection.v1` attachment.
@@ -113,15 +113,56 @@ You can add native MCP servers (`mcpServers`), supply Cursor's native MCP author
 (`onMcpAuthRequest`) and a native local agent store (`agentStore`). These add to Cursor's own setting sources, which
 load by default.
 
+## Approve one Local run
+
+Use [the controlled driver](../../packages/provider-cursor/README.md#approve-one-local-run)
+when you need to approve one complete variant and inspect the native send. Give
+`createCursorControlledProvider` a dedicated SDK login or an explicit key and a
+host-controlled authority revision. An optional positive safe integer `cursorTeamId` applies
+to both discovery and creation.
+Choose one complete advertised variant, including explicit Max when required.
+Auto and routing aliases are unavailable for this flow. Repeated descriptive aliases are
+never launch choices. An alias that collides with a canonical ID blocks discovery.
+
+For example, if the catalog offers standard/slow, standard/fast and extended/slow,
+a request for extended/fast fails before Cursor creates an agent. To require a
+pre-input model report, pass `requireBeforeInput: ['model']`. Missing proof stops
+the Task. Tool filters, source lists, shell sandbox, retries, Auto-review and Plan
+are native options. The [evidence table](../native-controls.md#cursor-local)
+explains what their receipts can establish.
+
+Keep `launch.approval` private. Use `launch.configuration` with the host and
+`launch.interactionMode` on the Task. After closing and disposing, check
+`launch.receipt()` and use `parseCursorControlReceipt` for offline replay.
+A cleanup failure can outlive a successful run.
+
+### Limits, cancellation and structured Tasks
+
+Use [run options](../../packages/provider-cursor/README.md#approve-run-options)
+from `menu.runOptions` on a new controlled run. Set positive integer
+`selection.maxSteps` or `selection.maxOutputTokens` for post-call main-loop limits.
+Allow for overshoot, reconnects, child usage and possible account refusal.
+`selection.abortOnCancel: true` sends the owned signal. Always drain and close.
+If handoff is uncertain, reconcile the original agent before deciding what to do.
+
+For a separately approved structured Task, select a concrete eligible model and
+supply `output` to preparation and the turn. Use only a successful, correlated
+`RunResult.structuredOutput` validated against the original schema.
+
 ## Permission modes and approvals
 
-Approvals are **unsupported**. Headless Cursor has no port through which a person could answer an approval, so
-Cursor decides on its own, using its own settings, hooks, sandbox defaults and Auto-review. The provider reports the
-tool, shell and MCP activity Cursor performs, and never opens a request.
+The ordinary driver leaves decisions with Cursor. For one controlled run, configure
+`onToolApproval` and explicitly select `toolApproval: 'host'`. The private callback
+receives selected shell, file and MCP operations. The native SDK chooses which
+calls to present. Follow the [private request contract](../../packages/provider-cursor/README.md#handle-private-requests).
+Return the exact request ID and honor cancellation. Decline when unknown child
+scope cannot meet your policy.
 
 ## Questions
 
-Questions are unsupported for the same reason: headless Cursor has no elicitation response port.
+Ordinary questions have no public response channel. Configure `onMcpElicitation`
+and select `mcpElicitation: 'host'` for private MCP URL challenges. This is separate
+from `onMcpAuthRequest`. Accepting a completed challenge can retry the tool.
 
 ## Subagents
 
@@ -157,8 +198,8 @@ macOS and Linux, with Node.js 22.13 or newer for the recorded SDK releases. Wind
 
 ## Limitations
 
-- Approvals and questions are unsupported, as above.
-- Branching and native structured output are unsupported.
+- Public approval and question events have no response channel. Selected private callbacks use the factory handlers.
+- Branching is unavailable. Structured output requires the controlled route and an eligible peer and model.
 - A background subagent can stay open when Cursor reports no individual outcome for it.
 - An in-memory checkpoint fallback keeps the turn's outcome but warns that resumption after process exit is
   unconfirmed.

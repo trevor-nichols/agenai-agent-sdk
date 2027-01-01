@@ -140,6 +140,10 @@ export function cursorSdkCensus(extra: readonly string[] = [], patch?: ReadonlyM
   // expression's value, judged where that value goes.
   const inspected = (node: ts.Node): boolean => {
     const parent = node.parent;
+    // A strict reference comparison yields only a Boolean. A call or assignment inside
+    // either operand still has its own parent and must pass the ordinary ownership check.
+    if (ts.isBinaryExpression(parent) && (parent.operatorToken.kind === ts.SyntaxKind.ExclamationEqualsEqualsToken
+      || parent.operatorToken.kind === ts.SyntaxKind.EqualsEqualsEqualsToken)) return true;
     if (logical(parent)) return parent.left === node && parent.operatorToken.kind !== ts.SyntaxKind.QuestionQuestionToken;
     return ts.isTypeOfExpression(parent) || (ts.isPrefixUnaryExpression(parent) && parent.operator === ts.SyntaxKind.ExclamationToken)
       || (ts.isConditionalExpression(parent) && parent.condition === node) || (ts.isIfStatement(parent) && parent.expression === node);

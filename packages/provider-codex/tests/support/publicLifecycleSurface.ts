@@ -18,7 +18,8 @@ export interface LifecycleMethod {
 
 function isRuntimeContract(declaration: ts.Declaration): boolean {
   const place = placeOf(declaration.getSourceFile().fileName);
-  return place?.name === 'agent-runtime' || place?.name === 'provider-codex';
+  // The controlled factory exposes discover and prepare through the provider kit's shared contract.
+  return place?.name === 'agent-runtime' || place?.name === 'provider-codex' || place?.name === 'provider-kit';
 }
 
 function publicEntrypoints(graph: Graph): [string, ts.SourceFile][] {

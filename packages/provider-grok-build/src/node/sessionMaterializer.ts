@@ -4,6 +4,7 @@
 
 import { isAbsolute } from 'node:path';
 import type { AgentSessionBranchSource } from '@agen-ai/agent-protocol';
+import type { GrokBuildControlRuntime } from './controls/runtime.js';
 import type { GrokBuildProviderOptions } from '../options.js';
 import { createGrokBuildNativeRuntimeFactory } from './nativeRuntime.js';
 import type { GrokBuildEnvironmentRuntime } from './environment/runtime.js';
@@ -14,6 +15,7 @@ import type { GrokBuildEffortOmission } from './effortOmissions.js';
 export type { GrokBuildMaterializedSession } from './nativeContracts.js';
 
 export interface GrokBuildSessionMaterializeInput {
+  readonly control?: GrokBuildControlRuntime;
   readonly sessionId: string;
   readonly workingDirectory: string;
   readonly providerThreadId: string | null;

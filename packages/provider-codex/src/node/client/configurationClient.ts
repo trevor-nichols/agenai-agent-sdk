@@ -30,6 +30,21 @@ interface CodexManagedRequirementsRead {
 }
 
 export class CodexAppServerConfigurationClient extends CodexAppServerIngress {
+  /** The native policy response, independent of the credential reader's cached fallback. */
+  readControlRequirements(signal: AbortSignal): Promise<CodexJsonValue> {
+    return this.request('configRequirements/read', {}, { signal });
+  }
+
+  readModelProviderCapabilities(signal: AbortSignal): Promise<CodexJsonValue> {
+    return this.request('modelProvider/capabilities/read', {}, { signal });
+  }
+
+  listControlFeatures(
+    input: { names: readonly string[]; limit: number; cursor?: string; threadId?: string }, signal: AbortSignal,
+  ): Promise<CodexJsonValue> {
+    return this.request('experimentalFeature/list', { ...input, compact: false }, { signal });
+  }
+
   async listModels(
     input: Readonly<{
       limit?: number;

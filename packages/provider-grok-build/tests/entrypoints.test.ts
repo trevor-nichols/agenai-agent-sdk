@@ -62,6 +62,7 @@ const importEntrypoints = `
     root: Object.keys(root),
     provider: root.GROK_BUILD_PROVIDER_KEY,
     driver: typeof node.createGrokBuildProviderDriver,
+    controlled: typeof node.createGrokBuildControlledProvider,
     processPeer: typeof testing.createScriptedGrokBuildProcess,
     executablePeer: typeof testing.writeScriptedGrokBuildExecutable,
     effects: [...effects],
@@ -76,9 +77,10 @@ test('the built entrypoints load without process, environment or file effects', 
   assert.ifError(child.error);
   assert.equal(child.status, 0, child.stderr);
   assert.deepEqual(JSON.parse(child.stdout), {
-    root: ['GROK_BUILD_PROVIDER_DESCRIPTION', 'GROK_BUILD_PROVIDER_KEY', 'createGrokBuildCapabilities'],
+    root: ['GROK_BUILD_PROVIDER_DESCRIPTION', 'GROK_BUILD_PROVIDER_KEY', 'createGrokBuildCapabilities', 'parseGrokBuildControlReceipt'],
     provider: 'grok_build',
     driver: 'function',
+    controlled: 'function',
     processPeer: 'function',
     executablePeer: 'function',
     effects: [],

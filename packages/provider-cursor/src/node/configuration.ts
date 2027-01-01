@@ -38,11 +38,32 @@ export function readSelections(configuration: AgentSessionConfiguration): Cursor
   return selections;
 }
 
-export function createCursorConfiguration(input: {
-  sdk?: CursorSdkModule; auth: CursorAuthentication; route: CursorCredentialRoute;
-  display: CursorDisplay; native: CursorNative;
-}) {
-  const { sdk, auth, route, display, native } = input;
+interface CursorModelSource {
+  readonly sdk?: CursorSdkModule | undefined;
+  readonly auth: CursorAuthentication;
+  readonly route: CursorCredentialRoute;
+  readonly native: CursorNative;
+}
+
+function requestModels({ sdk, auth, route, native }: CursorModelSource, scope: AbortSignal, cursorTeamId?: number, check?: () => void) {
+  scope.throwIfAborted();
+  auth.assertRoute();
+  if (!sdk) throw new CursorFailure(cursorError('cursor_sdk_not_installed', 'The Cursor SDK is unavailable.'));
+  const options = { ...credentialOptions(route), ...(cursorTeamId === undefined ? {} : { teamId: cursorTeamId }) };
+  check?.();
+  return native.call('model catalog', () => sdk.Cursor.models.list(options), scope);
+}
+
+/** The controlled snapshot has its own deadline and needs the original rows before any legacy projection. */
+export function loadCursorModels(input: CursorModelSource, signal?: AbortSignal, cursorTeamId?: number, check?: () => void) {
+  return input.auth.withReadSignal(signal, async (scope) => {
+    const operation = requestModels(input, scope, cursorTeamId, check);
+    return awaitSignal({ operation, signal: scope });
+  });
+}
+
+export function createCursorConfiguration(input: CursorModelSource & { display: CursorDisplay }) {
+  const { display } = input;
   function option(optionId: string, name?: unknown, description?: unknown): OptionDraft {
     const label = display.memo('configuration.label', name);
     const detail = display.memo('configuration.description', description);
@@ -59,11 +80,8 @@ export function createCursorConfiguration(input: {
   }
 
   function loadModels(signal?: AbortSignal) {
-    return auth.withReadSignal(signal, async (scope) => {
-      scope.throwIfAborted();
-      auth.assertRoute();
-      if (!sdk) throw new CursorFailure(cursorError('cursor_sdk_not_installed', 'The Cursor SDK is unavailable.'));
-      const operation = native.call('model catalog', () => sdk.Cursor.models.list(credentialOptions(route)), scope);
+    return input.auth.withReadSignal(signal, async (scope) => {
+      const operation = requestModels(input, scope);
       const source = await awaitSignal({ operation, signal: scope });
       return Array.isArray(source) ? source.map(record) : [];
     });

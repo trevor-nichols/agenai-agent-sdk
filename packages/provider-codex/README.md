@@ -10,8 +10,8 @@ To require an approved account and model before sending work, use [verified sess
 
 | Entry | Use |
 | --- | --- |
-| `@agen-ai/provider-codex` | `CODEX_PROVIDER_KEY`, `CODEX_PROVIDER_DESCRIPTION` (the provider's `ProviderDescription`), per-instance configuration types, `createCodexCapabilities`, `CODEX_TURN_SELECTION_SOURCE`, `CodexTurnSelection` and `parseCodexTurnSelection` (no side effects) |
-| `@agen-ai/provider-codex/node` | `CODEX_VERIFICATION_VERSION`, `createCodexProviderDriver(options)`, `CodexProviderOptions`, `createVerifiedCodexProvider(options)`, `VerifiedCodexProviderOptions`, plus the optional `prepareCodexGuest` and `runCodexGuest` qualification helpers |
+| `@agen-ai/provider-codex` | `CODEX_PROVIDER_KEY`, `CODEX_PROVIDER_DESCRIPTION` (the provider's `ProviderDescription`), per-instance configuration types, `createCodexCapabilities`, `CodexControlSelection`, `parseCodexControlReceipt`, `CODEX_TURN_SELECTION_SOURCE`, `CodexTurnSelection` and `parseCodexTurnSelection` (no side effects) |
+| `@agen-ai/provider-codex/node` | `createCodexControlledProvider(options)`, `CODEX_VERIFICATION_VERSION`, `createCodexProviderDriver(options)`, `CodexProviderOptions`, `createVerifiedCodexProvider(options)`, `VerifiedCodexProviderOptions`, plus the optional `prepareCodexGuest` and `runCodexGuest` qualification helpers |
 | `@agen-ai/provider-codex/testing` | A scripted Codex that replays recorded codex-cli traffic, in-process or as an executable |
 
 ## Isolated Linux qualification
@@ -33,10 +33,10 @@ guests. A process with the same user or Docker authority can access its credenti
 Install Codex with OpenAI's installer (`codex --version` should work in the application's
 environment), then install the coordinated SDK packages.
 
-Use matching local archives for the 0.5.4 candidate. Once published, install the packages together.
+Use matching local archives for the 0.5.5 candidate. Once published, install the packages together.
 
 ```sh
-npm install @agen-ai/agent-host@0.5.4 @agen-ai/agent-protocol@0.5.4 @agen-ai/provider-codex@0.5.4
+npm install @agen-ai/agent-host@0.5.5 @agen-ai/agent-protocol@0.5.5 @agen-ai/provider-codex@0.5.5
 ```
 
 To work from source, build the SDK in this repository's checkout (`pnpm install`, then
@@ -77,9 +77,145 @@ image Codex saved.
 An unknown server request, `$/` methods included, gets method-not-found. Codex's self-updater is left
 alone.
 
+## Approve one Codex launch
+
+Use `createCodexControlledProvider` from `@agen-ai/provider-codex/node` for one new
+Local session and its first text Task. Keep the verified session's credential and home
+requirements below. Set `version: 1`. Use a new host authority revision for changes
+to the executable, spawner, account, key, environment, workspace inputs or policy.
+
+1. Materialize `controller.driver` through the host or registry. Call
+   `controller.discover({ instanceId, workingDirectory })` on the same instance with a
+   canonical directory. This reads the menu without starting a thread. Check `kind`,
+   then inspect `menu.models`, `menu.inherit`, `menu.exclusions` and the policy lists.
+2. Pass that discovery, the intended `sessionId`, an absolute `expiresAtMs` and a
+   `CodexControlSelection` to `controller.prepare`. Use the model's dispatch `model` and
+   an exact `reasoningEffort` from the same row. A Plan preset fixing medium requires
+   medium. Set `requireBeforeInput` only for selected fields that Codex can confirm
+   at opening. Effort and mode apply to the turn. The opening effort is a default.
+3. Review a ready `launch.proposal`. Store `launch.approval` privately under the exact
+   instance, session and directory after consent. Return it synchronously from
+   `readApproval` only while that approval is active. Use `launch.configuration` with
+   `host.openSession`, or `launch.sessionConfiguration` with `adapter.createSession`
+   and `onBindingCreated`. Run with `{ parts, interactionMode: launch.interactionMode }`.
+   Keep the host's request handler active. The driver never approves a request for you.
+   If you interrupt preparation during the final consent check, the driver refuses
+   the launch before sending `turn/start`. An interrupt after dispatch follows
+   the native turn lifecycle.
+4. Close and dispose even on refusal. Inspect `launch.receipt()` and retain the cleanup
+   owner for outstanding work. Parse a stored copy with `parseCodexControlReceipt`
+   from the package root. Check delivery, terminal status, cleanup and each field's
+   outcome separately. A refused launch retains earlier evidence. Only cleanup can
+   change afterward. A failed preparation has its own receipt. A new attempt requires
+   a fresh materialization, discovery and approval. Never retry an uncertain send.
+
+The controlled opening requires a fresh root thread. When Codex reports a native
+`thread.sessionId`, it must equal `thread.id`. A parent, fork, attachment, subagent
+source, agent nickname or agent role on that thread blocks input and pending grants.
+An explicit refusal of direct input or loss of the loaded thread also blocks both.
+After `notLoaded`, `thread/closed` or `thread/deleted`, a later idle status cannot
+restore the approval. Separate children are unaffected.
+Before input, a nonempty thread preview disqualifies the opening even when Codex
+returns an empty turn list. The receipt omits the preview text.
+An unread turn result or a thread revert also blocks input. Messages that require
+a turn ID, such as item starts, completions, text deltas and predictions, count as
+prior work even when that ID is absent or null. The same applies to a turn-scoped
+hook or a goal with positive token usage. A goal update that shows prior work
+disqualifies each thread named by the notification or the goal itself.
+Legacy command and patch approval requests
+identify the earlier work by `conversationId`. Realtime items reporting accepted turn input
+(`turnInputAccepted`) or a promoted turn item (`bemItemPromoted`) also count, even
+after the thread returns to idle. Realtime session startup, thread startup hooks,
+elapsed time on an idle goal and marking the thread unread from its start are
+compatible with a fresh opening.
+
+Codex confirms the approval policy and reviewer at opening, including inherited defaults.
+The driver checks early updates against the opening reply for that thread. A conflicting
+policy, reviewer, sandbox or permission profile blocks input and pending grants even if
+Codex later restores the original settings.
+On the approved thread, a connection or disconnection for a remote executor breaks
+local scope. A command or permissions approval naming any executor other than
+`local` also blocks grants, including pending ones. Decline and cancellation stay
+available. A missing or null approval environment ID makes no claim. MCP environment
+IDs describe server registration and do not identify the executor for an approval.
+
+If an active `thread/started` or `thread/read` snapshot explicitly names the acknowledged
+turn in progress, a conflicting model, effort or workspace blocks grants even after an
+intervening idle status. The receipt records the conflicting field and source without its
+value. Such a snapshot cannot confirm a selection or restore steering.
+If a competing turn makes attribution ambiguous, the driver stops granting requests.
+Controlled turns start their own chain. A non-null `rootTurnId` on a start reply,
+live turn boundary or active turn snapshot must match the turn's own ID.
+Older producers may omit the root or report null.
+This includes a request or live progress update on the approved thread that
+names a different turn or lacks a required turn ID, even before the start reply.
+Items, deltas, model reroutes, unread turn results and the source of a prediction
+can contradict the turn ID. None establishes a start or completion. Marking a
+thread unread from its start names no turn. Child threads keep their own turn IDs.
+The driver checks turn IDs even on callbacks it answers itself, such as
+`item/tool/call`. Standalone MCP elicitation can omit a turn ID.
+The driver can still record conflicts naming the approved turn when the start reply and
+completion agree on its ID. A completion before the reply closes only its own
+turn. The driver keeps these conflicts separately from the bounded event details.
+If too many different IDs arrive before the reply, the receipt stays incomplete
+and the driver withholds evidence for any ID it could not track.
+The turn selection remains unavailable when attribution is ambiguous.
+You can still send an offered decline or cancellation and read the turn to completion.
+
+Sandbox and profile are alternatives. For a fresh application-owned directory, discover
+in that exact directory and explicitly select `access: { kind: 'sandbox', mode: 'workspace-write' }`
+if offered. The controlled driver starts the local process there and omits `thread/start.cwd`
+to avoid Codex's implicit trust write. It checks the returned directories and sandbox
+before input and still sends the approved `turn/start.cwd`. A custom spawner must honor
+the supplied directory. Never add a trust entry to make a launch eligible.
+
+This path requires only base configuration layers (user, system and session flags),
+a stable host authority and the standard native boundary, including native temporary
+directories. A project layer, even if disabled, disqualifies this path. Trust for another
+directory has no authority. The `:workspace` profile and inherited writes still need existing
+trust for the exact directory. Unknown inherited access needs an explicit safe choice.
+An explicit reviewer requires `on-request`.
+
+For a custom profile, choose a row from `menu.permissionProfileAliases` and pass
+`access: { kind: 'profile', ...row }`. The row binds the native ID and its explicit
+`extends` parent. Codex receives only the ID as `permissions` at opening and on the
+first turn. The driver requires the matching ID, parent and sandbox at opening.
+Only direct extensions of `:read-only` or `:workspace` with an optional description
+and no other overrides qualify. The definition and its origins must match one enabled
+user or system layer with no project layers. Workspace aliases require exact existing
+trust. The driver never inherits a custom profile. A matching report establishes the
+returned settings only. It provides no proof of enforcement on individual operations.
+
+Omit `serviceTier` to inherit. Choose `{ kind: 'standard' }` only if the model's
+`serviceTiers` includes `default`. Codex can drop that reset when Fast is disabled.
+Ultrafast requires Fast unless `configRequirements/read` confirms independent speed
+modes. An explicit Ultrafast denial still applies. Every selected tier must be
+confirmed at opening. A priority tier does not establish billing.
+
+Inspect the selected model's `preferences`, `menu.webSearchModes` and the matching
+`menu.tools.default` or `menu.tools.plan`. The combined `menu.features` can include
+options available only on other models. Omit a field to inherit it. An explicit
+`false` writes the native setting. Plan disallows positive checklist updates.
+Default-mode questions need their own enabled feature.
+
+For a summary other than `none`, verbosity or positive shell selection, provide
+`readModelCatalog` to the controlled factory. Return current private JSON stdout
+from the same authorized `codex debug models` environment synchronously. Bind its
+origin and revision to `readAuthority`. Omit this reader if the origin is uncertain.
+The driver only reads the supplied snapshot and compares it with the live picker.
+It never starts another CLI or changes the credential route.
+
+Summary travels on the primary turn. Only its correlated settings event can
+confirm the value. For selected `shellTool`, `viewImage` and `imageGeneration`,
+the driver checks the root thread's flags at opening and again before input.
+You can require each selected flag before sending. These reports confirm the
+configured flags only. Tool availability and use need separate evidence.
+Verbosity, search, checklist updates and questions have no setting readback.
+The ordinary and verified drivers retain their existing defaults.
+
 ## Verified sessions
 
-The pending 0.5.4 candidate adds a verified factory and three independent ordinary driver
+SDK 0.5.4 introduced a verified factory and three independent ordinary driver
 options. Before relying on any of them, statically import `CODEX_VERIFICATION_VERSION` from
 `@agen-ai/provider-codex/node` and require `1`. Older JavaScript drivers can ignore new options.
 The marker identifies the SDK contract. The installed Codex reports its capabilities at runtime.
@@ -650,7 +786,9 @@ produce `conflict`. Missing, ambiguous, protected or oversized evidence can yiel
 Admission describes the original task at the time the SDK publishes its terminal. A pending
 steering recheck blocks new grants and steering writes. By itself it leaves the original
 `checked_before_send` admission intact. Revocation, expiry or a detected account change
-before publication yields `invalidated` even during a recheck.
+before publication yields `invalidated` even during a recheck. For a controlled session,
+a downgrade at delivery also invalidates the launch receipt. It preserves the native turn
+outcome and any earlier invalidation reason.
 
 For strict evaluation, require a successful outcome and cleanup, `checked_before_send` admission,
 matching approved, requested and observed pairs, the expected provider and no reroutes. Treat

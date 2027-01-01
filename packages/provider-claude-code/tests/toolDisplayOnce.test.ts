@@ -70,7 +70,7 @@ test('tool start records only display alterations for prompt scope', () => {
   const turn: ClaudeCodeTurnState = {
     writeOwner: claudeCodeBackgroundWrite,
     turnId, outputs, content, ordinal: 1, promptUuid: 'test', tools: new Map(), children: new Map(),
-    structuredOutput: false, interrupted: false, ended: false, dispatched: true, nativeStarted: true, settled: Promise.resolve('result' as const), settle() {},
+    structuredOutput: false, interrupted: false, ended: false, dispatched: true, nativeStart: 'prompt', settled: Promise.resolve('result' as const), settle() {},
   };
   const context: ClaudeCodeRouterContext = {
     cwd: '/workspace', state: createClaudeCodeSessionState('display-test', { capabilities: new Set(), models: [], raw: {} }, true),

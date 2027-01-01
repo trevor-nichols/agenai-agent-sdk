@@ -7,7 +7,8 @@ import { readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import test from 'node:test';
 import ts from 'typescript';
-import { cursorChunk, cursorSdkRoot } from './support/releaseRecords.js';
+import { compareHarnessVersions } from '@agen-ai/provider-kit';
+import { cursorChunk, cursorSdkRoot, installedCursorRelease } from './support/releaseRecords.js';
 import { sdkFunction } from './support/sdkInterpreter.js';
 import { classDeclaring, parseScript, walk } from './support/storeRecords.js';
 
@@ -66,6 +67,27 @@ test('the installed SDK builds a plugin server with a URL over HTTP, one with on
   for (const server of built) assert(server.pluginManaged === true && server.identifier === `plugin-probe-${String(server.name)}`);
   assert.deepEqual([built[2]!.args, built[3]!.args, built[3]!.env], [['--flag'], [], {}]);
   assert.deepEqual(build({}, 'cursor-public', 'market-id', 'probe', 'plugin-id', 'local'), []);
+});
+
+test('the HTTP builder preserves explicit connectFrom where supported and omits absent values and stdio', () => {
+  const url = 'https://mcp.example.invalid/probe';
+  const mcpServers = { routed: { url, connectFrom: 'worker' }, inherited: { url }, stdio: { command: 'run', connectFrom: 'worker' } };
+  const built = build({ mcpServers }, 'cursor-public', 'market-id', 'probe', 'plugin-id', 'local') as Built[];
+  const forwarded = compareHarnessVersions(installedCursorRelease(), '1.7.0') !== -1;
+  assert.deepEqual(built.map(server => [server.name, Object.hasOwn(server, 'connectFrom'), server.connectFrom]), [
+    ['routed', forwarded, forwarded ? 'worker' : undefined],
+    ['inherited', false, undefined],
+    ['stdio', false, undefined],
+  ]);
+});
+
+test('the SDK reader rejects unreviewed spreads even when the condition would omit them', () => {
+  for (const spread of ['input', 'input.value ? {futureField:input.value} : {}', 'input.value ? {connectFrom:input.value} : input']) {
+    const parsed = ts.createSourceFile('fixture.js', `function build(input) { return { ...${spread} }; }`, ts.ScriptTarget.Latest, true);
+    const fn = parsed.statements[0]!;
+    assert(ts.isFunctionDeclaration(fn));
+    assert.throws(() => sdkFunction(fn, () => undefined)({}), /unrecognized SDK code/u);
+  }
 });
 
 test('the installed SDK drops a later plugin server whose normalized URL repeats an earlier one', () => {

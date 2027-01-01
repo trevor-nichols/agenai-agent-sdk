@@ -6,6 +6,11 @@
 // call, the query and the process they launch are owned from the moment each is created: every exit
 // path, an abort included, closes them and ends the process group before the opening settles.
 
+import { ControlError } from '@agen-ai/provider-kit';
+
+import { verifyClaudeCodeDelivery } from '../controls/options.js';
+import type { ClaudeCodeControlRuntime } from '../controls/runtime.js';
+import { verifyClaudeCodeSpawn } from '../controls/wire.js';
 import { claudeCodeExitFacts } from '../diagnostics.js';
 import { ClaudeCodeProviderError } from '../errors.js';
 import type { ClaudeCodeProcessHost } from '../publicTypes.js';
@@ -67,6 +72,10 @@ export function readClaudeCodeInitialization(value: unknown): ClaudeCodeInitiali
 export async function openClaudeCodeConnection(input: {
   readonly sdk: ClaudeAgentSdkModule;
   readonly options: ClaudeCodeQueryOptions;
+  readonly control?: ClaudeCodeControlRuntime;
+  /** A read-only discovery query has its own fixed launch and no session approval. */
+  readonly requireVerifiedSpawn?: boolean;
+  readonly beforeSpawn?: () => void;
   readonly signal?: AbortSignal;
   /** Claude Code's stderr bytes, unchanged. */
   readonly stderr?: (chunk: Uint8Array) => void;
@@ -83,7 +92,14 @@ export async function openClaudeCodeConnection(input: {
   const processes = createClaudeCodeProcessOwner({ stderr: (chunk) => input.stderr?.(chunk), ...(input.unconfirmed ? { unconfirmed: input.unconfirmed } : {}),
     ...(input.registry ? { registry: input.registry } : {}), ...(input.host ? { host: input.host } : {}),
     ...(input.onSpawned ? { onSpawned: input.onSpawned } : {}) });
-  const options: ClaudeCodeQueryOptions = { ...input.options, spawnClaudeCodeProcess: processes.spawn };
+  const verified = input.control || input.requireVerifiedSpawn ? verifyClaudeCodeSpawn({
+    options: input.options, ...(input.control && { control: input.control }), spawn: processes.spawn,
+    beforeSpawn() {
+      if (handedOver || closing || input.signal?.aborted) throw new ControlError('canceled', input.control ? 'open' : 'discover');
+      input.beforeSpawn?.();
+    },
+  }) : undefined;
+  const options: ClaudeCodeQueryOptions = { ...input.options, spawnClaudeCodeProcess: verified?.spawn ?? processes.spawn };
   const owned: Closable[] = [];
   let starting: Promise<unknown> | undefined;
   let closing: Promise<boolean> | undefined;
@@ -139,7 +155,14 @@ export async function openClaudeCodeConnection(input: {
       query = input.sdk.query({ prompt: queue, options });
     }
     own(query, true);
-    const initialization = readClaudeCodeInitialization(await abortable(query.initializationResult(), input.signal));
+    const raw = await abortable(query.initializationResult(), input.signal);
+    if (verified) {
+      verified.verify();
+      verifyClaudeCodeDelivery(input.control, raw);
+      // A second attempt, even one the SDK catches, disqualifies the original launch.
+      input.control?.guard(verified.verify);
+    }
+    const initialization = readClaudeCodeInitialization(raw);
     return Object.freeze({ query: query as ClaudeCodeQueryReads, control: query as ClaudeCodeControl, input: queue, initialization, close,
       exited: processes.exited, owed: processes.owed });
   } catch (error) {
@@ -147,6 +170,9 @@ export async function openClaudeCodeConnection(input: {
     options.abortController?.abort();
     await close();
     if (input.signal?.aborted) throw input.signal.reason;
+    const refusal = verified?.failure();
+    if (refusal) throw refusal;
+    if (verified && error instanceof ControlError) throw error;
     // The SDK's own error text can carry harness output, so only its exit facts are kept (D34).
     const failure = new ClaudeCodeProviderError('claude_code_session_start_failed', 'Claude Code did not start the session.');
     throw Object.assign(failure, { exit: claudeCodeExitFacts(error) });

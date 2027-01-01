@@ -137,9 +137,20 @@ export function sdkFunction(fn: ts.FunctionLikeDeclaration, functions: (name: st
     if (ts.isPrefixUnaryExpression(node) && node.operator === ts.SyntaxKind.MinusToken && ts.isNumericLiteral(node.operand)) return -Number(node.operand.text);
     if (ts.isVoidExpression(node)) return void expression(node.expression, scope);
     if (ts.isArrayLiteralExpression(node)) return node.elements.map((element) => ts.isSpreadElement(element) ? unsupported(element) : expression(element, scope));
-    if (ts.isObjectLiteralExpression(node)) return Object.fromEntries(node.properties.map((entry) => {
+    if (ts.isObjectLiteralExpression(node)) return Object.fromEntries(node.properties.flatMap((entry) => {
+      // The HTTP plugin builder conditionally includes connectFrom. Evaluate its guard,
+      // but never enumerate an arbitrary SDK value or accept unreviewed spread fields.
+      if (ts.isSpreadAssignment(entry)) {
+        const conditional = entry.expression;
+        if (!ts.isConditionalExpression(conditional) || !ts.isObjectLiteralExpression(conditional.whenTrue)
+          || !ts.isObjectLiteralExpression(conditional.whenFalse) || conditional.whenFalse.properties.length
+          || conditional.whenTrue.properties.length !== 1) return unsupported(entry);
+        const field = conditional.whenTrue.properties[0]!;
+        if (!ts.isPropertyAssignment(field) || !ts.isIdentifier(field.name) || field.name.text !== 'connectFrom') return unsupported(entry);
+        return expression(conditional.condition, scope) ? [[field.name.text, expression(field.initializer, scope)]] : [];
+      }
       if (!ts.isPropertyAssignment(entry) || !(ts.isIdentifier(entry.name) || ts.isStringLiteral(entry.name)) || entry.name.text === '__proto__') return unsupported(entry);
-      return [entry.name.text, expression(entry.initializer, scope)];
+      return [[entry.name.text, expression(entry.initializer, scope)]];
     }));
     if (ts.isConditionalExpression(node)) return expression(node.condition, scope) ? expression(node.whenTrue, scope) : expression(node.whenFalse, scope);
     if (ts.isBinaryExpression(node)) return binary(node, scope);

@@ -142,6 +142,18 @@ test("with the reader paused, Codex's own callbacks are answered as they arrive"
   ]);
 });
 
+test('ordinary sessions preserve approvals for a remote executor', async t => {
+  const { codex, execution, opened } = await pausedAtRequest(t, [
+    { method: 'thread/environment/connected', params: { threadId: THREAD, environmentId: 'remote-executor' } },
+    { id: 'native-request', method: 'item/commandExecution/requestApproval', params: {
+      ...turnFields, environmentId: 'remote-executor', itemId: 'cmd', startedAtMs: 1, command: 'pwd',
+      availableDecisions: ['accept', 'decline'],
+    } },
+  ]);
+  assert.deepEqual(await execution.resolveRequest(resolutionFor(opened, 'selected', 'accept')), { status: 'delivered' });
+  assert.deepEqual(replies(codex), [{ id: 'native-request', result: { decision: 'accept' } }]);
+});
+
 test('with the reader paused, an answer to a request Codex still holds is delivered as soon as it is written', async (t) => {
   for (const [kind, request, disposition] of REQUESTS) {
     await t.test(kind, async (child) => {

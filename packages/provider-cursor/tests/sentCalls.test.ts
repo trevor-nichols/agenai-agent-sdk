@@ -29,7 +29,7 @@ const sites: Readonly<Record<string, readonly string[]>> = {
   'agent.send': ['src/node/session.ts createCursorSession.startTurn.execution.start.send'],
   'agent.reload': [operation],
   'agent.summarize': [`${operation}.execution.start`],
-  'run.cancel': ['src/node/initialRun.ts ownCursorInitialRun.release', 'src/node/turn.ts startCursorRun.dispatchCancel.sent'],
+  'run.cancel': ['src/node/initialRun.ts ownCursorInitialRun.releaseReservation', 'src/node/turn.ts startCursorRun.dispatchCancel.sent'],
   'run.steer': ['src/node/turnSteering.ts createCursorSteering.steer.sent'],
   'auth.login': ['src/node/authentication.ts createCursorAuthentication.start.run.result'],
   'auth.logout': ['src/node/authentication.ts createCursorAuthentication.startSignOut.settled'],
@@ -37,7 +37,7 @@ const sites: Readonly<Record<string, readonly string[]>> = {
 const writes = new Set(Object.keys(sites));
 const reads = new Set(['module.Agent', 'module.Cursor', 'module.getDefaultSdkAuthPath', 'module.version', 'Cursor.auth', 'Cursor.models',
   'Agent.listRuns', 'agent.agentId', 'agent.model', 'run.agentId', 'run.status', 'run.stream', 'run.wait', 'run.supports', 'auth.status',
-  'models.list']);
+  'models.list', 'module.RUN_LIMIT_REACHED_CODE', 'run.usage']);
 
 test('every write the provider sends to Cursor goes through the sent-call primitive, found by symbol', () => {
   const census = cursorSdkCensus();
@@ -79,7 +79,7 @@ function patchedOwners(edits: readonly Edit[]) {
 }
 
 test('the owner trace rejects missing, null, unrelated and conditional-spread prompt owners', t => {
-  const anchor = '}), write);\n        return initialRun';
+  const anchor = '}), write, selected?.signal && { isCancellation: isCursorAbort });\n        return initialRun';
   for (const [label, owner] of [
     ['missing', ''],
     ['null', ', null'],
@@ -93,6 +93,21 @@ test('the owner trace rejects missing, null, unrelated and conditional-spread pr
 });
 
 const S = 'src/node/session.ts', D = 'src/node/driver.ts';
+
+test('each initial run release must forward the close write, even when the opening write is available', () => {
+  const close = 'const closeAgent = async (write?: CursorJoinedWrite) => {';
+  for (const [guard, suffix] of [['awaitingStartup', ''], ['pending', ' (2)']] as const) {
+    const release = `if (initialRun?.${guard}) await initialRun.release(write);`;
+    const violations = patchedOwners([
+      [D, close, `const openingWrite = write;\n            ${close}`],
+      [D, release, release.replace('release(write)', 'release(openingWrite)')],
+    ]);
+    assert.deepEqual(violations, [
+      `${opening}.closeAgent initialRun.release#0${suffix}: forwards ${opening}.write replaced forwards ${opening}.closeAgent.write`,
+    ], guard);
+  }
+});
+
 const reconfiguring = 'const work = reconfigure(next, write, signal).then(';
 const reloading = "return settleOperation(invocationId, 'reload settings', signal, () => started, async (write) => {\n";
 const managing = '            await manage(write);\n';
@@ -164,10 +179,13 @@ test('a joined write is frozen, so a hand-off cannot be rebound in place', () =>
 
 // Review 44 C's bypasses a static census resolves, compiled beside the source: each is flagged.
 test('the static census flags every bypass shape it can resolve', () => {
-  const flagged = cursorSdkCensus(['tests/support/censusBypasses.ts']).filter(({ site }) => site.startsWith('tests/'))
+  const references = cursorSdkCensus(['tests/support/censusBypasses.ts']).filter(({ site }) => site.startsWith('tests/'));
+  const comparison = references.filter(({ site }) => site.endsWith(' comparedCall'));
+  assert.deepEqual(comparison.map(({ use }) => use).sort(), ['call', 'inspect', 'inspect']);
+  const flagged = references
     .filter((entry) => (entry.use === 'call' && !entry.dispatched) || entry.use === 'escapes')
     .map(({ member, site }) => `${site.split(' ')[1]} ${member}`);
-  assert.deepEqual([...new Set(flagged)].sort(), ['fireAndForget run.cancel', 'genericKey run.cancel', 'genericKey run.steer',
+  assert.deepEqual([...new Set(flagged)].sort(), ['comparedCall run.cancel', 'fireAndForget run.cancel', 'genericKey run.cancel', 'genericKey run.steer',
     'heldThroughAnd run.cancel', 'ownerMissing run.cancel', 'realModule Agent.create', 'sdkAgent agent.reload', 'stashed run.cancel']);
 });
 
@@ -182,6 +200,7 @@ test('the provider\'s direct fetches, timers and aborts are counted by site', ()
   assert.deepEqual(census.filter(site => site.startsWith('src/')), [
     'src/node/authentication.ts createCursorAuthentication.dispose abort',
     'src/node/cleanup.ts withinCursorDeadline.timer setTimeout',
+    'src/node/controlRequests.ts createCursorControlRequests.decide.cancel abort',
     'src/node/credentials.ts createCursorCredentialGuard.cancelDiscovery abort',
     'src/node/credentials.ts createCursorCredentialGuard.scan.finish abort',
     'src/node/credentials.ts createCursorCredentialGuard.scan.timer setTimeout',
@@ -193,6 +212,7 @@ test('the provider\'s direct fetches, timers and aborts are counted by site', ()
     'src/node/marketplacePublication.ts createMarketplacePublication.retain abort',
     'src/node/mcpAuthPublication.ts createMcpAuthPublication.begin.current.release abort',
     'src/node/session.ts createCursorSession.close.cleanup abort',
+    'src/node/turn.ts startCursorRun.dispatchCancel abort',
     'src/node/turn.ts startCursorRun.requestCancel abort',
     'src/node/unlockAttempts.ts createUnlockAttempts.pending.timer setTimeout',
   ]);

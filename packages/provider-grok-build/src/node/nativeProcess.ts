@@ -66,12 +66,20 @@ export function startGrokBuildProcess(input: StartGrokBuildProcessInput): GrokBu
     exit.resolve(Object.freeze({ code, signal }));
   });
   void exit.promise.catch(() => undefined);
+  // Failed spawns can expose pipes before Node emits the error. Never return a launch
+  // handle or record sent arguments for a child that did not start.
+  const pid = child.pid;
+  if (pid === undefined || pid <= 0) {
+    child.stdin?.destroy();
+    child.stdout?.destroy();
+    child.stderr?.destroy();
+    throw new GrokBuildProcessError('grok_build_process_spawn_failed');
+  }
   if (!child.stdin || !child.stdout || (!child.stderr && input.stderr !== 'inherit')) {
     child.kill('SIGKILL');
     throw new GrokBuildProcessError('grok_build_process_stdio_unavailable');
   }
   const stdin = child.stdin;
-  const pid = child.pid ?? 0;
   let stderrBytes = 0;
   stdin.on('error', () => undefined);
   child.stderr?.on('data', (chunk: Buffer) => {
@@ -90,7 +98,6 @@ export function startGrokBuildProcess(input: StartGrokBuildProcessInput): GrokBu
   void settledExit.catch(() => undefined);
   /** macOS answers EPERM for a group whose remaining members are all zombies; a running Grok is signalled itself. */
   const signalGroup = (signal: NodeJS.Signals) => {
-    if (pid <= 0) return;
     try {
       signalProcessGroup(pid, signal);
     } catch (error) {

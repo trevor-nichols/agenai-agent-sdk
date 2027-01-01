@@ -4,6 +4,11 @@
 
 import type { AgentConfigurationCatalog, AgentSessionConfiguration } from '@agen-ai/agent-protocol';
 
+import { readControlSnapshot } from '../controls/discovery.js';
+import { needsThreadFeatures, verifyThreadFeatures } from '../controls/featureReadback.js';
+import { matchesControlThread, matchesControlWorkspace, observeOpeningApproval } from '../controls/opening.js';
+import { matchesControlSettings } from '../controls/observation.js';
+import type { CodexControlBinding, CodexControlRuntime } from '../controls/runtime.js';
 import { readCodexCallback } from '../applicationCallbacks.js';
 import type { CodexEffectiveSettings } from '../effectiveSettings.js';
 import type { CodexAppServerClient } from '../client.js';
@@ -35,6 +40,7 @@ interface SessionAuthority {
 }
 
 export interface CodexSessionVerification {
+  readonly controls?: CodexControlRuntime;
   readonly effectiveSettings: () => CodexEffectiveSettings;
   readonly assertSelection: (configuration: AgentSessionConfiguration) => void;
   readonly verify: (client: CodexAppServerClient, signal: AbortSignal, params?: CodexJsonObject) => Promise<void>;
@@ -87,7 +93,10 @@ function contradictsCompaction(settings: CodexJsonObject, approval: CodexApprova
 }
 
 /** Consuming the binding before any await prevents a competing open, branch or resume from borrowing it. */
-export function claimCodexApproval(authority: SessionAuthority, configuration: AgentSessionConfiguration): CodexSessionVerification {
+export function claimCodexApproval(
+  authority: SessionAuthority, configuration: AgentSessionConfiguration, binding?: CodexControlBinding,
+): CodexSessionVerification {
+  const controls = binding?.current();
   const approval = readChoice(authority);
   const snapshot = authority.take(approval.binding);
   const { source, scope: { workingDirectory } } = authority;
@@ -100,11 +109,22 @@ export function claimCodexApproval(authority: SessionAuthority, configuration: A
   const replaced = new WeakSet<CodexAppServerClient>();
   const invalidate = () => { revoked = true; };
 
+  // The kit calls this after the last consent and source callbacks, including
+  // on reservation. Only read latched state here. Never reenter a host callback.
+  binding?.guard(() => {
+    current?.assertVerifiedAuthentication(source.route);
+    current?.assertControlAdmissionCurrent();
+    const receipt = controls?.observer.receipt();
+    if (receipt?.send === 'prepared' && receipt.ids.sessionId
+      && !current?.selectionWatch?.allowsFirstStart(receipt.ids.sessionId)) refuse();
+    if (revoked) refuse();
+  });
+
   // Runs synchronously at native ingress. A canceled steer cannot erase an observed account change.
   function acceptsAccount(result: CodexJsonValue): boolean {
     try {
       const observed = codexAccountEvidence(result, source.route, privacy.remember);
-      if (observed.identity === identity) return true;
+      if (observed.identity === identity && (!controls?.selection.imageGeneration || observed.imageAccount)) return true;
     } catch {
       // Missing or malformed identity also breaks continuity.
     }
@@ -130,6 +150,7 @@ export function claimCodexApproval(authority: SessionAuthority, configuration: A
       authority.assertGeneration(generation);
       if (revoked || !Number.isFinite(now) || now + (performance.now() - checkedAt) >= approval.expiresAtMs) refuse();
       current?.assertVerifiedAuthentication(source.route);
+      controls?.check();
     } catch {
       invalidate();
       refuse();
@@ -147,6 +168,7 @@ export function claimCodexApproval(authority: SessionAuthority, configuration: A
   assertSelection(configuration);
   assertCurrent();
   return Object.freeze<CodexSessionVerification>({
+    ...(controls && { controls }),
     assertSelection, assertCurrent, invalidate,
     effectiveSettings: () => effective,
     protects: privacy.protects, protectsAccount: privacy.protectsAccount,
@@ -169,9 +191,14 @@ export function claimCodexApproval(authority: SessionAuthority, configuration: A
         if (params) checkProposal(params, approval, workingDirectory);
         client.guardVerifiedAccountReads(acceptsAccount);
         const previous = current;
-        const read = await observeVerifiedCodex(source, client, workingDirectory, signal, assertAuthority, privacy);
+        const observe = controls ? readControlSnapshot : observeVerifiedCodex;
+        const read = await observe(source, client, workingDirectory, signal, assertAuthority, privacy);
         if (previous !== current || read.identity !== identity || read.signature !== signature) refuse();
         read.assertCurrent();
+        if (params && controls && needsThreadFeatures(controls.selection)) {
+          if (params.threadId !== controls.observer.receipt().ids.sessionId) refuse();
+          await verifyThreadFeatures(controls, client, signal, read.assertCurrent, 'send');
+        }
         if (current && current !== client) replaced.add(current);
         current = client;
         // Each recheck precedes the compaction snapshot. Keep conflicting updates latched
@@ -180,8 +207,14 @@ export function claimCodexApproval(authority: SessionAuthority, configuration: A
         let compactionCurrent = true;
         watch?.guardThread({
           invalidate,
-          matchesScope: (settings) => (settings.cwd === undefined || settings.cwd === workingDirectory)
-            && (settings.modelProvider === undefined || settings.modelProvider === 'openai'),
+          ...(controls && {
+            matchesSettings: (settings: CodexJsonObject) => matchesControlSettings(controls, settings),
+            observeOpeningApproval: (early, data, source) => observeOpeningApproval(controls, early, data, source),
+            matchesThread: (thread: CodexJsonObject) => matchesControlThread(controls, thread),
+          }),
+          matchesScope: (settings) => (settings.modelProvider === undefined || settings.modelProvider === 'openai')
+            && (controls ? matchesControlWorkspace(controls, settings)
+              : settings.cwd === undefined || settings.cwd === workingDirectory),
           observe(settings) {
             if (contradictsCompaction(settings, approval)) compactionCurrent = false;
           },
@@ -194,7 +227,7 @@ export function claimCodexApproval(authority: SessionAuthority, configuration: A
           if (method === 'thread/compact/start' && !compactionCurrent) refuse();
           if (method === 'turn/steer' && !watch?.allowsSteer(request?.expectedTurnId)) refuse();
           if (method === 'turn/start') checkProposal(request ?? {}, approval, workingDirectory);
-        });
+        }, controls);
       } catch {
         // A late destination or menu response may contradict the approval even after a caller leaves.
         invalidate();

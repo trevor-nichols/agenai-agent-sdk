@@ -179,3 +179,65 @@ test('reverse settlement remains pending across zero-drain disposal until the ac
     if (obligation === 'handler') assert.equal(peer.stdin.writableLength, 0);
   });
 });
+
+test('guarded reverse replies recheck authority in queue order and retain ownership through the chosen write',
+  { timeout: 5_000 }, async (t) => {
+    for (const kind of ['accepted', 'revoked', 'throw', 'canceled', 'canceled in guard', 'unguarded'] as const) {
+      await t.test(kind, async (t) => {
+        const entered = Promise.withResolvers<AcpReverseRequestContext>();
+        let allowed = true;
+        let guards = 0;
+        let written = 0;
+        let settled = false;
+        const peer = heldPeer(t, { ...profiles[1], limits: { maxInboundRequestConcurrency: 1 },
+          reverseRequestHandlers: { 'fs/read_text_file': (context) => {
+            entered.resolve(context);
+            if (kind !== 'unguarded') context.onBeforeResponseWrite?.(() => {
+              guards++;
+              if (kind === 'throw') throw new Error('No longer authorized');
+              if (kind === 'canceled in guard') peer.send(canceled(context.id));
+              return allowed;
+            });
+            context.onResponseWritten?.(() => { written++; });
+            return { content: 'original result' };
+          } },
+        });
+
+        // Hold an earlier write while the handler returns, then enqueue a second request behind the result.
+        const earlier = peer.client.notify('session/cancel', { sessionId: 'previous' });
+        const blocked = await withTestDeadline(peer.nextWrite(), 1_000);
+        peer.send(read(7));
+        const context = await withTestDeadline(entered.promise, 1_000);
+        void context.settled.then(() => { settled = true; });
+        await nextTurn();
+        assert.deepEqual([guards, written, settled], [0, 0, false]);
+        allowed = kind !== 'revoked';
+        if (kind === 'canceled' || kind === 'unguarded') peer.send(canceled(7));
+        peer.send(read('queued'));
+        blocked.finish();
+        await earlier;
+
+        const response = await withTestDeadline(peer.nextWrite(), 1_000);
+        const exact = kind === 'accepted' || kind === 'unguarded';
+        assert.deepEqual(response.message, exact
+          ? { jsonrpc: '2.0', id: 7, result: { content: 'original result' } }
+          : { jsonrpc: '2.0', id: 7, error: { code: -32800, message: 'Request cancelled' } });
+        assert.equal(guards, kind === 'canceled' || kind === 'unguarded' ? 0 : 1);
+        assert.deepEqual([written, settled], [0, false]);
+        peer.send(read('in-flight'));
+        response.finish();
+        await withTestDeadline(context.settled, 1_000);
+        assert.deepEqual([written, settled], [exact ? 1 : 0, true]);
+        for (const id of ['queued', 'in-flight']) {
+          const overflow = await withTestDeadline(peer.nextWrite(), 1_000);
+          assert.deepEqual(overflow.message, capacityError(id));
+          overflow.finish();
+        }
+        const later = peer.client.notify('session/cancel', { sessionId: 'next' });
+        const last = await withTestDeadline(peer.nextWrite(), 1_000);
+        assert.equal(last.message.method, 'session/cancel', 'Only one response was written for the guarded request.');
+        last.finish();
+        await later;
+      });
+    }
+  });

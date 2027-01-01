@@ -40,7 +40,7 @@ export interface CodexAppServerTransport {
   /** Observe a single turn in native wire order, before either receive queue. */
   readonly selection?: import('./turn/selectionWatch.js').CodexSelectionWatch;
   /** Recheck host authority before a verified login and end its deadline only after confirmation. */
-  readonly assertAccountCurrent?: () => void;
+  readonly assertAccountCurrent?: (scope?: 'controls') => void;
   readonly guardAccountReads?: (accept: (result: CodexJsonValue) => boolean) => void;
   readonly verifyAuthority?: () => void;
   readonly finishVerifiedLogin?: () => void;

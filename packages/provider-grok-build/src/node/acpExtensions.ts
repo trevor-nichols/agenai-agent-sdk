@@ -11,6 +11,11 @@ import { GROK_BUILD_NATIVE_REQUEST_METHODS } from './nativeRequests.js';
 import { GROK_BUILD_INTERJECT_METHOD } from './steering.js';
 import { GROK_BUILD_FORK_METHOD, GROK_BUILD_SESSION_INFO_METHOD } from './sessionBranch.js';
 
+export const GROK_BUILD_SESSIONS_LIST_METHOD = '_x.ai/sessions/list';
+export const GROK_BUILD_MODELS_LIST_METHOD = '_x.ai/models/list';
+export const GROK_BUILD_AUTH_INFO_METHOD = '_x.ai/auth/info';
+export const GROK_BUILD_QUEUE_CHANGED_METHOD = '_x.ai/queue/changed';
+
 // ------------------------------------------------------------------------------------------------
 //                Bounded Shape Predicates
 // ------------------------------------------------------------------------------------------------
@@ -62,8 +67,16 @@ function environmentParameters(value: unknown, key: 'cwd' | 'sessionId'): boolea
 // ------------------------------------------------------------------------------------------------
 
 /** The client runs with the standard unknown-extension policy, so other `_x.ai/*` traffic is ignored or refused natively. */
-export function createGrokBuildAcpExtensionRegistry(): AcpExtensionRegistry {
+export function createGrokBuildAcpExtensionRegistry({ observeQueue = false, observeRoster = false } = {}): AcpExtensionRegistry {
   return createAcpExtensionRegistry([
+    ...[GROK_BUILD_MODELS_LIST_METHOD, GROK_BUILD_AUTH_INFO_METHOD, ...(observeRoster ? [GROK_BUILD_SESSIONS_LIST_METHOD] : [])].map(method => ({
+      method, direction: 'outbound_request' as const,
+      validateParams(value: unknown) {
+        const params = record(value);
+        return params !== null && Object.keys(params).length === 0;
+      },
+      validateResult: genericNotification,
+    })),
     {
       method: GROK_BUILD_BILLING_METHOD, direction: 'outbound_request',
       validateParams: genericNotification, validateResult: genericNotification,
@@ -103,7 +116,7 @@ export function createGrokBuildAcpExtensionRegistry(): AcpExtensionRegistry {
       validateParams: (value) => boundedSessionId(record(value)?.sessionId),
       validateResult: genericNotification,
     },
-    ...(['skills', 'plugins', 'mcp'] as const).map((domain) => ({
+    ...(['skills', 'plugins', 'mcp', 'hooks'] as const).map((domain) => ({
       method: `_x.ai/${domain}/list`,
       direction: 'outbound_request' as const,
       validateParams: (value: unknown) => environmentParameters(value, domain === 'skills' ? 'cwd' : 'sessionId'),
@@ -111,7 +124,8 @@ export function createGrokBuildAcpExtensionRegistry(): AcpExtensionRegistry {
       // shared session transport or erase unrelated observations.
       validateResult: () => true,
     })),
-    ...(['_x.ai/session_notification', '_x.ai/session/update', '_x.ai/session/prompt_complete', '_x.ai/models/update'] as const)
+    ...['_x.ai/session_notification', '_x.ai/session/update', '_x.ai/session/prompt_complete', '_x.ai/models/update',
+      ...(observeQueue ? [GROK_BUILD_QUEUE_CHANGED_METHOD] : [])]
       .map((method) => ({ method, direction: 'inbound_notification' as const, validateParams: genericNotification })),
     {
       method: '_x.ai/ask_user_question',

@@ -6,9 +6,25 @@
 // objects, array items, map values, union branches), is left out, never published altered, and its path is named
 // to `onAdditive` for a content-free additive-field diagnostic.
 
-import { claudeCodeCredentialText } from '../credentials.js';
+import type { AgentOutputSchema, AgentStructuredOutputResult } from '@agen-ai/agent-protocol';
+import { createAgentStructuredOutputCandidate } from '@agen-ai/agent-runtime';
+
+import { claudeCodeCredentialText, claudeCodePublished, currentClaudeCodeCredentialGuard } from '../credentials.js';
 import { claudeCodeJoinFitted, type ClaudeCodeFitted } from '../fit.js';
-import { nativeRecord } from '../sdk/contracts.js';
+import { nativeRecord, type NativeRecord } from '../sdk/contracts.js';
+
+/** Controlled values must already conform. Do not strip extra properties, parse prose or publish schema paths on rejection. */
+export function controlledClaudeCodeStructuredOutput(result: NativeRecord, schema: AgentOutputSchema): AgentStructuredOutputResult {
+  const descriptor = Object.getOwnPropertyDescriptor(result, 'structured_output');
+  if (!descriptor) return { kind: 'unavailable', reason: 'missing_output' };
+  if (!descriptor.enumerable || !('value' in descriptor)) return { kind: 'unavailable', reason: 'invalid_json' };
+  const candidate = createAgentStructuredOutputCandidate({ schema, candidate: { kind: 'json_value', value: descriptor.value } });
+  if (candidate.kind === 'unavailable') return { kind: 'unavailable', reason: candidate.reason };
+  // Recheck at the publication boundary if Claude learned another credential
+  // while the terminal was queued. A masked object is no longer the native value.
+  return claudeCodePublished(() => currentClaudeCodeCredentialGuard()?.holds(candidate.value)
+    ? { kind: 'unavailable' as const, reason: 'provider_error' as const } : candidate);
+}
 
 const BRANCHES = ['anyOf', 'oneOf', 'allOf'] as const;
 

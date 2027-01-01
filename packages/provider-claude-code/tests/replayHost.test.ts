@@ -47,6 +47,24 @@ test('a host that fails a cloud session token file\'s read after the handshake c
   assert.equal(host.reads, 0, 'no read of those paths reached the host');
 });
 
+const registrationPaths = join('controls', 'registrationPaths.ts');
+const commandAlias = "requireSource(target === path || (path.startsWith('/bin/') && target === '/usr' + path));";
+
+function hostPaths(file: string, source: string) {
+  // commandIdentity compares the resolved executable with its /bin alias. Only this comparison
+  // uses /usr as a string prefix. Keep scanning all other occurrences, including in the same file.
+  const scanned = file === registrationPaths ? source.replace(commandAlias, '') : source;
+  const absolute = /['"`](\/(?:home|etc|Library|var|opt|usr|run|proc|private|System|Users|tmp|srv|mnt)(?:\/[^'"`$]*)?)['"`]/gu;
+  return [...scanned.matchAll(absolute)].map(match => match[1]!);
+}
+
+test('the command alias comparison does not exempt reads of /usr or its descendants', () => {
+  const source = [commandAlias, "lstatSync('/usr');", "readFile('/usr/local/config');"].join('\n');
+  assert.deepEqual(hostPaths(registrationPaths, source), ['/usr', '/usr/local/config']);
+  assert.deepEqual(hostPaths(registrationPaths, commandAlias.replace("'/usr'", "realpathSync('/usr')")), ['/usr']);
+  assert.deepEqual(hostPaths('other.ts', commandAlias), ['/usr']);
+});
+
 test('every absolute host path the provider\'s source reads is one the replay fixes as absent', async () => {
   const { REPLAY_HOST_PATHS } = await import('./support/replayHost.js');
   const root = new URL('../src/node/', import.meta.url).pathname;
@@ -54,9 +72,8 @@ test('every absolute host path the provider\'s source reads is one the replay fi
   // Not inputs of a replay's output: the login flow's `/usr/bin/env`, a program it runs, and Linux's process table, read only to end
   // Claude Code's own process group.
   const EXECUTED = new Set(['/usr/bin/env', '/proc']);
-  const absolute = /['"`](\/(?:home|etc|Library|var|opt|usr|run|proc|private|System|Users|tmp|srv|mnt)(?:\/[^'"`$]*)?)['"`]/gu;
-  const found = (await Promise.all(files.map(async (file) => [...(await readFile(join(root, file), 'utf8')).matchAll(absolute)]
-    .map((match) => `${file}: ${match[1]}`)))).flat();
+  const found = (await Promise.all(files.map(async (file) => hostPaths(file, await readFile(join(root, file), 'utf8'))
+    .map((path) => `${file}: ${path}`)))).flat();
   const uncovered = found.filter((entry) => {
     const path = entry.slice(entry.indexOf(': ') + 2);
     return !EXECUTED.has(path) && !REPLAY_HOST_PATHS.some((covered) => path === covered || path.startsWith(`${covered}/`));

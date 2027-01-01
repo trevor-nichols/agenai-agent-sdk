@@ -137,6 +137,21 @@ with that failure's owner rather than retrying it; one requested afterwards retr
 interruption that comes while the turn is ending joins that ending, and one on a session holding a
 failed cleanup rejects with its owner.
 
+## Structured output
+
+When the instance declares native session-scoped structured output, pass
+`output: { kind: "json_schema", schema }` to `openSession`. The host snapshots the schema before
+reading the catalog or store. An unsupported scope, malformed request or schema outside the
+provider's limits fails with `agent_host_configuration_invalid`. Omit `output` entirely on
+`run` and `stream` for that session. Even an explicit `undefined` is an override. For providers
+with turn-scoped output, pass the request on the individual turn instead.
+
+A session-bound schema lasts only for that live provider session. The handle omits `steer`
+and `branch`. An explicit resume or a turn after idle parking fails with
+`agent_host_session_expired`. Stores must preserve the record's `resumable: false` marker.
+The host never writes the schema or result to the record and deletes that record on close
+or disposal. Ordinary sessions keep their existing store and resume behavior.
+
 ## Configuration
 
 `listConfiguration(instanceId, signal?)` returns the instance's configuration catalog before any

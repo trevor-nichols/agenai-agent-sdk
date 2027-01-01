@@ -11,6 +11,7 @@ import {
 } from './mapperContext.js';
 import { createGrokBuildRuntimeEvent, grokBuildProviderRefs } from './mapperEvent.js';
 import { mapGrokBuildToolUpdate } from "./mapperTools.js";
+import { grokBuildPromptIdentity, recordGrokBuildValue as record } from './nativeShape.js';
 import type {
   GrokBuildMappedUpdate,
   GrokBuildTurnMappingContext,
@@ -22,23 +23,12 @@ import type { GrokBuildTurnNotification } from "./turnRouter.js";
 //                Shapes
 // ------------------------------------------------------------------------------------------------
 
-function record(value: unknown): Readonly<Record<string, unknown>> {
-  return value !== null && typeof value === 'object' && !Array.isArray(value)
-    ? value as Readonly<Record<string, unknown>>
-    : {};
-}
-
-function promptIdOf(params: Readonly<Record<string, unknown>>, update: Readonly<Record<string, unknown>>): string | undefined {
-  const value = update.prompt_id ?? update.promptId ?? record(params._meta).promptId ?? record(update._meta).promptId;
-  return typeof value === 'string' && value.length > 0 && value.length <= 256 ? value : undefined;
-}
-
 export function isGrokBuildPromptEnd(notification: GrokBuildTurnNotification, context: GrokBuildTurnMappingContext): boolean {
   const params = record(notification.params);
   if (params.sessionId !== context.providerThreadId) return false;
   const complete = notification.method === '_x.ai/session/prompt_complete';
   const update = complete ? params : record(params.update);
-  return (complete || update.sessionUpdate === 'turn_completed') && promptIdOf(params, update) === context.providerTurnId;
+  return (complete || update.sessionUpdate === 'turn_completed') && grokBuildPromptIdentity(params, update).id === context.providerTurnId;
 }
 
 function recordTerminal(state: GrokBuildTurnMappingState, promptId: string, stopReason: unknown): void {
@@ -90,7 +80,7 @@ export function mapGrokBuildTurnNotification(input: {
     return mapSubagentUpdate({ ...input, update, method });
   }
   if (params.sessionId !== input.context.providerThreadId) return { events: [] };
-  const promptId = promptIdOf(params, update);
+  const { id: promptId } = grokBuildPromptIdentity(params, update);
   const ownPrompt = promptId === undefined || promptId === input.context.providerTurnId;
   const mapping = { ...input, update, method };
 

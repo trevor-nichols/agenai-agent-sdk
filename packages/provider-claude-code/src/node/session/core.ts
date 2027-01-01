@@ -5,6 +5,7 @@
 import type { AgentSessionId } from '@agen-ai/agent-protocol';
 import type { ProviderDisplayPolicy } from '@agen-ai/provider-kit';
 
+import type { ClaudeCodeControlRuntime } from '../controls/runtime.js';
 import type { ClaudeCodeDiagnosticsOptions, ClaudeCodeProcessReporter } from '../diagnostics.js';
 import type { ClaudeCodeLearningOutcome } from '../learning.js';
 import type { ClaudeCodeCollaborationGraph, CollaborationNode } from '../mapping/collaboration.js';
@@ -21,6 +22,7 @@ import type { ClaudeCodeSteering } from './steering.js';
 import type { ClaudeCodeTurnState } from './turn.js';
 
 export interface ClaudeCodeRuntimeInput {
+  readonly control?: ClaudeCodeControlRuntime;
   readonly sessionId: AgentSessionId;
   readonly nativeSessionId: string;
   readonly cwd: string;

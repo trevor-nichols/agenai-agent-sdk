@@ -35,6 +35,12 @@ export function heldThroughAnd(owned: CursorRun, ready: boolean) {
   return cancel ? cancel.call(owned) : undefined;
 }
 
+// Testing identity is safe, but comparing a call result still performs the write.
+export function comparedCall(owned: CursorRun, expected: Promise<void>) {
+  const cancel = owned.cancel;
+  return owned.cancel === cancel && cancel.call(owned) !== expected;
+}
+
 // A member reached through a generic key, handed out.
 export function genericKey<K extends 'cancel' | 'steer'>(owned: CursorRun, key: K) {
   return owned[key];

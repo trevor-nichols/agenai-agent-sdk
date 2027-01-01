@@ -29,6 +29,8 @@ including starting the harness's own login flow.
   sign-in routes.
 - [Provider capabilities](docs/provider-capabilities.md): a table generated from each provider package.
 - [Troubleshooting](docs/troubleshooting.md) covers reason codes, harness stderr and display policies.
+- [Upgrading to 0.5.5](UPGRADING-TO-0.5.5.md) covers one approved Local session, native
+  settings, evidence and [examples](examples/native-controls/).
 - [Upgrading to 0.5.4](UPGRADING-TO-0.5.4.md) covers Codex credential handling, account
   checks before dispatch and offline verification of turn settings.
 - [Upgrading to 0.5.3](UPGRADING-TO-0.5.3.md) covers login selection, account recovery and
@@ -51,10 +53,16 @@ the earlier `protocolDialect` option were removed from generic ACP. Grok Build r
 
 ## Releases
 
-**0.5.4 is a pending candidate.** The [Codex provider](docs/harnesses/codex.md) can check
+**0.5.5 is a pending candidate.** Use [native controls](docs/native-controls.md) to review
+one Local session and its first text input on Codex, Cursor, Claude Code or Grok Build.
+Choose from the active workspace's menu, require the evidence you need before dispatch and
+keep a portable receipt. See [the upgrade guide](UPGRADING-TO-0.5.5.md) and
+[changelog](CHANGELOG.md#055---pending). Ordinary drivers keep their defaults.
+
+The [Codex provider](docs/harnesses/codex.md) can check
 the account, destination and model menu before sending a task and report the settings Codex
 observed. These checks are opt-in. Read the [upgrade guide](UPGRADING-TO-0.5.4.md) and
-[changelog](CHANGELOG.md#054---pending) before enabling them.
+[changelog](CHANGELOG.md#054) before enabling them.
 
 The [0.5.3 guide](UPGRADING-TO-0.5.3.md) covers native sign-in methods, explicit keys for
 sandbox tasks and a separate Codex device login for trusted Linux x64 guests.
@@ -165,7 +173,7 @@ Write the host once. Adapt each agent once.
 
 All seventeen source packages are ESM, require Node.js 22 or newer, use explicit public entrypoints, and are
 MIT licensed. Imports have no side effects. The transport also distributes upstream Apache-2.0
-schema assets. Every candidate package manifest declares `0.5.4`. The published `0.4.14` set includes
+schema assets. Every candidate package manifest declares `0.5.5`. The published `0.4.14` set includes
 eleven of these package names, including `@agen-ai/provider-opencode` with its earlier controlled
 implementation. `0.5.0` is the first release of the other six names:
 `@agen-ai/provider-kit`, `@agen-ai/agent-host`, `@agen-ai/provider-codex`,
@@ -251,22 +259,23 @@ filesystem or child-process operations or grant provider execution authority.
 
 ## Install
 
-While `0.5.4` is pending, [build the checkout](#work-from-source) or use matching local
+While `0.5.5` is pending, [build the checkout](#work-from-source) or use matching local
 archives for every SDK dependency. The npm commands below apply after publication.
 
 ```sh
-pnpm add @agen-ai/agent-runtime@0.5.4
+pnpm add @agen-ai/agent-runtime@0.5.5
 ```
 
 The protocol and validation packages are installed automatically. Install them directly when you
 need their public APIs without the runtime:
 
 ```sh
-pnpm add @agen-ai/validation@0.5.4 @agen-ai/agent-protocol@0.5.4
+pnpm add @agen-ai/validation@0.5.5 @agen-ai/agent-protocol@0.5.5
 ```
 
 Keep every SDK package at the same coordinated version, including optional packages. Run examples
 from the same built checkout as the packages. Read
+[UPGRADING-TO-0.5.5.md](UPGRADING-TO-0.5.5.md) for native session controls,
 [UPGRADING-TO-0.5.4.md](UPGRADING-TO-0.5.4.md) for Codex verification,
 [UPGRADING-TO-0.5.3.md](UPGRADING-TO-0.5.3.md) for authentication and sandbox recipes,
 [UPGRADING-TO-0.5.2.md](UPGRADING-TO-0.5.2.md) for Claude Code,
@@ -281,7 +290,7 @@ from the same built checkout as the packages. Read
 [UPGRADING-TO-0.4.8.md](UPGRADING-TO-0.4.8.md) for Desktop coordination and typed stream closure,
 and [UPGRADING-TO-0.4.7.md](UPGRADING-TO-0.4.7.md) for historical authentication recipes.
 Use the [current authentication guide](examples/sandbox/authentication.md) when porting old examples.
-The 0.5.4 candidate keeps V14, which 0.4.14 introduced, and sandbox recovery v3. Repository
+The 0.5.5 candidate keeps V14, which 0.4.14 introduced, and sandbox recovery v3. Repository
 `pnpm examples:*` commands require the matching built checkout; example source files are not additional
 npm entrypoints.
 
@@ -420,15 +429,16 @@ rejects schemas whose minimum required value exceeds those limits. See the
 | --- | --- |
 | Historical `@agen-ai/provider-acp` 0.4.4 Grok Build mapping | Native per-turn schemas were qualified on Grok Build 1.0.62, stable ACP schema 1.23, Linux x86_64/Node 24.18.0, `grok-4.3`, low reasoning and xAI API-key authentication. Current generic ACP and the native Grok Build provider report structured output as unsupported. |
 | Generic ACP, including the provider's default configuration | Unsupported. ACP metadata acceptance alone does not establish native final-output semantics. |
-| Private Codex app-server 0.163.0 | Per-turn native schemas qualified through the private diagnostic adapter; no public Codex provider constructor ships. |
-| Private Claude SDK 0.3.269 / Code 2.1.269 | One immutable schema per fresh query, qualified through the private diagnostic adapter; no public Claude execution constructor ships. |
-| OpenCode V2 2.1.2 and Cursor SDK 1.0.40 execution adapters | Unsupported; structured requests fail before native execution. Their history support is independent. |
+| [Codex](docs/harnesses/codex.md) | The ordinary driver accepts a schema per turn. The controlled factory accepts text Tasks without an output schema. |
+| [Claude Code](docs/harnesses/claude-code.md#request-a-separate-structured-result) | One schema per session. For a controlled session, approve the schema during preparation and supply it at opening. |
+| [Cursor Local](docs/harnesses/cursor.md#limits-cancellation-and-structured-tasks) | Only the controlled factory accepts a schema. Choose a model from `menu.runOptions.structuredOutputModels` and approve the schema for the original turn. |
+| OpenCode | Unsupported. |
 
-The public Grok installed proof returned a title, a richer nested object, a different schema and
-ordinary text after structured turns, with independent session/reader/process closure checks.
-Private Codex and Claude evidence has its own diagnostic admission and containment limits; it
-does not qualify production Hostd or fleet execution. These exact
-version/platform/account observations do not qualify arbitrary provider versions or tool policies.
+The historical ACP 0.4.4 proof with Grok Build returned a title, a richer nested object, a different schema and
+ordinary text after structured turns, with independent session, reader and process closure checks.
+Earlier checks of Codex app-server 0.163.0 and Claude SDK 0.3.269 with Code 2.1.269 covered
+private diagnostic adapters only. These observations do not qualify production Hostd, fleet
+execution or other provider versions and tool policies.
 
 Successful generation guarantees that the returned JSON satisfies the accepted schema and local
 decoder. It does not guarantee factual correctness or that every invocation completes. A native

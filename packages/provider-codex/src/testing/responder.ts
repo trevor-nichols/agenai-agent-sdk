@@ -56,7 +56,7 @@ export function createCodexScriptResponder(script: CodexScript, state: CodexScri
   };
   const thread = (id: string, forkedFromId: string | null = null) => {
     if (!state.threads.has(id)) state.threads.set(id, { forkedFromId, turns: [] });
-    return { id, sessionId: `session-${id}`, ...(forkedFromId ? { forkedFromId } : {}) };
+    return { id, sessionId: id, ...(forkedFromId ? { forkedFromId } : {}) };
   };
   const history = (id: string) => {
     const known = state.threads.get(id);

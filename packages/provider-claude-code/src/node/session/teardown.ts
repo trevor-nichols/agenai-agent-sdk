@@ -14,6 +14,7 @@ import { claudeCodeProviderFitted, type ClaudeCodeFitted } from '../fit.js';
 import { CLAUDE_CODE_KEYS_PENDING } from '../learning.js';
 import { claudeCodeItemOutcome } from '../mapping/outcome.js';
 import { claudeCodeUserMessageIds, nativeArray, nativeRecord, nativeString } from '../sdk/contracts.js';
+import { publishClaudeCodeUsage } from '../usage.js';
 import type { ClaudeCodeSessionCore } from './core.js';
 import { claudeCodeModeNotRestored, claudeCodeModeRestoreCode } from './modes.js';
 import { settleClaudeCodeHookStreams } from './router.js';
@@ -70,22 +71,17 @@ async function teardown(core: ClaudeCodeSessionCore, turn: ClaudeCodeTurnState, 
   // A field Claude added that the application's schema does not declare is left out, and named in a content-free diagnostic.
   const additive = (fieldPath: ClaudeCodeFitted) => emitClaudeCodeDiagnostic(core.input.diagnostics,
     { reasonCode: 'claude_code_additive_field', exitCode: null, signal: null, stderrBytes: 0, fieldPath: claudeCodePublishedField(fieldPath, undefined) });
-  const decided = exit.kind === 'result' ? claudeCodeTurnOutcome(exit.result, turn, core.assistantError, additive) : undefined;
+  const decided = exit.kind === 'result' ? claudeCodeTurnOutcome(exit.result, turn, core.assistantError, additive, core.input.control) : undefined;
   core.assistantError = undefined;
   // Items Claude never reported ending: never success, and failed where Claude lists a permission denial.
   const ending = decided ? decided.outcome : exit.kind === 'closed' ? 'canceled' : 'failed';
   const denials = new Set(exit.kind === 'result' ? nativeArray(exit.result.permission_denials)
     .map((denial) => nativeString(nativeRecord(denial).tool_use_id)).flatMap((id) => (id ? [turn.tools.get(id)?.itemId] : [])) : []);
   outputs.settleOpenItems((itemId) => claudeCodeItemOutcome({ reported: false, denied: denials.has(itemId), ending }));
-  try {
-    // A turn canceled before its prompt was written used nothing.
-    const observations = exit.kind === 'result' ? core.usage.observe(exit.result, { turnId: turn.turnId, interrupted: turn.interrupted })
-      : turn.dispatched ? core.usage.interrupted(turn.turnId) : [];
-    for (const observation of observations) outputs.event({ type: 'usage.observed', payload: observation });
-  } catch {
-    outputs.event({ type: 'runtime.warning', payload: { code: 'claude_code_usage_not_reported',
-      message: claudeCodeProviderFitted('Claude Code reported usage the Agent Protocol cannot carry; this turn publishes none.') } });
-  }
+  // A turn canceled before its prompt was written used nothing.
+  publishClaudeCodeUsage(outputs, () => exit.kind === 'result'
+    ? core.usage.observe(exit.result, { turnId: turn.turnId, interrupted: turn.interrupted })
+    : turn.dispatched ? core.usage.interrupted(turn.turnId, exit.kind === 'failed' ? exit.queryResult : undefined) : []);
   await core.steering.turnEnded(turn.ordinal, new Set(exit.kind === 'result' ? claudeCodeUserMessageIds(exit.result) : []), core.closing);
   // A plan turn's end writes the member's intent back (modes.ts); a refused or unanswered restore never fails the turn. A turn close
   // ended after its prompt without Claude settling it may still run, so nothing is written back into it: Claude Code is ended next.

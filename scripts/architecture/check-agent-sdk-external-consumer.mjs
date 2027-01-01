@@ -115,22 +115,22 @@ const PACKAGES = [
     name: "@agen-ai/agent-protocol",
     root: "packages/agent-protocol",
     directory: "packages/agent-protocol",
-    dependencies: { "@agen-ai/validation": "^0.5.4", zod: "4.4.3" },
+    dependencies: { "@agen-ai/validation": "^0.5.5", zod: "4.4.3" },
   },
   {
     name: "@agen-ai/agent-runtime",
     root: "packages/agent-runtime",
     directory: "packages/agent-runtime",
-    dependencies: { "@agen-ai/agent-protocol": "^0.5.4" },
+    dependencies: { "@agen-ai/agent-protocol": "^0.5.5" },
   },
   {
     name: "@agen-ai/agent-orchestration",
     root: "packages/agent-orchestration",
     directory: "packages/agent-orchestration",
     dependencies: {
-      "@agen-ai/agent-runtime": "^0.5.4",
-      "@agen-ai/agent-protocol": "^0.5.4",
-      "@agen-ai/validation": "^0.5.4",
+      "@agen-ai/agent-runtime": "^0.5.5",
+      "@agen-ai/agent-protocol": "^0.5.5",
+      "@agen-ai/validation": "^0.5.5",
       zod: "4.4.3",
       "@modelcontextprotocol/sdk": "1.29.0",
     },
@@ -153,16 +153,16 @@ const PACKAGES = [
     root: "packages/provider-acp",
     directory: "packages/provider-acp",
     dependencies: {
-      "@agen-ai/acp-transport": "^0.5.4",
-      "@agen-ai/agent-runtime": "^0.5.4",
-      "@agen-ai/agent-protocol": "^0.5.4",
+      "@agen-ai/acp-transport": "^0.5.5",
+      "@agen-ai/agent-runtime": "^0.5.5",
+      "@agen-ai/agent-protocol": "^0.5.5",
     },
   },
   {
     name: "@agen-ai/acp-registry",
     root: "packages/acp-registry",
     directory: "packages/acp-registry",
-    dependencies: { "@agen-ai/validation": "^0.5.4", zod: "4.4.3",
+    dependencies: { "@agen-ai/validation": "^0.5.5", zod: "4.4.3",
       "@openpgp/unbzip2-stream": "2.1.0", "buffer-crc32": "1.0.0", "tar-stream": "3.2.2", yauzl: "3.4.0" },
     exports: {
       ".": { types: "./dist/index.d.ts", import: "./dist/index.js" },
@@ -174,7 +174,7 @@ const PACKAGES = [
     name: "@agen-ai/agent-history",
     root: "packages/agent-history",
     directory: "packages/agent-history",
-    dependencies: { "@agen-ai/agent-protocol": "^0.5.4", "@agen-ai/validation": "^0.5.4", zod: "4.4.3" },
+    dependencies: { "@agen-ai/agent-protocol": "^0.5.5", "@agen-ai/validation": "^0.5.5", zod: "4.4.3" },
     exports: {
       ".": { types: "./dist/index.d.ts", import: "./dist/index.js" },
       "./zod": { types: "./dist/zod.d.ts", import: "./dist/zod.js" },
@@ -192,7 +192,7 @@ const PACKAGES = [
     root: "packages/sandbox",
     directory: "packages/sandbox",
     assets: ["native/credentials/bootstrap.c", "native/credentials/protocol.h"],
-    dependencies: { "@agen-ai/validation": "^0.5.4", zod: "4.4.3" },
+    dependencies: { "@agen-ai/validation": "^0.5.5", zod: "4.4.3" },
     exports: {
       ".": { types: "./dist/index.d.ts", import: "./dist/index.js" },
       "./backend": { types: "./dist/backend/index.d.ts", import: "./dist/backend/index.js" },
@@ -211,7 +211,7 @@ const PACKAGES = [
       ...["coordinator.h", "main.c", "authority.c", "storage.c"].map((file) => `native/desktop/coordinator/${file}`),
       ...["recovery.h", "main.c", "wire.c", "profile.h", "code.c", "processes.c", "endpoint.c", "files.c", "evidence.c", "observation.c"]
         .map((file) => `native/desktop/recovery/${file}`)],
-    dependencies: { "@agen-ai/sandbox": "^0.5.4", "@agen-ai/validation": "^0.5.4", zod: "4.4.3" },
+    dependencies: { "@agen-ai/sandbox": "^0.5.5", "@agen-ai/validation": "^0.5.5", zod: "4.4.3" },
     exports: {
       ".": { types: "./dist/index.d.ts", import: "./dist/index.js" },
       "./node": { types: "./dist/node/index.d.ts", import: "./dist/node/index.js" },
@@ -223,8 +223,8 @@ const PACKAGES = [
     root: "packages/provider-kit",
     directory: "packages/provider-kit",
     dependencies: {
-      "@agen-ai/agent-protocol": "^0.5.4",
-      "@agen-ai/agent-runtime": "^0.5.4",
+      "@agen-ai/agent-protocol": "^0.5.5",
+      "@agen-ai/agent-runtime": "^0.5.5",
       remark: "15.0.1",
       "remark-gfm": "4.0.1",
       "mdast-util-to-string": "4.0.0",
@@ -242,8 +242,8 @@ const PACKAGES = [
     root: "packages/agent-host",
     directory: "packages/agent-host",
     dependencies: {
-      "@agen-ai/agent-protocol": "^0.5.4",
-      "@agen-ai/agent-runtime": "^0.5.4",
+      "@agen-ai/agent-protocol": "^0.5.5",
+      "@agen-ai/agent-runtime": "^0.5.5",
     },
     exports: {
       ".": { types: "./dist/index.d.ts", import: "./dist/index.js" },
@@ -256,10 +256,10 @@ const PACKAGES = [
     directory: "packages/provider-codex",
     notice: "THIRD_PARTY_NOTICES.md",
     dependencies: {
-      "@agen-ai/agent-protocol": "^0.5.4",
-      "@agen-ai/agent-runtime": "^0.5.4",
-      "@agen-ai/provider-kit": "^0.5.4",
-      "@agen-ai/validation": "^0.5.4",
+      "@agen-ai/agent-protocol": "^0.5.5",
+      "@agen-ai/agent-runtime": "^0.5.5",
+      "@agen-ai/provider-kit": "^0.5.5",
+      "@agen-ai/validation": "^0.5.5",
       "smol-toml": "1.6.0",
       zod: "4.4.3",
     },
@@ -276,11 +276,12 @@ const PACKAGES = [
     directory: "packages/provider-grok-build",
     notice: "fixtures/NOTICE.md",
     dependencies: {
-      "@agen-ai/acp-transport": "^0.5.4",
-      "@agen-ai/agent-protocol": "^0.5.4",
-      "@agen-ai/agent-runtime": "^0.5.4",
-      "@agen-ai/provider-kit": "^0.5.4",
-      "@agen-ai/validation": "^0.5.4",
+      "@agen-ai/acp-transport": "^0.5.5",
+      "@agen-ai/agent-protocol": "^0.5.5",
+      "@agen-ai/agent-runtime": "^0.5.5",
+      "@agen-ai/provider-kit": "^0.5.5",
+      "@agen-ai/validation": "^0.5.5",
+      "smol-toml": "1.6.0",
       zod: "4.4.3",
     },
     exports: {
@@ -296,10 +297,10 @@ const PACKAGES = [
     directory: "packages/provider-opencode",
     notice: "fixtures/NOTICE.md",
     dependencies: {
-      "@agen-ai/agent-protocol": "^0.5.4",
-      "@agen-ai/agent-runtime": "^0.5.4",
-      "@agen-ai/provider-kit": "^0.5.4",
-      "@agen-ai/validation": "^0.5.4",
+      "@agen-ai/agent-protocol": "^0.5.5",
+      "@agen-ai/agent-runtime": "^0.5.5",
+      "@agen-ai/provider-kit": "^0.5.5",
+      "@agen-ai/validation": "^0.5.5",
       zod: "4.4.3",
     },
     exports: {
@@ -314,10 +315,10 @@ const PACKAGES = [
     root: "packages/provider-cursor",
     directory: "packages/provider-cursor",
     dependencies: {
-      "@agen-ai/agent-protocol": "^0.5.4",
-      "@agen-ai/agent-runtime": "^0.5.4",
-      "@agen-ai/provider-kit": "^0.5.4",
-      "@agen-ai/validation": "^0.5.4",
+      "@agen-ai/agent-protocol": "^0.5.5",
+      "@agen-ai/agent-runtime": "^0.5.5",
+      "@agen-ai/provider-kit": "^0.5.5",
+      "@agen-ai/validation": "^0.5.5",
       "jsonc-parser": "3.3.1",
       zod: "4.4.3",
     },
@@ -333,10 +334,10 @@ const PACKAGES = [
     root: "packages/provider-claude-code",
     directory: "packages/provider-claude-code",
     dependencies: {
-      "@agen-ai/agent-protocol": "^0.5.4",
-      "@agen-ai/agent-runtime": "^0.5.4",
-      "@agen-ai/provider-kit": "^0.5.4",
-      "@agen-ai/validation": "^0.5.4",
+      "@agen-ai/agent-protocol": "^0.5.5",
+      "@agen-ai/agent-runtime": "^0.5.5",
+      "@agen-ai/provider-kit": "^0.5.5",
+      "@agen-ai/validation": "^0.5.5",
       zod: "4.4.3",
     },
     exports: {
@@ -357,7 +358,7 @@ function run(command, args, options = {}) {
     const ownsProcessGroup = options.timeoutMs !== undefined && process.platform !== "win32";
     const child = spawn(command, args, {
       cwd: options.cwd ?? REPO_ROOT,
-      env: process.env,
+      env: options.env ?? process.env,
       stdio: ["ignore", "pipe", "pipe"],
       detached: ownsProcessGroup,
     });
@@ -460,7 +461,7 @@ async function collectFiles(root) {
 
 function inspectPackedManifest(definition, manifest, archiveFiles) {
   assert.equal(manifest.name, definition.name);
-  assert.equal(manifest.version, "0.5.4");
+  assert.equal(manifest.version, "0.5.5");
   assert.equal(manifest.private, false);
   assert.equal(manifest.type, "module");
   assert.equal(manifest.sideEffects, false);
@@ -478,7 +479,7 @@ function inspectPackedManifest(definition, manifest, archiveFiles) {
   assert.deepEqual(manifest.dependencies ?? {}, definition.dependencies);
   if (definition.exports) assert.deepEqual(manifest.exports, definition.exports);
   if (definition.name === "@agen-ai/sandbox") {
-    assert.deepEqual(manifest.peerDependencies, { "@agen-ai/provider-acp": "^0.5.4" });
+    assert.deepEqual(manifest.peerDependencies, { "@agen-ai/provider-acp": "^0.5.5" });
     assert.deepEqual(manifest.peerDependenciesMeta, { "@agen-ai/provider-acp": { optional: true } });
   }
   if (definition.name === "@agen-ai/provider-claude-code") {
@@ -486,14 +487,14 @@ function inspectPackedManifest(definition, manifest, archiveFiles) {
     assert.equal(manifest.peerDependenciesMeta, undefined);
   }
   if (definition.name === "@agen-ai/agent-history") {
-    assert.deepEqual(manifest.peerDependencies, { "@agen-ai/acp-transport": "^0.5.4", "@anthropic-ai/claude-agent-sdk": ">=0.3.306", "@cursor/sdk": ">=1.0.40", "@opencode/client": ">=2.1.2" });
+    assert.deepEqual(manifest.peerDependencies, { "@agen-ai/acp-transport": "^0.5.5", "@anthropic-ai/claude-agent-sdk": ">=0.3.306", "@cursor/sdk": ">=1.0.40", "@opencode/client": ">=2.1.2" });
     assert.deepEqual(manifest.peerDependenciesMeta, { "@agen-ai/acp-transport": { optional: true }, "@anthropic-ai/claude-agent-sdk": { optional: true }, "@cursor/sdk": { optional: true }, "@opencode/client": { optional: true } });
     assert.equal(manifest.devDependencies?.["@anthropic-ai/claude-agent-sdk"], ">=0.3.306");
     assert.equal(manifest.devDependencies?.["@openai/codex"], ">=0.163.0");
     assert.equal(manifest.devDependencies?.["@cursor/sdk"], ">=1.0.40");
     assert.equal(manifest.devDependencies?.["@opencode/client"], ">=2.1.2");
     assert.equal(manifest.devDependencies?.["@opencode/cli"], ">=2.1.2");
-    assert.equal(manifest.devDependencies?.["@agen-ai/acp-transport"], "^0.5.4");
+    assert.equal(manifest.devDependencies?.["@agen-ai/acp-transport"], "^0.5.5");
     assert.equal(manifest.devDependencies?.["@xai-official/grok"], ">=1.0.62");
     for (const section of ["optionalDependencies", "bundledDependencies"]) {
       assert.deepEqual(manifest[section] ?? {}, {}, `History ${section} is outside the qualified core graph`);
@@ -741,7 +742,7 @@ import { z } from "zod/v4";
 
 const require = createRequire(import.meta.url);
 const protocolManifest = require("@agen-ai/agent-protocol/package.json") as { version: string };
-assert.equal(protocolManifest.version, "0.5.4");
+assert.equal(protocolManifest.version, "0.5.5");
 
 const titleOutputSchema = parseAgentOutputSchema({
   type: "object", additionalProperties: false,
@@ -2761,7 +2762,7 @@ assert.equal(native.name, '@xai-official/grok-linux-x64');
 assert.equal(native.version, '1.0.62');
 assert.equal(wrapper.optionalDependencies['@xai-official/grok-linux-x64'], '1.0.62');
 const transport = require('@agen-ai/acp-transport/package.json');
-assert.equal(transport.version, '0.5.4');
+assert.equal(transport.version, '0.5.5');
 process.stdout.write(JSON.stringify({wrapperVersion:wrapper.version,platformVersion:native.version,transportVersion:transport.version,lifecycleScripts:false}));
 `], { cwd: consumerRoot });
   const runtime = JSON.parse(identity.stdout);
@@ -3224,7 +3225,7 @@ assert.throws(() => createAcpSchemaValidator("stable", ${JSON.stringify(profile)
 // ------------------------------------------------------------------------------------------------
 
 function parseArguments(argv) {
-  const usage = "Usage: test:agent-sdk-external-consumer [--profile full|sandbox-platform] [--output <new-absolute-directory> [--dependency-baseline <retained-consumer-root>]]\nThe sandbox-platform profile requires --output and excludes --dependency-baseline.\n";
+  const usage = "Usage: test:agent-sdk-external-consumer [--profile full|sandbox-platform|native-controls] [--output <new-absolute-directory> [--dependency-baseline <retained-consumer-root>]]\nThe native-controls profile requires --output and excludes --dependency-baseline. It cannot qualify a full release.\nThe sandbox-platform profile requires --output and excludes --dependency-baseline.\n";
   if (argv.length === 1 && argv[0] === "--help") return { help: usage };
   const options = {};
   for (let index = 0; index < argv.length; index += 2) {
@@ -3232,7 +3233,7 @@ function parseArguments(argv) {
     const value = argv[index + 1];
     assert.ok(typeof value === "string" && !Object.hasOwn(options, option), usage);
     if (option === "--profile") {
-      assert.ok(value === "full" || value === "sandbox-platform", usage);
+      assert.ok(value === "full" || value === "sandbox-platform" || value === "native-controls", usage);
       options[option] = value;
     } else {
       assert.ok((option === "--output" || option === "--dependency-baseline") && path.isAbsolute(value), usage);
@@ -3241,7 +3242,7 @@ function parseArguments(argv) {
   }
   assert.ok(!options["--dependency-baseline"] || options["--output"], usage);
   const profile = options["--profile"] ?? "full";
-  assert.ok(profile !== "sandbox-platform" || (options["--output"] && !options["--dependency-baseline"]), usage);
+  assert.ok(profile === "full" || (options["--output"] && !options["--dependency-baseline"]), usage);
   return { profile, outputRoot: options["--output"], baselineRoot: options["--dependency-baseline"] };
 }
 
@@ -3294,6 +3295,17 @@ async function main() {
       artifacts.push(
         await inspectTarball(definition, tarballPath, extractedRoot),
       );
+    }
+    if (profile === "native-controls") {
+      const { runNativeControlsConsumer } = await import("./agent-sdk-consumers/native-controls/proof.mjs");
+      const report = await runNativeControlsConsumer({
+        repoRoot: REPO_ROOT, tempRoot, artifacts, run, publicExamplesRoot: PUBLIC_EXAMPLES_ROOT,
+        packages: await packedArtifactIdentities(artifacts),
+      });
+      process.stdout.write(JSON.stringify(report) + "\n");
+      process.stdout.write(`Native controls installed proof passed. Focused results retained at ${outputRoot}.\n`);
+      passed = true;
+      return;
     }
     const sandboxConsumer = await runNeutralSandboxConsumer({ repoRoot: REPO_ROOT, tempRoot, artifacts, run, publicExamplesRoot: PUBLIC_EXAMPLES_ROOT });
     if (profile === "sandbox-platform") {
