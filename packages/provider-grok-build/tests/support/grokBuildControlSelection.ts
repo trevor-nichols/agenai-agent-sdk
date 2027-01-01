@@ -5,13 +5,13 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { PassThrough } from 'node:stream';
-import type { TestContext } from 'node:test';
+import test, { type TestContext } from 'node:test';
 
 import { createAcpClient } from '@agen-ai/acp-transport';
 import { parseAgentSessionId } from '@agen-ai/agent-protocol';
 import { ControlError, createControlReceipt } from '@agen-ai/provider-kit';
 
-import { grokBuildControlSchema } from '../../src/controlReceipt.js';
+import { grokBuildControlSchema, parseGrokBuildControlReceipt } from '../../src/controlReceipt.js';
 import type { GrokBuildControlMenu, GrokBuildControlSelection } from '../../src/controlTypes.js';
 import { createGrokBuildAcpExtensionRegistry } from '../../src/node/acpExtensions.js';
 import { createGrokBuildOwnershipGate } from '../../src/node/controls/ownership.js';
@@ -73,6 +73,7 @@ interface FixtureClaims {
   afterIdle?: Claims;
   catalog?: (id: string, list: Claims) => Claims;
   beforeList?: Claims;
+  beforeCatalogReply?: readonly Claims[];
   firstRead?: Claims;
   crossing?: (index: number, model: string, effort: string) => Claims[];
 }
@@ -152,6 +153,11 @@ export function fixture(t: TestContext, trial?: { menu: GrokBuildControlMenu; mo
       jsonrpc: '2.0', method: '_x.ai/models/update',
       params: { currentModelId: model, defaultModelId: primary, availableModels: fault === 'refresh' ? modelRows : modelRows.slice(0, 1) },
     }] : [])];
+    if (method === '_x.ai/models/list' && claims?.beforeCatalogReply) {
+      lines.unshift(...claims.beforeCatalogReply.map(update => ({
+        jsonrpc: '2.0', method: '_x.ai/session_notification', params: { sessionId, update },
+      })));
+    }
     if (method === '_x.ai/models/list' && claims?.beforeList) {
       lines.unshift({ jsonrpc: '2.0', method: '_x.ai/models/update', params: claims.beforeList });
     }
@@ -195,4 +201,78 @@ export async function discover(t: TestContext, fault?: Fault) {
   const probe = fixture(t, undefined, fault);
   await probe.open();
   return probe.pairs.menu();
+}
+
+export function testGrokBuildCatalog() {
+  test('before the first catalog reply, discovery accepts both an effort ID and its native value', async t => {
+    const expected = await discover(t);
+    for (const reasoning_effort of ['high', 'effort-high']) {
+      const update = { sessionUpdate: 'model_changed', model_id: primary, reasoning_effort };
+      const probe = fixture(t, undefined, undefined, { beforeCatalogReply: [update] });
+      await probe.open();
+      assert.deepEqual(probe.pairs.menu(), expected);
+    }
+  });
+
+  test('contradictory pre-catalog values stop discovery before any setter, even after a correction', async t => {
+    const matching = { sessionUpdate: 'model_changed', model_id: primary, reasoning_effort: 'high' };
+    const conflict = { ...matching, reasoning_effort: 'low' };
+    for (const beforeCatalogReply of [[conflict], [conflict, matching], [{ ...matching, model_id: fast }]]) {
+      const probe = fixture(t, undefined, undefined, { beforeCatalogReply });
+      await assert.rejects(probe.open(), ControlError);
+      assert.deepEqual(probe.writes.map(entry => entry.method), ['_x.ai/models/list']);
+      assert.throws(probe.pairs.menu, ControlError);
+    }
+  });
+
+  for (const shape of ['direct', 'envelope', 'result'] as const) {
+    test(`incomplete ${shape} model catalog headers stop discovery and Trial opening before selection`, async t => {
+      const trial = { menu: await discover(t), model: primary, effort: 'effort-high' };
+      for (const session of [undefined, trial]) {
+        for (const _meta of [{ partial: true }, { nextCursor: 'more' }, { header: { truncated: true } }]) {
+          const probe = fixture(t, session, undefined, { catalog: (_, list) => {
+            if (shape === 'direct') return { ...list, _meta };
+            return shape === 'envelope' ? { _meta, result: list } : { result: { ...list, _meta } };
+          } });
+          await assert.rejects(probe.open(), (error: unknown) => error instanceof ControlError
+            && error.reason.code === 'incomplete' && error.reason.phase === (session ? 'open' : 'discover'));
+          assert.deepEqual(probe.writes.map(write => write.method), ['_x.ai/models/list']);
+          if (!session) assert.throws(probe.pairs.menu, ControlError);
+        }
+      }
+    });
+  }
+
+  test('complete model catalog headers leave unrelated option payloads opaque', async t => {
+    const probe = fixture(t, undefined, undefined, { catalog: (_, list) => ({
+      _meta: { partial: false }, result: { ...list, _meta: { nextCursor: null },
+        availableModels: modelRows.map(row => ({ ...row, header: { truncated: true } })) },
+    }) });
+    await probe.open();
+    assert.deepEqual(probe.pairs.menu(), await discover(t));
+  });
+
+  test('session-scoped catalog replies must agree with the opening before any probe or input', async t => {
+    const trial = { menu: await discover(t), model: primary, effort: 'effort-high', permissionMode: 'default' } as const;
+    for (const detail of [{ turnIndex: 42 }, { turns: 4 }, { cwd: '/foreign' }, { sessionId: randomUUID() },
+      { currentModelId: fast }, { reasoningEffort: 'low' }, { permissionMode: 'auto' }]) {
+      for (const session of 'permissionMode' in detail ? [trial] : [trial, undefined]) {
+        const probe = fixture(t, session, undefined, { catalog: (sessionId, list) => ({
+          result: { ...list, _meta: { 'x.ai/sessionDetail': { sessionId, ...detail } } },
+        }) });
+        await assert.rejects(probe.open(), ControlError, JSON.stringify(detail));
+        assert.deepEqual(probe.writes.map(write => write.method), ['_x.ai/models/list']);
+        if (!session) assert.throws(probe.pairs.menu, ControlError);
+        else if ('reasoningEffort' in detail || 'currentModelId' in detail) {
+          const receipt = parseGrokBuildControlReceipt(probe.observer!.receipt());
+          assert.ok(receipt.observations.some(fact => fact.kind === 'conflict' && fact.source === '_x.ai/models/list'));
+        }
+      }
+    }
+    const envelope = fixture(t, trial, undefined, { catalog: (sessionId, result) => ({ sessionId, runningPromptId: 'busy', result }) });
+    await assert.rejects(envelope.open(), ControlError);
+    const match = fixture(t, trial, undefined, { catalog: (sessionId, list) => ({ ...list, sessionId, cwd, turns: 3, reasoningEffort: 'high' }) });
+    await match.open();
+    await match.pairs.verifyIdle();
+  });
 }

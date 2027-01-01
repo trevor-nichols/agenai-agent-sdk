@@ -242,7 +242,10 @@ export function createGrokBuildPairs(control: GrokBuildControlRuntime) {
           if (id !== undefined) observer?.reported('effort', source, id);
         }
         if (model === current.model.current) conflict = 'effort';
-        if (model !== current.model.current || (id !== undefined && id !== current.effort?.current)) {
+        // During discovery only the first catalog can map a native effort value to an ID.
+        // The scoped header still goes through assertSelection, which retains that value.
+        const deferEffort = sessionScoped && !choice && !catalog;
+        if (model !== current.model.current || (!deferEffort && id !== undefined && id !== current.effort?.current)) {
           throw new ControlError('mismatch', phase);
         }
       }
