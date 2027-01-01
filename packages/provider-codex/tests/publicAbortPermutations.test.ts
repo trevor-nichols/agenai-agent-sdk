@@ -12,6 +12,7 @@ import { isCodexAppServerRequest } from '../src/node/protocol.js';
 import { createVerifiedInstance } from './support/verifiedInstance.js';
 import { createCloseCallGraph } from './support/closeCallGraph.js';
 import { CODEX_NEWEST_RECORDED_RELEASE, CODEX_RECORDED_RELEASES } from './support/codexReleases.js';
+import { controls } from './support/controlledPeer.js';
 import { publicAbortCases, publicLifecycleExceptions, readAbortCalls } from './support/publicAbortCases.js';
 import { ENTRY_POINTS, lifecyclePeer, PUBLIC_WAIT_MS, settle, threadId } from './support/publicLifecycleHarness.js';
 import { discoverLifecycleSurface, lifecycleMethodKey } from './support/publicLifecycleSurface.js';
@@ -19,15 +20,25 @@ import { settleWithin, waitUntil } from './support/providerExecutionReader.js';
 
 const keys = new Set(discoverLifecycleSurface(createCloseCallGraph()).map(({ path }) => lifecycleMethodKey(path)));
 const discoveryMethod = './node:createVerifiedCodexProvider().discover';
+const controlledDiscoveryMethod = './node:createCodexControlledProvider().discover';
 const guestMethod = './node:runCodexGuest';
 
 test('every discovered method has an abort case or a recorded reason it has no caller wait', () => {
-  assert.deepEqual([...keys].sort(), [guestMethod, discoveryMethod, ...Object.keys(publicAbortCases), ...Object.keys(publicLifecycleExceptions)].sort());
+  assert.deepEqual([...keys].sort(), [
+    guestMethod, discoveryMethod, controlledDiscoveryMethod, ...Object.keys(publicAbortCases), ...Object.keys(publicLifecycleExceptions),
+  ].sort());
 });
 
 test(`${discoveryMethod}: an already aborted caller cannot start a probe`, async (t) => {
   const { discover, peer } = await createVerifiedInstance(t);
   assert.deepEqual(await discover(AbortSignal.abort()), { kind: 'unavailable', reason: 'canceled' });
+  assert.equal(peer.processes.length, 0);
+});
+
+test(`${controlledDiscoveryMethod}: an already aborted caller cannot start a probe`, async (t) => {
+  const { discover, peer } = await controls(t);
+  const result = await settleWithin(discover(AbortSignal.abort()), 'controlled discovery to stop', PUBLIC_WAIT_MS);
+  assert.deepEqual(result, { kind: 'unavailable', reason: { code: 'canceled', phase: 'discover', action: 'stop' } });
   assert.equal(peer.processes.length, 0);
 });
 

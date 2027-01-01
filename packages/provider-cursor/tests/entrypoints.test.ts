@@ -103,6 +103,7 @@ test('the built entrypoints and selection reader are side-effect free with no SD
       'CURSOR_PROVIDER_KEY',
       'CURSOR_RUN_SELECTION_SOURCE',
       'createCursorCapabilities',
+      'parseCursorControlReceipt',
       'parseCursorRunSelection',
     ],
     selection: { kind: 'unavailable', reason: 'no_run' },
@@ -112,7 +113,7 @@ test('the built entrypoints and selection reader are side-effect free with no SD
       ['project', 'user', 'team', 'mdm', 'plugins'],
       'cursor_sdk',
     ],
-    node: ['createCursorProviderDriver'],
+    node: ['createCursorControlledProvider', 'createCursorProviderDriver'],
     testing: ['createScriptedCursorSdk', 'loadCursorFixture'],
     effects: [],
   });

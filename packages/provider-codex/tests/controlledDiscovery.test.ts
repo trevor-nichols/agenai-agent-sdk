@@ -8,7 +8,7 @@ import test from 'node:test';
 
 import type { CodexJsonValue } from '../src/node/protocol.js';
 import { absent, configuration, controls, model, pair, secondModel, settings } from './support/controlledPeer.js';
-import { waitUntil } from './support/providerExecutionReader.js';
+import { settleWithin, waitUntil } from './support/providerExecutionReader.js';
 import { submit } from './support/verifiedSession.js';
 
 test('a fresh probe keeps dispatch names, future efforts, tiers and preset dependencies separate from picker IDs', async (t) => {
@@ -135,26 +135,37 @@ test('a managed policy intersects native modes and profile eligibility before pr
   assert.equal(controller.prepare({ ...input, selection: { ...pair, approvalPolicy: 'never' } }).kind, 'rejected');
 });
 
-test('canceling a pending discovery disposes the exact probe and never starts work', async (t) => {
-  const held = Promise.withResolvers<void>();
-  const abort = new AbortController();
-  const { discover, peer } = await controls(t, { reads: {
-    'model/list': () => ({ result: { data: [model], nextCursor: null }, after: held.promise }),
-  } });
-  try {
-    const pending = discover(abort.signal);
-    await waitUntil(() => !!peer.writes('model/list').length, 'model read');
-    abort.abort();
-    const result = await pending;
-    assert.equal(result.kind, 'unavailable');
-    assert.equal(result.reason.code, 'canceled');
-    assert.equal(peer.writes('thread/start').length, 0);
-    await waitUntil(() => peer.processes.every((child) => child.closed()), 'canceled probe disposal');
-    peer.assertClosed();
-  } finally {
-    held.resolve();
-  }
-});
+const pendingReads: readonly [method: string, occurrence: number, reply: CodexJsonValue][] = [
+  ['model/list', 1, { data: [model], nextCursor: null }],
+  // The credential reader owns the first policy read. Hold the separate controlled admission read.
+  ['configRequirements/read', 2, { requirements: null }],
+  ['modelProvider/capabilities/read', 1, { webSearch: true, imageGeneration: true }],
+  ['experimentalFeature/list', 1, { data: [], nextCursor: null }],
+];
+for (const [method, occurrence, reply] of pendingReads) {
+  test(`canceling discovery during ${method} disposes the exact probe and never starts work`, async (t) => {
+    const held = Promise.withResolvers<void>();
+    const abort = new AbortController();
+    const { discover, peer } = await controls(t, { reads: {
+      [method]: ({ count }) => count === occurrence ? { result: reply, after: held.promise } : undefined,
+    } });
+    try {
+      const pending = discover(abort.signal);
+      await waitUntil(() => peer.writes(method).length === occurrence, method);
+      abort.abort();
+      const result = await settleWithin(pending, 'discovery to stop before the held reply');
+      assert.equal(result.kind, 'unavailable');
+      assert.equal(result.reason.code, 'canceled');
+      await waitUntil(() => peer.processes.every((child) => child.closed()), 'canceled probe disposal');
+      peer.assertClosed();
+      assert.equal(peer.receipts(method).length, occurrence - 1);
+      assert.equal(peer.writes('thread/start').length, 0);
+      assert.equal(peer.writes('turn/start').length, 0);
+    } finally {
+      held.resolve();
+    }
+  });
+}
 
 test('a credential policy read cannot replace the fresh managed-policy response', async (t) => {
   const { discover, peer } = await controls(t, { reads: {

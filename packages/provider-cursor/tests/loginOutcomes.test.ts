@@ -4,13 +4,14 @@
 
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
-import { createServer, type RequestListener } from 'node:http';
+import { createServer, type IncomingMessage, type RequestListener, type ServerResponse } from 'node:http';
 import test, { type TestContext } from 'node:test';
 import { setTimeout as delay } from 'node:timers/promises';
 import { Cursor } from '@cursor/sdk';
 import type { AgentProviderOutput } from '@agen-ai/agent-runtime';
 import { createCursorProviderDriver } from '../src/node/index.js';
 import { collect, definition, fakeKey, open } from './support.js';
+import { installedCursorRelease } from './support/releaseRecords.js';
 import { runtimeTerminalReports } from './support/runtimeReader.js';
 
 async function loginServer(t: TestContext, listener: RequestListener) {
@@ -57,21 +58,57 @@ async function accountPort(route: 'driver' | 'registry', diagnostics: string[] =
   return { auth, dispose: () => (opened.registry ?? opened.instance).dispose() };
 }
 
+function mintHandler(t: TestContext, backend: 'current' | 'legacy', attempts = 1) {
+  const methods: string[] = [];
+  t.after(() => {
+    // Earlier peers can start with the key method. Record the exact RPC order for the 1.7 peer.
+    if (installedCursorRelease() !== '1.7.0') return;
+    if (backend === 'legacy') assert.deepEqual(methods, ['service-token', 'user-key']);
+    else assert.deepEqual(methods, Array<string>(attempts).fill('service-token'));
+  });
+  return (request: IncomingMessage, response: ServerResponse) => {
+    if (request.method !== 'POST') {
+      response.writeHead(405).end();
+      return false;
+    }
+    switch (request.url) {
+      case '/aiserver.v1.DashboardService/CreateServiceToken':
+        methods.push('service-token');
+        if (backend === 'current') return true;
+        // Only an unimplemented method lets the SDK fall back to CreateUserApiKey.
+        response.writeHead(501, { 'content-type': 'application/json' })
+          .end(JSON.stringify({ code: 'unimplemented', message: 'Service tokens unavailable' }));
+        return false;
+      case '/aiserver.v1.DashboardService/CreateUserApiKey':
+        methods.push('user-key');
+        return true;
+      case '/aiserver.v1.DashboardService/GetMe':
+        response.writeHead(200, { 'content-type': 'application/proto' }).end();
+        return false;
+    }
+    response.writeHead(404).end();
+    return false;
+  };
+}
+
+function sendMintedKey(response: ServerResponse) {
+  // Both CreateServiceToken.secret and CreateUserApiKey.api_key are protobuf string field 1.
+  const key = Buffer.from(fakeKey);
+  response.writeHead(200, { 'content-type': 'application/proto' })
+    .end(Buffer.concat([Buffer.from([10, key.length]), key]));
+}
+
 async function successfulLogin(t: TestContext, mint: () => void | Promise<void>) {
+  const isMintRequest = mintHandler(t, 'legacy');
   await loginServer(t, async (request, response) => {
-    if (request.url === '/auth/poll') {
+    if (request.method === 'POST' && request.url === '/auth/poll') {
       response.writeHead(200, { 'content-type': 'application/json' })
         .end(JSON.stringify({ accessToken: 'fixture-access', refreshToken: 'fixture-refresh' }));
       return;
     }
-    if (!request.url?.endsWith('/CreateUserApiKey')) {
-      response.writeHead(404).end();
-      return;
-    }
+    if (!isMintRequest(request, response)) return;
     await mint();
-    const key = Buffer.from(fakeKey);
-    response.writeHead(200, { 'content-type': 'application/proto' })
-      .end(Buffer.concat([Buffer.from([10, key.length]), key]));
+    sendMintedKey(response);
   });
 }
 
@@ -226,8 +263,9 @@ for (const route of ['driver', 'registry'] as const) {
       let firstId: string | undefined;
       let peerSaved = false;
       let keyRefusals = 0;
+      const isMintRequest = mintHandler(t, 'current', ending === 'cancel' ? 1 : 2);
       await loginServer(t, async (request, response) => {
-        if (request.url === '/auth/poll') {
+        if (request.method === 'POST' && request.url === '/auth/poll') {
           const chunks: Buffer[] = [];
           for await (const chunk of request) chunks.push(chunk);
           const { uuid } = JSON.parse(Buffer.concat(chunks).toString('utf8'));
@@ -243,8 +281,8 @@ for (const route of ['driver', 'registry'] as const) {
           }));
           return;
         }
-        const creatingKey = request.url?.endsWith('/CreateUserApiKey');
-        if (creatingKey && request.headers.authorization === 'Bearer fixture-first-attempt') {
+        if (!isMintRequest(request, response)) return;
+        if (request.headers.authorization === 'Bearer fixture-first-attempt') {
           minting.resolve();
           if (ending === 'cancel during refusal') await refuse.promise;
           keyRefusals++;
@@ -252,9 +290,11 @@ for (const route of ['driver', 'registry'] as const) {
             .end(JSON.stringify({ code: 'permission_denied', message: 'fixture key refusal' }));
           return;
         }
-        const key = Buffer.from(fakeKey);
-        const message = creatingKey ? Buffer.concat([Buffer.from([10, key.length]), key]) : Buffer.alloc(0);
-        response.writeHead(200, { 'content-type': 'application/proto' }).end(message);
+        if (request.headers.authorization !== 'Bearer fixture-independent-attempt') {
+          response.writeHead(401).end();
+          return;
+        }
+        sendMintedKey(response);
       });
       const options = { credentials: 'harness-login', settingSources: [] } as const;
       const opened = route === 'registry' ? await open(options)

@@ -25,6 +25,20 @@ detects its native runtime independently. Cursor Local requires `@cursor/sdk >=1
 Claude Code requires `@anthropic-ai/claude-agent-sdk >=0.3.328`. Keep the SDK peer
 and the installed executable distinct when recording a result.
 
+### Check peer declarations
+
+With TypeScript 5.9.3, `strict`, `exactOptionalPropertyTypes` and library checking enabled,
+two vendor declarations can affect a build.
+
+- Cursor SDK 1.4.2 and 1.7.0 declare an incompatible optional result on `UnimplementedRun`
+  (TS2420). The Cursor `/node` and `/testing` entrypoints expose native types. The root
+  entrypoint works independently for receipt replay. Test the native imports in your
+  application before adopting the driver with these compiler settings.
+- Direct imports of Claude Agent SDK 0.3.328 and 0.3.358 with Zod 4.4.3 can report TS2707
+  on `ZodPreprocess`. The AgenAI Claude entrypoints passed the same check. For applications
+  importing the peer directly, check which Zod version that peer resolves. Its declarations
+  passed with Zod 4.5.0 and 4.6.7 in isolated type checks.
+
 ## Approve the exact proposal
 
 The [host example](examples/native-controls/host.ts) shows the full lifetime.

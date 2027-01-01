@@ -2,6 +2,7 @@
 //                controlReceipt.test.ts - Portable native controls, preparation and independent replay
 // ------------------------------------------------------------------------------------------------
 
+import './support/requireHomeGuard.js';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { parseAgentSessionId } from '@agen-ai/agent-protocol';

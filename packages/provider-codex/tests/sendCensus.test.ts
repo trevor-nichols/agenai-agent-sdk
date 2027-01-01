@@ -24,7 +24,9 @@ test('the provider connection and the isolated guest each have a single native t
   assert.deepEqual(rpcMethods, [
     'account/login/cancel', 'account/login/start', 'account/login/start', 'account/login/start', 'account/logout',
     'account/rateLimits/read', 'account/read', 'app/installed', 'app/read', 'collaborationMode/list', 'config/read',
-    'configRequirements/read', 'hooks/list', 'initialize', 'mcpServerStatus/list', 'model/list', 'modelProvider/list', 'permissionProfile/list',
+    // Credential discovery and controlled admission each read managed policy independently.
+    'configRequirements/read', 'configRequirements/read', 'experimentalFeature/list', 'hooks/list', 'initialize',
+    'mcpServerStatus/list', 'model/list', 'modelProvider/capabilities/read', 'modelProvider/list', 'permissionProfile/list',
     'plugin/install', 'plugin/installed', 'plugin/read', 'plugin/uninstall', 'skills/extraRoots/set', 'skills/list',
     // readThread dispatches either an ordinary read or a tracked live metadata probe.
     'thread/compact/start', 'thread/fork', 'thread/read', 'thread/read', 'thread/resume', 'thread/settings/update', 'thread/start',

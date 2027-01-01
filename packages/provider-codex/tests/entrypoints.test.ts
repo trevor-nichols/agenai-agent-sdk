@@ -73,9 +73,24 @@ test('the built entrypoints load without process, environment or file effects', 
   assert.ifError(child.error);
   assert.equal(child.status, 0, child.stderr);
   assert.deepEqual(JSON.parse(child.stdout), {
-    root: ['CODEX_PROVIDER_DESCRIPTION', 'CODEX_PROVIDER_KEY', 'CODEX_TURN_SELECTION_SOURCE', 'createCodexCapabilities', 'parseCodexTurnSelection'],
+    root: [
+      'CODEX_PROVIDER_DESCRIPTION',
+      'CODEX_PROVIDER_KEY',
+      'CODEX_TURN_SELECTION_SOURCE',
+      'createCodexCapabilities',
+      'parseCodexControlReceipt',
+      'parseCodexTurnSelection',
+    ],
     provider: 'codex',
-    node: ['CODEX_VERIFICATION_VERSION', 'CodexGuestError', 'createCodexProviderDriver', 'createVerifiedCodexProvider', 'prepareCodexGuest', 'runCodexGuest'],
+    node: [
+      'CODEX_VERIFICATION_VERSION',
+      'CodexGuestError',
+      'createCodexControlledProvider',
+      'createCodexProviderDriver',
+      'createVerifiedCodexProvider',
+      'prepareCodexGuest',
+      'runCodexGuest',
+    ],
     testing: [
       'CODEX_EFFECTIVE_CONFIGURATION',
       'CODEX_RECORDED_TURNS',
